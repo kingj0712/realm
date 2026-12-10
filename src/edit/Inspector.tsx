@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { useMemo } from 'react';
-import { useLayout } from './LayoutContext';
+import { useDashboardActions } from '../state';
+import { removeTileWithUndo } from './tileCommands';
 import { TILE_BY_TYPE } from './tileRegistry';
 import type { LayoutItem, PropDescriptor } from './types';
 import { COL_SPAN_PRESETS, ROW_SPAN_PRESETS } from './types';
@@ -126,12 +127,17 @@ const PropField: FC<{
 };
 
 export const Inspector: FC<InspectorProps> = ({ item }) => {
-  const { updateTile, removeTile, duplicateTile, selectTile } = useLayout();
+  const { updateTile, duplicateTile, selectTile } = useDashboardActions();
   const meta = useMemo(() => TILE_BY_TYPE[item.type], [item.type]);
   if (!meta) return null;
 
   const setProp = (key: string) => (value: unknown) => {
-    updateTile(item.id, (it) => ({ ...it, props: { ...it.props, [key]: value } }));
+    // One undo step per field per burst of typing.
+    updateTile(
+      item.id,
+      (it) => ({ ...it, props: { ...it.props, [key]: value } }),
+      `tile:${item.id}:prop:${key}`,
+    );
   };
 
   return (
@@ -160,7 +166,7 @@ export const Inspector: FC<InspectorProps> = ({ item }) => {
               key={p.value}
               type="button"
               className={`inspector__width-btn${item.w === p.value ? ' inspector__width-btn--active' : ''}`}
-              onClick={() => updateTile(item.id, { w: p.value })}
+              onClick={() => updateTile(item.id, { w: p.value }, `tile:${item.id}:size`)}
             >
               {p.label}
             </button>
@@ -173,7 +179,7 @@ export const Inspector: FC<InspectorProps> = ({ item }) => {
               key={p.value}
               type="button"
               className={`inspector__width-btn${item.h === p.value ? ' inspector__width-btn--active' : ''}`}
-              onClick={() => updateTile(item.id, { h: p.value })}
+              onClick={() => updateTile(item.id, { h: p.value }, `tile:${item.id}:size`)}
             >
               {p.label}
             </button>
@@ -210,7 +216,7 @@ export const Inspector: FC<InspectorProps> = ({ item }) => {
           <button
             type="button"
             className="inspector__action inspector__action--danger"
-            onClick={() => removeTile(item.id)}
+            onClick={() => removeTileWithUndo(item.id)}
           >
             ✕ DELETE
           </button>

@@ -3,14 +3,14 @@ import { useHass } from '../hass';
 import { ModalPortal } from './ModalPortal';
 import type { ServiceEvent } from '../hass/HassStore';
 import { uid } from '../hass/uid';
-
-type ToastKind = 'success' | 'error' | 'warn' | 'info';
+import { subscribeToasts, type ToastAction, type ToastKind, type ToastRequest } from './toasts';
 
 interface Toast {
   id: string;
   kind: ToastKind;
   title: string;
   detail?: string;
+  action?: ToastAction;
   expiresAt: number;
 }
 
@@ -53,25 +53,32 @@ export const ToastHost: FC = () => {
   const store = useHass();
   const [toasts, setToasts] = useState<Toast[]>([]);
   useEffect(() => {
-    const off = store.subscribeServiceEvents((event) => {
-      const friendly =
-        event.entityIds.length === 1
-          ? ((store.getEntity(event.entityIds[0])?.attributes?.friendly_name as string | undefined) ?? null)
-          : null;
-      const summary = summarize(event, friendly);
+    const show = (request: ToastRequest) => {
       const toast: Toast = {
         id: uid(),
-        kind: summary.kind,
-        title: summary.title,
-        detail: summary.detail,
-        expiresAt: Date.now() + DURATION_MS[summary.kind],
+        kind: request.kind,
+        title: request.title,
+        detail: request.detail,
+        action: request.action,
+        expiresAt: Date.now() + (request.durationMs ?? DURATION_MS[request.kind]),
       };
       setToasts((prev) => {
         const next = [...prev, toast];
         return next.length > MAX_VISIBLE ? next.slice(next.length - MAX_VISIBLE) : next;
       });
+    };
+    const offService = store.subscribeServiceEvents((event) => {
+      const friendly =
+        event.entityIds.length === 1
+          ? ((store.getEntity(event.entityIds[0])?.attributes?.friendly_name as string | undefined) ?? null)
+          : null;
+      show(summarize(event, friendly));
     });
-    return off;
+    const offApp = subscribeToasts(show);
+    return () => {
+      offService();
+      offApp();
+    };
   }, [store]);
 
   // Auto-dismiss: one interval that ticks while any toast is alive, then
@@ -102,6 +109,18 @@ export const ToastHost: FC = () => {
               <div className="toast__title">{t.title}</div>
               {t.detail && <div className="toast__detail">{t.detail}</div>}
             </div>
+            {t.action && (
+              <button
+                type="button"
+                className="toast__action"
+                onClick={() => {
+                  t.action?.run();
+                  dismiss(t.id);
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
             <button type="button" className="toast__close" onClick={() => dismiss(t.id)} aria-label="dismiss">
               ✕
             </button>

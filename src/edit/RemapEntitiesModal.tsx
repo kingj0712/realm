@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import { useMemo, useState } from 'react';
 import { TileModal } from '../components/tiles/TileModal';
 import { EntityPicker } from './EntityPicker';
-import { useLayout } from './LayoutContext';
+import { useActiveTab, useDashboardActions } from '../state';
 import { useHass } from '../hass';
 import { tallyEntityUsage, replaceEntityIds } from './entityRemap';
 
@@ -15,7 +15,8 @@ interface RemapEntitiesModalProps {
 // strings the dashboard depends on, filters to the ones HassStore considers
 // DEMO, and lets the user swap in a LIVE entity per row in one batch apply.
 export const RemapEntitiesModal: FC<RemapEntitiesModalProps> = ({ open, onClose }) => {
-  const { activeTab, updateTile } = useLayout();
+  const activeTab = useActiveTab();
+  const { setTileProps } = useDashboardActions();
   const store = useHass();
   const [mappings, setMappings] = useState<Record<string, string>>({});
 
@@ -42,12 +43,16 @@ export const RemapEntitiesModal: FC<RemapEntitiesModalProps> = ({ open, onClose 
 
   const apply = () => {
     if (mappingCount === 0) return;
+    // Collect every changed tile and apply them together, so the whole
+    // remap is one undo step.
+    const propsById: Record<string, Record<string, unknown>> = {};
     for (const item of activeTab.items) {
       const nextProps = replaceEntityIds(item.props, mappings) as Record<string, unknown>;
-      // Skip the round-trip update when nothing changed for this tile.
+      // Skip tiles the mapping doesn't touch.
       if (JSON.stringify(nextProps) === JSON.stringify(item.props)) continue;
-      updateTile(item.id, (it) => ({ ...it, props: nextProps }));
+      propsById[item.id] = nextProps;
     }
+    setTileProps(propsById);
     setMappings({});
     onClose();
   };

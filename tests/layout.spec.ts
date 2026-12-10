@@ -23,6 +23,21 @@ async function tileBoxes(page: Page): Promise<Box[]> {
   });
 }
 
+// RGL animates tiles to new positions (resizes, a new tile flying in from
+// the corner). Measuring mid-animation reports phantom overlaps, so poll
+// until two reads in a row agree.
+async function settledTileBoxes(page: Page): Promise<Box[]> {
+  let prev = JSON.stringify(await tileBoxes(page));
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(150);
+    const boxes = await tileBoxes(page);
+    const next = JSON.stringify(boxes);
+    if (next === prev) return boxes;
+    prev = next;
+  }
+  throw new Error('grid never settled');
+}
+
 function overlapping(boxes: Box[]): string[] {
   const out: string[] = [];
   for (let i = 0; i < boxes.length; i++) {
@@ -70,7 +85,7 @@ test.describe('grid behavior', () => {
     }
 
     expect(await savedLayout(page)).toEqual(before);
-    expect(overlapping(await tileBoxes(page))).toEqual([]);
+    expect(overlapping(await settledTileBoxes(page))).toEqual([]);
   });
 
   for (const width of [1440, 900, 600, 400]) {
@@ -79,7 +94,7 @@ test.describe('grid behavior', () => {
       await page.locator('.tab-bar__label', { hasText: 'Showcase' }).click();
       await expect(page.locator('text=ENVIRONMENT').first()).toBeVisible();
       await page.waitForTimeout(250);
-      expect(overlapping(await tileBoxes(page))).toEqual([]);
+      expect(overlapping(await settledTileBoxes(page))).toEqual([]);
     });
   }
 
@@ -109,7 +124,7 @@ test.describe('grid behavior', () => {
     });
     await page.reload();
     await expect(page.locator('.tab-bar__label', { hasText: 'Damaged' })).toBeVisible();
-    expect(overlapping(await tileBoxes(page))).toEqual([]);
+    expect(overlapping(await settledTileBoxes(page))).toEqual([]);
 
     const snapshotNames = await page.evaluate(() =>
       (JSON.parse(localStorage.getItem('realm:layout:snapshots') ?? '[]') as Array<{ name: string }>).map(
@@ -126,6 +141,63 @@ test.describe('grid behavior', () => {
     await page.locator('.palette__search').fill('gauge');
     await page.locator('.palette__tile').first().click();
     await expect(page.locator('.grid-tile--selected')).toHaveCount(1);
-    expect(overlapping(await tileBoxes(page))).toEqual([]);
+    expect(overlapping(await settledTileBoxes(page))).toEqual([]);
+  });
+});
+
+test.describe('editing with undo', () => {
+  async function addGauge(page: Page) {
+    await page.locator('[data-testid="edit-add-tile"]').click();
+    await page.locator('.palette__search').fill('gauge');
+    await page.locator('.palette__tile').first().click();
+    await expect(page.locator('.grid-tile--selected')).toHaveCount(1);
+  }
+
+  test('Delete removes the selected tile and the toast Undo restores it', async ({ page }) => {
+    await openFresh(page);
+    await page.keyboard.press('e');
+    await addGauge(page);
+    const before = await page.locator('.grid-tile').count();
+    await page.keyboard.press('Delete');
+    await expect(page.locator('.grid-tile')).toHaveCount(before - 1);
+    await page.locator('.toast__action', { hasText: 'Undo' }).click();
+    await expect(page.locator('.grid-tile')).toHaveCount(before);
+  });
+
+  test('Ctrl+Z and Ctrl+Shift+Z step through edits', async ({ page }) => {
+    await openFresh(page);
+    await page.keyboard.press('e');
+    const before = await page.locator('.grid-tile').count();
+    await addGauge(page);
+    await expect(page.locator('.grid-tile')).toHaveCount(before + 1);
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('.grid-tile')).toHaveCount(before);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(page.locator('.grid-tile')).toHaveCount(before + 1);
+  });
+
+  test('arrow keys nudge the selected tile and the move is saved', async ({ page }) => {
+    await openFresh(page);
+    await page.keyboard.press('e');
+    await addGauge(page);
+    // RGL animates tiles into place (a new tile flies in from the corner),
+    // so wait for the box to stop moving before measuring.
+    const settledBox = async () => {
+      const selected = page.locator('.grid-tile--selected');
+      let prev = await selected.boundingBox();
+      for (;;) {
+        await page.waitForTimeout(150);
+        const next = await selected.boundingBox();
+        if (prev && next && prev.x === next.x && prev.y === next.y) return next;
+        prev = next;
+      }
+    };
+    const start = await settledBox();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    const end = await settledBox();
+    expect(end.y).toBeGreaterThan(start.y);
+    expect(end.x).toBe(start.x);
+    expect(overlapping(await settledTileBoxes(page))).toEqual([]);
   });
 });
