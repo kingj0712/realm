@@ -22,19 +22,28 @@ export const EntityDetail: FC = () => {
 
   return (
     <div className="entity-detail-page">
-      <Link to="/" className="entity-detail-page__back">← Back to overview</Link>
+      <Link to="/" className="entity-detail-page__back">
+        ← Back to overview
+      </Link>
       <div className="entity-detail-page__head">
         <div className="entity-detail-page__title">{friendly}</div>
         <div className="entity-detail-page__id">{entityId}</div>
-        <div className={`entity-detail-page__source entity-detail-page__source--${source}`}>{source.toUpperCase()}</div>
+        <div className={`entity-detail-page__source entity-detail-page__source--${source}`}>
+          {source.toUpperCase()}
+        </div>
       </div>
 
       {!entity ? (
-        <div className="entity-detail-page__empty">Entity not found. Check the entity_id or remap demo placeholders.</div>
+        <div className="entity-detail-page__empty">
+          Entity not found. Check the entity_id or remap demo placeholders.
+        </div>
       ) : (
         <>
           <div className="entity-detail-page__hero">
-            <div className="entity-detail-page__state">{entity.state}{unit && <span className="entity-detail-page__unit">{unit}</span>}</div>
+            <div className="entity-detail-page__state">
+              {entity.state}
+              {unit && <span className="entity-detail-page__unit">{unit}</span>}
+            </div>
             <div className="entity-detail-page__meta">
               <span>Last changed: {new Date(entity.last_changed).toLocaleString()}</span>
               <span>Last updated: {new Date(entity.last_updated).toLocaleString()}</span>

@@ -13,14 +13,7 @@ interface BaseTileProps {
   children: ReactNode;
 }
 
-export const BaseTile: FC<BaseTileProps> = ({
-  label,
-  status = 'idle',
-  pill,
-  icon,
-  onClick,
-  children,
-}) => {
+export const BaseTile: FC<BaseTileProps> = ({ label, status = 'idle', pill, icon, onClick, children }) => {
   const classes = ['tile', `tile--${status}`];
   if (onClick) classes.push('tile--clickable');
 

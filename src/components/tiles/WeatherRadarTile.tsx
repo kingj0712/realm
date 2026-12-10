@@ -27,7 +27,7 @@ export const WeatherRadarTile: FC<WeatherRadarTileProps> = ({ label = 'WEATHER R
               <circle cx="50" cy="50" r="44" className="radar-tile__ring" />
               <circle cx="50" cy="50" r="32" className="radar-tile__ring" />
               <circle cx="50" cy="50" r="20" className="radar-tile__ring" />
-              <circle cx="50" cy="50" r="8"  className="radar-tile__ring" />
+              <circle cx="50" cy="50" r="8" className="radar-tile__ring" />
               {/* Sweep */}
               <line x1="50" y1="50" x2="50" y2="6" className="radar-tile__sweep" />
               {/* Center pin */}

@@ -12,11 +12,21 @@ interface HVACScheduleTileProps {
 export const HVACScheduleTile: FC<HVACScheduleTileProps> = ({ entityId, label, icon }) => {
   const entity = useEntity(entityId);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const schedule = (entity.attributes.schedule as number[] | undefined) ?? [];
-  const currentHour = entity.attributes.current_hour as number | undefined ?? new Date().getHours();
-  if (!schedule.length) return <BaseTile label={friendly} icon={icon} pill="empty"><div>no schedule</div></BaseTile>;
+  const currentHour = (entity.attributes.current_hour as number | undefined) ?? new Date().getHours();
+  if (!schedule.length)
+    return (
+      <BaseTile label={friendly} icon={icon} pill="empty">
+        <div>no schedule</div>
+      </BaseTile>
+    );
 
   const min = Math.min(...schedule);
   const max = Math.max(...schedule);
@@ -50,10 +60,16 @@ export const HVACScheduleTile: FC<HVACScheduleTileProps> = ({ entityId, label, i
           />
         </svg>
         <div className="hvac-schedule__hours">
-          <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+          <span>00</span>
+          <span>06</span>
+          <span>12</span>
+          <span>18</span>
+          <span>24</span>
         </div>
         <div className="hvac-schedule__legend">
-          <span>{min}°</span><span>HOUR</span><span>{max}°</span>
+          <span>{min}°</span>
+          <span>HOUR</span>
+          <span>{max}°</span>
         </div>
       </div>
     </BaseTile>

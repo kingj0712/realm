@@ -11,8 +11,7 @@ interface ToggleTileProps {
 export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
   const entity = useEntity(entityId);
   const store = useHass();
-  const friendly =
-    label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
   if (!entity) {
     return (
@@ -35,13 +34,8 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
   return (
     <BaseTile label={friendly} status={status} icon={icon} onClick={toggle}>
       <div className="toggle-tile__row">
-        <span className={`toggle-tile__state toggle-tile__state--${status}`}>
-          {isOn ? 'ON' : 'OFF'}
-        </span>
-        <span
-          className={`toggle-tile__pill${isOn ? ' toggle-tile__pill--on' : ''}`}
-          aria-hidden
-        >
+        <span className={`toggle-tile__state toggle-tile__state--${status}`}>{isOn ? 'ON' : 'OFF'}</span>
+        <span className={`toggle-tile__pill${isOn ? ' toggle-tile__pill--on' : ''}`} aria-hidden>
           <span className="toggle-tile__knob" />
         </span>
       </div>

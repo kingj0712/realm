@@ -8,17 +8,22 @@ import { useEntity } from './useEntity';
 export function useHistory(entityId: string, points: number = 24): number[] {
   const store = useHass();
   const entity = useEntity(entityId);
-  const lastChanged = entity?.last_changed;
-  const [history, setHistory] = useState<number[]>(() => store.getHistory(entityId, points));
+  const key = `${entityId}:${points}:${entity?.last_changed ?? ''}`;
+  // Async results are tagged with the key they were loaded for, so a stale
+  // response never shows under a newer entity/points combination.
+  const [loaded, setLoaded] = useState<{ key: string; data: number[] } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setHistory(store.getHistory(entityId, points));
-    store.loadHistory(entityId, points).then((next) => {
-      if (!cancelled) setHistory(next);
+    store.loadHistory(entityId, points).then((data) => {
+      if (!cancelled) setLoaded({ key, data });
     });
-    return () => { cancelled = true; };
-  }, [store, entityId, points, lastChanged]);
+    return () => {
+      cancelled = true;
+    };
+  }, [store, entityId, points, key]);
 
-  return history;
+  // Until the async load lands, fall back to whatever the store has cached
+  // (demo history is synchronous, so demo tiles never flash empty).
+  return loaded?.key === key ? loaded.data : store.getHistory(entityId, points);
 }

@@ -10,13 +10,21 @@ interface PersonTileProps {
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/);
-  return parts.map((p) => p[0]?.toUpperCase() ?? '').slice(0, 2).join('');
+  return parts
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .slice(0, 2)
+    .join('');
 }
 
 export const PersonTile: FC<PersonTileProps> = ({ entityId, label, icon }) => {
   const entity = useEntity(entityId);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const state = entity.state;
   const isHome = state === 'home';

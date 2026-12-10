@@ -1,6 +1,12 @@
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useState,
-  type FC, type ReactNode,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type FC,
+  type ReactNode,
 } from 'react';
 import type { LayoutItem } from './types';
 import { TILE_BY_TYPE } from './tileRegistry';
@@ -85,7 +91,11 @@ function loadState(): DashboardState {
       const parsed = JSON.parse(raw) as Partial<DashboardState> & { items?: LayoutItem[] };
       // v4 and v5 share the same shape; treat v4 as still-valid so existing
       // users don't get wiped when we bump the version.
-      if ((parsed.version === 5 || parsed.version === 4) && Array.isArray(parsed.tabs) && typeof parsed.activeTabId === 'string') {
+      if (
+        (parsed.version === 5 || parsed.version === 4) &&
+        Array.isArray(parsed.tabs) &&
+        typeof parsed.activeTabId === 'string'
+      ) {
         return { ...parsed, version: LAYOUT_VERSION } as DashboardState;
       }
       // Migrate v3 (single layout) → wrap into one tab
@@ -117,8 +127,13 @@ function loadSnapshots(): LayoutSnapshot[] {
     // Light validation. We don't deep-validate state here; restoreSnapshot
     // re-parses on the way out so a corrupt snapshot fails loudly only when
     // the user actually tries to restore it.
-    return parsed.filter((s): s is LayoutSnapshot =>
-      !!s && typeof s.id === 'string' && typeof s.name === 'string' && typeof s.createdAt === 'string' && !!s.state,
+    return parsed.filter(
+      (s): s is LayoutSnapshot =>
+        !!s &&
+        typeof s.id === 'string' &&
+        typeof s.name === 'string' &&
+        typeof s.createdAt === 'string' &&
+        !!s.state,
     );
   } catch {
     return [];
@@ -135,15 +150,17 @@ function saveSnapshots(snapshots: LayoutSnapshot[]): void {
 
 function isLayoutItem(value: unknown): value is LayoutItem {
   const item = value as LayoutItem;
-  return !!item
-    && typeof item.id === 'string'
-    && typeof item.type === 'string'
-    && typeof item.x === 'number'
-    && typeof item.y === 'number'
-    && typeof item.w === 'number'
-    && typeof item.h === 'number'
-    && typeof item.props === 'object'
-    && item.props !== null;
+  return (
+    !!item &&
+    typeof item.id === 'string' &&
+    typeof item.type === 'string' &&
+    typeof item.x === 'number' &&
+    typeof item.y === 'number' &&
+    typeof item.w === 'number' &&
+    typeof item.h === 'number' &&
+    typeof item.props === 'object' &&
+    item.props !== null
+  );
 }
 
 function parseImport(raw: string): DashboardState {
@@ -162,12 +179,15 @@ function parseImport(raw: string): DashboardState {
       id: tab.id,
       name: tab.name,
       items: tab.items,
-      alarmEntities: Array.isArray(tab.alarmEntities) ? tab.alarmEntities.filter((id): id is string => typeof id === 'string') : [],
+      alarmEntities: Array.isArray(tab.alarmEntities)
+        ? tab.alarmEntities.filter((id): id is string => typeof id === 'string')
+        : [],
     };
   });
-  const activeTabId = typeof parsed.activeTabId === 'string' && tabs.some((t) => t.id === parsed.activeTabId)
-    ? parsed.activeTabId
-    : tabs[0].id;
+  const activeTabId =
+    typeof parsed.activeTabId === 'string' && tabs.some((t) => t.id === parsed.activeTabId)
+      ? parsed.activeTabId
+      : tabs[0].id;
   return { version: LAYOUT_VERSION, tabs, activeTabId };
 }
 
@@ -177,21 +197,20 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
 
-  useEffect(() => { saveState(state); }, [state]);
-  useEffect(() => { saveSnapshots(snapshots); }, [snapshots]);
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+  useEffect(() => {
+    saveSnapshots(snapshots);
+  }, [snapshots]);
 
   // Helper: update items of the active tab via a transformer.
-  const updateActiveItems = useCallback(
-    (transform: (items: LayoutItem[]) => LayoutItem[]) => {
-      setState((prev) => ({
-        ...prev,
-        tabs: prev.tabs.map((t) =>
-          t.id === prev.activeTabId ? { ...t, items: transform(t.items) } : t,
-        ),
-      }));
-    },
-    [],
-  );
+  const updateActiveItems = useCallback((transform: (items: LayoutItem[]) => LayoutItem[]) => {
+    setState((prev) => ({
+      ...prev,
+      tabs: prev.tabs.map((t) => (t.id === prev.activeTabId ? { ...t, items: transform(t.items) } : t)),
+    }));
+  }, []);
 
   // ---- Tab management --------------------------------------------------
   const addTab = useCallback((name?: string) => {
@@ -234,44 +253,57 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
   }, []);
 
   // ---- Tile operations -------------------------------------------------
-  const addTile = useCallback((type: string) => {
-    const meta = TILE_BY_TYPE[type];
-    if (!meta) return;
-    const newId = uid();
-    updateActiveItems((items) => {
-      const maxY = items.reduce((acc, it) => Math.max(acc, it.y + it.h), 0);
-      const item: LayoutItem = {
-        id: newId, type, x: 0, y: maxY,
-        w: meta.defaultColSpan, h: meta.defaultRowSpan ?? 7,
-        props: { ...meta.defaultProps },
-      };
-      return [...items, item];
-    });
-    setSelectedTileId(newId);
-  }, [updateActiveItems]);
+  const addTile = useCallback(
+    (type: string) => {
+      const meta = TILE_BY_TYPE[type];
+      if (!meta) return;
+      const newId = uid();
+      updateActiveItems((items) => {
+        const maxY = items.reduce((acc, it) => Math.max(acc, it.y + it.h), 0);
+        const item: LayoutItem = {
+          id: newId,
+          type,
+          x: 0,
+          y: maxY,
+          w: meta.defaultColSpan,
+          h: meta.defaultRowSpan ?? 7,
+          props: { ...meta.defaultProps },
+        };
+        return [...items, item];
+      });
+      setSelectedTileId(newId);
+    },
+    [updateActiveItems],
+  );
 
-  const removeTile = useCallback((id: string) => {
-    updateActiveItems((items) => items.filter((i) => i.id !== id));
-    setSelectedTileId((prev) => (prev === id ? null : prev));
-  }, [updateActiveItems]);
+  const removeTile = useCallback(
+    (id: string) => {
+      updateActiveItems((items) => items.filter((i) => i.id !== id));
+      setSelectedTileId((prev) => (prev === id ? null : prev));
+    },
+    [updateActiveItems],
+  );
 
-  const duplicateTile = useCallback((id: string) => {
-    const newId = uid();
-    updateActiveItems((items) => {
-      const src = items.find((i) => i.id === id);
-      if (!src) return items;
-      // Place duplicate to the right of the source if there's room, otherwise below.
-      const copy: LayoutItem = {
-        ...src,
-        id: newId,
-        x: src.x + src.w <= 12 - src.w ? src.x + src.w : 0,
-        y: src.x + src.w <= 12 - src.w ? src.y : src.y + src.h,
-        props: structuredClone(src.props),
-      };
-      return [...items, copy];
-    });
-    setSelectedTileId(newId);
-  }, [updateActiveItems]);
+  const duplicateTile = useCallback(
+    (id: string) => {
+      const newId = uid();
+      updateActiveItems((items) => {
+        const src = items.find((i) => i.id === id);
+        if (!src) return items;
+        // Place duplicate to the right of the source if there's room, otherwise below.
+        const copy: LayoutItem = {
+          ...src,
+          id: newId,
+          x: src.x + src.w <= 12 - src.w ? src.x + src.w : 0,
+          y: src.x + src.w <= 12 - src.w ? src.y : src.y + src.h,
+          props: structuredClone(src.props),
+        };
+        return [...items, copy];
+      });
+      setSelectedTileId(newId);
+    },
+    [updateActiveItems],
+  );
 
   const updateTile = useCallback(
     (id: string, patch: Partial<LayoutItem> | ((it: LayoutItem) => LayoutItem)) => {
@@ -285,12 +317,15 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
     [updateActiveItems],
   );
 
-  const reorderTiles = useCallback((orderedIds: string[]) => {
-    updateActiveItems((items) => {
-      const byId = new Map(items.map((it) => [it.id, it]));
-      return orderedIds.map((id) => byId.get(id)).filter((x): x is LayoutItem => !!x);
-    });
-  }, [updateActiveItems]);
+  const reorderTiles = useCallback(
+    (orderedIds: string[]) => {
+      updateActiveItems((items) => {
+        const byId = new Map(items.map((it) => [it.id, it]));
+        return orderedIds.map((id) => byId.get(id)).filter((x): x is LayoutItem => !!x);
+      });
+    },
+    [updateActiveItems],
+  );
 
   const setActiveTabAlarmEntities = useCallback((entities: string[]) => {
     setState((prev) => ({
@@ -299,7 +334,10 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
     }));
   }, []);
 
-  const exportLayout = useCallback(() => JSON.stringify({ ...state, version: LAYOUT_VERSION }, null, 2), [state]);
+  const exportLayout = useCallback(
+    () => JSON.stringify({ ...state, version: LAYOUT_VERSION }, null, 2),
+    [state],
+  );
 
   const importLayout = useCallback((raw: string) => {
     const next = parseImport(raw);
@@ -313,16 +351,19 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
   }, []);
 
   // ---- Named snapshots -------------------------------------------------
-  const saveSnapshot = useCallback((name: string): LayoutSnapshot => {
-    const snapshot: LayoutSnapshot = {
-      id: uid(),
-      name: name.trim() || `Snapshot ${new Date().toLocaleString()}`,
-      createdAt: new Date().toISOString(),
-      state: structuredClone(state),
-    };
-    setSnapshots((prev) => [snapshot, ...prev]);
-    return snapshot;
-  }, [state]);
+  const saveSnapshot = useCallback(
+    (name: string): LayoutSnapshot => {
+      const snapshot: LayoutSnapshot = {
+        id: uid(),
+        name: name.trim() || `Snapshot ${new Date().toLocaleString()}`,
+        createdAt: new Date().toISOString(),
+        state: structuredClone(state),
+      };
+      setSnapshots((prev) => [snapshot, ...prev]);
+      return snapshot;
+    },
+    [state],
+  );
 
   const restoreSnapshot = useCallback((id: string) => {
     setSnapshots((prev) => {
@@ -344,11 +385,14 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
     setSnapshots((prev) => prev.filter((s) => s.id !== id));
   }, []);
 
-  const exportSnapshot = useCallback((id: string): string | null => {
-    const snap = snapshots.find((s) => s.id === id);
-    if (!snap) return null;
-    return JSON.stringify({ ...snap.state, version: LAYOUT_VERSION }, null, 2);
-  }, [snapshots]);
+  const exportSnapshot = useCallback(
+    (id: string): string | null => {
+      const snap = snapshots.find((s) => s.id === id);
+      if (!snap) return null;
+      return JSON.stringify({ ...snap.state, version: LAYOUT_VERSION }, null, 2);
+    },
+    [snapshots],
+  );
 
   const activeTab = useMemo(
     () => state.tabs.find((t) => t.id === state.activeTabId) ?? state.tabs[0],
@@ -364,20 +408,54 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
       selectedTileId,
       setEditing: setIsEditing,
       selectTile: setSelectedTileId,
-      addTab, addTabWithLayout, renameTab, deleteTab, switchTab,
-      addTile, removeTile, duplicateTile, updateTile, reorderTiles,
+      addTab,
+      addTabWithLayout,
+      renameTab,
+      deleteTab,
+      switchTab,
+      addTile,
+      removeTile,
+      duplicateTile,
+      updateTile,
+      reorderTiles,
       setActiveTabAlarmEntities,
       exportLayout,
       importLayout,
       resetLayout,
       snapshots,
-      saveSnapshot, restoreSnapshot, renameSnapshot, deleteSnapshot, exportSnapshot,
+      saveSnapshot,
+      restoreSnapshot,
+      renameSnapshot,
+      deleteSnapshot,
+      exportSnapshot,
     }),
-    [state.tabs, state.activeTabId, activeTab, isEditing, selectedTileId,
-     addTab, addTabWithLayout, renameTab, deleteTab, switchTab,
-     addTile, removeTile, duplicateTile, updateTile, reorderTiles,
-     setActiveTabAlarmEntities, exportLayout, importLayout, resetLayout,
-     snapshots, saveSnapshot, restoreSnapshot, renameSnapshot, deleteSnapshot, exportSnapshot],
+    [
+      state.tabs,
+      state.activeTabId,
+      activeTab,
+      isEditing,
+      selectedTileId,
+      addTab,
+      addTabWithLayout,
+      renameTab,
+      deleteTab,
+      switchTab,
+      addTile,
+      removeTile,
+      duplicateTile,
+      updateTile,
+      reorderTiles,
+      setActiveTabAlarmEntities,
+      exportLayout,
+      importLayout,
+      resetLayout,
+      snapshots,
+      saveSnapshot,
+      restoreSnapshot,
+      renameSnapshot,
+      deleteSnapshot,
+      exportSnapshot,
+    ],
   );
 
   return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;

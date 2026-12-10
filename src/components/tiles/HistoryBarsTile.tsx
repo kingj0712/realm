@@ -43,11 +43,21 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
   const generated = useHistory(entityId, bars);
   const [open, setOpen] = useState(false);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const fromAttr = attributeKey ? (entity.attributes[attributeKey] as number[] | undefined) : undefined;
   const data = fromAttr && fromAttr.length > 0 ? fromAttr.slice(-bars) : generated;
-  if (data.length < 1) return <BaseTile label={friendly} icon={icon} pill="empty"><div>no data</div></BaseTile>;
+  if (data.length < 1)
+    return (
+      <BaseTile label={friendly} icon={icon} pill="empty">
+        <div>no data</div>
+      </BaseTile>
+    );
 
   const unit = (entity.attributes.unit_of_measurement as string | undefined) ?? '';
   const cur = parseFloat(entity.state);

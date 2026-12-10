@@ -15,12 +15,22 @@ interface CountdownTileProps {
 function fmtDate(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).toUpperCase();
-  } catch { return iso; }
+    return d
+      .toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+      .toUpperCase();
+  } catch {
+    return iso;
+  }
 }
 
 function nextOccurrence(targetIso: string, repeat: string): Date {
-  let target = new Date(targetIso);
+  const target = new Date(targetIso);
   const now = new Date();
   while (repeat !== 'none' && target.getTime() < now.getTime()) {
     if (repeat === 'daily') target.setDate(target.getDate() + 1);
@@ -32,7 +42,13 @@ function nextOccurrence(targetIso: string, repeat: string): Date {
   return target;
 }
 
-export const CountdownTile: FC<CountdownTileProps> = ({ entityId, label, icon, targetIso, repeat = 'none' }) => {
+export const CountdownTile: FC<CountdownTileProps> = ({
+  entityId,
+  label,
+  icon,
+  targetIso,
+  repeat = 'none',
+}) => {
   const entity = useEntity(entityId ?? '');
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? 'COUNTDOWN';
   const target = targetIso ?? (entity?.attributes.target_iso as string | undefined);
@@ -45,7 +61,11 @@ export const CountdownTile: FC<CountdownTileProps> = ({ entityId, label, icon, t
   }, []);
 
   if (!target) {
-    return <BaseTile label={friendly} status="stale" icon={icon} pill="unset"><div>no target</div></BaseTile>;
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unset">
+        <div>no target</div>
+      </BaseTile>
+    );
   }
 
   const nextDate = nextOccurrence(target, repeatMode);
@@ -61,13 +81,27 @@ export const CountdownTile: FC<CountdownTileProps> = ({ entityId, label, icon, t
     <BaseTile label={friendly} status={status} icon={icon} pill={expired ? 'EXPIRED' : `${days}D`}>
       <div className="countdown-tile">
         <div className="countdown-tile__digits">
-          <div className="countdown-tile__cell"><span className="countdown-tile__n">{days.toString().padStart(2, '0')}</span><span className="countdown-tile__u">D</span></div>
-          <div className="countdown-tile__cell"><span className="countdown-tile__n">{hours.toString().padStart(2, '0')}</span><span className="countdown-tile__u">H</span></div>
-          <div className="countdown-tile__cell"><span className="countdown-tile__n">{minutes.toString().padStart(2, '0')}</span><span className="countdown-tile__u">M</span></div>
-          <div className="countdown-tile__cell"><span className="countdown-tile__n">{seconds.toString().padStart(2, '0')}</span><span className="countdown-tile__u">S</span></div>
+          <div className="countdown-tile__cell">
+            <span className="countdown-tile__n">{days.toString().padStart(2, '0')}</span>
+            <span className="countdown-tile__u">D</span>
+          </div>
+          <div className="countdown-tile__cell">
+            <span className="countdown-tile__n">{hours.toString().padStart(2, '0')}</span>
+            <span className="countdown-tile__u">H</span>
+          </div>
+          <div className="countdown-tile__cell">
+            <span className="countdown-tile__n">{minutes.toString().padStart(2, '0')}</span>
+            <span className="countdown-tile__u">M</span>
+          </div>
+          <div className="countdown-tile__cell">
+            <span className="countdown-tile__n">{seconds.toString().padStart(2, '0')}</span>
+            <span className="countdown-tile__u">S</span>
+          </div>
         </div>
         <div className="countdown-tile__target">→ {fmtDate(nextDate.toISOString())}</div>
-        {repeatMode !== 'none' && <div className="countdown-tile__repeat">REPEAT: {repeatMode.toUpperCase()}</div>}
+        {repeatMode !== 'none' && (
+          <div className="countdown-tile__repeat">REPEAT: {repeatMode.toUpperCase()}</div>
+        )}
       </div>
     </BaseTile>
   );

@@ -14,12 +14,18 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon }) => {
   const entity = useEntity(entityId);
   const store = useHass();
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const state = entity.state;
   const battery = entity.attributes.battery_level as number | undefined;
   const isActive = state === 'cleaning' || state === 'returning';
-  const status: TileStatus = state === 'cleaning' ? 'info' : state === 'returning' ? 'warn' : state === 'docked' ? 'ok' : 'idle';
+  const status: TileStatus =
+    state === 'cleaning' ? 'info' : state === 'returning' ? 'warn' : state === 'docked' ? 'ok' : 'idle';
 
   const call = (service: string) => (e: MouseEvent) => {
     e.stopPropagation();
@@ -43,7 +49,12 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon }) => {
           <button type="button" className="vacuum-tile__btn" onClick={call('stop')} aria-label="stop">
             <Icon path={mdiStop} size={16} />
           </button>
-          <button type="button" className="vacuum-tile__btn" onClick={call('return_to_base')} aria-label="dock">
+          <button
+            type="button"
+            className="vacuum-tile__btn"
+            onClick={call('return_to_base')}
+            aria-label="dock"
+          >
             <Icon path={mdiHome} size={16} />
           </button>
         </div>

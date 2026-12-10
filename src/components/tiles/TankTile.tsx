@@ -30,7 +30,12 @@ export const TankTile: FC<TankTileProps> = ({
   const missing = getEntityDisplayState(entityId, entity, store);
   if (missing.kind !== 'live-ok' || !entity) {
     return (
-      <BaseTile label={friendly} status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'} icon={icon} pill={missing.pill}>
+      <BaseTile
+        label={friendly}
+        status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'}
+        icon={icon}
+        pill={missing.pill}
+      >
         <div className="tank-tile tank-tile--missing">{missing.text}</div>
       </BaseTile>
     );
@@ -60,12 +65,7 @@ export const TankTile: FC<TankTileProps> = ({
     <>
       <BaseTile label={friendly} status={status} icon={icon} pill={pillText} onClick={() => setOpen(true)}>
         <div className="tank-tile">
-          <svg
-            className="tank-tile__svg"
-            viewBox="0 0 40 90"
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden
-          >
+          <svg className="tank-tile__svg" viewBox="0 0 40 90" preserveAspectRatio="xMidYMid meet" aria-hidden>
             {/* Tank outline */}
             <rect
               x="4"
@@ -87,13 +87,7 @@ export const TankTile: FC<TankTileProps> = ({
             />
             {/* Surface shine */}
             {fillHeight > 4 && (
-              <rect
-                className="tank-tile__shine"
-                x="7"
-                y={fillY + 1}
-                width="2"
-                height={fillHeight - 2}
-              />
+              <rect className="tank-tile__shine" x="7" y={fillY + 1} width="2" height={fillHeight - 2} />
             )}
             {/* Tick marks at 25/50/75% */}
             {[0.25, 0.5, 0.75].map((t) => {

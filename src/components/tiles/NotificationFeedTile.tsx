@@ -26,7 +26,12 @@ function fmtTime(iso: string): string {
 export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({ entityId, label, icon, max = 6 }) => {
   const entity = useEntity(entityId);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const items = ((entity.attributes.items as Notification[] | undefined) ?? []).slice(0, max);
 
@@ -34,7 +39,8 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({ entityId, 
     <BaseTile label={friendly} icon={icon} pill={`${items.length} RECENT`}>
       <div className="notif-feed">
         {items.map((n, i) => {
-          const lvl: TileStatus = n.level === 'alarm' ? 'alarm' : n.level === 'warn' ? 'warn' : n.level === 'ok' ? 'ok' : 'info';
+          const lvl: TileStatus =
+            n.level === 'alarm' ? 'alarm' : n.level === 'warn' ? 'warn' : n.level === 'ok' ? 'ok' : 'info';
           return (
             <div key={i} className={`notif-feed__row notif-feed__row--${lvl}`}>
               <span className="notif-feed__time">{fmtTime(n.time)}</span>

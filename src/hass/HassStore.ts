@@ -118,12 +118,18 @@ export class HassStore {
 
   subscribeServiceEvents(listener: ServiceListener): () => void {
     this.serviceListeners.add(listener);
-    return () => { this.serviceListeners.delete(listener); };
+    return () => {
+      this.serviceListeners.delete(listener);
+    };
   }
 
   private emitServiceEvent(event: ServiceEvent): void {
     this.serviceListeners.forEach((l) => {
-      try { l(event); } catch (e) { console.warn('[realm] service listener threw:', e); }
+      try {
+        l(event);
+      } catch (e) {
+        console.warn('[realm] service listener threw:', e);
+      }
     });
   }
 
@@ -139,7 +145,8 @@ export class HassStore {
     if (!handler) {
       this.emitServiceEvent({
         type: 'no-handler',
-        domain, service,
+        domain,
+        service,
         entityIds: targetedIds,
         source: 'none',
         message: 'No service handler registered',
@@ -150,14 +157,16 @@ export class HassStore {
       await handler(domain, service, serviceData, target);
       this.emitServiceEvent({
         type: 'success',
-        domain, service,
+        domain,
+        service,
         entityIds: targetedIds,
         source: shouldUseLive ? 'live' : 'demo',
       });
     } catch (e) {
       this.emitServiceEvent({
         type: 'error',
-        domain, service,
+        domain,
+        service,
         entityIds: targetedIds,
         source: shouldUseLive ? 'live' : 'demo',
         error: e,
@@ -183,9 +192,10 @@ export class HassStore {
     const key = historyKey(entityId, points);
     const cached = this.historyCache.get(key);
     if (cached) return cached;
-    const provider = this.isLiveEntity(entityId) && this.liveHistoryProvider
-      ? this.liveHistoryProvider
-      : this.historyProvider;
+    const provider =
+      this.isLiveEntity(entityId) && this.liveHistoryProvider
+        ? this.liveHistoryProvider
+        : this.historyProvider;
     const result = provider?.(entityId, points);
     if (Array.isArray(result)) {
       this.historyCache.set(key, result);
@@ -198,9 +208,10 @@ export class HassStore {
     const key = historyKey(entityId, points);
     const cached = this.historyCache.get(key);
     if (cached) return cached;
-    const provider = this.isLiveEntity(entityId) && this.liveHistoryProvider
-      ? this.liveHistoryProvider
-      : this.historyProvider;
+    const provider =
+      this.isLiveEntity(entityId) && this.liveHistoryProvider
+        ? this.liveHistoryProvider
+        : this.historyProvider;
     const result = await provider?.(entityId, points);
     const history = Array.isArray(result) ? result : [];
     this.historyCache.set(key, history);
@@ -219,9 +230,9 @@ export class HassStore {
       this.liveEntityIds.add(id);
       const prev = this.states[id];
       if (
-        prev
-        && prev.state === live.state
-        && JSON.stringify(prev.attributes) === JSON.stringify(live.attributes)
+        prev &&
+        prev.state === live.state &&
+        JSON.stringify(prev.attributes) === JSON.stringify(live.attributes)
       ) {
         continue;
       }

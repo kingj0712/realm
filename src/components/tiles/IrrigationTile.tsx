@@ -38,7 +38,9 @@ export const IrrigationTile: FC<IrrigationTileProps> = ({ label = 'IRRIGATION', 
   return (
     <BaseTile label={label} icon={icon}>
       <div className="irrigation-tile">
-        {zones.map((z) => <ZoneRow key={z.entityId} zone={z} />)}
+        {zones.map((z) => (
+          <ZoneRow key={z.entityId} zone={z} />
+        ))}
       </div>
     </BaseTile>
   );

@@ -83,7 +83,10 @@ export const ButtonTile: FC<ButtonTileProps> = ({
           confirmText={btnText}
           tone="caution"
           onCancel={() => setPendingConfirm(false)}
-          onConfirm={() => { setPendingConfirm(false); runAction(); }}
+          onConfirm={() => {
+            setPendingConfirm(false);
+            runAction();
+          }}
         />
       )}
     </>

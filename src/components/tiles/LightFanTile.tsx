@@ -13,7 +13,12 @@ interface LightFanTileProps {
 
 // Simple two-button tile: light on/off + fan on/off.
 // The slider/speed picker was too much for the common case.
-export const LightFanTile: FC<LightFanTileProps> = ({ label = 'LIGHT + FAN', icon, lightEntityId, fanEntityId }) => {
+export const LightFanTile: FC<LightFanTileProps> = ({
+  label = 'LIGHT + FAN',
+  icon,
+  lightEntityId,
+  fanEntityId,
+}) => {
   const light = useEntity(lightEntityId);
   const fan = useEntity(fanEntityId);
   const store = useHass();
@@ -31,7 +36,12 @@ export const LightFanTile: FC<LightFanTileProps> = ({ label = 'LIGHT + FAN', ico
   };
 
   return (
-    <BaseTile label={label} status={status} icon={icon} pill={lightOn && fanOn ? 'BOTH ON' : lightOn ? 'LIGHT' : fanOn ? 'FAN' : 'OFF'}>
+    <BaseTile
+      label={label}
+      status={status}
+      icon={icon}
+      pill={lightOn && fanOn ? 'BOTH ON' : lightOn ? 'LIGHT' : fanOn ? 'FAN' : 'OFF'}
+    >
       <div className="lightfan-tile">
         <button
           type="button"

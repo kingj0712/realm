@@ -21,7 +21,9 @@ interface ClimateThermostatTileProps {
 }
 
 export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
-  entityId, label, icon,
+  entityId,
+  label,
+  icon,
   showModeButtons = true,
   showFanButtons = true,
   showPresetButtons = true,
@@ -35,7 +37,11 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
   if (!entity) {
-    return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
   }
 
   const mode = entity.state;
@@ -54,10 +60,15 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
   const step = (entity.attributes.target_temp_step as number | undefined) ?? 1;
 
   const status: TileStatus =
-    action === 'heating' ? 'warn' :
-    action === 'cooling' ? 'info' :
-    action === 'fan' ? 'info' :
-    mode === 'off' ? 'idle' : 'ok';
+    action === 'heating'
+      ? 'warn'
+      : action === 'cooling'
+        ? 'info'
+        : action === 'fan'
+          ? 'info'
+          : mode === 'off'
+            ? 'idle'
+            : 'ok';
 
   const call = (service: string, data?: Record<string, unknown>) => (e: MouseEvent) => {
     e.stopPropagation();
@@ -73,84 +84,99 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
 
   return (
     <>
-    <BaseTile label={friendly} status={status} icon={icon} pill={showAction ? action.toUpperCase() : undefined} onClick={() => setModalOpen(true)}>
-      <div className="thermo-tile">
-        <div className="thermo-tile__ring">
-          <div className="thermo-tile__current">
-            <span className="thermo-tile__current-num">{current?.toFixed(1) ?? 'n/a'}</span>
-            <span className="thermo-tile__current-unit">{unit}</span>
-          </div>
-          <div className="thermo-tile__target-row">
-            <button type="button" className="thermo-tile__adj" onClick={adjustTarget(-step)}>−</button>
-            <span className={`thermo-tile__target thermo-tile__target--${status}`}>{target ?? 'n/a'}{unit}</span>
-            <button type="button" className="thermo-tile__adj" onClick={adjustTarget(step)}>+</button>
-          </div>
-          {showHumidity && humidity != null && <div className="thermo-tile__humidity">HUMID {humidity}%</div>}
-        </div>
-        <div className="thermo-tile__modes">
-          {showModeButtons && (
-            <div className="thermo-tile__group">
-              <span className="thermo-tile__group-label">MODE</span>
-              <div className="thermo-tile__btns">
-                {hvacModes.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`thermo-tile__btn${mode === m ? ` thermo-tile__btn--active thermo-tile__btn--active-${m}` : ''}`}
-                    onClick={call('set_hvac_mode', { hvac_mode: m })}
-                  >
-                    {m.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {showFanButtons && fanModes.length > 0 && (
-            <div className="thermo-tile__group">
-              <span className="thermo-tile__group-label">FAN</span>
-              <div className="thermo-tile__btns">
-                {fanModes.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`thermo-tile__btn${fanMode === m ? ' thermo-tile__btn--active' : ''}`}
-                    onClick={call('set_fan_mode', { fan_mode: m })}
-                  >
-                    {m.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {showPresetButtons && presetModes.length > 0 && (
-            <div className="thermo-tile__group">
-              <span className="thermo-tile__group-label">PRESET</span>
-              <div className="thermo-tile__btns">
-                {presetModes.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    className={`thermo-tile__btn${presetMode === p ? ' thermo-tile__btn--active' : ''}`}
-                    onClick={call('set_preset_mode', { preset_mode: p })}
-                  >
-                    {p.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </BaseTile>
-    {modalOpen && (
-      <ClimateThermostatModal
-        entityId={entityId}
-        title={friendly}
+      <BaseTile
+        label={friendly}
+        status={status}
+        icon={icon}
         pill={showAction ? action.toUpperCase() : undefined}
-        temperatureHistoryEntityId={temperatureHistoryEntityId}
-        onClose={() => setModalOpen(false)}
-      />
-    )}
+        onClick={() => setModalOpen(true)}
+      >
+        <div className="thermo-tile">
+          <div className="thermo-tile__ring">
+            <div className="thermo-tile__current">
+              <span className="thermo-tile__current-num">{current?.toFixed(1) ?? 'n/a'}</span>
+              <span className="thermo-tile__current-unit">{unit}</span>
+            </div>
+            <div className="thermo-tile__target-row">
+              <button type="button" className="thermo-tile__adj" onClick={adjustTarget(-step)}>
+                −
+              </button>
+              <span className={`thermo-tile__target thermo-tile__target--${status}`}>
+                {target ?? 'n/a'}
+                {unit}
+              </span>
+              <button type="button" className="thermo-tile__adj" onClick={adjustTarget(step)}>
+                +
+              </button>
+            </div>
+            {showHumidity && humidity != null && (
+              <div className="thermo-tile__humidity">HUMID {humidity}%</div>
+            )}
+          </div>
+          <div className="thermo-tile__modes">
+            {showModeButtons && (
+              <div className="thermo-tile__group">
+                <span className="thermo-tile__group-label">MODE</span>
+                <div className="thermo-tile__btns">
+                  {hvacModes.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`thermo-tile__btn${mode === m ? ` thermo-tile__btn--active thermo-tile__btn--active-${m}` : ''}`}
+                      onClick={call('set_hvac_mode', { hvac_mode: m })}
+                    >
+                      {m.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {showFanButtons && fanModes.length > 0 && (
+              <div className="thermo-tile__group">
+                <span className="thermo-tile__group-label">FAN</span>
+                <div className="thermo-tile__btns">
+                  {fanModes.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`thermo-tile__btn${fanMode === m ? ' thermo-tile__btn--active' : ''}`}
+                      onClick={call('set_fan_mode', { fan_mode: m })}
+                    >
+                      {m.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {showPresetButtons && presetModes.length > 0 && (
+              <div className="thermo-tile__group">
+                <span className="thermo-tile__group-label">PRESET</span>
+                <div className="thermo-tile__btns">
+                  {presetModes.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`thermo-tile__btn${presetMode === p ? ' thermo-tile__btn--active' : ''}`}
+                      onClick={call('set_preset_mode', { preset_mode: p })}
+                    >
+                      {p.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </BaseTile>
+      {modalOpen && (
+        <ClimateThermostatModal
+          entityId={entityId}
+          title={friendly}
+          pill={showAction ? action.toUpperCase() : undefined}
+          temperatureHistoryEntityId={temperatureHistoryEntityId}
+          onClose={() => setModalOpen(false)}
+        />
+      )}
     </>
   );
 };
@@ -167,7 +193,11 @@ interface ClimateThermostatModalProps {
 // either the paired temperature sensor or the climate target. No raw
 // attribute dump — the focused view is more useful for tablets.
 const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
-  entityId, title, pill, temperatureHistoryEntityId, onClose,
+  entityId,
+  title,
+  pill,
+  temperatureHistoryEntityId,
+  onClose,
 }) => {
   const entity = useEntity(entityId);
   const store = useHass();
@@ -213,25 +243,52 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
         <div className="thermo-modal__hero">
           <div className="thermo-modal__hero-cell">
             <div className="thermo-modal__hero-label">CURRENT</div>
-            <div className="thermo-modal__hero-value">{current?.toFixed(1) ?? '—'}<span className="thermo-modal__hero-unit">{unit}</span></div>
+            <div className="thermo-modal__hero-value">
+              {current?.toFixed(1) ?? '—'}
+              <span className="thermo-modal__hero-unit">{unit}</span>
+            </div>
           </div>
           <div className="thermo-modal__hero-cell">
             <div className="thermo-modal__hero-label">TARGET</div>
             <div className="thermo-modal__hero-value">
-              <button type="button" className="thermo-modal__adj" onClick={adjustTarget(-step)} aria-label="lower">−</button>
-              <span>{target ?? '—'}<span className="thermo-modal__hero-unit">{unit}</span></span>
-              <button type="button" className="thermo-modal__adj" onClick={adjustTarget(step)} aria-label="raise">+</button>
+              <button
+                type="button"
+                className="thermo-modal__adj"
+                onClick={adjustTarget(-step)}
+                aria-label="lower"
+              >
+                −
+              </button>
+              <span>
+                {target ?? '—'}
+                <span className="thermo-modal__hero-unit">{unit}</span>
+              </span>
+              <button
+                type="button"
+                className="thermo-modal__adj"
+                onClick={adjustTarget(step)}
+                aria-label="raise"
+              >
+                +
+              </button>
             </div>
           </div>
           {humidity != null && (
             <div className="thermo-modal__hero-cell">
               <div className="thermo-modal__hero-label">HUMIDITY</div>
-              <div className="thermo-modal__hero-value">{humidity}%{targetHumidity != null && <span className="thermo-modal__hero-unit"> / {targetHumidity}%</span>}</div>
+              <div className="thermo-modal__hero-value">
+                {humidity}%
+                {targetHumidity != null && (
+                  <span className="thermo-modal__hero-unit"> / {targetHumidity}%</span>
+                )}
+              </div>
             </div>
           )}
           <div className="thermo-modal__hero-cell">
             <div className="thermo-modal__hero-label">ACTION</div>
-            <div className={`thermo-modal__hero-action thermo-modal__hero-action--${action}`}>{action.toUpperCase()}</div>
+            <div className={`thermo-modal__hero-action thermo-modal__hero-action--${action}`}>
+              {action.toUpperCase()}
+            </div>
           </div>
         </div>
 
@@ -245,7 +302,9 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
                   type="button"
                   className={`thermo-modal__btn${mode === m ? ` thermo-modal__btn--active thermo-modal__btn--active-${m}` : ''}`}
                   onClick={call('set_hvac_mode', { hvac_mode: m })}
-                >{m.toUpperCase()}</button>
+                >
+                  {m.toUpperCase()}
+                </button>
               ))}
             </div>
           </div>
@@ -260,7 +319,9 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
                   type="button"
                   className={`thermo-modal__btn${fanMode === m ? ' thermo-modal__btn--active' : ''}`}
                   onClick={call('set_fan_mode', { fan_mode: m })}
-                >{m.toUpperCase()}</button>
+                >
+                  {m.toUpperCase()}
+                </button>
               ))}
             </div>
           </div>
@@ -275,7 +336,9 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
                   type="button"
                   className={`thermo-modal__btn${presetMode === p ? ' thermo-modal__btn--active' : ''}`}
                   onClick={call('set_preset_mode', { preset_mode: p })}
-                >{p.toUpperCase()}</button>
+                >
+                  {p.toUpperCase()}
+                </button>
               ))}
             </div>
           </div>

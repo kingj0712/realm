@@ -43,15 +43,7 @@ export interface DashboardLayout {
 }
 
 export type PropKind =
-  | 'entity'
-  | 'entity-multi'
-  | 'string'
-  | 'number'
-  | 'boolean'
-  | 'icon'
-  | 'select'
-  | 'json'
-  | 'rows';
+  'entity' | 'entity-multi' | 'string' | 'number' | 'boolean' | 'icon' | 'select' | 'json' | 'rows';
 
 export interface PropDescriptor {
   kind: PropKind;
@@ -90,11 +82,11 @@ export const COL_SPAN_PRESETS = [
 // Heights in 20px row units. Drag the corner resize handle for fine control;
 // these are just convenient snap-to-common-size shortcuts.
 export const ROW_SPAN_PRESETS = [
-  { label: 'XS', value: 3 },   // 60px
-  { label: 'SM', value: 5 },   // 100px
-  { label: 'MD', value: 7 },   // 140px
-  { label: 'LG', value: 10 },  // 200px
-  { label: 'XL', value: 14 },  // 280px
+  { label: 'XS', value: 3 }, // 60px
+  { label: 'SM', value: 5 }, // 100px
+  { label: 'MD', value: 7 }, // 140px
+  { label: 'LG', value: 10 }, // 200px
+  { label: 'XL', value: 14 }, // 280px
 ];
 
-export const DEFAULT_FALLBACK_ROW_SPAN = 7;  // 140px when defaultRowSpan is unset
+export const DEFAULT_FALLBACK_ROW_SPAN = 7; // 140px when defaultRowSpan is unset

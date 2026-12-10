@@ -46,10 +46,10 @@ export const EnergyFlowTile: FC<EnergyFlowTileProps> = ({
   // viewBox 300x180. Top row: GRID (60,50) / SOLAR (150,50) / BATTERY (240,50). Bottom: HOME (150,150).
   // Each node is centered on its position. Lines connect node centers.
   const positions = {
-    grid:    { x: 60,  y: 50 },
-    solar:   { x: 150, y: 50 },
+    grid: { x: 60, y: 50 },
+    solar: { x: 150, y: 50 },
     battery: { x: 240, y: 50 },
-    home:    { x: 150, y: 150 },
+    home: { x: 150, y: 150 },
   };
 
   // Active means non-zero flow. Battery negative = charging (flow reversed).
@@ -115,10 +115,16 @@ interface EnergyNodeProps {
 const EnergyNode: FC<EnergyNodeProps> = ({ x, y, data, variant, subLabel }) => (
   <g className={`energy-node energy-node--${variant}`} transform={`translate(${x},${y})`}>
     <rect className="energy-node__box" x={-32} y={-12} width={64} height={26} rx={3} />
-    <text className="energy-node__label" x={0} y={-2} textAnchor="middle">{data.label}</text>
+    <text className="energy-node__label" x={0} y={-2} textAnchor="middle">
+      {data.label}
+    </text>
     <text className="energy-node__value" x={0} y={10} textAnchor="middle">
       {Math.abs(data.power).toFixed(1)} {data.unit}
     </text>
-    {subLabel && <text className="energy-node__sublabel" x={0} y={24} textAnchor="middle">{subLabel}</text>}
+    {subLabel && (
+      <text className="energy-node__sublabel" x={0} y={24} textAnchor="middle">
+        {subLabel}
+      </text>
+    )}
   </g>
 );

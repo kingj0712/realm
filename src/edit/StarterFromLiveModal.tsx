@@ -78,11 +78,7 @@ export const StarterFromLiveModal: FC<StarterFromLiveModalProps> = ({ open, onCl
                     const isKept = !excluded.has(s.entityId);
                     return (
                       <label key={s.entityId} className={`starter-row${isKept ? '' : ' starter-row--off'}`}>
-                        <input
-                          type="checkbox"
-                          checked={isKept}
-                          onChange={() => toggle(s.entityId)}
-                        />
+                        <input type="checkbox" checked={isKept} onChange={() => toggle(s.entityId)} />
                         <span className="starter-row__id">{s.entityId}</span>
                         <span className="starter-row__name">{s.description}</span>
                         <span className="starter-row__tile">{s.tileType}</span>
@@ -96,7 +92,9 @@ export const StarterFromLiveModal: FC<StarterFromLiveModalProps> = ({ open, onCl
         )}
 
         <div className="starter-modal__footer">
-          <button type="button" className="starter-modal__btn" onClick={onCancel}>Cancel</button>
+          <button type="button" className="starter-modal__btn" onClick={onCancel}>
+            Cancel
+          </button>
           <button
             type="button"
             className="starter-modal__btn starter-modal__btn--primary"

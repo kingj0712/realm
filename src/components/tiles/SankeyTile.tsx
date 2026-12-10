@@ -1,7 +1,7 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { TileModal } from './TileModal';
-import { useEntity } from '../../hass';
+import { useEntities } from '../../hass';
 
 interface SankeyNode {
   entityId: string;
@@ -25,7 +25,12 @@ export const SankeyTile: FC<SankeyTileProps> = ({ label = 'POWER FLOW', icon, so
     <>
       <BaseTile label={label} icon={icon} onClick={() => setOpen(true)}>
         <div className="sankey-tile">
-          <svg className="sankey-tile__svg" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid meet" aria-hidden>
+          <svg
+            className="sankey-tile__svg"
+            viewBox="0 0 300 160"
+            preserveAspectRatio="xMidYMid meet"
+            aria-hidden
+          >
             <SankeyContent sources={sources} consumers={consumers} />
           </svg>
         </div>
@@ -43,8 +48,11 @@ interface SankeyContentProps {
 }
 
 const SankeyContent: FC<SankeyContentProps> = ({ sources, consumers }) => {
-  const srcEnts = sources.map((s) => ({ node: s, ent: useEntity(s.entityId) }));
-  const conEnts = consumers.map((c) => ({ node: c, ent: useEntity(c.entityId) }));
+  // One hook call for all nodes: useEntity inside .map() breaks hook order
+  // when the node list changes length.
+  const ents = useEntities([...sources, ...consumers].map((n) => n.entityId));
+  const srcEnts = sources.map((node, i) => ({ node, ent: ents[i] }));
+  const conEnts = consumers.map((node, i) => ({ node, ent: ents[sources.length + i] }));
 
   const srcVals = srcEnts.map(({ node, ent }) => {
     const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
@@ -60,21 +68,19 @@ const SankeyContent: FC<SankeyContentProps> = ({ sources, consumers }) => {
   const usableH = 140;
   const top = 10;
 
-  let srcY = top;
-  const srcRects = srcVals.map((s) => {
-    const h = (s.value / srcTotal) * usableH;
-    const rect = { y: srcY, h, label: s.label, value: s.value };
-    srcY += h + 2;
-    return rect;
-  });
-
-  let conY = top;
-  const conRects = conVals.map((c) => {
-    const h = (c.value / conTotal) * usableH;
-    const rect = { y: conY, h, label: c.label, value: c.value };
-    conY += h + 2;
-    return rect;
-  });
+  // Stack each side's bars top-down, proportional to value, 2px apart.
+  const stack = (vals: Array<{ label: string; value: number }>, total: number) => {
+    const rects: Array<{ y: number; h: number; label: string; value: number }> = [];
+    let y = top;
+    for (const v of vals) {
+      const h = (v.value / total) * usableH;
+      rects.push({ y, h, label: v.label, value: v.value });
+      y += h + 2;
+    }
+    return rects;
+  };
+  const srcRects = stack(srcVals, srcTotal);
+  const conRects = stack(conVals, conTotal);
 
   const ribbons: Array<{ d: string; key: string; status: string }> = [];
   for (let ci = 0; ci < conRects.length; ci++) {
@@ -105,15 +111,29 @@ const SankeyContent: FC<SankeyContentProps> = ({ sources, consumers }) => {
       {srcRects.map((s, i) => (
         <g key={`s-${i}`}>
           <rect x="50" y={s.y} width="10" height={s.h} className="sankey-tile__node" />
-          <text x="46" y={s.y + s.h / 2 + 3} textAnchor="end" className="sankey-tile__label">{s.label}</text>
-          <text x="46" y={s.y + s.h / 2 + 12} textAnchor="end" className="sankey-tile__value">{s.value.toFixed(1)}</text>
+          <text x="46" y={s.y + s.h / 2 + 3} textAnchor="end" className="sankey-tile__label">
+            {s.label}
+          </text>
+          <text x="46" y={s.y + s.h / 2 + 12} textAnchor="end" className="sankey-tile__value">
+            {s.value.toFixed(1)}
+          </text>
         </g>
       ))}
       {conRects.map((c, i) => (
         <g key={`c-${i}`}>
-          <rect x="240" y={c.y} width="10" height={c.h} className="sankey-tile__node sankey-tile__node--con" />
-          <text x="254" y={c.y + c.h / 2 + 3} textAnchor="start" className="sankey-tile__label">{c.label}</text>
-          <text x="254" y={c.y + c.h / 2 + 12} textAnchor="start" className="sankey-tile__value">{c.value.toFixed(1)}</text>
+          <rect
+            x="240"
+            y={c.y}
+            width="10"
+            height={c.h}
+            className="sankey-tile__node sankey-tile__node--con"
+          />
+          <text x="254" y={c.y + c.h / 2 + 3} textAnchor="start" className="sankey-tile__label">
+            {c.label}
+          </text>
+          <text x="254" y={c.y + c.h / 2 + 12} textAnchor="start" className="sankey-tile__value">
+            {c.value.toFixed(1)}
+          </text>
         </g>
       ))}
     </>
@@ -132,16 +152,27 @@ interface SankeyModalProps {
 // the proportional ribbon view here; the tile already shows that and a table
 // is easier to read in a modal.
 const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose }) => {
-  const srcRows = sources.map((s) => ({ node: s, ent: useEntity(s.entityId) }));
-  const conRows = consumers.map((c) => ({ node: c, ent: useEntity(c.entityId) }));
+  const ents = useEntities([...sources, ...consumers].map((n) => n.entityId));
+  const srcRows = sources.map((node, i) => ({ node, ent: ents[i] }));
+  const conRows = consumers.map((node, i) => ({ node, ent: ents[sources.length + i] }));
 
   const srcVals = srcRows.map(({ node, ent }) => {
     const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
-    return { entityId: node.entityId, label: node.label, value: Number.isFinite(v) ? v : 0, unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '' };
+    return {
+      entityId: node.entityId,
+      label: node.label,
+      value: Number.isFinite(v) ? v : 0,
+      unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '',
+    };
   });
   const conVals = conRows.map(({ node, ent }) => {
     const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
-    return { entityId: node.entityId, label: node.label, value: Number.isFinite(v) ? v : 0, unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '' };
+    return {
+      entityId: node.entityId,
+      label: node.label,
+      value: Number.isFinite(v) ? v : 0,
+      unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '',
+    };
   });
   const srcTotal = srcVals.reduce((a, b) => a + b.value, 0);
   const conTotal = conVals.reduce((a, b) => a + b.value, 0);
@@ -154,11 +185,17 @@ const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose 
         <div className="sankey-modal__totals">
           <div className="sankey-modal__total">
             <span className="sankey-modal__total-label">SOURCES TOTAL</span>
-            <span className="sankey-modal__total-value">{srcTotal.toFixed(1)}{srcVals[0]?.unit && ` ${srcVals[0].unit}`}</span>
+            <span className="sankey-modal__total-value">
+              {srcTotal.toFixed(1)}
+              {srcVals[0]?.unit && ` ${srcVals[0].unit}`}
+            </span>
           </div>
           <div className="sankey-modal__total">
             <span className="sankey-modal__total-label">LOADS TOTAL</span>
-            <span className="sankey-modal__total-value">{conTotal.toFixed(1)}{conVals[0]?.unit && ` ${conVals[0].unit}`}</span>
+            <span className="sankey-modal__total-value">
+              {conTotal.toFixed(1)}
+              {conVals[0]?.unit && ` ${conVals[0].unit}`}
+            </span>
           </div>
         </div>
 
@@ -177,9 +214,18 @@ const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose 
   );
 };
 
-interface SankeyRow { entityId: string; label: string; value: number; unit: string }
+interface SankeyRow {
+  entityId: string;
+  label: string;
+  value: number;
+  unit: string;
+}
 
-const SankeyRows: FC<{ rows: SankeyRow[]; total: number; accent: 'ok' | 'info' }> = ({ rows, total, accent }) => (
+const SankeyRows: FC<{ rows: SankeyRow[]; total: number; accent: 'ok' | 'info' }> = ({
+  rows,
+  total,
+  accent,
+}) => (
   <div className="sankey-modal__rows">
     {rows.map((r) => {
       const pct = total > 0 ? (r.value / total) * 100 : 0;
@@ -187,10 +233,15 @@ const SankeyRows: FC<{ rows: SankeyRow[]; total: number; accent: 'ok' | 'info' }
         <div key={r.entityId} className="sankey-modal__row">
           <div className="sankey-modal__row-head">
             <span className="sankey-modal__row-label">{r.label}</span>
-            <span className="sankey-modal__row-value">{r.value.toFixed(1)} {r.unit}</span>
+            <span className="sankey-modal__row-value">
+              {r.value.toFixed(1)} {r.unit}
+            </span>
           </div>
           <div className="sankey-modal__bar">
-            <div className={`sankey-modal__bar-fill sankey-modal__bar-fill--${accent}`} style={{ width: `${Math.min(100, pct)}%` }} />
+            <div
+              className={`sankey-modal__bar-fill sankey-modal__bar-fill--${accent}`}
+              style={{ width: `${Math.min(100, pct)}%` }}
+            />
           </div>
           <div className="sankey-modal__row-pct">{pct.toFixed(1)}%</div>
         </div>

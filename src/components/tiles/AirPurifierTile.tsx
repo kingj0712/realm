@@ -19,21 +19,33 @@ function pmStatus(v: number | null, warn: number, alarm: number): TileStatus {
   return 'ok';
 }
 
-const PMReading: FC<{ label: string; entity: ReturnType<typeof useEntity>; warn: number; alarm: number }> = ({ label, entity, warn, alarm }) => {
+const PMReading: FC<{ label: string; entity: ReturnType<typeof useEntity>; warn: number; alarm: number }> = ({
+  label,
+  entity,
+  warn,
+  alarm,
+}) => {
   const v = entity ? parseFloat(entity.state) : NaN;
   const safe = Number.isFinite(v) ? v : null;
   const status = pmStatus(safe, warn, alarm);
   return (
     <div className="air-tile__pm">
       <span className="air-tile__pm-label">{label}</span>
-      <span className={`air-tile__pm-value air-tile__pm-value--${status}`}>{safe != null ? Math.round(safe) : '--'}</span>
+      <span className={`air-tile__pm-value air-tile__pm-value--${status}`}>
+        {safe != null ? Math.round(safe) : '--'}
+      </span>
     </div>
   );
 };
 
 export const AirPurifierTile: FC<AirPurifierTileProps> = ({
-  label = 'AIR PURIFIER', icon,
-  fanEntityId, pm1EntityId, pm25EntityId, pm10EntityId, filterLifeEntityId,
+  label = 'AIR PURIFIER',
+  icon,
+  fanEntityId,
+  pm1EntityId,
+  pm25EntityId,
+  pm10EntityId,
+  filterLifeEntityId,
 }) => {
   const fan = useEntity(fanEntityId);
   const pm1 = useEntity(pm1EntityId ?? '');
@@ -48,7 +60,11 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
   const presetModes = (fan?.attributes.preset_modes as string[] | undefined) ?? ['auto', 'sleep', 'turbo'];
   const filterPct = filter ? parseFloat(filter.state) : NaN;
   const filterStatus: TileStatus = Number.isFinite(filterPct)
-    ? (filterPct < 10 ? 'alarm' : filterPct < 25 ? 'warn' : 'ok')
+    ? filterPct < 10
+      ? 'alarm'
+      : filterPct < 25
+        ? 'warn'
+        : 'ok'
     : 'idle';
   const status: TileStatus = isOn ? 'info' : 'idle';
 
@@ -69,9 +85,14 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
           <div className="air-tile__filter">
             <span className="air-tile__filter-label">FILTER</span>
             <div className="air-tile__filter-bar">
-              <div className={`air-tile__filter-fill air-tile__filter-fill--${filterStatus}`} style={{ width: `${filterPct}%` }} />
+              <div
+                className={`air-tile__filter-fill air-tile__filter-fill--${filterStatus}`}
+                style={{ width: `${filterPct}%` }}
+              />
             </div>
-            <span className={`air-tile__filter-pct air-tile__filter-pct--${filterStatus}`}>{Math.round(filterPct)}%</span>
+            <span className={`air-tile__filter-pct air-tile__filter-pct--${filterStatus}`}>
+              {Math.round(filterPct)}%
+            </span>
           </div>
         )}
         <div className="air-tile__presets">

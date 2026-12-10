@@ -30,7 +30,11 @@ const ExtraRow: FC<ExtraEntity> = ({ label, entityId }) => {
   );
 };
 
-const ApplianceCell: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: ExtraEntity[] }> = ({ entityId, kind, extras }) => {
+const ApplianceCell: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: ExtraEntity[] }> = ({
+  entityId,
+  kind,
+  extras,
+}) => {
   const entity = useEntity(entityId);
   if (!entity) return null;
   const state = entity.state;
@@ -42,13 +46,39 @@ const ApplianceCell: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: Ex
     <div className={`laundry-tile__cell${isActive ? ' laundry-tile__cell--active' : ''}`}>
       <div className="laundry-tile__cell-head">
         <span className="laundry-tile__kind">{kind}</span>
-        <span className={`laundry-tile__state${isActive ? ' laundry-tile__state--active' : ''}`}>{state.toUpperCase()}</span>
+        <span className={`laundry-tile__state${isActive ? ' laundry-tile__state--active' : ''}`}>
+          {state.toUpperCase()}
+        </span>
       </div>
       <svg className="laundry-tile__svg" viewBox="0 0 60 60" aria-hidden>
-        <rect x="4" y="4" width="52" height="52" rx="3" fill="var(--surface-container)" stroke="var(--on-surface-faint)" strokeWidth="1" />
-        <circle cx="30" cy="34" r="18" fill="var(--surface-container-lowest)" stroke="var(--on-surface-faint)" strokeWidth="1" />
+        <rect
+          x="4"
+          y="4"
+          width="52"
+          height="52"
+          rx="3"
+          fill="var(--surface-container)"
+          stroke="var(--on-surface-faint)"
+          strokeWidth="1"
+        />
+        <circle
+          cx="30"
+          cy="34"
+          r="18"
+          fill="var(--surface-container-lowest)"
+          stroke="var(--on-surface-faint)"
+          strokeWidth="1"
+        />
         <g className={isActive ? 'laundry-tile__drum laundry-tile__drum--spinning' : 'laundry-tile__drum'}>
-          <circle cx="30" cy="34" r="14" fill="none" stroke="var(--status-info)" strokeWidth="0.6" strokeDasharray="3 2" />
+          <circle
+            cx="30"
+            cy="34"
+            r="14"
+            fill="none"
+            stroke="var(--status-info)"
+            strokeWidth="0.6"
+            strokeDasharray="3 2"
+          />
           <line x1="30" y1="20" x2="30" y2="48" stroke="var(--status-info)" strokeWidth="0.5" opacity="0.4" />
           <line x1="16" y1="34" x2="44" y2="34" stroke="var(--status-info)" strokeWidth="0.5" opacity="0.4" />
         </g>
@@ -58,7 +88,9 @@ const ApplianceCell: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: Ex
       <div className="laundry-tile__remaining">{isActive ? remaining : '—'}</div>
       {extras.length > 0 && (
         <div className="laundry-tile__extras">
-          {extras.map((x, i) => <ExtraRow key={i} {...x} />)}
+          {extras.map((x, i) => (
+            <ExtraRow key={i} {...x} />
+          ))}
         </div>
       )}
     </div>
@@ -66,8 +98,12 @@ const ApplianceCell: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: Ex
 };
 
 export const LaundryTile: FC<LaundryTileProps> = ({
-  label = 'LAUNDRY', icon, washerEntityId, dryerEntityId,
-  washerExtras = [], dryerExtras = [],
+  label = 'LAUNDRY',
+  icon,
+  washerEntityId,
+  dryerEntityId,
+  washerExtras = [],
+  dryerExtras = [],
 }) => {
   const [open, setOpen] = useState(false);
   return (
@@ -104,7 +140,14 @@ interface LaundryModalProps {
 // Side-by-side appliance summary: state pill, mode/cycle, remaining time,
 // then a stacked list of configured extras (door, power, etc.). Data-forward;
 // no spinning animations needed at this size.
-const LaundryModal: FC<LaundryModalProps> = ({ title, washerEntityId, dryerEntityId, washerExtras, dryerExtras, onClose }) => (
+const LaundryModal: FC<LaundryModalProps> = ({
+  title,
+  washerEntityId,
+  dryerEntityId,
+  washerExtras,
+  dryerExtras,
+  onClose,
+}) => (
   <TileModal title={title} subtitle="Washer & Dryer" onClose={onClose} size="lg">
     <div className="laundry-modal">
       <ApplianceDetail entityId={washerEntityId} kind="WASHER" extras={washerExtras} />
@@ -113,7 +156,11 @@ const LaundryModal: FC<LaundryModalProps> = ({ title, washerEntityId, dryerEntit
   </TileModal>
 );
 
-const ApplianceDetail: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: ExtraEntity[] }> = ({ entityId, kind, extras }) => {
+const ApplianceDetail: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: ExtraEntity[] }> = ({
+  entityId,
+  kind,
+  extras,
+}) => {
   const entity = useEntity(entityId);
   if (!entity) {
     return (
@@ -131,7 +178,9 @@ const ApplianceDetail: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: 
     <div className={`laundry-modal__cell${isActive ? ' laundry-modal__cell--active' : ''}`}>
       <div className="laundry-modal__head">
         <span className="laundry-modal__kind">{kind}</span>
-        <span className={`laundry-modal__state${isActive ? ' laundry-modal__state--active' : ''}`}>{state.toUpperCase()}</span>
+        <span className={`laundry-modal__state${isActive ? ' laundry-modal__state--active' : ''}`}>
+          {state.toUpperCase()}
+        </span>
       </div>
       <div className="laundry-modal__metrics">
         <div className="laundry-modal__metric">
@@ -145,7 +194,9 @@ const ApplianceDetail: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: 
       </div>
       {extras.length > 0 && (
         <div className="laundry-modal__extras">
-          {extras.map((x, i) => <ExtraDetail key={i} {...x} />)}
+          {extras.map((x, i) => (
+            <ExtraDetail key={i} {...x} />
+          ))}
         </div>
       )}
     </div>
