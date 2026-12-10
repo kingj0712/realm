@@ -20,7 +20,7 @@ function fmtDate(iso: string): string {
 }
 
 function nextOccurrence(targetIso: string, repeat: string): Date {
-  let target = new Date(targetIso);
+  const target = new Date(targetIso);
   const now = new Date();
   while (repeat !== 'none' && target.getTime() < now.getTime()) {
     if (repeat === 'daily') target.setDate(target.getDate() + 1);

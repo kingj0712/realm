@@ -5,7 +5,11 @@ import { test, expect, type Page } from '@playwright/test';
 // usual; we only need the helper below to wait for the panel itself to mount.
 async function gotoFresh(page: Page, hash = '#/') {
   await page.addInitScript(() => {
-    try { window.localStorage.clear(); } catch {}
+    try {
+      window.localStorage.clear();
+    } catch {
+      // storage can be unavailable in some sandboxes; tests still run
+    }
   });
   await page.goto(`/${hash}`);
   // The panel custom element is upgraded as soon as the module evaluates.

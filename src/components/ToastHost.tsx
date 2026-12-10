@@ -72,8 +72,9 @@ export const ToastHost: FC = () => {
 
   // Auto-dismiss: one interval that ticks while any toast is alive, then
   // shuts off. Lighter than each toast owning a setTimeout.
+  const hasToasts = toasts.length > 0;
   useEffect(() => {
-    if (toasts.length === 0) return undefined;
+    if (!hasToasts) return undefined;
     const handle = window.setInterval(() => {
       const now = Date.now();
       setToasts((prev) => {
@@ -82,7 +83,7 @@ export const ToastHost: FC = () => {
       });
     }, 250);
     return () => window.clearInterval(handle);
-  }, [toasts.length === 0]);
+  }, [hasToasts]);
 
   const dismiss = (id: string) => setToasts((prev) => prev.filter((t) => t.id !== id));
 

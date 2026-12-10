@@ -14,7 +14,7 @@ function hueToRgb(h: number): [number, number, number] {
   const c = 1;
   const hp = (h % 360) / 60;
   const x = c * (1 - Math.abs((hp % 2) - 1));
-  let r = 0, g = 0, b = 0;
+  let r: number, g: number, b: number;
   if (hp < 1)      { r = c; g = x; b = 0; }
   else if (hp < 2) { r = x; g = c; b = 0; }
   else if (hp < 3) { r = 0; g = c; b = x; }
@@ -31,7 +31,7 @@ function rgbToHue(r: number, g: number, b: number): number {
   const min = Math.min(rn, gn, bn);
   if (max === min) return 0;
   const d = max - min;
-  let h = 0;
+  let h: number;
   if (max === rn) h = ((gn - bn) / d) % 6;
   else if (max === gn) h = (bn - rn) / d + 2;
   else h = (rn - gn) / d + 4;

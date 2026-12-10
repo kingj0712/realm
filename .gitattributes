@@ -1,0 +1,3 @@
+# Normalize to LF everywhere so Prettier and Windows checkouts agree.
+* text=auto eol=lf
+*.png binary
