@@ -12,6 +12,8 @@ import type { LayoutItem } from './types';
 import { TILE_BY_TYPE } from './tileRegistry';
 import { welcomeLayout, showcaseLayout } from './sampleLayouts';
 import { uid } from '../hass/uid';
+import { CANONICAL_COLS, findFreeSlot, repairLayout } from '../layout/grid';
+import type { LayoutChange } from '../layout/DashboardGrid';
 
 const STORAGE_KEY = 'realm:layout:overview';
 const SNAPSHOT_KEY = 'realm:layout:snapshots';
@@ -58,6 +60,10 @@ interface LayoutContextValue {
   removeTile: (id: string) => void;
   duplicateTile: (id: string) => void;
   updateTile: (id: string, patch: Partial<LayoutItem> | ((it: LayoutItem) => LayoutItem)) => void;
+  // Batch-apply positions from a finished drag/resize (one state update).
+  commitLayout: (changes: LayoutChange[]) => void;
+  // Tile the grid should scroll to and flash (set by add/duplicate).
+  focusTileId: string | null;
   reorderTiles: (orderedIds: string[]) => void;
   setActiveTabAlarmEntities: (entities: string[]) => void;
   exportLayout: () => string;
@@ -108,6 +114,37 @@ function loadState(): DashboardState {
     // fall through
   }
   return freshDefault();
+}
+
+// One-time cleanup for layouts damaged by the old breakpoint bug (viewing on
+// a narrow screen used to save squeezed positions, stacking tiles on top of
+// each other). Returns null when nothing needed fixing.
+function repairState(state: DashboardState): { state: DashboardState; moved: number } | null {
+  let moved = 0;
+  const tabs = state.tabs.map((tab) => {
+    const result = repairLayout(tab.items, CANONICAL_COLS);
+    moved += result.moved.length;
+    return result.moved.length ? { ...tab, items: result.items } : tab;
+  });
+  return moved ? { state: { ...state, tabs }, moved } : null;
+}
+
+// Load + repair in one place so the provider can snapshot the pre-repair
+// layout before anything is overwritten.
+function initialState(): { state: DashboardState; repairSnapshot: LayoutSnapshot | null } {
+  const loaded = loadState();
+  const repaired = repairState(loaded);
+  if (!repaired) return { state: loaded, repairSnapshot: null };
+  const stamp = new Date();
+  return {
+    state: repaired.state,
+    repairSnapshot: {
+      id: uid(),
+      name: `Before overlap repair (${repaired.moved} tile${repaired.moved === 1 ? '' : 's'} moved)`,
+      createdAt: stamp.toISOString(),
+      state: structuredClone(loaded),
+    },
+  };
 }
 
 function saveState(state: DashboardState): void {
@@ -192,10 +229,17 @@ function parseImport(raw: string): DashboardState {
 }
 
 export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<DashboardState>(() => loadState());
-  const [snapshots, setSnapshots] = useState<LayoutSnapshot[]>(() => loadSnapshots());
+  // Lazy one-shot init: load, repair, and remember the pre-repair snapshot so
+  // a user can always roll back the automatic fix from SNAPSHOTS.
+  const [init] = useState(initialState);
+  const [state, setState] = useState<DashboardState>(init.state);
+  const [snapshots, setSnapshots] = useState<LayoutSnapshot[]>(() => {
+    const existing = loadSnapshots();
+    return init.repairSnapshot ? [init.repairSnapshot, ...existing] : existing;
+  });
   const [isEditing, setIsEditing] = useState(false);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
+  const [focusTileId, setFocusTileId] = useState<string | null>(null);
 
   useEffect(() => {
     saveState(state);
@@ -259,19 +303,15 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
       if (!meta) return;
       const newId = uid();
       updateActiveItems((items) => {
-        const maxY = items.reduce((acc, it) => Math.max(acc, it.y + it.h), 0);
-        const item: LayoutItem = {
-          id: newId,
-          type,
-          x: 0,
-          y: maxY,
-          w: meta.defaultColSpan,
-          h: meta.defaultRowSpan ?? 7,
-          props: { ...meta.defaultProps },
-        };
+        const w = Math.min(meta.defaultColSpan, CANONICAL_COLS);
+        const h = meta.defaultRowSpan ?? 7;
+        // First gap that fits, top-down, instead of always the page bottom.
+        const slot = findFreeSlot(items, w, h, CANONICAL_COLS);
+        const item: LayoutItem = { id: newId, type, ...slot, w, h, props: { ...meta.defaultProps } };
         return [...items, item];
       });
       setSelectedTileId(newId);
+      setFocusTileId(newId);
     },
     [updateActiveItems],
   );
@@ -290,27 +330,44 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
       updateActiveItems((items) => {
         const src = items.find((i) => i.id === id);
         if (!src) return items;
-        // Place duplicate to the right of the source if there's room, otherwise below.
-        const copy: LayoutItem = {
-          ...src,
-          id: newId,
-          x: src.x + src.w <= 12 - src.w ? src.x + src.w : 0,
-          y: src.x + src.w <= 12 - src.w ? src.y : src.y + src.h,
-          props: structuredClone(src.props),
-        };
+        // Nearest free slot at or below the source's row (right of it when
+        // there's room), never on top of another tile.
+        const slot = findFreeSlot(items, src.w, src.h, CANONICAL_COLS, src.y);
+        const copy: LayoutItem = { ...src, id: newId, ...slot, props: structuredClone(src.props) };
         return [...items, copy];
       });
       setSelectedTileId(newId);
+      setFocusTileId(newId);
     },
     [updateActiveItems],
   );
 
   const updateTile = useCallback(
     (id: string, patch: Partial<LayoutItem> | ((it: LayoutItem) => LayoutItem)) => {
+      updateActiveItems((items) => {
+        let geometryChanged = false;
+        const next = items.map((it) => {
+          if (it.id !== id) return it;
+          const updated = typeof patch === 'function' ? patch(it) : { ...it, ...patch };
+          geometryChanged =
+            updated.x !== it.x || updated.y !== it.y || updated.w !== it.w || updated.h !== it.h;
+          return updated;
+        });
+        // Size presets in the Inspector can grow a tile into its neighbors;
+        // keep the edited tile where it is and push the neighbors clear.
+        return geometryChanged ? repairLayout(next, CANONICAL_COLS, [id]).items : next;
+      });
+    },
+    [updateActiveItems],
+  );
+
+  const commitLayout = useCallback(
+    (changes: LayoutChange[]) => {
+      const byId = new Map(changes.map((c) => [c.id, c]));
       updateActiveItems((items) =>
         items.map((it) => {
-          if (it.id !== id) return it;
-          return typeof patch === 'function' ? patch(it) : { ...it, ...patch };
+          const c = byId.get(it.id);
+          return c ? { ...it, x: c.x, y: c.y, w: c.w, h: c.h } : it;
         }),
       );
     },
@@ -417,6 +474,8 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
       removeTile,
       duplicateTile,
       updateTile,
+      commitLayout,
+      focusTileId,
       reorderTiles,
       setActiveTabAlarmEntities,
       exportLayout,
@@ -444,6 +503,8 @@ export const LayoutProvider: FC<{ children: ReactNode }> = ({ children }) => {
       removeTile,
       duplicateTile,
       updateTile,
+      commitLayout,
+      focusTileId,
       reorderTiles,
       setActiveTabAlarmEntities,
       exportLayout,
