@@ -32,7 +32,12 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   const entity = useEntity(entityId);
   const [open, setOpen] = useState(false);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const events = ((entity.attributes.all_events as Event[] | undefined) ?? []).slice(0, max);
 
@@ -55,7 +60,14 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
           })}
         </div>
       </BaseTile>
-      {open && <EntityDetailModal entityId={entityId} title={friendly} pill={`${events.length} UP`} onClose={() => setOpen(false)} />}
+      {open && (
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={`${events.length} UP`}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 };

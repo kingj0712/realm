@@ -14,8 +14,7 @@ interface AlarmTileProps {
 export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen = 'on' }) => {
   const entity = useEntity(entityId);
   const [open, setOpen] = useState(false);
-  const friendly =
-    label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
   if (!entity) {
     return (
@@ -38,12 +37,7 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
         </div>
       </BaseTile>
       {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={pill}
-          onClose={() => setOpen(false)}
-        />
+        <EntityDetailModal entityId={entityId} title={friendly} pill={pill} onClose={() => setOpen(false)} />
       )}
     </>
   );

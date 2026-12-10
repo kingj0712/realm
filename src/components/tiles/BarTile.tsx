@@ -47,7 +47,12 @@ export const BarTile: FC<BarTileProps> = ({
   const missing = getEntityDisplayState(entityId, entity, store);
   if (missing.kind !== 'live-ok' || !entity) {
     return (
-      <BaseTile label={friendly} status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'} icon={icon} pill={missing.pill}>
+      <BaseTile
+        label={friendly}
+        status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'}
+        icon={icon}
+        pill={missing.pill}
+      >
         <div className="bar-tile bar-tile--missing">{missing.text}</div>
       </BaseTile>
     );
@@ -58,9 +63,7 @@ export const BarTile: FC<BarTileProps> = ({
   const isNumeric = Number.isFinite(raw);
   const status: TileStatus = isNumeric ? evaluateStatus(raw, thresholds) : 'idle';
   const display = isNumeric && precision != null ? raw.toFixed(precision) : entity.state;
-  const pct = isNumeric
-    ? Math.max(0, Math.min(100, ((raw - min) / (max - min)) * 100))
-    : 0;
+  const pct = isNumeric ? Math.max(0, Math.min(100, ((raw - min) / (max - min)) * 100)) : 0;
 
   return (
     <>

@@ -31,13 +31,20 @@ export const BeehiveTile: FC<BeehiveTileProps> = ({
   }
 
   return (
-    <BaseTile label={label} status={tempStatus} icon={icon} pill={tempStatus === 'ok' ? 'HEALTHY' : tempStatus === 'warn' ? 'CHECK' : 'CRITICAL'}>
+    <BaseTile
+      label={label}
+      status={tempStatus}
+      icon={icon}
+      pill={tempStatus === 'ok' ? 'HEALTHY' : tempStatus === 'warn' ? 'CHECK' : 'CRITICAL'}
+    >
       <div className="beehive-tile">
         <div className="beehive-tile__metric">
           <span className="beehive-tile__label">WEIGHT</span>
           <span className="beehive-tile__value">
             {weight ? parseFloat(weight.state).toFixed(1) : 'n/a'}
-            <span className="beehive-tile__unit">{(weight?.attributes.unit_of_measurement as string) ?? 'lb'}</span>
+            <span className="beehive-tile__unit">
+              {(weight?.attributes.unit_of_measurement as string) ?? 'lb'}
+            </span>
           </span>
         </div>
         {temp && (
@@ -45,7 +52,9 @@ export const BeehiveTile: FC<BeehiveTileProps> = ({
             <span className="beehive-tile__label">TEMP</span>
             <span className={`beehive-tile__value beehive-tile__value--${tempStatus}`}>
               {Number.isFinite(tempVal) ? tempVal.toFixed(0) : 'n/a'}
-              <span className="beehive-tile__unit">{(temp.attributes.unit_of_measurement as string) ?? '°F'}</span>
+              <span className="beehive-tile__unit">
+                {(temp.attributes.unit_of_measurement as string) ?? '°F'}
+              </span>
             </span>
           </div>
         )}

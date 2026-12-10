@@ -31,8 +31,13 @@ export const TabBar: FC = () => {
   const cancelRename = () => setRenamingId(null);
 
   const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
-    else if (e.key === 'Escape') { e.preventDefault(); cancelRename(); }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitRename();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelRename();
+    }
   };
 
   const onDelete = (id: string, name: string) => {
@@ -96,7 +101,13 @@ export const TabBar: FC = () => {
         );
       })}
       {isEditing && (
-        <button type="button" className="tab-bar__add" onClick={() => addTab()} aria-label="add tab" title="Add tab">
+        <button
+          type="button"
+          className="tab-bar__add"
+          onClick={() => addTab()}
+          aria-label="add tab"
+          title="Add tab"
+        >
           +
         </button>
       )}

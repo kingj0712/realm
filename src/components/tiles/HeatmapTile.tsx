@@ -22,11 +22,21 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
   const entity = useEntity(entityId);
   const [open, setOpen] = useState(false);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const series = (entity.attributes[historyAttribute] as number[] | undefined) ?? [];
   const unit = (entity.attributes.unit_of_measurement as string | undefined) ?? '';
-  if (!series.length) return <BaseTile label={friendly} icon={icon} pill="empty"><div>no data</div></BaseTile>;
+  if (!series.length)
+    return (
+      <BaseTile label={friendly} icon={icon} pill="empty">
+        <div>no data</div>
+      </BaseTile>
+    );
 
   const max = Math.max(...series, 1);
   const min = Math.min(...series, 0);
@@ -59,12 +69,7 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
         </div>
       </BaseTile>
       {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={pill}
-          onClose={() => setOpen(false)}
-        />
+        <EntityDetailModal entityId={entityId} title={friendly} pill={pill} onClose={() => setOpen(false)} />
       )}
     </>
   );

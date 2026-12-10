@@ -25,7 +25,10 @@ const MAX_VISIBLE = 4;
 
 // Render a friendly, short title for a ServiceEvent. Tile callers don't have
 // to construct their own messages; the central host turns each event into UI.
-function summarize(event: ServiceEvent, friendlyName: string | null): { kind: ToastKind; title: string; detail?: string } {
+function summarize(
+  event: ServiceEvent,
+  friendlyName: string | null,
+): { kind: ToastKind; title: string; detail?: string } {
   const subject = friendlyName ?? event.entityIds[0] ?? '';
   const action = `${event.domain}.${event.service}`;
   if (event.type === 'success') {
@@ -51,9 +54,10 @@ export const ToastHost: FC = () => {
   const [toasts, setToasts] = useState<Toast[]>([]);
   useEffect(() => {
     const off = store.subscribeServiceEvents((event) => {
-      const friendly = event.entityIds.length === 1
-        ? (store.getEntity(event.entityIds[0])?.attributes?.friendly_name as string | undefined) ?? null
-        : null;
+      const friendly =
+        event.entityIds.length === 1
+          ? ((store.getEntity(event.entityIds[0])?.attributes?.friendly_name as string | undefined) ?? null)
+          : null;
       const summary = summarize(event, friendly);
       const toast: Toast = {
         id: uid(),
@@ -98,7 +102,9 @@ export const ToastHost: FC = () => {
               <div className="toast__title">{t.title}</div>
               {t.detail && <div className="toast__detail">{t.detail}</div>}
             </div>
-            <button type="button" className="toast__close" onClick={() => dismiss(t.id)} aria-label="dismiss">✕</button>
+            <button type="button" className="toast__close" onClick={() => dismiss(t.id)} aria-label="dismiss">
+              ✕
+            </button>
           </div>
         ))}
       </div>

@@ -64,7 +64,9 @@ export const HomelabTile: FC<HomelabTileProps> = ({ label = 'HOMELAB', icon, hos
     <>
       <BaseTile label={label} icon={icon} pill={`${hosts.length} HOSTS`} onClick={() => setOpen(true)}>
         <div className="homelab-tile">
-          {hosts.map((h) => <HostRow key={h.name} host={h} />)}
+          {hosts.map((h) => (
+            <HostRow key={h.name} host={h} />
+          ))}
         </div>
       </BaseTile>
       {open && <HomelabModal title={label} hosts={hosts} onClose={() => setOpen(false)} />}
@@ -79,7 +81,12 @@ interface HomelabModalProps {
 }
 
 const HomelabModal: FC<HomelabModalProps> = ({ title, hosts, onClose }) => (
-  <TileModal title={title} subtitle={`${hosts.length} host${hosts.length === 1 ? '' : 's'}`} onClose={onClose} size="lg">
+  <TileModal
+    title={title}
+    subtitle={`${hosts.length} host${hosts.length === 1 ? '' : 's'}`}
+    onClose={onClose}
+    size="lg"
+  >
     <div className="homelab-modal">
       <div className="homelab-modal__head">
         <span>HOST</span>
@@ -89,7 +96,9 @@ const HomelabModal: FC<HomelabModalProps> = ({ title, hosts, onClose }) => (
         <span>DISK</span>
         <span>UPTIME</span>
       </div>
-      {hosts.map((h) => <HomelabModalRow key={h.name} host={h} />)}
+      {hosts.map((h) => (
+        <HomelabModalRow key={h.name} host={h} />
+      ))}
     </div>
   </TileModal>
 );

@@ -16,7 +16,9 @@ interface TileModalProps {
 // Rendered via a portal so RGL's grid-item transforms can't trap it.
 export const TileModal: FC<TileModalProps> = ({ title, subtitle, size = 'md', pill, onClose, children }) => {
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [onClose]);
@@ -33,7 +35,9 @@ export const TileModal: FC<TileModalProps> = ({ title, subtitle, size = 'md', pi
               {subtitle && <div className="tile-modal__subtitle">{subtitle}</div>}
             </div>
             {pill && <span className="tile-modal__pill">{pill}</span>}
-            <button type="button" className="tile-modal__close" onClick={onClose} aria-label="close">✕</button>
+            <button type="button" className="tile-modal__close" onClick={onClose} aria-label="close">
+              ✕
+            </button>
           </div>
           <div className="tile-modal__body">{children}</div>
         </div>

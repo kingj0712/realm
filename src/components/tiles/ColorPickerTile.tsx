@@ -15,18 +15,39 @@ function hueToRgb(h: number): [number, number, number] {
   const hp = (h % 360) / 60;
   const x = c * (1 - Math.abs((hp % 2) - 1));
   let r: number, g: number, b: number;
-  if (hp < 1)      { r = c; g = x; b = 0; }
-  else if (hp < 2) { r = x; g = c; b = 0; }
-  else if (hp < 3) { r = 0; g = c; b = x; }
-  else if (hp < 4) { r = 0; g = x; b = c; }
-  else if (hp < 5) { r = x; g = 0; b = c; }
-  else             { r = c; g = 0; b = x; }
+  if (hp < 1) {
+    r = c;
+    g = x;
+    b = 0;
+  } else if (hp < 2) {
+    r = x;
+    g = c;
+    b = 0;
+  } else if (hp < 3) {
+    r = 0;
+    g = c;
+    b = x;
+  } else if (hp < 4) {
+    r = 0;
+    g = x;
+    b = c;
+  } else if (hp < 5) {
+    r = x;
+    g = 0;
+    b = c;
+  } else {
+    r = c;
+    g = 0;
+    b = x;
+  }
   return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
 }
 
 // Convert RGB back to hue (0..360). Ignores saturation/value.
 function rgbToHue(r: number, g: number, b: number): number {
-  const rn = r / 255, gn = g / 255, bn = b / 255;
+  const rn = r / 255,
+    gn = g / 255,
+    bn = b / 255;
   const max = Math.max(rn, gn, bn);
   const min = Math.min(rn, gn, bn);
   if (max === min) return 0;
@@ -93,7 +114,9 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
         <div className="color-picker-tile__swatch-row">
           <div className="color-picker-tile__swatch" style={{ background: previewRgb }} />
           <div className="color-picker-tile__readout">
-            <span className="color-picker-tile__rgb">rgb({r}, {g}, {b})</span>
+            <span className="color-picker-tile__rgb">
+              rgb({r}, {g}, {b})
+            </span>
             <span className="color-picker-tile__bright">{bright}% bright</span>
           </div>
         </div>
@@ -121,7 +144,12 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
           onMouseUp={commitBright}
           onTouchEnd={commitBright}
           onKeyUp={commitBright}
-          style={{ ['--slider-fg' as string]: previewRgb, ['--slider-pct' as string]: `${bright}%` } as CSSProperties}
+          style={
+            {
+              ['--slider-fg' as string]: previewRgb,
+              ['--slider-pct' as string]: `${bright}%`,
+            } as CSSProperties
+          }
           aria-label="brightness"
         />
       </div>

@@ -34,10 +34,7 @@ export const EntityPicker: FC<EntityPickerProps> = ({ value, onChange, domains }
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
 
   const allIds = useMemo(() => Object.keys(store.getAllEntities()).sort(), [store]);
-  const domainChips = useMemo(
-    () => topDomains(allIds, 8, domains),
-    [allIds, domains],
-  );
+  const domainChips = useMemo(() => topDomains(allIds, 8, domains), [allIds, domains]);
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -129,7 +126,11 @@ export const EntityPicker: FC<EntityPickerProps> = ({ value, onChange, domains }
           const friendly = entity?.attributes?.friendly_name;
           const source = store.getEntitySource(id).toUpperCase();
           const label = friendly ? `[${source}] ${id} - ${friendly}` : `[${source}] ${id}`;
-          return <option key={id} value={id}>{label}</option>;
+          return (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          );
         })}
       </select>
       <div className="entity-picker__current">SELECTED: {value || 'none'}</div>

@@ -52,7 +52,12 @@ export const GaugeTile: FC<GaugeTileProps> = ({
   const missing = getEntityDisplayState(entityId, entity, store);
   if (missing.kind !== 'live-ok' || !entity) {
     return (
-      <BaseTile label={friendly} status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'} icon={icon} pill={missing.pill}>
+      <BaseTile
+        label={friendly}
+        status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'}
+        icon={icon}
+        pill={missing.pill}
+      >
         <div className="gauge-tile gauge-tile--missing">{missing.text}</div>
       </BaseTile>
     );

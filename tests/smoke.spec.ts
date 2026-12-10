@@ -125,8 +125,8 @@ test.describe('Realm dashboard — smoke', () => {
     await expect(page.locator('.overview')).toBeVisible();
     // Filter known dev-only noise (Vite HMR, font CSP, etc.) — we only fail
     // on actual React/runtime errors.
-    const real = consoleErrors.filter((e) =>
-      !/preload|font|hmr|vite|google|favicon|net::err_|cors|sourcemap/i.test(e),
+    const real = consoleErrors.filter(
+      (e) => !/preload|font|hmr|vite|google|favicon|net::err_|cors|sourcemap/i.test(e),
     );
     expect(real, real.join('\n')).toEqual([]);
   });

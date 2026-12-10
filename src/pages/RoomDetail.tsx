@@ -23,7 +23,9 @@ export const RoomDetail: FC = () => {
 
   return (
     <div className="entity-detail-page">
-      <Link to="/" className="entity-detail-page__back">← Back to overview</Link>
+      <Link to="/" className="entity-detail-page__back">
+        ← Back to overview
+      </Link>
       <div className="entity-detail-page__head">
         <div className="entity-detail-page__title">{slug.replace(/\b\w/g, (c) => c.toUpperCase())}</div>
         <div className="entity-detail-page__id">room/{roomId}</div>
@@ -31,7 +33,8 @@ export const RoomDetail: FC = () => {
 
       {entities.length === 0 ? (
         <div className="entity-detail-page__empty">
-          No entities match this room name. Room awareness uses the entity_id and friendly_name today; full area/device registry integration is on the roadmap.
+          No entities match this room name. Room awareness uses the entity_id and friendly_name today; full
+          area/device registry integration is on the roadmap.
         </div>
       ) : (
         <div className="entity-detail-page__attrs">
@@ -40,7 +43,11 @@ export const RoomDetail: FC = () => {
             {entities.map((id) => {
               const e = store.getEntity(id);
               return (
-                <Link key={id} to={`/entity/${id}`} className="entity-detail-page__attr entity-detail-page__attr--link">
+                <Link
+                  key={id}
+                  to={`/entity/${id}`}
+                  className="entity-detail-page__attr entity-detail-page__attr--link"
+                >
                   <span className="entity-detail-page__attr-key">{id}</span>
                   <span className="entity-detail-page__attr-val">{e?.state ?? ''}</span>
                 </Link>

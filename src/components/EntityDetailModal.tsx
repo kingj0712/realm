@@ -16,7 +16,13 @@ interface EntityDetailModalProps {
 // Generic detail modal opened when a viewer tile (tank, gauge, donut, etc.)
 // is clicked outside edit mode. Default body is a 60-point history plot plus
 // a scrollable attributes list; tiles that need a richer view pass children.
-export const EntityDetailModal: FC<EntityDetailModalProps> = ({ entityId, title, pill, onClose, children }) => {
+export const EntityDetailModal: FC<EntityDetailModalProps> = ({
+  entityId,
+  title,
+  pill,
+  onClose,
+  children,
+}) => {
   const entity = useEntity(entityId);
 
   return (
@@ -39,9 +45,7 @@ export const EntityDetailModal: FC<EntityDetailModalProps> = ({ entityId, title,
                     <div key={k} className="entity-detail__attr">
                       <span className="entity-detail__attr-key">{k}</span>
                       <span className="entity-detail__attr-val">
-                        {typeof v === 'object' && v !== null
-                          ? JSON.stringify(v)
-                          : v == null ? '' : String(v)}
+                        {typeof v === 'object' && v !== null ? JSON.stringify(v) : v == null ? '' : String(v)}
                       </span>
                     </div>
                   ))}

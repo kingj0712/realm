@@ -36,12 +36,12 @@ function evaluateStatus(value: number, t?: PlotTileProps['thresholds']): TileSta
 }
 
 const COLOR_BY_STATUS: Record<TileStatus, string> = {
-  ok:    '#22c55e',
-  info:  '#0ea5e9',
-  warn:  '#f59e0b',
+  ok: '#22c55e',
+  info: '#0ea5e9',
+  warn: '#f59e0b',
   alarm: '#f87171',
   stale: '#64748b',
-  idle:  '#94a3b8',
+  idle: '#94a3b8',
 };
 
 // ECharts-backed plot. Interactive crosshair + value tooltip on hover.

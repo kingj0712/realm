@@ -31,10 +31,17 @@ export const Shell: FC<ShellProps> = ({ children }) => (
     <header className="shell__header">
       <span className="shell__mark">REALM</span>
       <nav className="shell__nav">
-        <NavLink to="/" end className={({ isActive }) => `shell__nav-link${isActive ? ' shell__nav-link--active' : ''}`}>
+        <NavLink
+          to="/"
+          end
+          className={({ isActive }) => `shell__nav-link${isActive ? ' shell__nav-link--active' : ''}`}
+        >
           Overview
         </NavLink>
-        <NavLink to="/components" className={({ isActive }) => `shell__nav-link${isActive ? ' shell__nav-link--active' : ''}`}>
+        <NavLink
+          to="/components"
+          className={({ isActive }) => `shell__nav-link${isActive ? ' shell__nav-link--active' : ''}`}
+        >
           Components
         </NavLink>
       </nav>

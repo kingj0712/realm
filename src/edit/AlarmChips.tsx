@@ -34,7 +34,9 @@ export const AlarmChips: FC<AlarmChipsProps> = ({ entityIds }) => {
   if (!entityIds || entityIds.length === 0) return null;
   return (
     <div className="alarm-chips">
-      {entityIds.map((id) => <AlarmChip key={id} entityId={id} />)}
+      {entityIds.map((id) => (
+        <AlarmChip key={id} entityId={id} />
+      ))}
     </div>
   );
 };
@@ -49,7 +51,10 @@ export const AlarmsConfig: FC<{ open: boolean; onClose: () => void }> = ({ open,
 
   if (!open) return null;
 
-  const cancelAdd = () => { setAdding(false); setDraftId(''); };
+  const cancelAdd = () => {
+    setAdding(false);
+    setDraftId('');
+  };
   const commitAdd = () => {
     const id = draftId.trim();
     if (id && !entities.includes(id)) {
@@ -68,12 +73,15 @@ export const AlarmsConfig: FC<{ open: boolean; onClose: () => void }> = ({ open,
               <div className="tile-modal__title">Alarm Chips</div>
               <div className="tile-modal__subtitle">{activeTab.name}</div>
             </div>
-            <button type="button" className="tile-modal__close" onClick={onClose} aria-label="close">✕</button>
+            <button type="button" className="tile-modal__close" onClick={onClose} aria-label="close">
+              ✕
+            </button>
           </div>
           <div className="tile-modal__body">
             <p className="alarms-config__hint">
               Chips appear at the top of the page when any of these entities are in an active state
-              (binary_sensor &quot;on&quot;, or sensor states &quot;problem&quot; / &quot;alarm&quot; / &quot;triggered&quot;).
+              (binary_sensor &quot;on&quot;, or sensor states &quot;problem&quot; / &quot;alarm&quot; /
+              &quot;triggered&quot;).
             </p>
             <div className="alarms-config__list">
               {entities.length === 0 && !adding && (
@@ -101,7 +109,12 @@ export const AlarmsConfig: FC<{ open: boolean; onClose: () => void }> = ({ open,
                   domains={['binary_sensor', 'sensor', 'alarm_control_panel']}
                 />
                 <div className="alarms-config__picker-actions">
-                  <button type="button" className="alarms-config__add" onClick={commitAdd} disabled={!draftId}>
+                  <button
+                    type="button"
+                    className="alarms-config__add"
+                    onClick={commitAdd}
+                    disabled={!draftId}
+                  >
                     ADD
                   </button>
                   <button type="button" className="alarms-config__cancel" onClick={cancelAdd}>

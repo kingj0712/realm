@@ -2,10 +2,10 @@ import type { HassEntity } from '../types';
 import type { HassStore } from './HassStore';
 
 export type EntityDisplayKind =
-  | 'live-ok'      // entity exists, state is a meaningful value
+  | 'live-ok' // entity exists, state is a meaningful value
   | 'live-unavailable' // real HA entity in `unavailable`/`unknown` state
-  | 'unmapped'     // entity id refers to nothing (demo placeholder or typo)
-  | 'no-id';       // tile has no entityId configured at all
+  | 'unmapped' // entity id refers to nothing (demo placeholder or typo)
+  | 'no-id'; // tile has no entityId configured at all
 
 export interface EntityDisplayState {
   kind: EntityDisplayKind;

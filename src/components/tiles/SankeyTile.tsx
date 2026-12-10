@@ -25,7 +25,12 @@ export const SankeyTile: FC<SankeyTileProps> = ({ label = 'POWER FLOW', icon, so
     <>
       <BaseTile label={label} icon={icon} onClick={() => setOpen(true)}>
         <div className="sankey-tile">
-          <svg className="sankey-tile__svg" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid meet" aria-hidden>
+          <svg
+            className="sankey-tile__svg"
+            viewBox="0 0 300 160"
+            preserveAspectRatio="xMidYMid meet"
+            aria-hidden
+          >
             <SankeyContent sources={sources} consumers={consumers} />
           </svg>
         </div>
@@ -106,15 +111,29 @@ const SankeyContent: FC<SankeyContentProps> = ({ sources, consumers }) => {
       {srcRects.map((s, i) => (
         <g key={`s-${i}`}>
           <rect x="50" y={s.y} width="10" height={s.h} className="sankey-tile__node" />
-          <text x="46" y={s.y + s.h / 2 + 3} textAnchor="end" className="sankey-tile__label">{s.label}</text>
-          <text x="46" y={s.y + s.h / 2 + 12} textAnchor="end" className="sankey-tile__value">{s.value.toFixed(1)}</text>
+          <text x="46" y={s.y + s.h / 2 + 3} textAnchor="end" className="sankey-tile__label">
+            {s.label}
+          </text>
+          <text x="46" y={s.y + s.h / 2 + 12} textAnchor="end" className="sankey-tile__value">
+            {s.value.toFixed(1)}
+          </text>
         </g>
       ))}
       {conRects.map((c, i) => (
         <g key={`c-${i}`}>
-          <rect x="240" y={c.y} width="10" height={c.h} className="sankey-tile__node sankey-tile__node--con" />
-          <text x="254" y={c.y + c.h / 2 + 3} textAnchor="start" className="sankey-tile__label">{c.label}</text>
-          <text x="254" y={c.y + c.h / 2 + 12} textAnchor="start" className="sankey-tile__value">{c.value.toFixed(1)}</text>
+          <rect
+            x="240"
+            y={c.y}
+            width="10"
+            height={c.h}
+            className="sankey-tile__node sankey-tile__node--con"
+          />
+          <text x="254" y={c.y + c.h / 2 + 3} textAnchor="start" className="sankey-tile__label">
+            {c.label}
+          </text>
+          <text x="254" y={c.y + c.h / 2 + 12} textAnchor="start" className="sankey-tile__value">
+            {c.value.toFixed(1)}
+          </text>
         </g>
       ))}
     </>
@@ -139,11 +158,21 @@ const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose 
 
   const srcVals = srcRows.map(({ node, ent }) => {
     const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
-    return { entityId: node.entityId, label: node.label, value: Number.isFinite(v) ? v : 0, unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '' };
+    return {
+      entityId: node.entityId,
+      label: node.label,
+      value: Number.isFinite(v) ? v : 0,
+      unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '',
+    };
   });
   const conVals = conRows.map(({ node, ent }) => {
     const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
-    return { entityId: node.entityId, label: node.label, value: Number.isFinite(v) ? v : 0, unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '' };
+    return {
+      entityId: node.entityId,
+      label: node.label,
+      value: Number.isFinite(v) ? v : 0,
+      unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '',
+    };
   });
   const srcTotal = srcVals.reduce((a, b) => a + b.value, 0);
   const conTotal = conVals.reduce((a, b) => a + b.value, 0);
@@ -156,11 +185,17 @@ const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose 
         <div className="sankey-modal__totals">
           <div className="sankey-modal__total">
             <span className="sankey-modal__total-label">SOURCES TOTAL</span>
-            <span className="sankey-modal__total-value">{srcTotal.toFixed(1)}{srcVals[0]?.unit && ` ${srcVals[0].unit}`}</span>
+            <span className="sankey-modal__total-value">
+              {srcTotal.toFixed(1)}
+              {srcVals[0]?.unit && ` ${srcVals[0].unit}`}
+            </span>
           </div>
           <div className="sankey-modal__total">
             <span className="sankey-modal__total-label">LOADS TOTAL</span>
-            <span className="sankey-modal__total-value">{conTotal.toFixed(1)}{conVals[0]?.unit && ` ${conVals[0].unit}`}</span>
+            <span className="sankey-modal__total-value">
+              {conTotal.toFixed(1)}
+              {conVals[0]?.unit && ` ${conVals[0].unit}`}
+            </span>
           </div>
         </div>
 
@@ -179,9 +214,18 @@ const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose 
   );
 };
 
-interface SankeyRow { entityId: string; label: string; value: number; unit: string }
+interface SankeyRow {
+  entityId: string;
+  label: string;
+  value: number;
+  unit: string;
+}
 
-const SankeyRows: FC<{ rows: SankeyRow[]; total: number; accent: 'ok' | 'info' }> = ({ rows, total, accent }) => (
+const SankeyRows: FC<{ rows: SankeyRow[]; total: number; accent: 'ok' | 'info' }> = ({
+  rows,
+  total,
+  accent,
+}) => (
   <div className="sankey-modal__rows">
     {rows.map((r) => {
       const pct = total > 0 ? (r.value / total) * 100 : 0;
@@ -189,10 +233,15 @@ const SankeyRows: FC<{ rows: SankeyRow[]; total: number; accent: 'ok' | 'info' }
         <div key={r.entityId} className="sankey-modal__row">
           <div className="sankey-modal__row-head">
             <span className="sankey-modal__row-label">{r.label}</span>
-            <span className="sankey-modal__row-value">{r.value.toFixed(1)} {r.unit}</span>
+            <span className="sankey-modal__row-value">
+              {r.value.toFixed(1)} {r.unit}
+            </span>
           </div>
           <div className="sankey-modal__bar">
-            <div className={`sankey-modal__bar-fill sankey-modal__bar-fill--${accent}`} style={{ width: `${Math.min(100, pct)}%` }} />
+            <div
+              className={`sankey-modal__bar-fill sankey-modal__bar-fill--${accent}`}
+              style={{ width: `${Math.min(100, pct)}%` }}
+            />
           </div>
           <div className="sankey-modal__row-pct">{pct.toFixed(1)}%</div>
         </div>

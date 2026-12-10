@@ -29,10 +29,11 @@ export const Palette: FC<PaletteProps> = ({ open, onClose }) => {
     const base = tilesByCategory[activeCat] ?? [];
     const q = query.trim().toLowerCase();
     if (!q) return base;
-    return base.filter((t) =>
-      t.name.toLowerCase().includes(q) ||
-      t.type.toLowerCase().includes(q) ||
-      t.description.toLowerCase().includes(q)
+    return base.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.type.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q),
     );
   }, [tilesByCategory, activeCat, query]);
 
@@ -44,7 +45,9 @@ export const Palette: FC<PaletteProps> = ({ open, onClose }) => {
         <div className="palette" onClick={(e) => e.stopPropagation()}>
           <div className="palette__head">
             <div className="palette__title">Add Tile</div>
-            <button type="button" className="palette__close" onClick={onClose} aria-label="close">✕</button>
+            <button type="button" className="palette__close" onClick={onClose} aria-label="close">
+              ✕
+            </button>
           </div>
           <div className="palette__search-wrap">
             <input
@@ -88,7 +91,10 @@ export const Palette: FC<PaletteProps> = ({ open, onClose }) => {
                   key={tile.type}
                   type="button"
                   className="palette__tile"
-                  onClick={() => { addTile(tile.type); onClose(); }}
+                  onClick={() => {
+                    addTile(tile.type);
+                    onClose();
+                  }}
                 >
                   <div className="palette__tile-name">{tile.name}</div>
                   <div className="palette__tile-cat">{tile.category}</div>

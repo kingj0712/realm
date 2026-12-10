@@ -19,7 +19,12 @@ export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, sho
   const entity = useEntity(entityId);
   const store = useHass();
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const items = (entity.attributes.items as TodoItem[] | undefined) ?? [];
   const visible = showCompleted ? items : items.filter((i) => i.status !== 'completed');

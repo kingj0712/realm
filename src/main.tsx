@@ -35,17 +35,8 @@ function ensureFonts(): void {
 // we only need states + callService for now.
 interface HassLike {
   states?: Record<string, HassEntity>;
-  callService?: (
-    domain: string,
-    service: string,
-    data?: object,
-    target?: object,
-  ) => Promise<unknown> | void;
-  callApi?: <T = unknown>(
-    method: string,
-    path: string,
-    parameters?: Record<string, unknown>,
-  ) => Promise<T>;
+  callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
+  callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
 }
 
 interface HistoryState {

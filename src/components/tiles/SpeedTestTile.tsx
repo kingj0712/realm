@@ -21,7 +21,9 @@ function fmtTime(iso: string | undefined): string {
     const h = Math.floor(m / 60);
     if (h < 24) return `${h}h ago`;
     return `${Math.floor(h / 24)}d ago`;
-  } catch { return '--'; }
+  } catch {
+    return '--';
+  }
 }
 
 export const SpeedTestTile: FC<SpeedTestTileProps> = ({ entityId, label, icon, runService }) => {
@@ -29,7 +31,12 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({ entityId, label, icon, r
   const store = useHass();
   const [open, setOpen] = useState(false);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const isRunning = entity.state === 'running' || entity.state === 'testing';
   const status: TileStatus = isRunning ? 'info' : 'ok';
@@ -63,17 +70,14 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({ entityId, label, icon, r
           <div className="speedtest-tile__ping">
             <span className="speedtest-tile__ping-label">PING</span>
             <span className="speedtest-tile__ping-val">{ping ?? '--'} ms</span>
-            <button type="button" className="speedtest-tile__run" onClick={runTest}>RUN TEST</button>
+            <button type="button" className="speedtest-tile__run" onClick={runTest}>
+              RUN TEST
+            </button>
           </div>
         </div>
       </BaseTile>
       {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={pill}
-          onClose={() => setOpen(false)}
-        />
+        <EntityDetailModal entityId={entityId} title={friendly} pill={pill} onClose={() => setOpen(false)} />
       )}
     </>
   );

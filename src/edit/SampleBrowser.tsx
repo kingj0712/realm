@@ -28,11 +28,14 @@ export const SampleBrowser: FC<SampleBrowserProps> = ({ open, onClose }) => {
               <div className="tile-modal__title">TEMPLATES</div>
               <div className="tile-modal__subtitle">Load a starter layout as a new tab</div>
             </div>
-            <button type="button" className="tile-modal__close" onClick={onClose} aria-label="close">✕</button>
+            <button type="button" className="tile-modal__close" onClick={onClose} aria-label="close">
+              ✕
+            </button>
           </div>
           <div className="tile-modal__body">
             <p className="sample-browser__hint">
-              Each template becomes a fresh tab you can rename, edit, or delete. Your existing tabs aren&apos;t touched.
+              Each template becomes a fresh tab you can rename, edit, or delete. Your existing tabs
+              aren&apos;t touched.
             </p>
             <div className="sample-browser__grid">
               {SAMPLE_LAYOUTS.map((s) => (

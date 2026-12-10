@@ -84,12 +84,7 @@ const ValueCellRender: FC<ValueCell> = ({ entityId, precision, unit, icon, thres
   );
 };
 
-const BinaryCellRender: FC<BinaryCell> = ({
-  entityId,
-  icon,
-  activeWhen = 'on',
-  activeStatus = 'info',
-}) => {
+const BinaryCellRender: FC<BinaryCell> = ({ entityId, icon, activeWhen = 'on', activeStatus = 'info' }) => {
   const entity = useEntity(entityId);
   const active = entity?.state === activeWhen;
   const classes = ['area-cell', 'area-cell--binary'];
@@ -147,14 +142,18 @@ const AreaListRow: FC<AreaRow> = ({ label, cells }) => (
 const AreaDetailRow: FC<{ rowLabel: string; cell: AreaCell }> = ({ rowLabel, cell }) => {
   const entity = useEntity(cell.entityId);
   const friendly = (entity?.attributes.friendly_name as string | undefined) ?? cell.entityId;
-  const unit = cell.type === 'value'
-    ? cell.unit ?? (entity?.attributes.unit_of_measurement as string | undefined) ?? ''
-    : '';
+  const unit =
+    cell.type === 'value'
+      ? (cell.unit ?? (entity?.attributes.unit_of_measurement as string | undefined) ?? '')
+      : '';
 
   return (
     <div className="entity-detail__attr">
       <span className="entity-detail__attr-key">{rowLabel}</span>
-      <span className="entity-detail__attr-val">{entity?.state ?? 'n/a'}{unit ? ` ${unit}` : ''} ({friendly})</span>
+      <span className="entity-detail__attr-val">
+        {entity?.state ?? 'n/a'}
+        {unit ? ` ${unit}` : ''} ({friendly})
+      </span>
     </div>
   );
 };
@@ -176,9 +175,11 @@ export const AreaListTile: FC<AreaListTileProps> = ({ label, icon, pill, rows })
           <div className="entity-detail__attrs">
             <div className="entity-detail__attrs-head">ROWS</div>
             <div className="entity-detail__attrs-body">
-              {rows.flatMap((r) => r.cells.map((cell, i) => (
-                <AreaDetailRow key={`${r.label}-${i}-${cell.entityId}`} rowLabel={r.label} cell={cell} />
-              )))}
+              {rows.flatMap((r) =>
+                r.cells.map((cell, i) => (
+                  <AreaDetailRow key={`${r.label}-${i}-${cell.entityId}`} rowLabel={r.label} cell={cell} />
+                )),
+              )}
             </div>
           </div>
         </TileModal>

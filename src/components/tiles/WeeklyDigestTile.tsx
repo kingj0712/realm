@@ -81,10 +81,14 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
           payload = {
             title: typeof json.title === 'string' ? json.title : undefined,
             date: typeof json.date === 'string' ? json.date : undefined,
-            content: typeof json.content === 'string' ? json.content
-                  : typeof json.text === 'string' ? json.text
-                  : typeof json.body === 'string' ? json.body
-                  : text,
+            content:
+              typeof json.content === 'string'
+                ? json.content
+                : typeof json.text === 'string'
+                  ? json.text
+                  : typeof json.body === 'string'
+                    ? json.body
+                    : text,
           };
         } catch {
           payload = { content: text };
@@ -102,7 +106,10 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
     }
     fetchDigest();
     const t = setInterval(fetchDigest, Math.max(1, refreshMinutes) * 60_000);
-    return () => { cancelled = true; clearInterval(t); };
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
   }, [url, refreshMinutes, sampleMode]);
 
   if (sampleMode) {
@@ -116,13 +123,15 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
   }
 
   const status: TileStatus = error ? 'alarm' : loading && !data ? 'idle' : 'info';
-  const pillText = error ? 'OFFLINE' : data?.date ?? (loading ? 'LOADING' : 'OK');
+  const pillText = error ? 'OFFLINE' : (data?.date ?? (loading ? 'LOADING' : 'OK'));
   const tileLabel = data?.title ?? label;
 
   return (
     <BaseTile label={tileLabel} icon={icon} status={status} pill={pillText}>
       <div className="digest-tile">
-        {loading && !data && !error && <div className="digest-tile__loading">Fetching from {new URL(url).host}…</div>}
+        {loading && !data && !error && (
+          <div className="digest-tile__loading">Fetching from {new URL(url).host}…</div>
+        )}
         {error && (
           <div className="digest-tile__error">
             <div className="digest-tile__error-msg">{error}</div>
