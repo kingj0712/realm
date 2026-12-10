@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent, type FC, type ReactNode } from 'react';
-import { useLayout } from './LayoutContext';
+import { getDashboardStore, serialize, useDashboardActions, useIsEditing } from '../state';
 
 interface EditModeBannerProps {
   onAddTile: () => void;
@@ -23,18 +23,21 @@ export const EditModeBanner: FC<EditModeBannerProps> = ({
   onOpenSnapshots,
   onBuildFromHA,
 }) => {
-  const { isEditing, setEditing, resetLayout, exportLayout, importLayout } = useLayout();
+  const isEditing = useIsEditing();
+  const { setEditing, resetLayout, importLayout } = useDashboardActions();
   const fileInputRef = useRef<HTMLInputElement>(null);
   if (!isEditing) return null;
 
   const onReset = () => {
-    if (window.confirm('Reset layout to defaults? This cannot be undone.')) {
+    if (window.confirm('Reset layout to defaults? You can undo this with Ctrl+Z.')) {
       resetLayout();
     }
   };
 
   const onExport = () => {
-    const blob = new Blob([exportLayout()], { type: 'application/json' });
+    const blob = new Blob([serialize(getDashboardStore().getState().history.present)], {
+      type: 'application/json',
+    });
     const url = URL.createObjectURL(blob);
     const stamp = new Date().toISOString().slice(0, 10);
     const link = document.createElement('a');

@@ -1,5 +1,5 @@
 import { useState, type FC } from 'react';
-import { useLayout } from './LayoutContext';
+import { useActiveTab, useDashboardActions } from '../state';
 import { useEntity } from '../hass';
 import { EntityPicker } from './EntityPicker';
 import { ModalPortal } from '../components/ModalPortal';
@@ -44,7 +44,8 @@ export const AlarmChips: FC<AlarmChipsProps> = ({ entityIds }) => {
 // Settings drawer to configure the active tab's alarm entity list. Picker is
 // inline so users see what entities exist instead of typing IDs blind.
 export const AlarmsConfig: FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
-  const { activeTab, setActiveTabAlarmEntities } = useLayout();
+  const activeTab = useActiveTab();
+  const { setActiveTabAlarmEntities } = useDashboardActions();
   const [adding, setAdding] = useState(false);
   const [draftId, setDraftId] = useState('');
   const entities = activeTab.alarmEntities ?? [];

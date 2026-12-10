@@ -16,6 +16,11 @@ export interface GridItem extends Rect {
   id: string;
 }
 
+// One tile's new position after a drag or resize, as the grid reports it.
+export interface LayoutChange extends Rect {
+  id: string;
+}
+
 export type Breakpoint = 'lg' | 'md' | 'sm' | 'xs';
 
 // The canonical (stored, edited) layout is always the 12-column desktop one.
