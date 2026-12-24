@@ -27,6 +27,11 @@ describe('breakpointForWidth', () => {
     expect(breakpointForWidth(1400)).toEqual({ bp: 'lg', cols: 12 });
     expect(breakpointForWidth(990)).toEqual({ bp: 'md', cols: 8 });
     expect(breakpointForWidth(600)).toEqual({ bp: 'sm', cols: 6 });
+    // A portrait tablet (768 viewport, 736 container) is sm, not md: 8 columns
+    // made its quarter-width panes 178px wide. md starts at 900.
+    expect(breakpointForWidth(736)).toEqual({ bp: 'sm', cols: 6 });
+    expect(breakpointForWidth(899)).toEqual({ bp: 'sm', cols: 6 });
+    expect(breakpointForWidth(900)).toEqual({ bp: 'md', cols: 8 });
     expect(breakpointForWidth(380)).toEqual({ bp: 'xs', cols: 4 });
   });
 });

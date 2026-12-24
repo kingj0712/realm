@@ -263,16 +263,100 @@
   color: var(--on-surface-muted);
 }
 
+/* Legacy body (every tile until it moves to slots). Notes to self:
+   - Centering is done with auto margins on the first and last child, NOT with
+     justify-content: center. Auto margins share the spare height when the
+     content fits (same centered look as before) and resolve to 0 when it does
+     not, so an overflowing pane is cut at the bottom and the top (hero, first
+     row) always stays visible. justify-content: center spills out of both ends.
+   - `safe center` would do the same in one line but needs Safari 17.6; auto
+     margins work on the old iPads.
+   - Do not start-align every body: that merges the two empty bands into one
+     big band under the content (about 280px under ValueTile at 6x12).
+   - One child is both :first-child and :last-child, so it centers. With several
+     children the group centers as a block. A flex: 1 or height: 100% child
+     takes the spare height before the margins do, so it still fills the body.
+   - These two rules out-rank a plain one-class rule, so `margin-top` on a first
+     child or `margin-bottom` on a last child is ignored. No tile sets either
+     today (Setpoint's controls row has a margin-top, but it is the last child,
+     so it keeps it). A body child that needs its own outer margin has to use
+     `.tile__body > .its-class` placed after these rules, as the list rule does.
+   - Do not add justify-content: center to a tile's body: once content
+     overflows, the auto margins are 0 and the centering takes over again,
+     clipping the top. The one exception is the render-error placeholder
+     (`.tile-error .tile__body`, see the note there). */
 .tile__body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   /* Allow flex/SVG children to shrink below their intrinsic size when the
      tile's row span is small. Without min-height:0 the body can push past
      the tile bounds and contents clip at the parent's overflow:hidden. */
   min-height: 0;
   overflow: hidden;
+}
+.tile__body > :first-child {
+  margin-top: auto;
+}
+.tile__body > :last-child {
+  margin-bottom: auto;
+}
+/* List panes start right under the header instead of floating mid-pane, so the
+   first row (next event, first todo, newest notification) is the one that is
+   always visible and spare height collects below the rows. Must stay after the
+   auto-margin rules above: same specificity, so order decides. Add a list
+   tile's root class here when a new list type is built.
+   Irrigation (same rows as StatusList) and Homelab (one block per host) are in
+   because their length follows the config. MultiMetric is left centered on
+   purpose: it is a strip of values that sits next to Value panes, not rows.
+   The "n/a" placeholder of a list tile is a bare div, so it still centers. */
+.tile__body > .area-list-tile,
+.tile__body > .status-list-tile,
+.tile__body > .presence-list,
+.tile__body > .calendar-tile,
+.tile__body > .todo-tile,
+.tile__body > .notif-feed,
+.tile__body > .digest-tile,
+.tile__body > .irrigation-tile,
+.tile__body > .homelab-tile {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+/* Whole rows only: a list that is taller than its pane drops the rows that do
+   not fit instead of cutting one in half. How it works: the list may shrink to
+   the body (min-height: 0) and wraps its rows like a multi-column list; every
+   row is 100% wide, so the second "column" starts past the right edge, where
+   the list's own overflow hides it. When everything fits there is only one
+   column and nothing changes.
+   - Rows are still in the DOM, just out of view. "+N more" needs a row count,
+     which is the ListSlot's job later; this only stops the mid-row cut.
+   - overflow: clip (where supported) rather than hidden alone: a hidden box
+     still scrolls sideways when a keyboard user tabs to an out-of-view row
+     button, which would swap the visible rows for the hidden ones.
+   - Not for .notif-feed (it still scrolls inside its own max-height) or
+     .digest-tile (running text, it has its own excerpt and fade). */
+.tile__body > .area-list-tile,
+.tile__body > .status-list-tile,
+.tile__body > .presence-list,
+.tile__body > .calendar-tile,
+.tile__body > .todo-tile,
+.tile__body > .irrigation-tile,
+.tile__body > .homelab-tile {
+  min-height: 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  overflow: clip;
+}
+.tile__body > .area-list-tile > *,
+.tile__body > .status-list-tile > *,
+.tile__body > .presence-list > *,
+.tile__body > .calendar-tile > *,
+.tile__body > .todo-tile > *,
+.tile__body > .irrigation-tile > *,
+.tile__body > .homelab-tile > * {
+  width: 100%;
 }
 
 /* StatusTile */
@@ -2928,6 +3012,13 @@
   height: 100%;
 }
 .lightfan-tile__btn {
+  /* The older ".lightfan-tile" block further down (search "LightFanTile" a
+     second time) still wins and turns the root into a full-height flex column,
+     so the two buttons are stacked, not side by side. flex: 1 lets them share
+     that height instead of sitting under the header with a blank strip below
+     (36px in a 3x8 pane). Harmless once the old block is deleted and the grid
+     above applies again: grid items ignore flex. */
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3049,7 +3140,16 @@
   font-family: var(--font-mono);
 }
 
-/* WeeklyDigestTile */
+/* WeeklyDigestTile. Notes to self:
+   - The pane shows an EXCERPT and never scrolls. .digest-tile__excerpt takes
+     the height left under the header and clips; the tile adds --clipped (the
+     bottom fade) and the "Read more" line only when the text really is cut
+     off (it measures, see DigestExcerpt in WeeklyDigestTile.tsx). The full
+     digest is in the modal (.digest-modal), which is allowed to scroll.
+   - Blocks sit in a grid that fits as many columns as have room for about 34
+     characters each: one column in a 3-wide pane, two in a 6-wide one. ch
+     follows the font, so this needs no px width.
+   - Do not put overflow-y: auto back on anything in the pane. */
 .digest-tile {
   display: flex;
   flex-direction: column;
@@ -3057,6 +3157,62 @@
   padding-top: var(--space-1);
   height: 100%;
   overflow: hidden;
+}
+.digest-tile__excerpt {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+/* The fade covers the last line or so of a tall excerpt, and never more than
+   the bottom third of a short one (an S pane shows about two lines, and its
+   first line has to stay fully readable). */
+.digest-tile__excerpt--clipped {
+  --digest-fade-from: max(66%, calc(100% - var(--space-5)));
+  -webkit-mask-image: linear-gradient(to bottom, black var(--digest-fade-from), transparent);
+  mask-image: linear-gradient(to bottom, black var(--digest-fade-from), transparent);
+}
+.digest-tile__blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(34ch, 100%), 1fr));
+  gap: var(--space-3) var(--space-5);
+  align-items: start;
+}
+.digest-tile__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+/* Set by DigestExcerpt on a block whose heading is in view but whose first
+   line of text is not (it would show as a lone faded label above "Read more").
+   visibility, not display: the block keeps its place, so nothing moves and the
+   measurement that set this stays true. */
+.digest-tile__block[data-orphan] {
+  visibility: hidden;
+}
+.digest-tile__heading {
+  font: var(--type-label);
+  color: var(--on-surface-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.digest-tile__text {
+  font: var(--type-body);
+  color: var(--on-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.digest-tile__more {
+  flex: none;
+  font: var(--type-label);
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+/* Full digest in the TileModal: one readable column, larger gaps. */
+.digest-modal .digest-tile__blocks {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
 .digest-tile__loading {
   font: var(--type-label-sm);
@@ -3076,14 +3232,6 @@
 .digest-tile__error-hint {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-}
-.digest-tile__content {
-  font: var(--type-body);
-  color: var(--on-surface);
-  white-space: pre-wrap;
-  overflow-y: auto;
-  flex: 1;
-  line-height: 1.5;
 }
 
 /* EntityDetailModal body */
@@ -4264,14 +4412,30 @@
 
 /* ===== Round-5 tile styles ===== */
 
-/* ClimateThermostatTile */
+/* ClimateThermostatTile. Notes to self:
+   - The readout (current, target, humidity) always shows. The MODE, FAN and
+     PRESET groups under it show only as far as whole groups fit, in that
+     order, and the rest drop out of view. Same trick as the list panes (see
+     "Whole rows only" near the top): .thermo-tile may shrink to the body,
+     .thermo-tile__modes takes what is left under the readout and wraps its
+     groups into a second column that its own overflow hides.
+   - Why it matters: the chip rows wrap when the pane is narrower than about
+     300px (HA with the sidebar open, tablets, phones), and the extra lines
+     used to push PRESET, then FAN, half out of a 3x8 pane. Measured at 3x8:
+     all three groups from 299px wide, MODE + FAN at 242 to 282px, MODE alone
+     at 175px.
+   - Nothing is lost: the detail modal (click the pane) always has every
+     group. To pin a pane to fewer groups at every width, use the Show ...
+     buttons props instead. */
 .thermo-tile {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding-top: var(--space-1);
+  min-height: 0;
 }
 .thermo-tile__ring {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4338,11 +4502,19 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* Shrinks to the room under the readout; groups that do not fit wrap out of
+     view (see the note above). clip for the same keyboard reason as lists. */
+  min-height: 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  overflow: clip;
 }
 .thermo-tile__group {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  width: 100%;
 }
 .thermo-tile__group-label {
   font: var(--type-label-sm);
@@ -6540,6 +6712,10 @@
   flex-direction: column;
   height: 100%;
 }
+/* Keeps justify-content: center on purpose, unlike the base .tile__body. The
+   message shrinks to nothing before this body overflows, so the only thing left
+   to clip is the button row, and centering keeps part of RETRY / DELETE in view
+   in a tiny pane where a bottom-only cut would hide the buttons completely. */
 .tile-error .tile__body {
   display: flex;
   flex-direction: column;

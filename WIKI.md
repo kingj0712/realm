@@ -118,9 +118,9 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | Template | Purpose |
 |----------|---------|
 | **Welcome** | First-run guidance only. Pure HeaderTiles, zero entity dependencies. Re-load it any time you want a reminder of what each edit-mode control does. |
-| **Smart Home Starter** | Compact practical home layout. Five sections: Home / Climate / Security / Controls / Systems. About half the size of Showcase; good base for a typical install. |
+| **Smart Home Starter** | Compact practical home layout. Four sections: House Status / Home / Comfort / Systems, one band of four columns each. About half the size of Showcase; good base for a typical install. |
 | **Homestead Ops** | Utilities / property / homestead operations. SCADA-leaning, dense, dominated by status telemetry rather than lifestyle cards: weather brief + tanks + generator + water alarms + irrigation + hive + trends + network gear. |
-| **Showcase** | Polished example of what a finished Realm dashboard can look like. Eight sections (~25 tiles); not meant for daily use as-is, but for inspiration and as a reference for tile sizing/composition. |
+| **Showcase** | Polished example of what a finished Realm dashboard can look like. Seven sections (House Status / Environment / Household / Comfort / Energy / Homestead / Systems), 39 panes; not meant for daily use as-is, but for inspiration and as a reference for tile sizing/composition. |
 | **/components page** (not a template) | Exhaustive catalog of every tile variant at its registry defaults. Use it to discover tile types when building a layout from scratch. |
 
 | Tile | Category | Purpose / Visual |
@@ -225,10 +225,12 @@ The `icon` prop is stored as a string name (e.g. `"mdiBarrel"`); the tile regist
 - Future: sync to HA `frontend.set_user_data` for cross-device.
 
 ### Responsive grid
-- Mobile (<600px): 4 columns.
-- Tablet (600–1024px): 8 columns.
-- Desktop (>1024px): 12 columns.
-- A tile with `w: 6` takes up to 4/6/6 cols at the current breakpoint, depending on available columns.
+- Breakpoints are container widths (`BREAKPOINTS` in `src/layout/grid.ts`), so inside HA the sidebar comes off first.
+- Phone (under 480px): 4 columns.
+- Large phone / portrait tablet (480 to 899px): 6 columns.
+- Landscape tablet / small laptop (900 to 1023px): 8 columns.
+- Desktop (1024px and up): 12 columns.
+- Only the 12-column layout is saved. Narrower layouts are reflowed from it at render time: a tile with `w: 3` renders half width at 4 and 6 columns and 2 of 8 at 8 columns; `w: 6` renders full width at 4 and 6 columns and 4 of 8 at 8 columns.
 - The compactor is disabled and collision prevention is enabled, so deliberate gaps stay put and occupied cells do not cascade downward during drag.
 
 ---

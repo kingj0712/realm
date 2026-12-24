@@ -111,7 +111,9 @@ test.describe('Realm dashboard — smoke', () => {
   test('clicking the Showcase tab swaps content and shows Showcase tiles', async ({ page }) => {
     await gotoFresh(page);
     await page.locator('.tab-bar__label', { hasText: 'Showcase' }).click();
-    // Showcase has a HeaderTile with "ENVIRONMENT" as the first section
+    // Showcase opens with the "HOUSE STATUS" section (attention first), and
+    // "ENVIRONMENT" follows it.
+    await expect(page.locator('text=HOUSE STATUS').first()).toBeVisible();
     await expect(page.locator('text=ENVIRONMENT').first()).toBeVisible();
   });
 

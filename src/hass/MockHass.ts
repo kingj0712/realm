@@ -47,6 +47,13 @@ const initialStates: Record<string, HassEntity> = {
     unit_of_measurement: '°F',
     device_class: 'temperature',
   }),
+  // Same 62% that weather.home reports, so the Humidity pane and the Weather
+  // pane beside it agree. Change both together.
+  'sensor.outdoor_humidity': ent('sensor.outdoor_humidity', '62', {
+    friendly_name: 'Outdoor Humidity',
+    unit_of_measurement: '%',
+    device_class: 'humidity',
+  }),
   'sensor.fuel_oil_tank': ent('sensor.fuel_oil_tank', '47', {
     friendly_name: 'Oil Tank',
     unit_of_measurement: '%',

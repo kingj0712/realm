@@ -30,9 +30,15 @@ export const CANONICAL_COLS = 12;
 
 // Container-width thresholds (px) and column counts per breakpoint.
 // Ordered widest first so breakpointForWidth can return the first match.
+//
+// md starts at 900, not 720, on purpose: a portrait tablet (768 viewport, 736
+// container) then gets the 6-column layout, where a quarter-width pane renders
+// as a 364px half. At 8 columns the same pane was a 178px quarter, as narrow
+// as a phone half, and Calendar, Laundry, Thermostat and NAS were cut off.
+// These are container widths: inside HA the sidebar comes off first.
 export const BREAKPOINTS: ReadonlyArray<{ bp: Breakpoint; minWidth: number; cols: number }> = [
   { bp: 'lg', minWidth: 1024, cols: 12 },
-  { bp: 'md', minWidth: 720, cols: 8 },
+  { bp: 'md', minWidth: 900, cols: 8 },
   { bp: 'sm', minWidth: 480, cols: 6 },
   { bp: 'xs', minWidth: 0, cols: 4 },
 ];
