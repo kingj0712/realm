@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, MarkLineComponent } from 'echarts/components';
@@ -35,6 +35,48 @@ function evaluateStatus(value: number, t?: PlotTileProps['thresholds']): TileSta
   return 'ok';
 }
 
+// Chart text comes from the design tokens, read off the chart's own element at
+// draw time. Notes to self: ECharts writes the family into each SVG text node
+// as an inline style, so CSS cannot restyle it afterwards and a literal family
+// name here would go stale the day the token changes (it named the retired
+// readout face once already). Tick labels use the display face at the 11px
+// floor, because the mono is never set below 12px; the tooltip value is a live
+// numeral, so it takes the mono.
+// Double quotes become single quotes: the build minifier rewrites the family
+// names in tokens.css with double quotes, and the tooltip puts the family
+// inside a style="..." attribute, which a double quote would end early.
+function readToken(el: Element, name: string, fallback: string): string {
+  const value = getComputedStyle(el).getPropertyValue(name).trim().replace(/"/g, "'");
+  return value || fallback;
+}
+
+// Re-render counter for web fonts. Notes to self: ECharts lays text out from
+// widths it measured at draw time and never looks again, and a canvas renderer
+// would also keep the fallback glyphs. document.fonts.ready alone is not
+// enough: it is already resolved before the font stylesheet has even arrived,
+// and a weight is only fetched when something first uses it. 'loadingdone'
+// fires each time a batch of faces finishes, so the chart redraws once the
+// real faces are in. jsdom has no document.fonts, hence the guard.
+function useFontEpoch(): number {
+  const [epoch, setEpoch] = useState(0);
+  useEffect(() => {
+    const fonts = document.fonts;
+    if (!fonts?.addEventListener) return;
+    let mounted = true;
+    const bump = () => {
+      if (mounted) setEpoch((n) => n + 1);
+    };
+    fonts.addEventListener('loadingdone', bump);
+    // Covers faces that were already mid-flight when this chart mounted.
+    if (fonts.status === 'loading') void fonts.ready.then(bump);
+    return () => {
+      mounted = false;
+      fonts.removeEventListener('loadingdone', bump);
+    };
+  }, []);
+  return epoch;
+}
+
 const COLOR_BY_STATUS: Record<TileStatus, string> = {
   ok: '#22c55e',
   info: '#0ea5e9',
@@ -58,6 +100,7 @@ export const PlotTile: FC<PlotTileProps> = ({
   const chartRef = useRef<echarts.ECharts | null>(null);
   const entity = useEntity(entityId);
   const history = useHistory(entityId, points);
+  const fontEpoch = useFontEpoch();
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
   // Init once on mount. Resize observer keeps the chart aligned to its container.
@@ -77,7 +120,14 @@ export const PlotTile: FC<PlotTileProps> = ({
   // Re-set options when data or formatting changes.
   useEffect(() => {
     const chart = chartRef.current;
-    if (!chart || history.length < 2) return;
+    const host = ref.current;
+    if (!chart || !host || history.length < 2) return;
+
+    const displayFont = readToken(host, '--font-display', 'sans-serif');
+    const monoFont = readToken(host, '--font-mono', 'monospace');
+    const textTone = readToken(host, '--on-surface', '#e2e8f0');
+    // 11px text takes the brighter of the two quiet tones (variant, not muted).
+    const tickTone = readToken(host, '--on-surface-variant', '#b0bcd0');
 
     const cur = entity ? parseFloat(entity.state) : NaN;
     const unit = (entity?.attributes.unit_of_measurement as string | undefined) ?? '';
@@ -93,13 +143,15 @@ export const PlotTile: FC<PlotTileProps> = ({
         backgroundColor: 'rgba(26,29,34,0.95)',
         borderColor: 'rgba(255,255,255,0.10)',
         borderWidth: 1,
-        textStyle: { color: '#e2e8f0', fontFamily: 'Share Tech Mono', fontSize: 10 },
+        textStyle: { color: textTone, fontFamily: monoFont, fontSize: 12, fontWeight: 500 },
         padding: [4, 8],
         formatter: (params: { value: number; dataIndex: number }[]) => {
-          // Unit is printed as HA reports it (kW stays kW), same as the tile.
           const p = params[0];
           const tFromNow = history.length - 1 - p.dataIndex;
-          return `<div style="color:#8a96ac;font-size:9px;letter-spacing:0.08em">T-${tFromNow}</div><div style="color:#e2e8f0;font-weight:700">${p.value.toFixed(precision)} <span style="color:#8a96ac;font-size:9px">${unit}</span></div>`;
+          // Label and unit in the display face at 11px, value in the mono at 12px.
+          // The unit keeps its true case (kW stays kW).
+          const quiet = `color:${tickTone};font:500 11px/16px ${displayFont}`;
+          return `<div style="${quiet}">T-${tFromNow}</div><div>${p.value.toFixed(precision)} <span style="${quiet}">${unit}</span></div>`;
         },
         axisPointer: {
           type: 'line',
@@ -120,9 +172,10 @@ export const PlotTile: FC<PlotTileProps> = ({
         scale: true,
         axisLine: { lineStyle: { color: 'rgba(255,255,255,0.10)' } },
         axisLabel: {
-          color: '#8a96ac',
-          fontFamily: 'Share Tech Mono',
-          fontSize: 9,
+          color: tickTone,
+          fontFamily: displayFont,
+          fontSize: 11,
+          fontWeight: 500,
           formatter: (v: number) => v.toFixed(precision),
         },
         axisTick: { show: false },
@@ -139,7 +192,8 @@ export const PlotTile: FC<PlotTileProps> = ({
         },
       ],
     });
-  }, [history, entity, precision, thresholds]);
+    // fontEpoch is here only to redraw when web fonts arrive (see useFontEpoch).
+  }, [history, entity, precision, thresholds, fontEpoch]);
 
   if (!entity) {
     return (

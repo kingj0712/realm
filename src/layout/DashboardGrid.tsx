@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, type FC, type ReactNode } from 'react';
 import { GridLayout, useContainerWidth, noCompactor, type Layout } from 'react-grid-layout';
 import {
   CANONICAL_COLS,
+  GRID_MARGIN,
+  ROW_HEIGHT,
   breakpointForWidth,
+  paneHeightClass,
   reflow,
   type Breakpoint,
   type GridItem,
@@ -12,9 +15,6 @@ import {
 // Fixed-slot behavior: tiles stay where they are dropped (no gravity), and a
 // drop onto an occupied cell snaps back instead of shoving neighbors around.
 const fixedSlotCompactor = { ...noCompactor, preventCollision: true };
-
-export const ROW_HEIGHT = 20;
-export const GRID_MARGIN: readonly [number, number] = [8, 8];
 
 export interface GridTile extends GridItem {
   type: string;
@@ -89,6 +89,9 @@ export const DashboardGrid: FC<DashboardGridProps> = ({
   const { width, containerRef, mounted } = useContainerWidth();
   const { cols, layout } = useMemo(() => displayLayout(items, width, isEditing), [items, width, isEditing]);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  // Height class per pane, from the DISPLAYED layout (after reflow), written as
+  // data-pane-h so the pane frame can step its head gap and bottom inset in CSS.
+  const heightClass = useMemo(() => new Map(layout.map((l) => [l.i, paneHeightClass(l.h)])), [layout]);
 
   // Scroll a freshly added/duplicated tile into view and flash it so the user
   // sees where it landed instead of hunting at the bottom of the page.
@@ -134,7 +137,12 @@ export const DashboardGrid: FC<DashboardGridProps> = ({
               .filter(Boolean)
               .join(' ');
             return (
-              <div key={item.id} className={cls} data-tile-id={item.id}>
+              <div
+                key={item.id}
+                className={cls}
+                data-tile-id={item.id}
+                data-pane-h={heightClass.get(item.id)}
+              >
                 {renderTile(item)}
                 {isEditing && (
                   <div

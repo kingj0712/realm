@@ -8,7 +8,7 @@ Companion docs: `CLAUDE.md` (build/deploy quickstart for Claude sessions), `\\ho
 
 ## 1. What Realm Is
 
-Realm is a custom React-based Home Assistant dashboard registered as a `panel_custom` at sidebar slug `/realm`. It's intentionally separate from Lovelace and from the existing `scada-panel` React app. The visual language is full SCADA: dense industrial HMI, dark neutral surfaces, SCADA palette for state semantics, Barlow Condensed + Share Tech Mono typography. Tiles emphasize personality (tank visuals, animated flow, gauges, charts) over flat data tables.
+Realm is a custom React-based Home Assistant dashboard registered as a `panel_custom` at sidebar slug `/realm`. It's intentionally separate from Lovelace and from the existing `scada-panel` React app. The visual language is full SCADA: dense industrial HMI, dark neutral surfaces, SCADA palette for state semantics, Barlow Semi Condensed + IBM Plex Mono typography. Tiles emphasize personality (tank visuals, animated flow, gauges, charts) over flat data tables.
 
 The app starts as a single-pane-of-glass overview and is intended to grow into:
 
@@ -100,7 +100,7 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 - `src/styles/tokens.css` is the locked variables file (surfaces, type scale, status colors, status background tints for pills, spacing, radii).
 - `src/styles/components.css` holds all component styles (shell, all tile types, edit mode chrome).
 - Both injected into the Shadow DOM via `?inline` imports in `main.tsx`.
-- Fonts: Barlow Condensed + Share Tech Mono + Barlow, loaded once via a `<link>` injected into `document.head` (Shadow DOM children inherit document-level font registrations).
+- Fonts: Barlow Semi Condensed + IBM Plex Mono + Barlow, loaded once via a `<link>` injected into `document.head` (Shadow DOM children inherit document-level font registrations).
 
 ### Why Shadow DOM?
 - Isolates Realm's styling from HA's chrome and from user-installed themes. We fully own the surface inside the panel. The HA theme (`realm_dark.yaml`) governs only the surrounding HA chrome (sidebar, header) so the two read coherently side by side.
