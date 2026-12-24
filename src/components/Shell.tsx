@@ -2,14 +2,15 @@ import type { FC, ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { mdiPencil, mdiPencilOff } from '@mdi/js';
 import { Icon } from './Icon';
-import { useLayout } from '../edit';
+import { useDashboardActions, useIsEditing } from '../state';
 
 interface ShellProps {
   children: ReactNode;
 }
 
 const EditToggle: FC = () => {
-  const { isEditing, setEditing } = useLayout();
+  const isEditing = useIsEditing();
+  const { setEditing } = useDashboardActions();
   const location = useLocation();
   // Only show the edit toggle on the overview route (the only config-driven page right now).
   if (location.pathname !== '/' && location.pathname !== '') return null;

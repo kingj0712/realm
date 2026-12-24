@@ -1,6 +1,6 @@
 import { useState, type FC } from 'react';
 import { TileModal } from '../components/tiles/TileModal';
-import { useLayout, type LayoutSnapshot } from './LayoutContext';
+import { serialize, useDashboard, useDashboardActions, useTabs, type LayoutSnapshot } from '../state';
 
 interface SnapshotsModalProps {
   open: boolean;
@@ -11,8 +11,9 @@ interface SnapshotsModalProps {
 // buttons in EditModeBanner — file is for sharing across devices, snapshots
 // are for quick "save before I try this" rollbacks on the same machine.
 export const SnapshotsModal: FC<SnapshotsModalProps> = ({ open, onClose }) => {
-  const { snapshots, saveSnapshot, restoreSnapshot, renameSnapshot, deleteSnapshot, exportSnapshot, tabs } =
-    useLayout();
+  const snapshots = useDashboard((s) => s.snapshots);
+  const tabs = useTabs();
+  const { saveSnapshot, restoreSnapshot, renameSnapshot, deleteSnapshot } = useDashboardActions();
   const [newName, setNewName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
@@ -28,8 +29,7 @@ export const SnapshotsModal: FC<SnapshotsModalProps> = ({ open, onClose }) => {
   };
 
   const onDownload = (snap: LayoutSnapshot) => {
-    const data = exportSnapshot(snap.id);
-    if (!data) return;
+    const data = serialize(snap.state);
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const slug =
@@ -140,9 +140,15 @@ export const SnapshotsModal: FC<SnapshotsModalProps> = ({ open, onClose }) => {
                           type="button"
                           className="snap-modal__btn snap-modal__btn--primary"
                           onClick={() => {
-                            restoreSnapshot(snap.id);
                             setConfirmRestoreId(null);
-                            onClose();
+                            try {
+                              restoreSnapshot(snap.id);
+                              onClose();
+                            } catch (e) {
+                              window.alert(
+                                e instanceof Error ? e.message : 'Could not restore this snapshot.',
+                              );
+                            }
                           }}
                         >
                           YES, RESTORE

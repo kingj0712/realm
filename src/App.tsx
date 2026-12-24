@@ -1,7 +1,6 @@
 import { useMemo, type FC } from 'react';
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import { HassProvider, createMockStore, type HassStore } from './hass';
-import { LayoutProvider } from './edit';
 import { Shell } from './components/Shell';
 import { ToastHost } from './components/ToastHost';
 import { Overview } from './pages/Overview';
@@ -22,19 +21,17 @@ const App: FC<AppProps> = ({ store }) => {
 
   return (
     <HassProvider store={active}>
-      <LayoutProvider>
-        <HashRouter>
-          <Shell>
-            <Routes>
-              <Route path="/" element={<Overview />} />
-              <Route path="/components" element={<ComponentsDemo />} />
-              <Route path="/entity/:entityId" element={<EntityDetail />} />
-              <Route path="/room/:roomId" element={<RoomDetail />} />
-            </Routes>
-          </Shell>
-          <ToastHost />
-        </HashRouter>
-      </LayoutProvider>
+      <HashRouter>
+        <Shell>
+          <Routes>
+            <Route path="/" element={<Overview />} />
+            <Route path="/components" element={<ComponentsDemo />} />
+            <Route path="/entity/:entityId" element={<EntityDetail />} />
+            <Route path="/room/:roomId" element={<RoomDetail />} />
+          </Routes>
+        </Shell>
+        <ToastHost />
+      </HashRouter>
     </HassProvider>
   );
 };

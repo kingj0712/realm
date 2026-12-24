@@ -1,5 +1,5 @@
 import { type FC } from 'react';
-import { useLayout } from './LayoutContext';
+import { useDashboardActions } from '../state';
 import { SAMPLE_LAYOUTS, type SampleLayout } from './sampleLayouts';
 import { ModalPortal } from '../components/ModalPortal';
 
@@ -11,7 +11,7 @@ interface SampleBrowserProps {
 // Pick-a-template modal. Each click creates a new tab pre-populated with
 // the sample's tiles and switches to it; the user can then customize.
 export const SampleBrowser: FC<SampleBrowserProps> = ({ open, onClose }) => {
-  const { addTabWithLayout } = useLayout();
+  const { addTabWithLayout } = useDashboardActions();
   if (!open) return null;
 
   const onLoad = (sample: SampleLayout) => {

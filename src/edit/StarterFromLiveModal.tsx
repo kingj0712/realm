@@ -1,7 +1,7 @@
 import { useMemo, useState, type FC } from 'react';
 import { TileModal } from '../components/tiles/TileModal';
 import { useHass } from '../hass';
-import { useLayout } from './LayoutContext';
+import { useDashboardActions } from '../state';
 import { scanStarterEntities, buildStarterLayout, type StarterSuggestion } from './starterFromLive';
 
 interface StarterFromLiveModalProps {
@@ -15,7 +15,7 @@ interface StarterFromLiveModalProps {
 // state (no point suggesting layouts for the demo pool).
 export const StarterFromLiveModal: FC<StarterFromLiveModalProps> = ({ open, onClose }) => {
   const store = useHass();
-  const { addTabWithLayout } = useLayout();
+  const { addTabWithLayout } = useDashboardActions();
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
 
   const suggestions = useMemo(() => (open ? scanStarterEntities(store) : []), [open, store]);

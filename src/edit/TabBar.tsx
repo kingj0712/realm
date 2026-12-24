@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type FC, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { useLayout } from './LayoutContext';
+import { useDashboard, useDashboardActions, useIsEditing, useTabs } from '../state';
 
 export const TabBar: FC = () => {
-  const { tabs, activeTabId, switchTab, addTab, renameTab, deleteTab, isEditing } = useLayout();
+  const tabs = useTabs();
+  const activeTabId = useDashboard((s) => s.history.present.activeTabId);
+  const isEditing = useIsEditing();
+  const { switchTab, addTab, renameTab, deleteTab } = useDashboardActions();
   const [renamingIdRaw, setRenamingId] = useState<string | null>(null);
   // Leaving edit mode mid-rename cancels the rename rather than committing
   // a possibly-empty draft. Derived instead of reset-in-effect.

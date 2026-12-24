@@ -1,4 +1,6 @@
-export { LayoutProvider, useLayout, type Tab } from './LayoutContext';
+export type { Tab, LayoutSnapshot } from '../state';
+export { addTileOfType, newTileSpec, removeTileWithUndo, tileDisplayName } from './tileCommands';
+export { useEditorShortcuts, isTypingTarget } from './useEditorShortcuts';
 export { Inspector } from './Inspector';
 export { Palette } from './Palette';
 export { EditModeBanner } from './EditModeBanner';
@@ -8,7 +10,6 @@ export { SampleBrowser } from './SampleBrowser';
 export { RemapEntitiesModal } from './RemapEntitiesModal';
 export { SnapshotsModal } from './SnapshotsModal';
 export { StarterFromLiveModal } from './StarterFromLiveModal';
-export type { LayoutSnapshot } from './LayoutContext';
 export { findEntityIds, replaceEntityIds, looksLikeEntityId, tallyEntityUsage } from './entityRemap';
 export { SAMPLE_LAYOUTS, type SampleLayout } from './sampleLayouts';
 export { TILE_REGISTRY, TILE_BY_TYPE, TILE_CATEGORIES } from './tileRegistry';

@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { useMemo, useState } from 'react';
 import { TILE_CATEGORIES, TILE_REGISTRY } from './tileRegistry';
-import { useLayout } from './LayoutContext';
+import { addTileOfType } from './tileCommands';
 import { ModalPortal } from '../components/ModalPortal';
 
 interface PaletteProps {
@@ -12,7 +12,6 @@ interface PaletteProps {
 const ALL_CATEGORY = 'All';
 
 export const Palette: FC<PaletteProps> = ({ open, onClose }) => {
-  const { addTile } = useLayout();
   const [activeCat, setActiveCat] = useState<string>(ALL_CATEGORY);
   const [query, setQuery] = useState('');
 
@@ -92,7 +91,7 @@ export const Palette: FC<PaletteProps> = ({ open, onClose }) => {
                   type="button"
                   className="palette__tile"
                   onClick={() => {
-                    addTile(tile.type);
+                    addTileOfType(tile.type);
                     onClose();
                   }}
                 >

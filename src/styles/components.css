@@ -5800,6 +5800,21 @@
 .toast__close:hover {
   color: var(--on-surface);
 }
+.toast__action {
+  align-self: center;
+  background: transparent;
+  border: var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  cursor: pointer;
+  font: var(--type-label);
+  letter-spacing: 0.08em;
+  padding: 6px 10px;
+  text-transform: uppercase;
+}
+.toast__action:hover {
+  border-color: var(--accent);
+}
 @keyframes toast-in {
   from {
     transform: translateY(8px);

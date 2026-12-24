@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, type FC, type ReactNode } from 'react';
 import { GridLayout, useContainerWidth, noCompactor, type Layout } from 'react-grid-layout';
-import { CANONICAL_COLS, breakpointForWidth, reflow, type Breakpoint, type GridItem } from './grid';
+import {
+  CANONICAL_COLS,
+  breakpointForWidth,
+  reflow,
+  type Breakpoint,
+  type GridItem,
+  type LayoutChange,
+} from './grid';
 
 // Fixed-slot behavior: tiles stay where they are dropped (no gravity), and a
 // drop onto an occupied cell snaps back instead of shoving neighbors around.
@@ -14,13 +21,8 @@ export interface GridTile extends GridItem {
   layouts?: Partial<Record<Breakpoint, { x: number; y: number; w: number; h: number }>>;
 }
 
-export interface LayoutChange {
-  id: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+// Lives in grid.ts so the store can use it without importing a component.
+export type { LayoutChange } from './grid';
 
 interface DashboardGridProps {
   items: readonly GridTile[];
