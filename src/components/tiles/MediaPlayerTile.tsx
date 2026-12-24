@@ -33,7 +33,7 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
 
   const state = entity.state; // 'playing', 'paused', 'idle', 'off'
   const isPlaying = state === 'playing';
-  const status: TileStatus = isPlaying ? 'info' : state === 'paused' ? 'warn' : 'idle';
+  const status: TileStatus = isPlaying ? 'info' : 'idle';
   const pill = state.toUpperCase();
   const title = (entity.attributes.media_title as string | undefined) ?? 'No track';
   const artist = (entity.attributes.media_artist as string | undefined) ?? '';

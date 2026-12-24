@@ -118,6 +118,35 @@ describe('createDemoHistory', () => {
     }
   });
 
+  it('keeps a hazard sensor quiet and a door mostly shut', () => {
+    const share = (id: string, cls: string) => {
+      const rows = provider(entity(id, 'off', NOW - HOUR_MS, { device_class: cls }))(
+        id,
+        NOW - 30 * DAY_MS,
+        NOW,
+      );
+      let on = 0;
+      for (let i = 0; i + 1 < rows.length; i += 1) if (rows[i].s === 'on') on += rows[i + 1].t - rows[i].t;
+      return on / (30 * DAY_MS);
+    };
+    expect(share('binary_sensor.smoke', 'smoke')).toBeLessThan(0.02);
+    const door = share('binary_sensor.door', 'door');
+    expect(door).toBeGreaterThan(0.005);
+    expect(door).toBeLessThan(0.15);
+  });
+
+  it('burns a fuel tank down and fills it again', () => {
+    const id = 'sensor.fuel_oil_level';
+    const rows = provider(entity(id, '47'))(id, NOW - 120 * DAY_MS, NOW);
+    const values = rows.map((point) => Number(point.s));
+    const rises = values.filter((v, i) => i > 0 && v > values[i - 1]);
+    // Oldest to newest it only falls, apart from the deliveries.
+    expect(rises.length).toBeGreaterThanOrEqual(1);
+    expect(rises.length).toBeLessThanOrEqual(3);
+    expect(Math.min(...rises)).toBeGreaterThan(85);
+    expect(values[values.length - 1]).toBe(47);
+  });
+
   it('gives a state with no opposite a single point', () => {
     const rows = provider(entity('climate.house', 'heat'))('climate.house', NOW - DAY_MS, NOW);
     expect(rows).toEqual([{ t: NOW - 7 * MINUTE_MS, s: 'heat' }]);

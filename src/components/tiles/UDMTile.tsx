@@ -20,7 +20,7 @@ export const UDMTile: FC<UDMTileProps> = ({ entityId, label, icon }) => {
 
   const wan = (entity.attributes.wan_status as string | undefined) ?? entity.state;
   const wanOk = wan === 'connected' || wan === 'online';
-  const status: TileStatus = wanOk ? 'ok' : 'alarm';
+  const status: TileStatus = wanOk ? 'ok' : 'warn';
   const clients = entity.attributes.clients_count as number | undefined;
   const down = entity.attributes.download_mbps as number | undefined;
   const up = entity.attributes.upload_mbps as number | undefined;

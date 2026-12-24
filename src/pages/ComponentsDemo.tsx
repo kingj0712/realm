@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import { Children, type FC, type ReactNode } from 'react';
 import {
   mdiAccount,
   mdiAccountGroup,
@@ -117,6 +117,34 @@ import {
   HomelabTile,
 } from '../components/tiles';
 import { Icon } from '../components/Icon';
+import { Pane } from '../layout/PaneContext';
+import { gridPaneBox } from '../layout/paneSize';
+import { SIZE, type SizeClass } from '../edit/types';
+
+interface DemoGridProps {
+  // The size a dashboard would give these panes. Set it for every migrated
+  // tile: their layout fills a pane of a known height and has none of its own.
+  // Left out, a pane is as tall as its content, which is how the tiles that
+  // still draw into the old body want it.
+  size?: SizeClass;
+  className?: string;
+  children: ReactNode;
+}
+
+// One row of the catalog. Each tile sits in a <Pane>, as on a dashboard, so it
+// can ask how big it is.
+const DemoGrid: FC<DemoGridProps> = ({ size, className = '', children }) => {
+  const height = size ? gridPaneBox(SIZE[size], 12, 1368).h : undefined;
+  return (
+    <div className={`demo-grid ${className}`}>
+      {Children.map(children, (tile) => (
+        <Pane className={size ? undefined : 'demo-pane'} nominalHeight={height ?? 216} height={height}>
+          {tile}
+        </Pane>
+      ))}
+    </div>
+  );
+};
 
 export const ComponentsDemo: FC = () => (
   <div className="page">
@@ -128,9 +156,9 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         Full thermostat with mode/fan/preset buttons, current+target+humidity. More detail than SetpointTile.
       </p>
-      <div className="demo-grid demo-grid--multi">
+      <DemoGrid className="--multi">
         <ClimateThermostatTile entityId="climate.thermostat_main" icon={<Icon path={mdiHomeThermometer} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -138,7 +166,7 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         PM1/PM2.5/PM10 + filter life + fan presets. Animated airflow when active.
       </p>
-      <div className="demo-grid demo-grid--multi">
+      <DemoGrid className="--multi">
         <AirPurifierTile
           fanEntityId="fan.living_room_purifier"
           pm1EntityId="sensor.air_pm1"
@@ -147,7 +175,7 @@ export const ComponentsDemo: FC = () => (
           filterLifeEntityId="sensor.air_filter_life"
           icon={<Icon path={mdiFan} />}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -155,45 +183,45 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         Combined ceiling light + fan. Brightness slider, speed selector, direction toggle.
       </p>
-      <div className="demo-grid demo-grid--multi">
+      <DemoGrid className="--multi">
         <LightFanTile
           lightEntityId="light.living_room_dimmer"
           fanEntityId="fan.ceiling_fan"
           icon={<Icon path={mdiFan} />}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">CurtainTile (NEW)</h2>
       <p className="demo-section__note">Animated curtains that slide open/closed based on cover position.</p>
-      <div className="demo-grid">
+      <DemoGrid>
         <CurtainTile entityId="cover.living_room_curtains" icon={<Icon path={mdiWindowOpen} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">NASTile (NEW)</h2>
       <p className="demo-section__note">Storage donut + read/write throughput + connected users.</p>
-      <div className="demo-grid">
+      <DemoGrid>
         <NASTile entityId="sensor.nas_storage" icon={<Icon path={mdiServerNetwork} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">SpeedTestTile / StarlinkTile / UDMTile (NEW)</h2>
       <p className="demo-section__note">Network family. Run-test button, obstruction bar, client count.</p>
-      <div className="demo-grid">
+      <DemoGrid>
         <SpeedTestTile entityId="sensor.speedtest" icon={<Icon path={mdiTrendingUp} />} />
         <StarlinkTile entityId="sensor.starlink" icon={<Icon path={mdiWifi} />} />
         <UDMTile entityId="sensor.udm" icon={<Icon path={mdiServerNetwork} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">VehicleTile (NEW)</h2>
       <p className="demo-section__note">Car: battery + range + lock/start/climate controls.</p>
-      <div className="demo-grid">
+      <DemoGrid>
         <VehicleTile
           entityId="sensor.tesla_model3"
           icon={<Icon path={mdiHome} />}
@@ -201,7 +229,7 @@ export const ComponentsDemo: FC = () => (
           climateEntityId="climate.tesla_model3_climate"
           startEntityId="button.tesla_model3_remote_start"
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -209,13 +237,13 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         Washer + dryer side-by-side. Drum spins (CSS rotation) when state = running.
       </p>
-      <div className="demo-grid demo-grid--multi">
+      <DemoGrid className="--multi">
         <LaundryTile
           washerEntityId="sensor.washing_machine"
           dryerEntityId="sensor.dryer"
           icon={<Icon path={mdiWrench} />}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -227,7 +255,7 @@ export const ComponentsDemo: FC = () => (
       </p>
       {/* Same grid as EnergyFlowTile below, so the two panes sit side by side
           at a width a dashboard would really give them. */}
-      <div className="demo-grid demo-grid--energy">
+      <DemoGrid className="--energy">
         <SankeyTile
           icon={<Icon path={mdiTransmissionTower} />}
           sources={[
@@ -246,7 +274,7 @@ export const ComponentsDemo: FC = () => (
           ]}
           consumers={[{ entityId: 'sensor.power_consumption', label: 'CIRCUITS' }]}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -254,9 +282,9 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         D/H/M/S countdown to a target. Optional repeat (daily/weekly/monthly/yearly).
       </p>
-      <div className="demo-grid">
+      <DemoGrid>
         <CountdownTile entityId="sensor.vacation_countdown" icon={<Icon path={mdiTimerOutline} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -264,9 +292,9 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         Iframe slot for windy.com / rainviewer / etc. Animated radar placeholder when no URL set.
       </p>
-      <div className="demo-grid demo-grid--multi">
+      <DemoGrid className="--multi">
         <WeatherRadarTile icon={<Icon path={mdiWeatherPouring} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -275,18 +303,18 @@ export const ComponentsDemo: FC = () => (
         Generic appliance — wires to Samsung/SmartThings shaped sensors (cycle, time remaining, temps, door,
         power).
       </p>
-      <div className="demo-grid">
+      <DemoGrid>
         <ApplianceTile entityId="sensor.dishwasher" icon={<Icon path={mdiWrench} />} />
         <ApplianceTile entityId="sensor.oven" icon={<Icon path={mdiFire} />} />
         <ApplianceTile entityId="sensor.refrigerator" icon={<Icon path={mdiHome} />} />
         <ApplianceTile entityId="sensor.microwave" icon={<Icon path={mdiWrench} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">HomelabTile (NEW)</h2>
       <p className="demo-section__note">Multiple homelab hosts in one tile, each with CPU + RAM bars.</p>
-      <div className="demo-grid demo-grid--multi">
+      <DemoGrid className="--multi">
         <HomelabTile
           icon={<Icon path={mdiServerNetwork} />}
           hosts={[
@@ -299,45 +327,45 @@ export const ComponentsDemo: FC = () => (
             },
           ]}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     {/* === Round-4 tiles (the prior 20) === */}
 
     <section className="demo-section">
       <h2 className="demo-section__title">CalendarTile · TodoListTile · NotificationFeedTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <CalendarTile entityId="calendar.home" icon={<Icon path={mdiCalendarMonth} />} />
         <TodoListTile entityId="todo.house_chores" icon={<Icon path={mdiCheckboxMultipleMarked} />} />
         <NotificationFeedTile entityId="sensor.notifications" icon={<Icon path={mdiBell} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">PersonTile · PresenceListTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <PersonTile entityId="person.user_1" icon={<Icon path={mdiAccount} />} />
         <PersonTile entityId="person.user_2" icon={<Icon path={mdiAccount} />} />
         <PresenceListTile
           icon={<Icon path={mdiAccountGroup} />}
           personIds={['person.user_1', 'person.user_2', 'person.guest']}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">SceneButtonTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <SceneButtonTile entityId="scene.good_morning" icon={<Icon path={mdiWeatherSunny} />} />
         <SceneButtonTile entityId="scene.movie_night" icon={<Icon path={mdiAutoFix} />} />
         <SceneButtonTile entityId="scene.bedtime" icon={<Icon path={mdiBed} />} />
         <SceneButtonTile entityId="scene.away_mode" icon={<Icon path={mdiLockOutline} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">WindCompassTile · SunMoonTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <WindCompassTile
           speedEntityId="sensor.wind_speed"
           directionEntityId="sensor.wind_direction"
@@ -348,12 +376,12 @@ export const ComponentsDemo: FC = () => (
           moonEntityId="sensor.moon_phase"
           icon={<Icon path={mdiWeatherSunny} />}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">HeatmapTile · HistoryBarsTile · NetworkTile · ServerStatsTile</h2>
-      <div className="demo-grid">
+      <h2 className="demo-section__title">HeatmapTile · HistoryBarsTile · ServerStatsTile</h2>
+      <DemoGrid>
         <HeatmapTile entityId="sensor.daily_energy" icon={<Icon path={mdiChartTimelineVariant} />} />
         <HistoryBarsTile
           entityId="sensor.daily_energy"
@@ -361,21 +389,20 @@ export const ComponentsDemo: FC = () => (
           attributeKey="history_28d"
           bars={14}
         />
-        <NetworkTile entityId="sensor.internet_status" icon={<Icon path={mdiWifi} />} />
         <ServerStatsTile
           icon={<Icon path={mdiServerNetwork} />}
           cpuEntityId="sensor.ha_cpu"
           memoryEntityId="sensor.ha_memory"
           diskEntityId="sensor.ha_disk"
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">
         VacuumTile · BeehiveTile · IrrigationTile · TrashScheduleTile · GeneratorTile · MailboxTile
       </h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <VacuumTile entityId="vacuum.living_room" icon={<Icon path={mdiRobotVacuum} />} />
         <BeehiveTile
           weightEntityId="sensor.beehive_weight"
@@ -395,18 +422,18 @@ export const ComponentsDemo: FC = () => (
         <TrashScheduleTile entityId="sensor.trash_pickup" icon={<Icon path={mdiTrashCan} />} />
         <GeneratorTile entityId="sensor.generator" icon={<Icon path={mdiEngine} />} />
         <MailboxTile entityId="sensor.mailbox" icon={<Icon path={mdiMailbox} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">TimerTile · HVACScheduleTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <TimerTile entityId="timer.oven" icon={<Icon path={mdiTimerOutline} />} />
         <HVACScheduleTile
           entityId="sensor.hvac_schedule_living_room"
           icon={<Icon path={mdiCalendarClock} />}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     {/* === Original tiles === */}
@@ -416,7 +443,7 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         Animated dashed flow lines toward home. Reversed direction when battery is charging.
       </p>
-      <div className="demo-grid demo-grid--energy">
+      <DemoGrid className="--energy">
         <EnergyFlowTile
           icon={<Icon path={mdiFlashTriangle} />}
           gridEntityId="sensor.grid_power"
@@ -424,15 +451,15 @@ export const ComponentsDemo: FC = () => (
           batteryEntityId="sensor.battery_power"
           homeEntityId="sensor.home_consumption"
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">WeatherTile</h2>
       <p className="demo-section__note">Current conditions + 3-day forecast strip.</p>
-      <div className="demo-grid demo-grid--weather">
+      <DemoGrid className="--weather">
         <WeatherTile entityId="weather.home" icon={<Icon path={mdiWeatherPartlyCloudy} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -440,7 +467,7 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         Full chart with Y gridlines, axis labels, line + filled area. Hand-rolled SVG (no chart lib).
       </p>
-      <div className="demo-grid demo-grid--plot">
+      <DemoGrid className="--plot">
         <PlotTile
           entityId="sensor.outdoor_temperature"
           icon={<Icon path={mdiChartLine} />}
@@ -456,7 +483,7 @@ export const ComponentsDemo: FC = () => (
           timeRange="90m"
           thresholds={{ warn: { gt: 4 }, alarm: { gt: 6 } }}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -465,10 +492,10 @@ export const ComponentsDemo: FC = () => (
         Placeholder viewport with REC overlay and live timestamp. Real wiring: pass entity_picture as
         snapshotUrl.
       </p>
-      <div className="demo-grid demo-grid--camera">
+      <DemoGrid className="--camera">
         <CameraTile entityId="camera.front_porch" icon={<Icon path={mdiCamera} />} />
         <CameraTile entityId="camera.backyard" icon={<Icon path={mdiCamera} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -476,9 +503,9 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         Track info + progress + transport. Animated equalizer when playing.
       </p>
-      <div className="demo-grid demo-grid--media">
+      <DemoGrid className="--media">
         <MediaPlayerTile entityId="media_player.living_room" icon={<Icon path={mdiMusic} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
@@ -486,15 +513,15 @@ export const ComponentsDemo: FC = () => (
       <p className="demo-section__note">
         Hue strip + brightness. Commits hs_color on release, keeping the bulb's saturation.
       </p>
-      <div className="demo-grid">
+      <DemoGrid>
         <ColorPickerTile entityId="light.living_room_accent" icon={<Icon path={mdiPalette} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">AreaListTile</h2>
       <p className="demo-section__note">Multiple entities per row (values, binary indicators, controls).</p>
-      <div className="demo-grid demo-grid--multi">
+      <DemoGrid className="--multi">
         <AreaListTile
           label="BEDROOMS"
           icon={<Icon path={mdiBed} />}
@@ -560,28 +587,28 @@ export const ComponentsDemo: FC = () => (
             },
           ]}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">SliderTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <SliderTile entityId="light.living_room_dimmer" icon={<Icon path={mdiBrightness6} />} />
         <SliderTile entityId="light.kitchen_main" icon={<Icon path={mdiBrightness6} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">ClockTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <ClockTile icon={<Icon path={mdiClock} />} />
         <ClockTile icon={<Icon path={mdiClock} />} showSeconds hour12 label="LOCAL TIME" />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">GaugeTile</h2>
-      <div className="demo-grid demo-grid--gauge">
+      <DemoGrid size="M" className="--gauge">
         <GaugeTile
           entityId="sensor.boiler_pressure"
           icon={<Icon path={mdiGauge} />}
@@ -598,28 +625,46 @@ export const ComponentsDemo: FC = () => (
           max={200}
           thresholds={{ warn: { gt: 175 } }}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">DonutTile</h2>
-      <div className="demo-grid demo-grid--gauge">
+      <DemoGrid className="--gauge">
         <DonutTile entityId="sensor.ups_battery" icon={<Icon path={mdiBatteryHigh} />} />
         <DonutTile entityId="sensor.softener_salt" icon={<Icon path={mdiShakerOutline} />} />
-      </div>
+      </DemoGrid>
+    </section>
+
+    <section className="demo-section">
+      <h2 className="demo-section__title">NetworkTile</h2>
+      <p className="demo-section__note">
+        With sensors for the two speeds it draws a trend. With only the attributes of the connection it shows
+        the outages.
+      </p>
+      <DemoGrid size="M">
+        <NetworkTile
+          entityId="sensor.internet_status"
+          icon={<Icon path={mdiWifi} />}
+          downloadEntityId="sensor.wan_download"
+          uploadEntityId="sensor.wan_upload"
+          pingEntityId="sensor.wan_ping"
+        />
+        <NetworkTile entityId="sensor.internet_status" icon={<Icon path={mdiWifi} />} />
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">TankTile</h2>
-      <div className="demo-grid demo-grid--tank">
+      <DemoGrid size="M" className="--tank">
         <TankTile entityId="sensor.fuel_oil_level" icon={<Icon path={mdiBarrel} />} capacity="275 GAL" />
         <TankTile entityId="sensor.propane_level" icon={<Icon path={mdiBarrel} />} capacity="500 GAL" />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">SparklineTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <SparklineTile
           entityId="sensor.outdoor_temperature"
           icon={<Icon path={mdiThermometer} />}
@@ -637,12 +682,12 @@ export const ComponentsDemo: FC = () => (
           precision={0}
           thresholds={{ warn: { gt: 70 }, alarm: { gt: 85 } }}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">MultiMetricTile</h2>
-      <div className="demo-grid demo-grid--multi">
+      <DemoGrid className="--multi">
         <MultiMetricTile
           label="OIL BOILER"
           icon={<Icon path={mdiFire} />}
@@ -671,12 +716,12 @@ export const ComponentsDemo: FC = () => (
             },
           ]}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">StatusListTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <StatusListTile
           label="ENTRY POINTS"
           icon={<Icon path={mdiDoor} />}
@@ -716,12 +761,12 @@ export const ComponentsDemo: FC = () => (
             { entityId: 'switch.porch_light', label: 'PORCH', activeStatus: 'info' },
           ]}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">BarTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <BarTile
           entityId="sensor.sump_pit_level"
           icon={<Icon path={mdiWater} />}
@@ -737,12 +782,12 @@ export const ComponentsDemo: FC = () => (
           max={100}
           thresholds={{ warn: { gt: 70 }, alarm: { gt: 85 } }}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">ButtonTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <ButtonTile
           entityId="cover.garage_door"
           icon={<Icon path={mdiGarage} />}
@@ -760,12 +805,12 @@ export const ComponentsDemo: FC = () => (
           buttonText="TOGGLE"
           states={{ on: { pill: 'ON', status: 'info' }, off: { pill: 'OFF', status: 'idle' } }}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">StatusTile</h2>
-      <div className="demo-grid">
+      <DemoGrid size="S">
         <StatusTile
           entityId="binary_sensor.garage_door"
           icon={<Icon path={mdiGarageOpen} />}
@@ -781,12 +826,12 @@ export const ComponentsDemo: FC = () => (
           icon={<Icon path={mdiMotionSensor} />}
           states={{ on: { text: 'MOTION', status: 'info' }, off: { text: 'CLEAR', status: 'idle' } }}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">ValueTile</h2>
-      <div className="demo-grid">
+      <DemoGrid size="S">
         <ValueTile
           entityId="sensor.outdoor_temperature"
           icon={<Icon path={mdiThermometer} />}
@@ -808,33 +853,37 @@ export const ComponentsDemo: FC = () => (
           icon={<Icon path={mdiWaterPercent} />}
           thresholds={{ warn: { gt: 70 }, alarm: { gt: 85 } }}
         />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">ToggleTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <ToggleTile entityId="switch.porch_light" icon={<Icon path={mdiPowerPlug} />} />
         <ToggleTile entityId="light.kitchen_main" icon={<Icon path={mdiLightbulbOn} />} />
         <ToggleTile entityId="light.basement_workshop" icon={<Icon path={mdiLightbulbOn} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">SetpointTile</h2>
-      <div className="demo-grid">
+      <DemoGrid>
         <SetpointTile entityId="climate.living_room" icon={<Icon path={mdiHomeThermometer} />} />
         <SetpointTile entityId="climate.bedroom" icon={<Icon path={mdiHomeThermometer} />} />
-      </div>
+      </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">AlarmTile</h2>
-      <div className="demo-grid">
+      <DemoGrid size="S">
         <AlarmTile entityId="binary_sensor.smoke_basement" icon={<Icon path={mdiSmokeDetectorVariant} />} />
         <AlarmTile entityId="binary_sensor.water_leak_basement" icon={<Icon path={mdiWaterAlert} />} />
-        <AlarmTile entityId="binary_sensor.sump_high_water" icon={<Icon path={mdiWaterAlert} />} />
-      </div>
+        <AlarmTile
+          entityId="binary_sensor.sump_high_water"
+          icon={<Icon path={mdiWaterAlert} />}
+          activeText="High water"
+        />
+      </DemoGrid>
     </section>
 
     <span style={{ display: 'none' }}>

@@ -70,12 +70,12 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({ entityId, label, icon, r
     <>
       <BaseTile label={friendly} status={status} icon={icon} pill={pill} onClick={() => setOpen(true)}>
         <div className="speedtest-tile">
-          <div className="speedtest-tile__row speedtest-tile__row--down">
+          <div className="speedtest-tile__row">
             <span className="speedtest-tile__arrow">↓</span>
             <span className="speedtest-tile__num">{speed(down)}</span>
             <span className="speedtest-tile__unit">Mbps</span>
           </div>
-          <div className="speedtest-tile__row speedtest-tile__row--up">
+          <div className="speedtest-tile__row">
             <span className="speedtest-tile__arrow">↑</span>
             <span className="speedtest-tile__num">{speed(up)}</span>
             <span className="speedtest-tile__unit">Mbps</span>

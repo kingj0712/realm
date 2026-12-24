@@ -1,6 +1,6 @@
 import type { HassEntity } from '../types';
 import type { DemoHistoryProvider } from './HistoryCache';
-import { HOUR_MS, MINUTE_MS, parseNumericState, type RawPoint } from './historySeries';
+import { DAY_MS, HOUR_MS, MINUTE_MS, parseNumericState, type RawPoint } from './historySeries';
 
 // Generated history for demo entities.
 //
@@ -25,6 +25,21 @@ export const DEMO_STEP_MS = 5 * MINUTE_MS;
 const DEMO_PULL = 0.03;
 // A track never grows past this many points (about 69 days of 5 minute steps).
 const MAX_TRACK_POINTS = 20_000;
+
+// Stores that go down steadily until somebody fills them, in percent a day.
+// Notes to self: a random walk drew a fuel tank that gained oil overnight, and
+// no days-left figure can come out of that. These four burn down in a saw
+// tooth, so the demo tanks show a real projection from their own history.
+const DEMO_BURN_PER_DAY: Record<string, number> = {
+  'sensor.fuel_oil_level': 0.9,
+  'sensor.fuel_oil_tank': 0.9,
+  'sensor.propane_level': 0.55,
+  'sensor.softener_salt': 1.1,
+};
+// Going back in time the level climbs to this, and before that the tank was
+// nearly empty: that step is the delivery.
+const DEMO_FULL = 92;
+const DEMO_REFILL_AT = 21;
 
 // States that flip back and forth in a demo timeline.
 const DEMO_OPPOSITE: Record<string, string> = {
@@ -94,6 +109,24 @@ function oppositeState(entity: HassEntity): string | null {
   return null;
 }
 
+// Sensors that should almost never fire, and things that are open for minutes
+// and shut for hours. Everything else flips on the even spells below.
+const HAZARDS = new Set(['smoke', 'gas', 'carbon_monoxide', 'moisture', 'safety', 'problem', 'tamper']);
+const OPENINGS = new Set(['door', 'window', 'garage_door', 'opening', 'garage', 'gate', 'lock']);
+const RESTING = new Set(['off', 'closed', 'locked']);
+
+// How long one spell of `state` lasted. Without the device classes a demo
+// smoke detector had been going off for half of yesterday.
+function spellMs(entity: HassEntity, state: string, random: () => number): number {
+  const between = (lo: number, hi: number) => Math.round(lo + random() * (hi - lo));
+  const cls = String(entity.attributes.device_class ?? '');
+  const resting = RESTING.has(state);
+  if (HAZARDS.has(cls)) return resting ? between(3 * DAY_MS, 9 * DAY_MS) : between(10 * MINUTE_MS, HOUR_MS);
+  if (OPENINGS.has(cls))
+    return resting ? between(HOUR_MS, 7 * HOUR_MS) : between(2 * MINUTE_MS, 25 * MINUTE_MS);
+  return between(20 * MINUTE_MS, 6 * HOUR_MS);
+}
+
 // One entity's generated past. `points` is newest first; `older` makes the
 // next point further back, or is null when the state never changes.
 interface Track {
@@ -114,9 +147,37 @@ function startTrack(entity: HassEntity, now: number): Track {
     // Mean-reverting walk: each older sample steps randomly and is pulled
     // back toward the current value. The newest generated sample is one
     // ordinary step away from the reading, so the line never ends in a cliff.
-    const swing = Math.max(Math.abs(current) * 0.05, 0.5);
-    const { lo, hi } = historyLimits(current, entity.attributes);
+    // Network traffic moves a lot more than a temperature does.
+    const jumpy = entity.attributes.device_class === 'data_rate' ? 5 : 1;
+    const swing = Math.max(Math.abs(current) * 0.05, 0.5) * jumpy;
+    const limits = historyLimits(current, entity.attributes);
+    const { lo } = limits;
+    // A line reads about its best when nothing else is using it, so the past
+    // dips under the present and hardly ever tops it.
+    const hi = jumpy > 1 ? current * 1.02 : limits.hi;
     let value = current;
+    const burn = DEMO_BURN_PER_DAY[entity.entity_id];
+    if (burn) {
+      const perStep = (burn * DEMO_STEP_MS) / DAY_MS;
+      // Some days use half the average and some one and a half times: a mild
+      // day, a cold one.
+      let day = -1;
+      let weather = 1;
+      return {
+        points,
+        older: () => {
+          t -= DEMO_STEP_MS;
+          const today = Math.floor(t / DAY_MS);
+          if (today !== day) {
+            day = today;
+            weather = 0.4 + random() * 1.2;
+          }
+          value += perStep * weather;
+          if (value > DEMO_FULL) value = DEMO_REFILL_AT;
+          return { t, s: value.toFixed(2) };
+        },
+      };
+    }
     return {
       points,
       older: () => {
@@ -133,13 +194,15 @@ function startTrack(entity: HassEntity, now: number): Track {
   const other = oppositeState(entity);
   if (other == null) return { points, older: null };
   // On/off style timeline: alternate between the current state and its
-  // opposite, each spell lasting 20 minutes to 6 hours.
+  // opposite, each spell as long as spellMs() says.
   let state = entity.state;
   return {
     points,
     older: () => {
-      t -= Math.round((1 / 3 + random() * (6 - 1 / 3)) * HOUR_MS);
+      // Going back one point lands on the start of the spell before, which
+      // held the other state.
       state = state === entity.state ? other : entity.state;
+      t -= spellMs(entity, state, random);
       return { t, s: state };
     },
   };

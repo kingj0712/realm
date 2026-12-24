@@ -2,6 +2,7 @@ import { useMemo, type FC } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useEntity, useHass } from '../hass';
 import { PlotTile } from '../components/tiles/PlotTile';
+import { Pane } from '../layout/PaneContext';
 
 // Entity deep-dive page v1. Tile click eventually navigates here for a fuller
 // view than the modal. Currently a passive read: name, state, attributes,
@@ -51,9 +52,9 @@ export const EntityDetail: FC = () => {
           </div>
 
           {isNumeric && (
-            <div className="entity-detail-page__chart">
+            <Pane className="entity-detail-page__chart" nominalHeight={240}>
               <PlotTile entityId={entityId} points={120} timeRange="24h" />
-            </div>
+            </Pane>
           )}
 
           <div className="entity-detail-page__attrs">

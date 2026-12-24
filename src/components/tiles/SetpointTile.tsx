@@ -39,8 +39,8 @@ export const SetpointTile: FC<SetpointTileProps> = ({ entityId, label, icon, ste
     store.callService('climate', 'set_temperature', { temperature: next }, { entity_id: entityId });
   };
 
-  const status: TileStatus =
-    mode === 'heat' ? 'warn' : mode === 'cool' ? 'info' : mode === 'off' ? 'idle' : 'ok';
+  // Heating and cooling are both just running. Neither is a warning.
+  const status: TileStatus = mode === 'heat' || mode === 'cool' ? 'info' : mode === 'off' ? 'idle' : 'ok';
 
   return (
     <BaseTile label={friendly} status={status} icon={icon} pill={mode}>

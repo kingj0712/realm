@@ -174,6 +174,10 @@ export const CHANGED_MINS_AGO: Record<string, number> = {
   'switch.irrigation_zone_2': 18,
   'camera.backyard': 2,
   'vacuum.living_room': 190,
+  // Nothing has burned lately.
+  'binary_sensor.smoke_basement': 41 * DAY_MIN,
+  // The line has been up since the last outage, 26 days ago.
+  'sensor.internet_status': 26 * DAY_MIN,
 };
 
 // Everything not listed above gets a stable age derived from its id, so the
@@ -562,6 +566,23 @@ const initialStates: Record<string, HassEntity> = {
     download_mbps: 940,
     upload_mbps: 38,
     ping_ms: 14,
+  }),
+  // The same three figures as sensors of their own. An attribute has no
+  // history in HA, so the Network pane can only draw a trend from these.
+  // Change them together with the attributes above.
+  'sensor.wan_download': ent('sensor.wan_download', '940', {
+    friendly_name: 'WAN Download',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.wan_upload': ent('sensor.wan_upload', '38', {
+    friendly_name: 'WAN Upload',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.wan_ping': ent('sensor.wan_ping', '14', {
+    friendly_name: 'WAN Ping',
+    unit_of_measurement: 'ms',
   }),
 
   // Server stats

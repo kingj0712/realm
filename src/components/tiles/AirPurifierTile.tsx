@@ -1,6 +1,7 @@
 import type { FC, MouseEvent, ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity, useHass } from '../../hass';
+import { StatusGlyph } from '../pane';
 
 interface AirPurifierTileProps {
   label?: string;
@@ -31,8 +32,10 @@ const PMReading: FC<{ label: string; entity: ReturnType<typeof useEntity>; warn:
   return (
     <div className="air-tile__pm">
       <span className="air-tile__pm-label">{label}</span>
-      <span className={`air-tile__pm-value air-tile__pm-value--${status}`}>
+      <span className="air-tile__pm-value">
         {safe != null ? Math.round(safe) : '--'}
+        {/* The mark says it is high, not the color of the number. */}
+        {(status === 'warn' || status === 'alarm') && <StatusGlyph kind={status} size={14} />}
       </span>
     </div>
   );

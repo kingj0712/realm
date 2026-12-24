@@ -28,16 +28,16 @@ export const PersonTile: FC<PersonTileProps> = ({ entityId, label, icon }) => {
 
   const state = entity.state;
   const isHome = state === 'home';
-  const status: TileStatus = isHome ? 'ok' : state === 'not_home' || state === 'away' ? 'idle' : 'info';
+  const tone: TileStatus = isHome ? 'ok' : state === 'not_home' || state === 'away' ? 'idle' : 'info';
   const picture = entity.attributes.entity_picture as string | undefined | null;
   const zone = state.replace(/_/g, ' ').toUpperCase();
 
   return (
-    <BaseTile label={friendly} status={status} icon={icon} pill={zone}>
+    <BaseTile label={friendly} status={isHome ? 'info' : 'idle'} icon={icon} pill={zone}>
       <div className="person-tile">
-        <div className={`person-tile__avatar person-tile__avatar--${status}`}>
+        <div className={`person-tile__avatar person-tile__avatar--${tone}`}>
           {picture ? <img src={picture} alt={friendly} /> : <span>{initialsOf(friendly)}</span>}
-          <span className={`person-tile__indicator person-tile__indicator--${status}`} />
+          <span className={`person-tile__indicator person-tile__indicator--${tone}`} />
         </div>
         <div className="person-tile__info">
           <div className="person-tile__name">{friendly}</div>

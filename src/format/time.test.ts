@@ -6,6 +6,7 @@ import {
   formatClock,
   formatDate,
   formatDuration,
+  formatElapsed,
   formatRemaining,
   formatSince,
   formatWhen,
@@ -590,5 +591,16 @@ describe('formatRemaining', () => {
 
   it('drops the English word in another language', () => {
     expect(formatRemaining(48 * MIN, { locale: { language: 'de' } })).not.toContain('left');
+  });
+});
+
+describe('formatElapsed', () => {
+  it('is one unit, rounded down', () => {
+    const min = 60_000;
+    expect(formatElapsed(20_000)).toBe('under 1 min');
+    expect(formatElapsed(12.9 * min)).toBe('12 min');
+    expect(formatElapsed(179 * min)).toBe('2 h');
+    expect(formatElapsed(47 * 60 * min)).toBe('1 d');
+    expect(formatElapsed(-5)).toBe('under 1 min');
   });
 });

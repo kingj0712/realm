@@ -1,5 +1,6 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { PaneContext } from '../layout/PaneContext';
 
 let configuredRoot: HTMLElement | null = null;
 
@@ -26,5 +27,7 @@ function findOrCreatePortalRoot(): HTMLElement {
 
 export const ModalPortal: FC<{ children: ReactNode }> = ({ children }) => {
   const [target] = useState(() => findOrCreatePortalRoot());
-  return createPortal(children, target);
+  // React context crosses a portal, so without this reset a chart in the
+  // detail modal of a 104px pane would lay itself out as a 104px pane.
+  return createPortal(<PaneContext.Provider value={null}>{children}</PaneContext.Provider>, target);
 };

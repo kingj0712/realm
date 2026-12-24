@@ -124,22 +124,22 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await openSeeded(page);
 
     // No precision on the pane: a temperature gets one decimal, unit as sent.
-    await expect(tile(page, 'value-ok').locator('.value-tile__num')).toHaveText('54.3');
-    await expect(tile(page, 'value-ok').locator('.value-tile__unit')).toHaveText('°F');
+    await expect(tile(page, 'value-ok').locator('.hero__num')).toHaveText('54.3');
+    await expect(tile(page, 'value-ok').locator('.hero .unit')).toHaveText('°F');
 
     // State words from the device class, not ON and OFF.
     const closed = tile(page, 'status-closed');
-    await expect(closed.locator('.status-tile__state')).toHaveText('Closed');
+    await expect(closed.locator('.hero-word')).toHaveText('Closed');
     await expect(closed.locator('.tile')).toHaveClass(/tile--ok/);
     const open = tile(page, 'status-open');
-    await expect(open.locator('.status-tile__state')).toHaveText('Open');
+    await expect(open.locator('.hero-word')).toHaveText('Open');
     await expect(open.locator('.tile')).toHaveClass(/tile--warn/);
     // Natural case in the DOM, uppercase on screen: the case is a style.
-    expect(
-      await closed.locator('.status-tile__state').evaluate((el) => getComputedStyle(el).textTransform),
-    ).toBe('uppercase');
+    expect(await closed.locator('.hero-word').evaluate((el) => getComputedStyle(el).textTransform)).toBe(
+      'uppercase',
+    );
 
-    await expect(tile(page, 'alarm-clear').locator('.alarm-tile__state')).toHaveText('CLEAR');
+    await expect(tile(page, 'alarm-clear').locator('.hero-word')).toHaveText('Clear');
     await expect(tile(page, 'alarm-clear').locator('.missing-state')).toHaveCount(0);
   });
 
@@ -202,7 +202,7 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await expect(gone.locator('.tile__pill')).toHaveText('Not found');
     await expect(gone.locator('.missing-state__line')).toHaveText('sensor.not_in_this_house is missing');
     await expect(gone.locator('.missing-state__id')).toHaveText('sensor.not_in_this_house');
-    await expect(gone.locator('.value-tile__num')).toHaveCount(0);
+    await expect(gone.locator('.hero__num')).toHaveCount(0);
 
     const empty = tile(page, 'value-empty');
     await expect(empty.locator('.missing-state__line')).toHaveText('No device chosen');
@@ -323,7 +323,7 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await openSeeded(page);
     // Before HA speaks: browser clock format, resolver decimals, demo states.
     expect(plain(await tile(page, 'clock-auto').locator('.clock-tile__time').textContent())).toBe('8:47 PM');
-    await expect(tile(page, 'value-ok').locator('.value-tile__num')).toHaveText('54.3');
+    await expect(tile(page, 'value-ok').locator('.hero__num')).toHaveText('54.3');
 
     // Hand the panel a `hass` the way HA does: as a property on the element.
     await page.evaluate(() => {
@@ -363,7 +363,7 @@ test.describe('Realm dashboard, formats and missing states', () => {
     // hass.locale.time_format is 24: the pane that follows the dashboard flips.
     await expect(tile(page, 'clock-auto').locator('.clock-tile__time')).toHaveText('20:47');
     // hass.entities display_precision wins over the unit table.
-    await expect(tile(page, 'value-ok').locator('.value-tile__num')).toHaveText('54.36');
+    await expect(tile(page, 'value-ok').locator('.hero__num')).toHaveText('54.36');
 
     // An offline smoke detector is a warning with the time it dropped, never
     // the green CLEAR it used to be.
@@ -371,16 +371,16 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await expect(smoke.locator('.tile__pill')).toHaveText('Offline');
     await expect(smoke.locator('.missing-state__line')).toHaveText('Offline since 14:02');
     await expect(smoke.locator('.tile')).toHaveClass(/tile--warn/);
-    await expect(smoke.locator('.alarm-tile__state')).toHaveCount(0);
+    await expect(smoke.locator('.hero-word')).toHaveCount(0);
 
     // Unknown is "no data yet", not a calm Closed.
     const garage = tile(page, 'status-closed');
     await expect(garage.locator('.tile__pill')).toHaveText('No data');
     await expect(garage.locator('.missing-state__line')).toHaveText('Waiting for first reading');
-    await expect(garage.locator('.status-tile__state')).toHaveCount(0);
+    await expect(garage.locator('.hero-word')).toHaveCount(0);
 
     // A demo entity HA did not mention keeps working beside the live ones.
-    await expect(tile(page, 'status-open').locator('.status-tile__state')).toHaveText('Open');
+    await expect(tile(page, 'status-open').locator('.hero-word')).toHaveText('Open');
   });
 
   test('missing panes stay readable on a phone-width screen', async ({ page }) => {

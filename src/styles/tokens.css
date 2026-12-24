@@ -90,9 +90,9 @@
   --status-idle-border: rgba(100, 116, 139, 0.2);
   /* Marks and glyphs on a solid status fill: 7.08:1 on red, 9.12:1 on amber, 7.07:1 on sky */
   --on-status: var(--surface-container-lowest);
+  --tag-bg: rgba(255, 255, 255, 0.08); /* DEMO, SETUP, SAMPLE */
 
-  /* Instrument fills and edit chrome (6.6). Nothing reads these yet: they are
-     here so the instrument and edit-mode steps change rules, not this file. */
+  /* Instrument fills and edit chrome (6.6). */
   --fill-normal: var(--status-active); /* instrument fills with no limits configured; tank liquid */
   /* Gauge, bar and ring fills whose configured limits are met. Owner fallback
      (all-sky instruments): var(--status-active). */
@@ -128,7 +128,7 @@
   /* Series. Same hexes the charts draw today. Charts still hardcode their
      colors; move them onto these names when a chart is next touched.
      --series-1 is sky on purpose: a plain trend should not imply "checked and
-     fine". PlotTile still draws green until the owner has seen the preview. */
+     fine". */
   --series-1: var(--status-active);
   --series-grid: #0ea5e9;
   --series-solar: #f59e0b;
@@ -188,8 +188,10 @@
   --hero-word-short: calc(24px * var(--canvas-scale));
   --hero-word-regular: calc(32px * var(--canvas-scale));
   --hero-word-tall: calc(44px * var(--canvas-scale));
-  /* 16px in regular panes, 20px in tall ones, once panes know their height class */
+  /* Short panes. pane.css swaps in the two below by height class. */
   --unit-size: calc(12px * var(--canvas-scale));
+  --unit-regular: calc(16px * var(--canvas-scale));
+  --unit-tall: calc(20px * var(--canvas-scale));
   /* Number to unit. Apply as the unit's left margin, never as a flex gap. 0 for %. */
   --unit-gap: calc(4px * var(--canvas-scale));
   /* Last rung of the stepped fit. Reformat the number before it gets here. */
@@ -252,9 +254,9 @@
        takes --type-tag and its 16px line box.
      - value-lg (was 24px at a faked 700): the primary number of a multi-part
        pane. Still 24px until those panes take the hero steps (32, 44, 56).
-     - state-word is new and temporary: the state word of an unmigrated Status,
-       Alarm or Toggle pane, in the display face at the size of the numerals in
-       the panes beside it. The hero component replaces it with --hero-word-*. */
+     - state-word is temporary: the state word of an unmigrated Toggle pane, in
+       the display face at the size of the numerals in the panes beside it.
+       StateWord (components/pane/Hero.tsx) replaces it with --hero-word-*. */
   --type-headline: var(--type-title);
   --type-label-sm: var(--weight-label) var(--fs-micro) / calc(12px * var(--canvas-scale)) var(--font-display);
   --type-pill: var(--type-label-sm);
@@ -287,12 +289,27 @@
   --pane-head-h: calc(20px * var(--canvas-scale)); /* tv profile: 24px */
   --pane-head-gap: calc(4px * var(--canvas-scale)); /* short panes */
   --pane-head-gap-regular: calc(8px * var(--canvas-scale)); /* regular and tall panes */
-  /* Status stripe on the pane's left edge. It is painted over the border and
-     the first px of padding, so it takes no layout width. Becomes the 4px
-     status tab when the status step lands (spec 6.2). */
-  --pane-stripe-w: 2px;
+  /* Status tab (6.2): the bar on the left edge of an abnormal pane. It takes no
+     layout width and stops short of the rounded corners. */
+  --tab-w: 4px;
+  --tab-inset: 4px;
   /* What the hero fit-to-width rule subtracts from the pane width */
   --fit-inset: calc(2 * var(--pane-inset-x));
+
+  /* What sits inside the frame (4.4 to 4.6, 7.2 to 7.7). Notes to self: the
+     width ones are mirrored in src/components/pane/fit.ts, which works out how
+     big a hero may be from them. Change both. */
+  --lead-min: calc(200px * var(--canvas-scale)); /* hero column beside a chart */
+  --micro-w: calc(132px * var(--canvas-scale)); /* trend beside a short pane's hero */
+  --graphic-w: calc(96px * var(--canvas-scale)); /* equipment graphic (the tank) */
+  --graphic-w-tall: calc(112px * var(--canvas-scale));
+  --graphic-w-narrow: calc(56px * var(--canvas-scale)); /* the same in a phone half pane */
+  --lamp-short: calc(32px * var(--canvas-scale)); /* lamp and annunciator window */
+  --lamp-regular: calc(36px * var(--canvas-scale)); /* regular and tall panes */
+  --strip-h: calc(16px * var(--canvas-scale)); /* range strip: exactly one context line */
+  --strip-track-h: calc(8px * var(--canvas-scale));
+  --state-strip-h: calc(12px * var(--canvas-scale)); /* on/off history bar */
+  --day-name-w: calc(36px * var(--canvas-scale)); /* weekday column beside a bar per day */
 
   /* Stacks inside the body. The ladder has four rungs and nothing in between:
      pair 0, tight 4, row 8, group 16. */
@@ -430,9 +447,8 @@
 
 /* Unit role for new markup. Notes to self: its own stepped size, never an em of
    the number beside it. Units are mostly lowercase, so no tracking and no
-   uppercase (kW stays kW, mW is not MW). The degree variant of the spec
-   (.unit--deg, hung from the cap line) needs --hero-step, so it arrives with
-   the hero component. */
+   uppercase (kW stays kW, mW is not MW). The degree variant (.unit--deg, hung
+   from the cap line) is in pane.css, next to the hero it needs. */
 .unit {
   font: var(--weight-meta) var(--unit-size) / 1 var(--font-display);
   letter-spacing: 0;

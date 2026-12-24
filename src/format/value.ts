@@ -239,3 +239,39 @@ export function formatNumber(value: number, decimals: number, locale?: FormatLoc
   const rounded = Number(value.toFixed(d)) + 0;
   return numberFormatter(d, locale).format(rounded);
 }
+
+const compactFormatters = new Map<string, Intl.NumberFormat>();
+
+// The short form of a big number, three digits at most: "1.23M", "12.3K". Only
+// for a pane the whole number does not fit in; the caller keeps the full one
+// within reach (a title).
+export function formatCompact(value: number, locale?: FormatLocale): string {
+  if (!Number.isFinite(value)) return '';
+  const languages = numberLanguages(locale);
+  const key = String(languages);
+  let formatter = compactFormatters.get(key);
+  if (!formatter) {
+    const options: Intl.NumberFormatOptions = { notation: 'compact', maximumSignificantDigits: 3 };
+    try {
+      formatter = new Intl.NumberFormat(languages, options);
+    } catch {
+      formatter = new Intl.NumberFormat(undefined, options);
+    }
+    compactFormatters.set(key, formatter);
+  }
+  return formatter.format(value);
+}
+
+// The minus sign and the plus of a change. U+2212 is as wide as the plus and
+// sits on the same line; a hyphen does neither.
+const MINUS = '\u2212';
+
+// A change with its sign: "+0.3", "\u22122.1", and a plain "0.0" for none.
+export function formatDelta(value: number, decimals: number, locale?: FormatLocale): string {
+  if (!Number.isFinite(value)) return '';
+  const size = formatNumber(Math.abs(value), decimals, locale);
+  // Judge the sign on the rounded number, or -0.04 comes out as "-0.0".
+  const rounded = Number(value.toFixed(clampDecimals(decimals)));
+  if (rounded === 0) return size;
+  return `${rounded < 0 ? MINUS : '+'}${size}`;
+}

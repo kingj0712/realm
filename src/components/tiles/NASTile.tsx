@@ -24,7 +24,10 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
 
   const pct = parseFloat(entity.state);
   const safe = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
-  const status: TileStatus = safe >= 90 ? 'alarm' : safe >= 75 ? 'warn' : 'ok';
+  // The ring goes red at 90%. The pane does not: a full disk is something to
+  // look at soon, and red on a pane is kept for water and smoke.
+  const fill: TileStatus = safe >= 90 ? 'alarm' : safe >= 75 ? 'warn' : 'ok';
+  const status: TileStatus = fill === 'alarm' ? 'warn' : fill;
   const totalTb = entity.attributes.total_tb as number | undefined;
   const usedTb = entity.attributes.used_tb as number | undefined;
   const read = entity.attributes.read_mbps as number | undefined;
@@ -43,7 +46,7 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
               cx="40"
               cy="40"
               r="30"
-              className={`nas-tile__fg nas-tile__fg--${status}`}
+              className={`nas-tile__fg nas-tile__fg--${fill}`}
               transform="rotate(-90 40 40)"
               style={{ strokeDasharray: CIRC, strokeDashoffset: dashOffset }}
             />

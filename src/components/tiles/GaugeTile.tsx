@@ -1,7 +1,35 @@
 import { useState, type FC, type ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity, useHass, getEntityDisplayState } from '../../hass';
+import { BaseTile } from './BaseTile';
+import { MissingTile } from './MissingTile';
+import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
+import { stateText } from '../../format/stateText';
+import { joinUnitText } from '../../format/value';
 import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  ContextLine,
+  Dial,
+  Hero,
+  NumberContext,
+  StateWord,
+  Stats,
+  TrendSlot,
+  bandOf,
+  dayRangeLine,
+  dayRangeText,
+  dayStats,
+  dialSizeFor,
+  evaluateThresholds,
+  hasTrend,
+  limitsOf,
+  minSpanFor,
+  readingOf,
+  useListsFigures,
+  useMicroFits,
+  usePaneSize,
+  usePaneValue,
+  type Band,
+  type Thresholds,
+} from '../pane';
 
 interface GaugeTileProps {
   entityId: string;
@@ -11,30 +39,20 @@ interface GaugeTileProps {
   // Range mapped onto the 270° arc.
   min?: number;
   max?: number;
-  thresholds?: {
-    warn?: { lt?: number; gt?: number };
-    alarm?: { lt?: number; gt?: number };
-  };
+  thresholds?: Thresholds;
 }
 
-function evaluateStatus(value: number, t?: GaugeTileProps['thresholds']): TileStatus {
-  if (!t) return 'ok';
-  if (t.alarm) {
-    if (t.alarm.lt != null && value < t.alarm.lt) return 'alarm';
-    if (t.alarm.gt != null && value > t.alarm.gt) return 'alarm';
-  }
-  if (t.warn) {
-    if (t.warn.lt != null && value < t.warn.lt) return 'warn';
-    if (t.warn.gt != null && value > t.warn.gt) return 'warn';
-  }
-  return 'ok';
+const BUCKETS = 96;
+
+function bandText({ lo, hi }: Band, format: (v: number) => string): string {
+  if (lo != null && hi != null) return `Normal ${format(lo)} to ${format(hi)}`;
+  if (hi != null) return `Normal under ${format(hi)}`;
+  return lo != null ? `Normal over ${format(lo)}` : '';
 }
 
-// 270° arc gauge. Opens at the bottom; sweeps clockwise from bottom-left.
-// Geometry derived once: arc length for r=38 over 270° = 2π × 38 × 0.75.
-const ARC_LENGTH = 2 * Math.PI * 38 * 0.75; // ≈ 179.07
-const ARC_PATH = 'M 23.13,76.87 A 38,38 0 1,1 76.87,76.87';
-
+// From regular height up the dial is the pane: its center number is the hero
+// and its limits are the context. A short pane has no room for a dial with a
+// number in it, so there it is a normal hero with a small arc to its right.
 export const GaugeTile: FC<GaugeTileProps> = ({
   entityId,
   label,
@@ -44,71 +62,108 @@ export const GaugeTile: FC<GaugeTileProps> = ({
   max = 100,
   thresholds,
 }) => {
-  const entity = useEntity(entityId);
-  const store = useHass();
+  const display = useEntityDisplay(entityId);
+  const env = useHassEnv();
+  const { cls } = usePaneSize();
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const reading = display.missing ? null : readingOf(display.entity, env, precision);
+  const historyId = reading ? entityId : '';
+  const points = useHistoryPoints(historyId, BUCKETS, DAY_MS);
+  const day = useHistorySummary(historyId);
+  const band = bandOf(thresholds);
+  const line = !reading ? '' : band ? bandText(band, reading.formatLimit) : dayRangeLine(day, reading.format);
+  const roomBeside = useMicroFits(reading?.text ?? '', reading?.unit, line);
+  const listed = useListsFigures();
+  // In a tall pane something goes under the dial, so there it gets the 168px it
+  // has in a regular one: a trend at T, the four figures (96 with their gap) at
+  // XL.
+  const size = usePaneValue((box) => {
+    const body = Math.floor(box.h) - 48;
+    const height = cls === 'T' ? 168 : cls === 'XL' ? Math.min(168, body - 96) : body;
+    return dialSizeFor(Math.min(box.w - 24, 200), height);
+  });
 
-  const missing = getEntityDisplayState(entityId, entity, store);
-  if (missing.kind !== 'live-ok' || !entity) {
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
+  const entity = display.entity;
+  const word = reading ? '' : stateText(entity).text;
+  const modal = open && (
+    <EntityDetailModal
+      entityId={entityId}
+      title={friendly}
+      pill={reading ? joinUnitText(reading.text, reading.unit) : word}
+      onClose={() => setOpen(false)}
+    />
+  );
+  const frame = { entityId, label: friendly, icon, onClick: () => setOpen(true) };
+  if (!reading) {
     return (
-      <BaseTile
-        label={friendly}
-        status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'}
-        icon={icon}
-        pill={missing.pill}
-      >
-        <div className="gauge-tile gauge-tile--missing">{missing.text}</div>
-      </BaseTile>
+      <>
+        <BaseTile {...frame} primary={<StateWord text={word} />} />
+        {modal}
+      </>
     );
   }
 
-  const unit = (entity.attributes.unit_of_measurement as string | undefined) ?? '';
-  const raw = parseFloat(entity.state);
-  const isNumeric = Number.isFinite(raw);
-  const status: TileStatus = isNumeric ? evaluateStatus(raw, thresholds) : 'idle';
-  const display = isNumeric ? raw.toFixed(precision) : entity.state;
-  const pct = isNumeric ? Math.max(0, Math.min(1, (raw - min) / (max - min))) : 0;
-  const dashOffset = ARC_LENGTH * (1 - pct);
+  const status = evaluateThresholds(reading.value, thresholds);
+  const { format } = reading;
+  const dial = {
+    value: reading.value,
+    min,
+    max,
+    status,
+    limits: limitsOf(thresholds),
+    format: reading.formatLimit,
+  };
+  const trend = {
+    points,
+    buckets: BUCKETS,
+    windowMs: DAY_MS,
+    format,
+    formatLimit: reading.formatLimit,
+    thresholds,
+    minSpan: minSpanFor(reading.unit, reading.value),
+  };
+  // Listed under the dial of an XL pane and beside the chart of a 12 column strip.
+  // The strip's line under the hero is the change already, unless it is a band.
+  const figures = cls === 'XL' || (cls === 'W' && listed);
+  const stats = figures ? dayStats(day, reading, env.locale, cls === 'XL' || band != null) : [];
 
   return (
     <>
-      <BaseTile label={friendly} status={status} icon={icon} onClick={() => setOpen(true)}>
-        <div className="gauge-tile">
-          <svg
-            className="gauge-tile__svg"
-            viewBox="0 0 100 90"
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden
-          >
-            <path className="gauge-tile__bg" d={ARC_PATH} />
-            <path
-              className={`gauge-tile__fg gauge-tile__fg--${status}`}
-              d={ARC_PATH}
-              style={{ strokeDasharray: ARC_LENGTH, strokeDashoffset: dashOffset }}
+      <BaseTile
+        {...frame}
+        status={status}
+        visual={
+          <Dial
+            {...dial}
+            size={size}
+            text={reading.text}
+            shorter={reading.shorter}
+            unit={reading.unit}
+            foot={stats.length > 0 ? null : dayRangeText(day, format)}
+          />
+        }
+        primary={<Hero value={reading.text} shorter={reading.shorter} unit={reading.unit} />}
+        context={
+          band && cls === 'S' ? (
+            <ContextLine>{line}</ContextLine>
+          ) : (
+            <NumberContext
+              entity={entity}
+              reading={reading}
+              thresholds={thresholds}
+              min={min}
+              max={max}
+              figures={stats.length > 0}
             />
-            {/* min/max ticks below the arc opening */}
-            <text className="gauge-tile__tick" x="18" y="88" textAnchor="middle">
-              {min}
-            </text>
-            <text className="gauge-tile__tick" x="82" y="88" textAnchor="middle">
-              {max}
-            </text>
-          </svg>
-          <div className="gauge-tile__center">
-            <div className="gauge-tile__value">{display}</div>
-            {unit && <div className="gauge-tile__unit">{unit}</div>}
-          </div>
-        </div>
-      </BaseTile>
-      {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={`${display}${unit ? ' ' + unit : ''}`}
-          onClose={() => setOpen(false)}
-        />
-      )}
+          )
+        }
+        micro={roomBeside ? <Dial {...dial} size={62} /> : undefined}
+        flex={cls !== 'M' && hasTrend(points) ? <TrendSlot {...trend} /> : undefined}
+        attrs={stats.length > 0 ? <Stats items={stats} as={cls === 'XL' ? 'rows' : 'cells'} /> : undefined}
+      />
+      {modal}
     </>
   );
 };

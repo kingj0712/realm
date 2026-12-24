@@ -29,27 +29,6 @@ export type Breakpoint = 'lg' | 'md' | 'sm' | 'xs';
 export const ROW_HEIGHT = 20;
 export const GRID_MARGIN: readonly [number, number] = [8, 8];
 
-// Height class of a pane, from its row span. The pane frame steps its head gap
-// and bottom inset on this (the data-pane-h rules in components.css), so the
-// thresholds here and the comments there have to agree.
-// Notes to self: this is the stopgap. It only knows the grid height, which is
-// enough for the frame because row height does not change with the breakpoint.
-// The size-aware container (measured px, width class, render class, context)
-// is the next change and will replace this with paneSizeFor().
-export type PaneHeightClass = 'short' | 'regular' | 'tall';
-export const PANE_HEIGHT_BREAKS = { regular: 150, tall: 280 } as const;
-
-export function paneHeightPx(rows: number): number {
-  return rows * ROW_HEIGHT + Math.max(0, rows - 1) * GRID_MARGIN[1];
-}
-
-export function paneHeightClass(rows: number): PaneHeightClass {
-  const px = paneHeightPx(rows);
-  if (px >= PANE_HEIGHT_BREAKS.tall) return 'tall';
-  if (px >= PANE_HEIGHT_BREAKS.regular) return 'regular';
-  return 'short';
-}
-
 // The canonical (stored, edited) layout is always the 12-column desktop one.
 // Narrower breakpoints are DERIVED from it at render time and never written
 // back, which is what keeps a phone visit from rewriting the desktop layout.

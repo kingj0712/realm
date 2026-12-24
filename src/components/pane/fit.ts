@@ -1,0 +1,230 @@
+// How big the hero may be. Whole steps only (spec 3.6 rule 11): a number that
+// does not fit takes the next smaller step, never a size in between, so a band
+// of panes shows two or three sizes and not a different one per value.
+//
+// Notes to self:
+// - The widths are arithmetic, not measured. Every IBM Plex Mono character is
+//   0.6em wide, and the hero tracks at -0.02em. Words go by letter, because in
+//   the label face an I is a third of a W: the table is the capitals of Barlow
+//   Semi Condensed 600, measured, plus 0.06em of tracking. If a face is swapped
+//   in tokens.css, measure both again.
+// - A rung is a NAME. The px live in tokens.css (--hero-*, --hero-word-*), so a
+//   device profile can change them; the px here are the desktop values and only
+//   decide what fits.
+import type { PaneBox, PaneHeight } from '../../layout/paneSize';
+import { paneSizeFor } from '../../layout/paneSize';
+
+export type Rung = 'tall' | 'regular' | 'short' | 'min';
+
+const RUNGS: readonly Rung[] = ['tall', 'regular', 'short', 'min'];
+export const NUMERAL_PX: Record<Rung, number> = { tall: 56, regular: 44, short: 32, min: 20 };
+// A caps word at 600 is far heavier than a numeral, so it sits a step lower.
+export const WORD_PX: Record<Rung, number> = { tall: 44, regular: 32, short: 24, min: 20 };
+const UNIT_PX: Record<PaneHeight, number> = { short: 12, regular: 16, tall: 20 };
+
+const NUMERAL_EM = 0.58;
+// Letters that are not the usual 0.59em (tracking included).
+const LETTER_EM: ReadonlyArray<[letters: string, em: number]> = [
+  ['I., ', 0.3],
+  ['1-/', 0.45],
+  ['HUN', 0.64],
+  ['M', 0.69],
+  ['W%', 0.86],
+];
+const OTHER_LETTER_EM = 0.6;
+const UNIT_EM = 0.56;
+const UNIT_GAP = 4;
+
+// Frame px that the hero's room is worked out from. They mirror tokens.css:
+// --pane-inset-x, --micro-w, --graphic-w (and its -tall and -narrow), --col-gap,
+// --lead-min.
+export const INSET_X = 12;
+export const MICRO_W = 132;
+export const GRAPHIC_W = 96;
+export const GRAPHIC_W_TALL = 112;
+export const GRAPHIC_W_NARROW = 56;
+export const COL_GAP = 16;
+export const LEAD_MIN = 200;
+// The widest a lead column gets beside a chart, as a share of the body.
+export const LEAD_SHARE = 0.45;
+// Under this pane width a short pane has no room for a trend beside its hero.
+export const MICRO_MIN_PANE = 264;
+
+export function numeralWidth(chars: number, unit: string, rung: Rung, height: PaneHeight): number {
+  const tight = unit === '%' || unit === '\u00b0';
+  const unitWidth = unit ? unit.length * UNIT_EM * UNIT_PX[height] + (tight ? 0 : UNIT_GAP) : 0;
+  return chars * NUMERAL_EM * NUMERAL_PX[rung] + unitWidth;
+}
+
+export function wordWidth(text: string, rung: Rung): number {
+  let em = 0;
+  for (const letter of text.toUpperCase()) {
+    em += LETTER_EM.find(([letters]) => letters.includes(letter))?.[1] ?? OTHER_LETTER_EM;
+  }
+  return em * WORD_PX[rung];
+}
+
+// Px of one 12px line in the label face (a context line, the foot of a dial).
+// Its digits are 6px each; the letters by eye, a little over what they measure.
+export function lineWidth(text: string): number {
+  let px = 0;
+  for (const c of text) px += /\d/.test(c) ? 6 : /[A-Z]/.test(c) ? 6.5 : /[a-z]/.test(c) ? 5.6 : 2.8;
+  return px;
+}
+
+// The biggest step at or under the pane's own that fits in `room` px. The
+// floor is the answer when nothing does: the text then ends in an ellipsis.
+export function fitNumeral(chars: number, unit: string, room: number, height: PaneHeight): Rung {
+  const steps = RUNGS.slice(RUNGS.indexOf(height));
+  return steps.find((rung) => numeralWidth(chars, unit, rung, height) <= room) ?? 'min';
+}
+
+// A long number is written shorter before it is cut: 1,234,567.9, then
+// 1,234,568, then 1.23M (Reading.forms). Picks the first form that fits at any
+// step. Nothing fits: the shortest one, at the floor.
+export function fitForms(
+  forms: readonly string[],
+  unit: string,
+  room: number,
+  height: PaneHeight,
+): { form: number; rung: Rung } {
+  const fits = forms.findIndex((text) => numeralWidth(text.length, unit, 'min', height) <= room);
+  const form = fits < 0 ? forms.length - 1 : fits;
+  return { form, rung: fitNumeral(forms[form].length, unit, room, height) };
+}
+
+// One step for every word of a set, so the word does not change size when the
+// state does. Words drop two steps at most.
+export function fitWords(words: readonly string[], room: number, height: PaneHeight): Rung {
+  const start = RUNGS.indexOf(height);
+  const steps = RUNGS.slice(start, start + 3);
+  const fits = (rung: Rung) => words.every((word) => wordWidth(word, rung) <= room);
+  return steps.find(fits) ?? steps[steps.length - 1];
+}
+
+// Two vocabularies for one state: Leak detected and Clear, or Leak and Clear.
+// The long one is used while it costs nothing. As soon as it would make the word
+// smaller, the short one takes over: LEAK at full size beats LEAK DETECTED at
+// half of it, and the pane's label already says what leaks. This is also what
+// keeps CLEAR the size of CLOSED on the pane beside it.
+export function fitVocabulary(
+  long: readonly string[],
+  short: readonly string[],
+  room: number,
+  height: PaneHeight,
+): { rung: Rung; form: 'long' | 'short' } {
+  const rung = fitWords(long, room, height);
+  if (short.length === 0) return { rung, form: 'long' };
+  const shortRung = fitWords(short, room, height);
+  const bigger = RUNGS.indexOf(shortRung) < RUNGS.indexOf(rung);
+  const cut = long.some((word) => wordWidth(word, rung) > room);
+  return bigger || cut ? { rung: shortRung, form: 'short' } : { rung, form: 'long' };
+}
+
+// Where the hero sits. BaseTile knows this and hands it down (LeadContext).
+export interface LeadPlace {
+  // Beside a pane graphic (the tank).
+  graphic: boolean;
+  // A trend sits to its right in a short pane.
+  micro: boolean;
+  // There is a flex column to its right in a W or L pane.
+  split: boolean;
+}
+
+// The width the hero has to itself, in px.
+export function heroRoom(box: PaneBox, place: LeadPlace): number {
+  const { cls, h, w } = paneSizeFor(box.w, box.h);
+  let room = box.w - 2 * INSET_X;
+  if (cls === 'S') return place.micro ? room - MICRO_W - COL_GAP : room;
+  if (place.graphic) {
+    room -= w === 'narrow' ? GRAPHIC_W_NARROW + 8 : (h === 'tall' ? GRAPHIC_W_TALL : GRAPHIC_W) + COL_GAP;
+  }
+  if ((cls === 'W' || cls === 'L') && place.split) return Math.max(LEAD_MIN, room * LEAD_SHARE);
+  return room;
+}
+
+// Does a short pane have room for the trend beside this hero and the line under
+// it? The words come first: neither is made smaller, or cut, to fit a chart in.
+export function microFits(box: PaneBox, heroWidth: number, line: string = ''): boolean {
+  if (paneSizeFor(box.w, box.h).cls !== 'S' || box.w < MICRO_MIN_PANE) return false;
+  const room = heroRoom(box, { graphic: false, micro: true, split: false });
+  return heroWidth <= room && lineWidth(line) <= room;
+}
+
+// ---- height ----------------------------------------------------------------
+//
+// The same frame, top to bottom (spec 4.4 to 4.6). Notes to self: a pane can be
+// dragged to any number of rows, so 160 and 188px panes exist next to the 216
+// everything is designed at. What does not fit there is left out, never
+// squeezed: these functions are how a slot finds out.
+const FRAME_SHORT = 40; // inset 8, header 20, gap 4, inset 8
+const FRAME = 48; // inset 8, header 20, gap 8, inset 12
+const CONTEXT = 4 + 16;
+const GROUP_GAP = 16;
+// The numbers under a trend, and the well's padding around it.
+const TREND_FOOT = 16;
+const WELL_PAD = 10;
+// The numbers under a labeled range strip.
+const STRIP_LABELS = 16;
+
+// A trend shorter than this is a smudge (spec 7.3).
+export const TREND_MIN = 28;
+// A flex slot this tall holds a trend with its well and its numbers. Between the
+// two there is still room for a bare line.
+export const WELL_MIN = TREND_MIN + WELL_PAD + TREND_FOOT;
+
+const frameOf = (h: PaneHeight) => (h === 'short' ? FRAME_SHORT : FRAME);
+
+// Px between the context line and the bottom of the pane, less the group gap:
+// what the block under the hero gets in M, and the figures in the left column
+// of L. 88 in a 216px pane.
+export function roomUnderLead(box: PaneBox): number {
+  const { h } = paneSizeFor(box.w, box.h);
+  return box.h - frameOf(h) - NUMERAL_PX[h] - CONTEXT - GROUP_GAP;
+}
+
+// Does the range strip get the numbers under it? They cost the trend below them
+// 16px, so not while that would push it under its minimum.
+export function stripIsLabeled(box: PaneBox): boolean {
+  return paneSizeFor(box.w, box.h).h !== 'short' && roomUnderLead(box) - STRIP_LABELS >= WELL_MIN;
+}
+
+// The height of the plot inside a trend, or a little less: it assumes everything
+// a tile could put around it (a labeled strip, a row of figures, a dial).
+export function plotHeight(box: PaneBox): number {
+  const { cls } = paneSizeFor(box.w, box.h);
+  if (cls === 'S') return TREND_MIN;
+  if (cls === 'W') return box.h - FRAME_SHORT - TREND_FOOT;
+  if (cls === 'L') return box.h - FRAME - WELL_PAD - TREND_FOOT;
+  const under = roomUnderLead(box) - STRIP_LABELS - WELL_PAD - TREND_FOOT;
+  return cls === 'M' ? under : under - 76;
+}
+
+// How many days of on/off history fit as one row each. A row is a 12px bar with
+// air above and below it; squeezed under 16px seven bars run into one block. The
+// oldest days go first.
+const DAY_ROW = 16;
+export function daysThatFit(box: PaneBox, wanted: number): number {
+  const { cls } = paneSizeFor(box.w, box.h);
+  // At T and XL a row of two figures stands under it.
+  const slot =
+    cls === 'W' ? box.h - FRAME_SHORT : cls === 'L' ? box.h - FRAME : roomUnderLead(box) - GROUP_GAP - 40;
+  return Math.min(wanted, Math.max(1, Math.floor((slot - TREND_FOOT) / DAY_ROW)));
+}
+
+// A 12 column strip has room for stats beside its chart; a 6 column one does
+// not.
+const BAND_MIN_W = 900;
+// Rows of figures (tag rows) are 20px each.
+export const ROW_PX = 20;
+
+// Does a pane of this size list its figures (the attrs slot) beside a chart? A
+// tile asks because the line under the hero must then say something else. The
+// column of an L pane needs room for three rows, or it would list a high and no
+// low. M is not here: it lists figures only when it has no chart.
+export function listsFigures(box: PaneBox): boolean {
+  const { cls } = paneSizeFor(box.w, box.h);
+  if (cls === 'W') return box.w >= BAND_MIN_W;
+  if (cls === 'L') return roomUnderLead(box) >= 3 * ROW_PX;
+  return cls === 'T' || cls === 'XL';
+}

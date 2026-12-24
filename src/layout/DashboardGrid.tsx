@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, type FC, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, type FC, type ReactNode } from 'react';
 import { GridLayout, useContainerWidth, noCompactor, type Layout } from 'react-grid-layout';
 import {
   CANONICAL_COLS,
   GRID_MARGIN,
   ROW_HEIGHT,
   breakpointForWidth,
-  paneHeightClass,
   reflow,
   type Breakpoint,
   type GridItem,
   type LayoutChange,
 } from './grid';
+import { Pane } from './PaneContext';
+import { gridPaneBox, type PaneBox } from './paneSize';
 
 // Fixed-slot behavior: tiles stay where they are dropped (no gravity), and a
 // drop onto an occupied cell snaps back instead of shoving neighbors around.
@@ -74,6 +75,24 @@ function diff(items: readonly GridTile[], next: Layout): LayoutChange[] {
   return out;
 }
 
+interface GridPaneProps {
+  item: GridTile;
+  box: PaneBox | undefined;
+  renderTile: (item: GridTile) => ReactNode;
+}
+
+// One tile in its pane. Memoized on purpose: this grid re-renders on every
+// frame of a window resize (its width is React state) and must not take every
+// tile with it.
+// Notes to self: `box` is left out of the comparison because only the first
+// render reads it. Do not "fix" that by adding it: it changes on every frame.
+// For the memo to work the caller has to pass a stable renderTile.
+const GridPane = memo<GridPaneProps>(
+  ({ item, box, renderTile }) => <Pane initial={box}>{renderTile(item)}</Pane>,
+  (prev, next) => prev.item === next.item && prev.renderTile === next.renderTile,
+);
+GridPane.displayName = 'GridPane';
+
 export const DashboardGrid: FC<DashboardGridProps> = ({
   items,
   isEditing,
@@ -86,12 +105,18 @@ export const DashboardGrid: FC<DashboardGridProps> = ({
   renderTile,
   tileName,
 }) => {
-  const { width, containerRef, mounted } = useContainerWidth();
+  // measureBeforeMount: without it the grid is first drawn at a made-up 1280px
+  // and corrected a moment later, so a phone built (and animated out of) the
+  // whole desktop layout on every load, with every pane at the wrong size.
+  const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
   const { cols, layout } = useMemo(() => displayLayout(items, width, isEditing), [items, width, isEditing]);
   const gridRef = useRef<HTMLDivElement | null>(null);
-  // Height class per pane, from the DISPLAYED layout (after reflow), written as
-  // data-pane-h so the pane frame can step its head gap and bottom inset in CSS.
-  const heightClass = useMemo(() => new Map(layout.map((l) => [l.i, paneHeightClass(l.h)])), [layout]);
+  // Each pane's box from the DISPLAYED layout (after reflow), for its first
+  // render only. From then on the pane measures itself.
+  const boxes = useMemo(
+    () => new Map(layout.map((l) => [l.i, gridPaneBox(l, cols, width)])),
+    [layout, cols, width],
+  );
 
   // Scroll a freshly added/duplicated tile into view and flash it so the user
   // sees where it landed instead of hunting at the bottom of the page.
@@ -137,13 +162,8 @@ export const DashboardGrid: FC<DashboardGridProps> = ({
               .filter(Boolean)
               .join(' ');
             return (
-              <div
-                key={item.id}
-                className={cls}
-                data-tile-id={item.id}
-                data-pane-h={heightClass.get(item.id)}
-              >
-                {renderTile(item)}
+              <div key={item.id} className={cls} data-tile-id={item.id}>
+                <GridPane item={item} box={boxes.get(item.id)} renderTile={renderTile} />
                 {isEditing && (
                   <div
                     className="grid-tile__overlay"

@@ -1,18 +1,49 @@
 import { useState, type FC, type ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity, useHass, getEntityDisplayState } from '../../hass';
+import { BaseTile } from './BaseTile';
+import { MissingTile } from './MissingTile';
+import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints } from '../../hass';
+import { formatDate } from '../../format/time';
+import { formatNumber, joinUnitText, resolveDecimals } from '../../format/value';
 import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  ContextLine,
+  Hero,
+  NumberContext,
+  Stats,
+  TrendSlot,
+  Vessel,
+  daysLeftText,
+  evaluateThresholds,
+  hasTrend,
+  limitsOf,
+  projectDepletion,
+  readingOf,
+  useMicroFits,
+  useMinute,
+  usePaneSize,
+  usePaneValue,
+  amountStat,
+  type Reading,
+  type Stat,
+} from '../pane';
+import { parseCapacity, percentFactor } from './capacity';
 
 interface TankTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
-  // Free-form capacity hint shown below the percentage (e.g. "275 gal").
+  // What the tank holds when full, as text ("275 gal"). With a number in it
+  // the pane works out how much is left. A sensor that reports gallons and not
+  // percent needs it.
   capacity?: string;
   // Level thresholds (in %). Defaults assume tanks where low = bad.
   warnBelow?: number;
   alarmBelow?: number;
 }
+
+// A month, four samples a day: long enough to see a delivery.
+const WINDOW_MS = 30 * DAY_MS;
+const BUCKETS = 120;
 
 export const TankTile: FC<TankTileProps> = ({
   entityId,
@@ -22,106 +53,164 @@ export const TankTile: FC<TankTileProps> = ({
   warnBelow = 25,
   alarmBelow = 10,
 }) => {
-  const entity = useEntity(entityId);
-  const store = useHass();
+  const display = useEntityDisplay(entityId);
+  const env = useHassEnv();
+  const { cls, h, w } = usePaneSize();
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const now = useMinute();
+  const recorded = useHistoryPoints(display.missing ? '' : entityId, BUCKETS, WINDOW_MS);
+  // The body of the pane, which the vessel fills: the frame takes 48px.
+  const vesselH = usePaneValue((box) => Math.max(80, Math.floor(box.h) - 48));
+  const raw = display.missing ? null : readingOf(display.entity, env);
+  const full = parseCapacity(capacity, display.entity?.attributes.capacity_gal);
+  const factor = raw && percentFactor(raw.unit, full);
+  // The level and its history in percent, whatever the sensor reports.
+  const points =
+    factor == null || factor === 1 ? recorded : recorded.map((p) => ({ t: p.t, v: p.v * factor }));
+  const level = raw && factor != null ? Math.min(100, Math.max(0, raw.value * factor)) : null;
+  const roomBeside = useMicroFits(level == null ? '' : String(Math.round(level)), '%');
 
-  const missing = getEntityDisplayState(entityId, entity, store);
-  if (missing.kind !== 'live-ok' || !entity) {
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
+  const entity = display.entity;
+  const modal = open && (
+    <EntityDetailModal
+      entityId={entityId}
+      title={friendly}
+      pill={raw ? joinUnitText(raw.text, raw.unit || '%') : undefined}
+      onClose={() => setOpen(false)}
+    />
+  );
+  const frame = { entityId, label: friendly, icon, onClick: () => setOpen(true) };
+  if (!raw) {
+    // A level that is not a number is a setup mistake. Say what came instead of
+    // drawing an empty tank.
     return (
-      <BaseTile
-        label={friendly}
-        status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'}
-        icon={icon}
-        pill={missing.pill}
-      >
-        <div className="tank-tile tank-tile--missing">{missing.text}</div>
-      </BaseTile>
+      <>
+        <BaseTile
+          {...frame}
+          primary={<Hero value="--" muted />}
+          context={<ContextLine>{entity.state}</ContextLine>}
+        />
+        {modal}
+      </>
     );
   }
 
-  const raw = parseFloat(entity.state);
-  const level = Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
-
-  let status: TileStatus = 'ok';
-  let pillText = 'NORMAL';
-  if (level <= alarmBelow) {
-    status = 'alarm';
-    pillText = 'CRITICAL';
-  } else if (level <= warnBelow) {
-    status = 'warn';
-    pillText = 'LOW';
+  if (level == null) {
+    // 129 gallons in a tank nobody told us the size of. True, but not a level.
+    return (
+      <>
+        <BaseTile
+          {...frame}
+          primary={<Hero value={raw.text} shorter={raw.shorter} unit={raw.unit} />}
+          context={<NumberContext entity={entity} reading={raw} />}
+        />
+        {modal}
+      </>
+    );
   }
 
-  // viewBox: 40 wide, 90 tall. Tank body from y=6 to y=84 (height 78).
-  const tankTop = 6;
-  const tankBottom = 84;
-  const tankHeight = tankBottom - tankTop;
-  const fillHeight = (level / 100) * tankHeight;
-  const fillY = tankBottom - fillHeight;
+  const percent = factor === 1 ? raw.format : (v: number) => formatNumber(v, 0, env.locale);
+  const reading: Reading = {
+    ...raw,
+    value: level,
+    text: percent(level),
+    shorter: [],
+    unit: '%',
+    format: percent,
+    formatLimit: (v) => formatNumber(v, Number.isInteger(v) ? 0 : 1, env.locale),
+  };
+  // At or under, not under: a tank that reads exactly 25 is low.
+  const thresholds = { warn: { lt: warnBelow }, alarm: { lt: alarmBelow }, inclusive: true };
+  const verdict = evaluateThresholds(level, thresholds);
 
+  // Whole units for a tank of a hundred or more, a decimal for a small one and
+  // for a day's use. Decided by the size of the tank, so the figure does not
+  // grow a decimal as it runs down past 100.
+  const amount = (pct: number, reference: number, id: string) =>
+    formatNumber(
+      ((full?.amount ?? 0) * pct) / 100,
+      resolveDecimals({ key: `${entityId}|${id}`, unit: full?.unit, reference }),
+      env.locale,
+    );
+  const inTank = full && amount(level, full.amount, 'left');
+  const volume = full && `${inTank} of ${formatNumber(full.amount, 0, env.locale)} ${full.unit}`;
+
+  const left = projectDepletion(points, level);
+  const context = left ? (
+    <ContextLine>{`${daysLeftText(left.days)} left`}</ContextLine>
+  ) : volume && w === 'narrow' ? (
+    <ContextLine>{volume}</ContextLine>
+  ) : (
+    <NumberContext entity={entity} reading={reading} thresholds={thresholds} />
+  );
+
+  // What the arithmetic is good for: how fast it goes and how long until the
+  // mark on the glass. No history, no figures.
+  const stats: Stat[] = [];
+  if (left && full) {
+    const use = (full.amount * left.perDay) / 100;
+    stats.push({ label: 'Use', value: amount(left.perDay, use, 'use'), unit: `${full.unit}/day` });
+  }
+  if (left && !full)
+    stats.push({ label: 'Use', value: formatNumber(left.perDay, 1, env.locale), unit: '%/day' });
+  const lowIn =
+    left && level > warnBelow ? amountStat('Low in', daysLeftText((level - warnBelow) / left.perDay)) : null;
+  const empty: Stat | null =
+    left && left.days < 365
+      ? {
+          label: 'Empty',
+          value: `~${formatDate(now + left.days * DAY_MS, { locale: env.locale, year: false })}`,
+        }
+      : null;
+  // On a phone the header has no room for the volume, so it is a figure. Without
+  // an estimate it is the line under the hero already.
+  const volumeLeft: Stat | null =
+    left && full && inTank ? { label: 'Left', value: inTank, unit: full.unit } : null;
+  // The order counts: a regular phone pane has room for the first two. Once the
+  // tank IS low, "low in" is gone and what is left of it moves up.
+  const more = w === 'narrow' ? [lowIn, volumeLeft, lowIn ? null : empty] : [lowIn, empty];
+  stats.push(...more.filter((s) => s != null));
+
+  const trend = {
+    points,
+    buckets: BUCKETS,
+    windowMs: WINDOW_MS,
+    format: reading.format,
+    thresholds,
+    minSpan: 5,
+  };
   return (
     <>
-      <BaseTile label={friendly} status={status} icon={icon} pill={pillText} onClick={() => setOpen(true)}>
-        <div className="tank-tile">
-          <svg className="tank-tile__svg" viewBox="0 0 40 90" preserveAspectRatio="xMidYMid meet" aria-hidden>
-            {/* Tank outline */}
-            <rect
-              x="4"
-              y={tankTop}
-              width="32"
-              height={tankHeight}
-              rx="2"
-              fill="var(--surface-container-lowest)"
-              stroke="var(--on-surface-faint)"
-              strokeWidth="1"
-            />
-            {/* Liquid fill (animated via CSS transition on y + height) */}
-            <rect
-              className={`tank-tile__fill tank-tile__fill--${status}`}
-              x="5"
-              y={fillY}
-              width="30"
-              height={fillHeight}
-            />
-            {/* Surface shine */}
-            {fillHeight > 4 && (
-              <rect className="tank-tile__shine" x="7" y={fillY + 1} width="2" height={fillHeight - 2} />
-            )}
-            {/* Tick marks at 25/50/75% */}
-            {[0.25, 0.5, 0.75].map((t) => {
-              const y = tankBottom - tankHeight * t;
-              return (
-                <line
-                  key={t}
-                  x1="0"
-                  y1={y}
-                  x2="3"
-                  y2={y}
-                  stroke="var(--on-surface-faint)"
-                  strokeWidth="0.8"
-                />
-              );
-            })}
-          </svg>
-          <div className="tank-tile__meta">
-            <div className="tank-tile__pct">
-              {level.toFixed(1)}
-              <span className="tank-tile__pct-unit">%</span>
-            </div>
-            {capacity && <div className="tank-tile__capacity">{capacity}</div>}
-          </div>
-        </div>
-      </BaseTile>
-      {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={pillText}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      <BaseTile
+        {...frame}
+        status={verdict}
+        meta={volume}
+        graphic={
+          <Vessel
+            level={level}
+            tone={verdict === 'warn' || verdict === 'alarm' ? verdict : 'normal'}
+            limits={limitsOf(thresholds)}
+            height={vesselH}
+            detail={w === 'narrow' ? 'slim' : h === 'tall' ? 'fine' : 'plain'}
+          />
+        }
+        primary={<Hero value={reading.text} unit="%" />}
+        context={context}
+        micro={roomBeside && hasTrend(points) ? <TrendSlot {...trend} micro /> : undefined}
+        // Beside the vessel a phone half pane has 87px left. That is no chart,
+        // but it is two or three figures.
+        flex={w !== 'narrow' && hasTrend(points) ? <TrendSlot {...trend} /> : undefined}
+        attrs={
+          stats.length > 0 ? (
+            // Rows only where the column is one cell wide. Across a 12 column strip
+            // a row puts its value 600px from its label.
+            <Stats items={stats} as={cls === 'XL' || cls === 'W' || w === 'narrow' ? 'cells' : 'rows'} />
+          ) : undefined
+        }
+      />
+      {modal}
     </>
   );
 };

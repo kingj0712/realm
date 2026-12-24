@@ -1,15 +1,33 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { useEntityDisplay, useHassEnv } from '../../hass';
+import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { stateText } from '../../format/stateText';
-import { decimalsFor, formatNumber, joinUnitText, parseNumber, unitClass } from '../../format/value';
-
-interface Threshold {
-  warn?: { lt?: number; gt?: number };
-  alarm?: { lt?: number; gt?: number };
-}
+import { joinUnitText } from '../../format/value';
+import {
+  ContextLine,
+  Hero,
+  NumberContext,
+  StateHistory,
+  StateWord,
+  Stats,
+  TrendSlot,
+  bandOf,
+  dayRangeLine,
+  dayStats,
+  evaluateThresholds,
+  hasStateHistory,
+  hasTrend,
+  minSpanFor,
+  readingOf,
+  useHeld,
+  useListsFigures,
+  useMicroFits,
+  usePaneSize,
+  useStateWindow,
+  type Thresholds,
+} from '../pane';
 
 interface ValueTileProps {
   entityId: string;
@@ -19,61 +37,121 @@ interface ValueTileProps {
   // shared resolver decides (HA's display precision, then the unit, then the
   // size of the reading), see format/value.ts.
   precision?: number;
-  thresholds?: Threshold;
+  thresholds?: Thresholds;
 }
 
-function evaluateStatus(value: number, t?: Threshold): TileStatus {
-  if (!t) return 'ok';
-  if (t.alarm) {
-    if (t.alarm.lt != null && value < t.alarm.lt) return 'alarm';
-    if (t.alarm.gt != null && value > t.alarm.gt) return 'alarm';
-  }
-  if (t.warn) {
-    if (t.warn.lt != null && value < t.warn.lt) return 'warn';
-    if (t.warn.gt != null && value > t.warn.gt) return 'warn';
-  }
-  return 'ok';
-}
+const BUCKETS = 96; // one per 15 minutes
 
+// A state that starts with a digit is a machine string (a date, 3:45, a tag
+// id) and reads as a value. Anything else is a word.
+const isWord = (state: string) => !/^[-+]?\d/.test(state);
+
+// The reference for a single-number pane (see CLAUDE.md, "Pane primitives").
 export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision, thresholds }) => {
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
+  const { cls } = usePaneSize();
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const { locale } = env;
 
+  const reading = display.missing ? null : readingOf(display.entity, env, precision);
+  const text = display.missing
+    ? ''
+    : (reading?.text ??
+      stateText(display.entity, { formatEntityState: env.formatEntityState, language: locale?.language })
+        .text);
+  const unit = reading?.unit ?? '';
+  // Hooks run before the missing check, so they always run. An empty id reads
+  // no history.
+  const historyId = reading ? entityId : '';
+  const points = useHistoryPoints(historyId, BUCKETS, DAY_MS);
+  const day = useHistorySummary(historyId);
+  const segments = useStateWindow(display.missing || reading ? '' : entityId);
+  const strip = bandOf(thresholds) != null;
+  const roomBeside = useMicroFits(text, unit, reading && !strip ? dayRangeLine(day, reading.format) : '');
+  const listed = useListsFigures();
+  const { held } = useHeld(display.entity, segments, locale);
+
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
   const entity = display.entity;
 
-  const unit = (entity.attributes.unit_of_measurement as string | undefined) ?? '';
-  const raw = parseNumber(entity.state);
-  // A number is formatted here. A state that is a word (an enum sensor) gets
-  // the same humanized wording as every other pane.
-  const text =
-    raw != null
-      ? formatNumber(
-          raw,
-          precision ?? decimalsFor(entity, { displayPrecision: env.entities?.[entityId]?.display_precision }),
-          env.locale,
-        )
-      : stateText(entity, { formatEntityState: env.formatEntityState, language: env.locale?.language }).text;
-  const status: TileStatus = raw != null ? evaluateStatus(raw, thresholds) : 'idle';
+  const modal = open && (
+    <EntityDetailModal
+      entityId={entityId}
+      title={friendly}
+      pill={joinUnitText(text, unit)}
+      onClose={() => setOpen(false)}
+    />
+  );
+  const frame = { entityId, label: friendly, icon, onClick: () => setOpen(true) };
+
+  if (!reading) {
+    const word = isWord(entity.state);
+    return (
+      <>
+        <BaseTile
+          {...frame}
+          status="idle"
+          primary={word ? <StateWord text={text} active /> : <Hero value={text} />}
+          context={held && <ContextLine>{`For ${held}`}</ContextLine>}
+          flex={
+            // One state from end to end is a solid bar, and the line above says it.
+            word && segments.length > 1 && hasStateHistory(segments) ? (
+              <StateHistory
+                segments={segments}
+                tone={(s) => (s === entity.state ? 'active' : 'rest')}
+                word={(s) => stateText({ ...entity, state: s }).text}
+                stats={[]}
+              />
+            ) : undefined
+          }
+        />
+        {modal}
+      </>
+    );
+  }
+
+  const status: TileStatus = evaluateThresholds(reading.value, thresholds);
+  const trend = {
+    points,
+    buckets: BUCKETS,
+    windowMs: DAY_MS,
+    format: reading.format,
+    formatLimit: reading.formatLimit,
+    thresholds,
+    minSpan: minSpanFor(unit, reading.value),
+  };
+  // A pane that lists the day's figures says the change in the line under the
+  // hero. Under a range strip that line is taken, so there the change is a fourth
+  // figure, in the two sizes with room for one.
+  const stats = dayStats(day, reading, locale, strip && (cls === 'XL' || cls === 'W'));
 
   return (
     <>
-      <BaseTile label={friendly} status={status} icon={icon} onClick={() => setOpen(true)}>
-        <div className="value-tile__row">
-          <span className="value-tile__num">{text}</span>
-          {unit && <span className={unitClass('value-tile__unit', unit)}>{unit}</span>}
-        </div>
-      </BaseTile>
-      {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={joinUnitText(text, unit)}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      <BaseTile
+        {...frame}
+        status={status}
+        primary={<Hero value={text} shorter={reading.shorter} unit={unit} />}
+        context={
+          <NumberContext
+            entity={entity}
+            reading={reading}
+            thresholds={thresholds}
+            figures={listed && stats.length > 0}
+          />
+        }
+        micro={roomBeside && hasTrend(points) ? <TrendSlot {...trend} micro /> : undefined}
+        // The low and the high go under the plot only where nothing else in the
+        // pane says them: at M, when the line under the hero is a strip.
+        flex={
+          hasTrend(points) ? (
+            <TrendSlot {...trend} range={cls === 'M' && strip && stats.length > 0 ? day : undefined} />
+          ) : undefined
+        }
+        attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}
+      />
+      {modal}
     </>
   );
 };

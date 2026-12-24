@@ -115,9 +115,10 @@ export interface TileRegistryEntry extends TileMeta {
 //     "fixing" one that looks too big or too small.
 //   - Six were corrected after measuring in the browser (the table now lists
 //     the same values, with the reason):
-//       Network, Starlink, HistoryBars: M, not S. Their content is 8, 7 and
-//         15px taller than an S body (66px), so the last line or the base of
-//         the bars is cut off. M until they get a compact layout.
+//       Starlink, HistoryBars: M, not S. Their content is 7 and 15px taller
+//         than an S body (66px), so the last line or the base of the bars is
+//         cut off. M until they get a compact layout. (Network has one now. It
+//         stays M because its trend is the point of it.)
 //       Heatmap: T, not M. Its square cells follow the pane width, so at 336px
 //         wide the grid is 18px too tall for M (fourth row cut, legend
 //         hidden). T holds it at every width; back to M when the square cells
@@ -202,6 +203,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
       alarmWhen: { kind: 'select', label: 'Alarm state', optional: true, options: ['on', 'off'] },
+      activeText: { kind: 'string', label: 'Alarm words (e.g. High water)', optional: true },
     },
     render: (p) => (
       <AlarmTile
@@ -209,6 +211,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
         alarmWhen={p.alarmWhen as 'on' | 'off' | undefined}
+        activeText={p.activeText as string | undefined}
       />
     ),
   },
@@ -669,17 +672,26 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     description: 'Internet status with throughput and ping.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
+    // No speed sensors here: they win over the connection's own attributes, so a
+    // new pane pointed at a real router would go on showing the demo's 940 down.
+    // The templates set them (sampleLayouts.ts).
     defaultProps: { entityId: 'sensor.internet_status', icon: 'mdiWifi' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
+      downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
+      uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
+      pingEntityId: { kind: 'entity', label: 'Ping sensor', optional: true },
     },
     render: (p) => (
       <NetworkTile
         entityId={p.entityId as string}
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
+        downloadEntityId={p.downloadEntityId as string | undefined}
+        uploadEntityId={p.uploadEntityId as string | undefined}
+        pingEntityId={p.pingEntityId as string | undefined}
       />
     ),
   },

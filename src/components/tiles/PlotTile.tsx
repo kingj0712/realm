@@ -54,13 +54,13 @@ function readToken(el: Element, name: string, fallback: string): string {
   return value || fallback;
 }
 
-const COLOR_BY_STATUS: Record<TileStatus, string> = {
-  ok: '#22c55e',
-  info: '#0ea5e9',
-  warn: '#f59e0b',
-  alarm: '#f87171',
-  stale: '#64748b',
-  idle: '#94a3b8',
+// The trace is the series color unless the reading is past a limit. Checked and
+// fine is not green: beside a value pane of the same sensor that drew one signal
+// in two colors.
+const TRACE_TOKEN: Partial<Record<TileStatus, string>> = {
+  warn: '--status-warn',
+  alarm: '--status-alarm',
+  stale: '--status-stale',
 };
 
 // ECharts-backed plot. Interactive crosshair + value tooltip on hover.
@@ -108,7 +108,7 @@ export const PlotTile: FC<PlotTileProps> = ({
     const cur = entity ? parseFloat(entity.state) : NaN;
     const unit = (entity?.attributes.unit_of_measurement as string | undefined) ?? '';
     const status: TileStatus = Number.isFinite(cur) ? evaluateStatus(cur, thresholds) : 'idle';
-    const color = COLOR_BY_STATUS[status];
+    const color = readToken(host, TRACE_TOKEN[status] ?? '--series-1', '#0ea5e9');
 
     chart.setOption({
       animation: true,

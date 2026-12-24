@@ -43,7 +43,7 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
     state === 'preheating' ||
     state === 'cooling' ||
     state === 'on';
-  const status: TileStatus = state === 'fault' || state === 'error' ? 'alarm' : isActive ? 'info' : 'idle';
+  const status: TileStatus = state === 'fault' || state === 'error' ? 'warn' : isActive ? 'info' : 'idle';
 
   const cycle = entity.attributes.cycle as string | undefined;
   // Some integrations report this as a number, so normalize to text once.

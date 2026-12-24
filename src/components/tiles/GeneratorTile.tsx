@@ -28,16 +28,16 @@ export const GeneratorTile: FC<GeneratorTileProps> = ({ entityId, label, icon })
     );
 
   const state = entity.state;
+  // Running and exercising are activity. A fault has to be looked at before the
+  // next outage, not this minute, so it is a warning.
   const status: TileStatus =
-    state === 'running'
-      ? 'alarm'
-      : state === 'exercising'
-        ? 'info'
-        : state === 'fault'
-          ? 'alarm'
-          : state === 'standby'
-            ? 'ok'
-            : 'idle';
+    state === 'running' || state === 'exercising'
+      ? 'info'
+      : state === 'fault'
+        ? 'warn'
+        : state === 'standby'
+          ? 'ok'
+          : 'idle';
   const fuel = entity.attributes.fuel_level as number | undefined;
   const lastRun = entity.attributes.last_run as string | undefined;
   const runtime = entity.attributes.runtime_hours as number | undefined;

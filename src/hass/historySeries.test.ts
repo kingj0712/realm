@@ -7,6 +7,8 @@ import {
   mergeSeries,
   parseNumericState,
   resample,
+  startOfLocalDay,
+  summarize,
   toSegments,
   trimSeries,
   type RawPoint,
@@ -346,5 +348,42 @@ describe('toSegments', () => {
     ]);
     expect(toSegments([p(9, 'b')], 0, HOUR_MS)).toEqual([]);
     expect(toSegments([p(0, 'a')], HOUR_MS, HOUR_MS)).toEqual([]);
+  });
+});
+
+describe('summarize', () => {
+  it('finds the real high and low, not the bucket averages', () => {
+    // Two minutes at 3 kW in a day at 0.2.
+    const series = [p(0, '0.2'), p(10, '3'), { t: 10 * HOUR_MS + 2 * MINUTE_MS, s: '0.2' }];
+    const s = summarize(series, 0, 24 * HOUR_MS)!;
+    expect(s.hi).toBe(3);
+    expect(s.lo).toBe(0.2);
+    expect(s.mean).toBeCloseTo(0.2039, 3);
+  });
+
+  it('starts from the reading already in effect, and says from when it knows', () => {
+    const s = summarize([p(-5, '10'), p(2, '12')], 0, 4 * HOUR_MS)!;
+    expect(s).toMatchObject({ first: 10, lo: 10, hi: 12, from: 0, to: 4 * HOUR_MS });
+    const late = summarize([p(3, '12')], 0, 4 * HOUR_MS)!;
+    expect(late.from).toBe(3 * HOUR_MS);
+  });
+
+  it('skips the time it was offline', () => {
+    const s = summarize([p(0, '10'), p(1, 'unavailable'), p(3, '20')], 0, 4 * HOUR_MS)!;
+    expect(s.mean).toBe(15);
+    expect(s.lo).toBe(10);
+    // It spans four hours and knows two of them.
+    expect(s.to - s.from).toBe(4 * HOUR_MS);
+    expect(s.knownMs).toBe(2 * HOUR_MS);
+  });
+
+  it('is null when nothing in the window is a number', () => {
+    expect(summarize([p(0, 'on')], 0, HOUR_MS)).toBeNull();
+    expect(summarize([], 0, HOUR_MS)).toBeNull();
+  });
+
+  it('starts a day at local midnight', () => {
+    const noon = new Date(2026, 11, 24, 12, 30).getTime();
+    expect(startOfLocalDay(noon)).toBe(new Date(2026, 11, 24).getTime());
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TILE_REGISTRY } from './tileRegistry';
+import { TILE_BY_TYPE, TILE_REGISTRY } from './tileRegistry';
 import { SIZE, type SizeClass } from './types';
 
 // The size a new pane gets must be one of the size classes, never a
@@ -21,4 +21,12 @@ describe('registry default sizes', () => {
     const headers = TILE_REGISTRY.filter((t) => classOf(t.defaultColSpan, t.defaultRowSpan) === 'HEADER');
     expect(headers.map((t) => t.type)).toEqual(['HeaderTile']);
   });
+});
+
+// The demo's speed sensors win over the attributes of the connection, and the
+// demo pool stays loaded under live data. As registry defaults they showed 940
+// Mbps on a new pane pointed at a real router.
+it('gives a new Network pane no demo speeds, only the templates get those', () => {
+  const defaults = TILE_BY_TYPE.NetworkTile.defaultProps;
+  expect(Object.keys(defaults).filter((key) => key !== 'entityId' && key.endsWith('EntityId'))).toEqual([]);
 });

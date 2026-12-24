@@ -64,7 +64,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
     : ((entity.attributes.climate_on as boolean | undefined) ?? false);
   // null when no start target is configured. The button is disabled then.
   const startCall = resolveStartCall(entityId, startEntityId, startService);
-  const status: TileStatus = charging ? 'info' : entity.state === 'driving' ? 'warn' : 'idle';
+  const status: TileStatus = charging || entity.state === 'driving' ? 'info' : 'idle';
   const batteryStatus: TileStatus =
     battery != null ? (battery < 15 ? 'alarm' : battery < 30 ? 'warn' : 'ok') : 'idle';
 
