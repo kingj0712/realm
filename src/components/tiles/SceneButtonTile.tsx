@@ -23,7 +23,13 @@ export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, ico
   };
 
   return (
-    <BaseTile label="SCENE" status={status} icon={icon} pill={flash ? 'ACTIVATED' : 'READY'} onClick={activate}>
+    <BaseTile
+      label="SCENE"
+      status={status}
+      icon={icon}
+      pill={flash ? 'ACTIVATED' : 'READY'}
+      onClick={activate}
+    >
       <div className={`scene-button-tile${flash ? ' scene-button-tile--flash' : ''}`}>
         <div className="scene-button-tile__title">{friendly}</div>
         <div className="scene-button-tile__hint">TAP TO ACTIVATE</div>

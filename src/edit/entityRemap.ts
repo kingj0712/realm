@@ -79,5 +79,5 @@ export function tallyEntityUsage(items: LayoutItem[]): EntityUsage[] {
   }
   return Array.from(counts.entries())
     .map(([entityId, count]) => ({ entityId, count }))
-    .sort((a, b) => (b.count - a.count) || a.entityId.localeCompare(b.entityId));
+    .sort((a, b) => b.count - a.count || a.entityId.localeCompare(b.entityId));
 }

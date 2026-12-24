@@ -34,14 +34,14 @@ The four pillars guiding every change:
 
 ## Architecture
 
-| Layer | Tech |
-|-------|------|
-| UI | React 19 + TypeScript + Vite |
-| Layout | react-grid-layout v2 (iOS-style fixed positioning, `compactor: noCompactor`) |
-| Charts | ECharts (PlotTile only — sparkline/heatmap/etc. are hand-rolled SVG) |
+| Layer         | Tech                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| UI            | React 19 + TypeScript + Vite                                                                           |
+| Layout        | react-grid-layout v2 (iOS-style fixed positioning, `compactor: noCompactor`)                           |
+| Charts        | ECharts (PlotTile only — sparkline/heatmap/etc. are hand-rolled SVG)                                   |
 | Subscriptions | `useSyncExternalStore` selector hooks per entity, so only components watching a state change re-render |
-| Persistence | localStorage; layout schema is JSON-serializable, versioned, and exportable |
-| Hosting | Built as a single ES module bundle, served by HA via `panel_custom` from `/local/realm/realm.js` |
+| Persistence   | localStorage; layout schema is JSON-serializable, versioned, and exportable                            |
+| Hosting       | Built as a single ES module bundle, served by HA via `panel_custom` from `/local/realm/realm.js`       |
 
 Read [`CLAUDE.md`](./CLAUDE.md) for the architectural quickstart and [`WIKI.md`](./WIKI.md) for the tile catalog, change log, and open questions.
 

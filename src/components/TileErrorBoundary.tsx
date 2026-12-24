@@ -44,12 +44,22 @@ export class TileErrorBoundary extends Component<Props, State> {
         <div className="tile__body">
           <div className="tile-error__msg">{error.message || 'Unknown error.'}</div>
           <div className="tile-error__actions">
-            <button type="button" className="tile-error__btn" onClick={this.reset}>RETRY</button>
+            <button type="button" className="tile-error__btn" onClick={this.reset}>
+              RETRY
+            </button>
             {this.props.isEditing && this.props.onSelect && (
-              <button type="button" className="tile-error__btn" onClick={this.props.onSelect}>EDIT PROPS</button>
+              <button type="button" className="tile-error__btn" onClick={this.props.onSelect}>
+                EDIT PROPS
+              </button>
             )}
             {this.props.isEditing && this.props.onDelete && (
-              <button type="button" className="tile-error__btn tile-error__btn--danger" onClick={this.props.onDelete}>DELETE</button>
+              <button
+                type="button"
+                className="tile-error__btn tile-error__btn--danger"
+                onClick={this.props.onDelete}
+              >
+                DELETE
+              </button>
             )}
           </div>
         </div>

@@ -9,13 +9,7 @@ interface IconProps {
   title?: string;
 }
 
-export const Icon: FC<IconProps> = ({
-  path,
-  size = 16,
-  color = 'currentColor',
-  style,
-  title,
-}) => (
+export const Icon: FC<IconProps> = ({ path, size = 16, color = 'currentColor', style, title }) => (
   <svg
     width={size}
     height={size}

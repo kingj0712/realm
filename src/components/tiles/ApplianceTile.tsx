@@ -16,16 +16,32 @@ interface ApplianceTileProps {
 }
 
 export const ApplianceTile: FC<ApplianceTileProps> = ({
-  entityId, label, icon,
-  showCycle = true, showTimeRemaining = true, showPower = true, showTemps = true, showDoor = true,
+  entityId,
+  label,
+  icon,
+  showCycle = true,
+  showTimeRemaining = true,
+  showPower = true,
+  showTemps = true,
+  showDoor = true,
 }) => {
   const entity = useEntity(entityId);
   const [open, setOpen] = useState(false);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const state = entity.state;
-  const isActive = state === 'running' || state === 'cooking' || state === 'preheating' || state === 'cooling' || state === 'on';
+  const isActive =
+    state === 'running' ||
+    state === 'cooking' ||
+    state === 'preheating' ||
+    state === 'cooling' ||
+    state === 'on';
   const status: TileStatus = state === 'fault' || state === 'error' ? 'alarm' : isActive ? 'info' : 'idle';
 
   const cycle = entity.attributes.cycle as string | undefined;
@@ -40,30 +56,76 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
 
   return (
     <>
-    <BaseTile label={friendly} status={status} icon={icon} pill={state.toUpperCase()} onClick={() => setOpen(true)}>
-      <div className="appliance-tile">
-        {showCycle && cycle && <div className="appliance-tile__row"><span className="appliance-tile__row-label">CYCLE</span><span className="appliance-tile__row-val">{cycle}</span></div>}
-        {showTimeRemaining && timeRemaining && timeRemaining !== '00:00' && (
-          <div className="appliance-tile__row"><span className="appliance-tile__row-label">REMAINING</span><span className="appliance-tile__row-val">{timeRemaining}</span></div>
-        )}
-        {showTemps && currentTemp != null && (
-          <div className="appliance-tile__row"><span className="appliance-tile__row-label">TEMP</span><span className="appliance-tile__row-val">{currentTemp}{unit}{targetTemp != null && ` → ${targetTemp}${unit}`}</span></div>
-        )}
-        {showTemps && (fridgeTemp != null || freezerTemp != null) && (
-          <div className="appliance-tile__row appliance-tile__row--temps">
-            {fridgeTemp != null && <span><span className="appliance-tile__row-label">FRIDGE</span> {fridgeTemp}{unit}</span>}
-            {freezerTemp != null && <span><span className="appliance-tile__row-label">FREEZER</span> {freezerTemp}{unit}</span>}
-          </div>
-        )}
-        {showDoor && doorOpen != null && (
-          <div className="appliance-tile__row"><span className="appliance-tile__row-label">DOOR</span><span className={`appliance-tile__row-val${doorOpen ? ' appliance-tile__row-val--warn' : ''}`}>{doorOpen ? 'OPEN' : 'CLOSED'}</span></div>
-        )}
-        {showPower && power != null && (
-          <div className="appliance-tile__row"><span className="appliance-tile__row-label">POWER</span><span className="appliance-tile__row-val">{power} W</span></div>
-        )}
-      </div>
-    </BaseTile>
-    {open && <EntityDetailModal entityId={entityId} title={friendly} pill={state.toUpperCase()} onClose={() => setOpen(false)} />}
+      <BaseTile
+        label={friendly}
+        status={status}
+        icon={icon}
+        pill={state.toUpperCase()}
+        onClick={() => setOpen(true)}
+      >
+        <div className="appliance-tile">
+          {showCycle && cycle && (
+            <div className="appliance-tile__row">
+              <span className="appliance-tile__row-label">CYCLE</span>
+              <span className="appliance-tile__row-val">{cycle}</span>
+            </div>
+          )}
+          {showTimeRemaining && timeRemaining && timeRemaining !== '00:00' && (
+            <div className="appliance-tile__row">
+              <span className="appliance-tile__row-label">REMAINING</span>
+              <span className="appliance-tile__row-val">{timeRemaining}</span>
+            </div>
+          )}
+          {showTemps && currentTemp != null && (
+            <div className="appliance-tile__row">
+              <span className="appliance-tile__row-label">TEMP</span>
+              <span className="appliance-tile__row-val">
+                {currentTemp}
+                {unit}
+                {targetTemp != null && ` → ${targetTemp}${unit}`}
+              </span>
+            </div>
+          )}
+          {showTemps && (fridgeTemp != null || freezerTemp != null) && (
+            <div className="appliance-tile__row appliance-tile__row--temps">
+              {fridgeTemp != null && (
+                <span>
+                  <span className="appliance-tile__row-label">FRIDGE</span> {fridgeTemp}
+                  {unit}
+                </span>
+              )}
+              {freezerTemp != null && (
+                <span>
+                  <span className="appliance-tile__row-label">FREEZER</span> {freezerTemp}
+                  {unit}
+                </span>
+              )}
+            </div>
+          )}
+          {showDoor && doorOpen != null && (
+            <div className="appliance-tile__row">
+              <span className="appliance-tile__row-label">DOOR</span>
+              <span className={`appliance-tile__row-val${doorOpen ? ' appliance-tile__row-val--warn' : ''}`}>
+                {doorOpen ? 'OPEN' : 'CLOSED'}
+              </span>
+            </div>
+          )}
+          {showPower && power != null && (
+            <div className="appliance-tile__row">
+              <span className="appliance-tile__row-label">POWER</span>
+              <span className="appliance-tile__row-val">{power} W</span>
+            </div>
+          )}
+        </div>
+      </BaseTile>
+      {open && (
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={state.toUpperCase()}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 };

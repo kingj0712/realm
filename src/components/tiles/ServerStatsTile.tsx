@@ -27,12 +27,20 @@ const StatRow: FC<{ label: string; entityId: string }> = ({ label, entityId }) =
       <div className={`server-stats__bar server-stats__bar--${status}`}>
         <div className="server-stats__bar-fill" style={{ width: `${Math.min(100, safe)}%` }} />
       </div>
-      <span className={`server-stats__value server-stats__value--${status}`}>{Number.isFinite(pct) ? pct.toFixed(1) : '--'}%</span>
+      <span className={`server-stats__value server-stats__value--${status}`}>
+        {Number.isFinite(pct) ? pct.toFixed(1) : '--'}%
+      </span>
     </div>
   );
 };
 
-export const ServerStatsTile: FC<ServerStatsTileProps> = ({ label = 'HA SERVER', icon, cpuEntityId, memoryEntityId, diskEntityId }) => (
+export const ServerStatsTile: FC<ServerStatsTileProps> = ({
+  label = 'HA SERVER',
+  icon,
+  cpuEntityId,
+  memoryEntityId,
+  diskEntityId,
+}) => (
   <BaseTile label={label} icon={icon}>
     <div className="server-stats">
       <StatRow label="CPU" entityId={cpuEntityId} />

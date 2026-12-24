@@ -10,7 +10,10 @@ interface PresenceListTileProps {
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/);
-  return parts.map((p) => p[0]?.toUpperCase() ?? '').slice(0, 2).join('');
+  return parts
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .slice(0, 2)
+    .join('');
 }
 
 const PresenceRow: FC<{ entityId: string }> = ({ entityId }) => {
@@ -34,7 +37,9 @@ export const PresenceListTile: FC<PresenceListTileProps> = ({ label = 'PRESENCE'
   return (
     <BaseTile label={label} icon={icon}>
       <div className="presence-list">
-        {personIds.map((id) => <PresenceRow key={id} entityId={id} />)}
+        {personIds.map((id) => (
+          <PresenceRow key={id} entityId={id} />
+        ))}
       </div>
     </BaseTile>
   );

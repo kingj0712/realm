@@ -1,19 +1,24 @@
 import type { FC } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ResponsiveGridLayout,
-  useContainerWidth,
-  noCompactor,
-  type Layout,
-} from 'react-grid-layout';
+import { ResponsiveGridLayout, useContainerWidth, noCompactor, type Layout } from 'react-grid-layout';
 
 // noCompactor leaves positions free-form (iOS-style fixed slots); adding
 // preventCollision: true means dragging onto an occupied cell snaps back
 // instead of cascading other tiles down the page.
 const fixedSlotCompactor = { ...noCompactor, preventCollision: true };
 import {
-  useLayout, Inspector, Palette, EditModeBanner, TabBar, AlarmChips, AlarmsConfig,
-  SampleBrowser, RemapEntitiesModal, SnapshotsModal, StarterFromLiveModal, TILE_BY_TYPE,
+  useLayout,
+  Inspector,
+  Palette,
+  EditModeBanner,
+  TabBar,
+  AlarmChips,
+  AlarmsConfig,
+  SampleBrowser,
+  RemapEntitiesModal,
+  SnapshotsModal,
+  StarterFromLiveModal,
+  TILE_BY_TYPE,
 } from '../edit';
 import { TileErrorBoundary } from '../components/TileErrorBoundary';
 
@@ -35,7 +40,16 @@ function isTypingTarget(): boolean {
 }
 
 export const Overview: FC = () => {
-  const { activeTab, isEditing, setEditing, selectedTileId, selectTile, removeTile, duplicateTile, updateTile } = useLayout();
+  const {
+    activeTab,
+    isEditing,
+    setEditing,
+    selectedTileId,
+    selectTile,
+    removeTile,
+    duplicateTile,
+    updateTile,
+  } = useLayout();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [alarmsConfigOpen, setAlarmsConfigOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -58,13 +72,16 @@ export const Overview: FC = () => {
         : { i: it.id, x: it.x, y: it.y, w: it.w, h: it.h };
     });
 
-  const rglLayouts = useMemo(() => ({
-    lg: buildLayout('lg'),
-    md: buildLayout('md'),
-    sm: buildLayout('sm'),
-    xs: buildLayout('xs'),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [items]);
+  const rglLayouts = useMemo(
+    () => ({
+      lg: buildLayout('lg'),
+      md: buildLayout('md'),
+      sm: buildLayout('sm'),
+      xs: buildLayout('xs'),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }),
+    [items],
+  );
 
   const handleLayoutChange = (next: Layout) => {
     const idToNext = new Map(next.map((n) => [n.i, n] as const));
@@ -104,7 +121,7 @@ export const Overview: FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [isEditing, setEditing, selectedTileId, selectTile]);
 
-  const selected = selectedTileId ? items.find((i) => i.id === selectedTileId) ?? null : null;
+  const selected = selectedTileId ? (items.find((i) => i.id === selectedTileId) ?? null) : null;
 
   return (
     <div className={`overview${isEditing ? ' overview--editing' : ''}`}>
@@ -148,7 +165,9 @@ export const Overview: FC = () => {
                 'editable-tile',
                 isEditing ? 'editable-tile--editing' : '',
                 isSelected ? 'editable-tile--selected' : '',
-              ].filter(Boolean).join(' ');
+              ]
+                .filter(Boolean)
+                .join(' ');
               return (
                 <div key={item.id} className={wrapperClass}>
                   {meta ? (
@@ -164,16 +183,30 @@ export const Overview: FC = () => {
                     <div className="editable-tile--missing">Unknown: {item.type}</div>
                   )}
                   {isEditing && (
-                    <div className="editable-tile__overlay" onClick={(e) => { e.stopPropagation(); selectTile(item.id); }}>
+                    <div
+                      className="editable-tile__overlay"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectTile(item.id);
+                      }}
+                    >
                       <div className="editable-tile__overlay-top">
-                        <div className="editable-tile__handle" aria-label="drag" onClick={(e) => e.stopPropagation()} title="Drag to move">
+                        <div
+                          className="editable-tile__handle"
+                          aria-label="drag"
+                          onClick={(e) => e.stopPropagation()}
+                          title="Drag to move"
+                        >
                           ⋮⋮
                         </div>
                         <div className="editable-tile__actions" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             className="editable-tile__action"
-                            onClick={(e) => { e.stopPropagation(); duplicateTile(item.id); }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              duplicateTile(item.id);
+                            }}
                             aria-label="duplicate"
                             title="Duplicate tile"
                           >
@@ -182,7 +215,10 @@ export const Overview: FC = () => {
                           <button
                             type="button"
                             className="editable-tile__delete"
-                            onClick={(e) => { e.stopPropagation(); removeTile(item.id); }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeTile(item.id);
+                            }}
                             aria-label="delete"
                             title="Delete tile"
                           >

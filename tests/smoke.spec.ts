@@ -5,7 +5,11 @@ import { test, expect, type Page } from '@playwright/test';
 // usual; we only need the helper below to wait for the panel itself to mount.
 async function gotoFresh(page: Page, hash = '#/') {
   await page.addInitScript(() => {
-    try { window.localStorage.clear(); } catch {}
+    try {
+      window.localStorage.clear();
+    } catch {
+      // storage can be unavailable in some sandboxes; tests still run
+    }
   });
   await page.goto(`/${hash}`);
   // The panel custom element is upgraded as soon as the module evaluates.
@@ -121,8 +125,8 @@ test.describe('Realm dashboard — smoke', () => {
     await expect(page.locator('.overview')).toBeVisible();
     // Filter known dev-only noise (Vite HMR, font CSP, etc.) — we only fail
     // on actual React/runtime errors.
-    const real = consoleErrors.filter((e) =>
-      !/preload|font|hmr|vite|google|favicon|net::err_|cors|sourcemap/i.test(e),
+    const real = consoleErrors.filter(
+      (e) => !/preload|font|hmr|vite|google|favicon|net::err_|cors|sourcemap/i.test(e),
     );
     expect(real, real.join('\n')).toEqual([]);
   });

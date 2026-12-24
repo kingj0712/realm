@@ -11,7 +11,9 @@ interface TrashScheduleTileProps {
 function fmtDate(iso: string | undefined): string {
   if (!iso) return '---';
   try {
-    return new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).toUpperCase();
+    return new Date(iso)
+      .toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+      .toUpperCase();
   } catch {
     return '---';
   }
@@ -20,9 +22,14 @@ function fmtDate(iso: string | undefined): string {
 export const TrashScheduleTile: FC<TrashScheduleTileProps> = ({ entityId, label, icon }) => {
   const entity = useEntity(entityId);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
-  const daysUntil = entity.attributes.days_until as number | undefined ?? parseInt(entity.state, 10);
+  const daysUntil = (entity.attributes.days_until as number | undefined) ?? parseInt(entity.state, 10);
   const nextDate = entity.attributes.next_date as string | undefined;
   const nextType = ((entity.attributes.next_type as string | undefined) ?? 'TRASH').toUpperCase();
   const status: TileStatus = daysUntil === 0 ? 'alarm' : daysUntil === 1 ? 'warn' : 'idle';

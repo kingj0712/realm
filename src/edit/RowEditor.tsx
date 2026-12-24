@@ -36,13 +36,21 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
           <div key={i} className="row-editor__row">
             <EntityPicker value={id as string} onChange={(v) => replace(i, v)} domains={['person']} />
             <div className="row-editor__row-actions">
-              <button type="button" onClick={() => move(i, -1)}>↑</button>
-              <button type="button" onClick={() => move(i, 1)}>↓</button>
-              <button type="button" className="row-editor__remove" onClick={() => remove(i)}>✕</button>
+              <button type="button" onClick={() => move(i, -1)}>
+                ↑
+              </button>
+              <button type="button" onClick={() => move(i, 1)}>
+                ↓
+              </button>
+              <button type="button" className="row-editor__remove" onClick={() => remove(i)}>
+                ✕
+              </button>
             </div>
           </div>
         ))}
-        <button type="button" className="row-editor__add" onClick={() => add('person.user_1')}>+ ADD PERSON</button>
+        <button type="button" className="row-editor__add" onClick={() => add('person.user_1')}>
+          + ADD PERSON
+        </button>
       </div>
     );
   }
@@ -61,16 +69,32 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
                 placeholder="Zone label"
                 className="row-editor__input"
               />
-              <EntityPicker value={r.entityId} onChange={(v) => replace(i, { ...r, entityId: v })} domains={['switch']} />
+              <EntityPicker
+                value={r.entityId}
+                onChange={(v) => replace(i, { ...r, entityId: v })}
+                domains={['switch']}
+              />
               <div className="row-editor__row-actions">
-                <button type="button" onClick={() => move(i, -1)}>↑</button>
-                <button type="button" onClick={() => move(i, 1)}>↓</button>
-                <button type="button" className="row-editor__remove" onClick={() => remove(i)}>✕</button>
+                <button type="button" onClick={() => move(i, -1)}>
+                  ↑
+                </button>
+                <button type="button" onClick={() => move(i, 1)}>
+                  ↓
+                </button>
+                <button type="button" className="row-editor__remove" onClick={() => remove(i)}>
+                  ✕
+                </button>
               </div>
             </div>
           );
         })}
-        <button type="button" className="row-editor__add" onClick={() => add({ entityId: 'switch.irrigation_zone_1', label: 'NEW ZONE' })}>+ ADD ZONE</button>
+        <button
+          type="button"
+          className="row-editor__add"
+          onClick={() => add({ entityId: 'switch.irrigation_zone_1', label: 'NEW ZONE' })}
+        >
+          + ADD ZONE
+        </button>
       </div>
     );
   }
@@ -79,7 +103,12 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
     return (
       <div className="row-editor">
         {rows.map((row, i) => {
-          const r = row as { entityId: string; label: string; stateLabels?: { on?: string; off?: string }; activeStatus?: string };
+          const r = row as {
+            entityId: string;
+            label: string;
+            stateLabels?: { on?: string; off?: string };
+            activeStatus?: string;
+          };
           return (
             <div key={i} className="row-editor__row">
               <input
@@ -89,16 +118,39 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
                 placeholder="Row label"
                 className="row-editor__input"
               />
-              <EntityPicker value={r.entityId} onChange={(v) => replace(i, { ...r, entityId: v })} domains={['binary_sensor']} />
+              <EntityPicker
+                value={r.entityId}
+                onChange={(v) => replace(i, { ...r, entityId: v })}
+                domains={['binary_sensor']}
+              />
               <div className="row-editor__row-actions">
-                <button type="button" onClick={() => move(i, -1)}>↑</button>
-                <button type="button" onClick={() => move(i, 1)}>↓</button>
-                <button type="button" className="row-editor__remove" onClick={() => remove(i)}>✕</button>
+                <button type="button" onClick={() => move(i, -1)}>
+                  ↑
+                </button>
+                <button type="button" onClick={() => move(i, 1)}>
+                  ↓
+                </button>
+                <button type="button" className="row-editor__remove" onClick={() => remove(i)}>
+                  ✕
+                </button>
               </div>
             </div>
           );
         })}
-        <button type="button" className="row-editor__add" onClick={() => add({ entityId: 'binary_sensor.front_door', label: 'NEW', stateLabels: { on: 'ON', off: 'OFF' }, activeStatus: 'info' })}>+ ADD ENTRY</button>
+        <button
+          type="button"
+          className="row-editor__add"
+          onClick={() =>
+            add({
+              entityId: 'binary_sensor.front_door',
+              label: 'NEW',
+              stateLabels: { on: 'ON', off: 'OFF' },
+              activeStatus: 'info',
+            })
+          }
+        >
+          + ADD ENTRY
+        </button>
       </div>
     );
   }
@@ -121,19 +173,33 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
               <input
                 type="number"
                 value={r.precision ?? ''}
-                onChange={(e) => replace(i, { ...r, precision: e.target.value === '' ? undefined : Number(e.target.value) })}
+                onChange={(e) =>
+                  replace(i, { ...r, precision: e.target.value === '' ? undefined : Number(e.target.value) })
+                }
                 placeholder="precision"
                 className="row-editor__input row-editor__input--narrow"
               />
               <div className="row-editor__row-actions">
-                <button type="button" onClick={() => move(i, -1)}>↑</button>
-                <button type="button" onClick={() => move(i, 1)}>↓</button>
-                <button type="button" className="row-editor__remove" onClick={() => remove(i)}>✕</button>
+                <button type="button" onClick={() => move(i, -1)}>
+                  ↑
+                </button>
+                <button type="button" onClick={() => move(i, 1)}>
+                  ↓
+                </button>
+                <button type="button" className="row-editor__remove" onClick={() => remove(i)}>
+                  ✕
+                </button>
               </div>
             </div>
           );
         })}
-        <button type="button" className="row-editor__add" onClick={() => add({ entityId: 'sensor.outdoor_temperature', label: 'NEW', precision: 1 })}>+ ADD METRIC</button>
+        <button
+          type="button"
+          className="row-editor__add"
+          onClick={() => add({ entityId: 'sensor.outdoor_temperature', label: 'NEW', precision: 1 })}
+        >
+          + ADD METRIC
+        </button>
       </div>
     );
   }
@@ -150,8 +216,10 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
             copy[ci] = next;
             replace(i, { ...r, cells: copy });
           };
-          const removeCell = (ci: number) => replace(i, { ...r, cells: cells.filter((_, idx) => idx !== ci) });
-          const addCell = (template: Record<string, unknown>) => replace(i, { ...r, cells: [...cells, template] });
+          const removeCell = (ci: number) =>
+            replace(i, { ...r, cells: cells.filter((_, idx) => idx !== ci) });
+          const addCell = (template: Record<string, unknown>) =>
+            replace(i, { ...r, cells: [...cells, template] });
           return (
             <div key={i} className="row-editor__row row-editor__row--area">
               <div className="row-editor__area-head">
@@ -163,9 +231,15 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
                   className="row-editor__input"
                 />
                 <div className="row-editor__row-actions">
-                  <button type="button" onClick={() => move(i, -1)}>↑</button>
-                  <button type="button" onClick={() => move(i, 1)}>↓</button>
-                  <button type="button" className="row-editor__remove" onClick={() => remove(i)}>✕ ROW</button>
+                  <button type="button" onClick={() => move(i, -1)}>
+                    ↑
+                  </button>
+                  <button type="button" onClick={() => move(i, 1)}>
+                    ↓
+                  </button>
+                  <button type="button" className="row-editor__remove" onClick={() => remove(i)}>
+                    ✕ ROW
+                  </button>
                 </div>
               </div>
               <div className="row-editor__cells">
@@ -180,17 +254,39 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
                       <option value="binary">binary</option>
                       <option value="toggle">toggle</option>
                     </select>
-                    <EntityPicker value={(cell.entityId as string) ?? ''} onChange={(v) => replaceCell(ci, { ...cell, entityId: v })} />
-                    <IconPicker value={cell.icon as string | undefined} onChange={(v) => replaceCell(ci, { ...cell, icon: v })} />
-                    <button type="button" className="row-editor__remove" onClick={() => removeCell(ci)}>✕</button>
+                    <EntityPicker
+                      value={(cell.entityId as string) ?? ''}
+                      onChange={(v) => replaceCell(ci, { ...cell, entityId: v })}
+                    />
+                    <IconPicker
+                      value={cell.icon as string | undefined}
+                      onChange={(v) => replaceCell(ci, { ...cell, icon: v })}
+                    />
+                    <button type="button" className="row-editor__remove" onClick={() => removeCell(ci)}>
+                      ✕
+                    </button>
                   </div>
                 ))}
-                <button type="button" className="row-editor__add" onClick={() => addCell({ type: 'value', entityId: 'sensor.outdoor_temperature', precision: 0 })}>+ CELL</button>
+                <button
+                  type="button"
+                  className="row-editor__add"
+                  onClick={() =>
+                    addCell({ type: 'value', entityId: 'sensor.outdoor_temperature', precision: 0 })
+                  }
+                >
+                  + CELL
+                </button>
               </div>
             </div>
           );
         })}
-        <button type="button" className="row-editor__add" onClick={() => add({ label: 'NEW ROW', cells: [] })}>+ ADD ROW</button>
+        <button
+          type="button"
+          className="row-editor__add"
+          onClick={() => add({ label: 'NEW ROW', cells: [] })}
+        >
+          + ADD ROW
+        </button>
       </div>
     );
   }
@@ -201,10 +297,14 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
       {rows.map((id, i) => (
         <div key={i} className="row-editor__row">
           <EntityPicker value={id as string} onChange={(v) => replace(i, v)} />
-          <button type="button" className="row-editor__remove" onClick={() => remove(i)}>✕</button>
+          <button type="button" className="row-editor__remove" onClick={() => remove(i)}>
+            ✕
+          </button>
         </div>
       ))}
-      <button type="button" className="row-editor__add" onClick={() => add('')}>+ ADD</button>
+      <button type="button" className="row-editor__add" onClick={() => add('')}>
+        + ADD
+      </button>
     </div>
   );
 };

@@ -15,9 +15,15 @@ export const BlindsTile: FC<BlindsTileProps> = ({ entityId, label, icon, slatCou
   const store = useHass();
   const [dragPos, setDragPos] = useState<number | null>(null);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
-  const realPos = (entity.attributes.current_position as number | undefined) ?? (entity.state === 'open' ? 100 : 0);
+  const realPos =
+    (entity.attributes.current_position as number | undefined) ?? (entity.state === 'open' ? 100 : 0);
   const position = dragPos ?? realPos;
   const isOpen = position > 5;
   const status: TileStatus = isOpen ? 'info' : 'idle';
@@ -43,9 +49,30 @@ export const BlindsTile: FC<BlindsTileProps> = ({ entityId, label, icon, slatCou
   return (
     <BaseTile label={friendly} status={status} icon={icon} pill={`${position}%`}>
       <div className="blinds-tile">
-        <svg className="blinds-tile__svg" viewBox="0 0 100 70" preserveAspectRatio="xMidYMid meet" aria-hidden>
-          <rect x="4" y="4" width="92" height="54" fill="rgba(34,211,238,0.06)" stroke="var(--on-surface-faint)" strokeWidth="0.5" />
-          <rect x="2" y="2" width="96" height="3.5" fill="var(--surface-container-highest)" stroke="rgba(255,255,255,0.10)" strokeWidth="0.3" />
+        <svg
+          className="blinds-tile__svg"
+          viewBox="0 0 100 70"
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden
+        >
+          <rect
+            x="4"
+            y="4"
+            width="92"
+            height="54"
+            fill="rgba(34,211,238,0.06)"
+            stroke="var(--on-surface-faint)"
+            strokeWidth="0.5"
+          />
+          <rect
+            x="2"
+            y="2"
+            width="96"
+            height="3.5"
+            fill="var(--surface-container-highest)"
+            stroke="rgba(255,255,255,0.10)"
+            strokeWidth="0.3"
+          />
           <g
             className="blinds-tile__slats"
             transform={`matrix(1 0 0 ${closedFraction} 0 ${winTop * (1 - closedFraction)})`}
@@ -63,7 +90,14 @@ export const BlindsTile: FC<BlindsTileProps> = ({ entityId, label, icon, slatCou
               />
             ))}
           </g>
-          <line x1="93" y1="2" x2="93" y2={winTop + winH * closedFraction + 4} stroke="var(--on-surface-faint)" strokeWidth="0.4" />
+          <line
+            x1="93"
+            y1="2"
+            x2="93"
+            y2={winTop + winH * closedFraction + 4}
+            stroke="var(--on-surface-faint)"
+            strokeWidth="0.4"
+          />
           <circle cx="93" cy={winTop + winH * closedFraction + 5} r="1.2" fill="var(--on-surface-faint)" />
         </svg>
         <input
@@ -81,8 +115,12 @@ export const BlindsTile: FC<BlindsTileProps> = ({ entityId, label, icon, slatCou
           aria-label="blinds position"
         />
         <div className="blinds-tile__controls">
-          <button type="button" className="blinds-tile__btn" onClick={call('open_cover')}>OPEN</button>
-          <button type="button" className="blinds-tile__btn" onClick={call('close_cover')}>CLOSE</button>
+          <button type="button" className="blinds-tile__btn" onClick={call('open_cover')}>
+            OPEN
+          </button>
+          <button type="button" className="blinds-tile__btn" onClick={call('close_cover')}>
+            CLOSE
+          </button>
         </div>
       </div>
     </BaseTile>

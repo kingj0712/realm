@@ -42,7 +42,12 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
     return () => clearInterval(t);
   }, [entity?.state]);
 
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const state = entity.state;
   const duration = parseDuration(entity.attributes.duration as string | undefined);
@@ -53,7 +58,8 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
   }
 
   const pct = duration > 0 ? Math.max(0, Math.min(1, remaining / duration)) : 0;
-  const status: TileStatus = state === 'active' ? (remaining < 60 ? 'warn' : 'info') : state === 'paused' ? 'warn' : 'idle';
+  const status: TileStatus =
+    state === 'active' ? (remaining < 60 ? 'warn' : 'info') : state === 'paused' ? 'warn' : 'idle';
 
   const call = (service: string) => (e: MouseEvent) => {
     e.stopPropagation();
@@ -66,7 +72,9 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
         <svg className="timer-tile__svg" viewBox="0 0 100 100" aria-hidden>
           <circle cx="50" cy="50" r={RADIUS} className="timer-tile__bg" />
           <circle
-            cx="50" cy="50" r={RADIUS}
+            cx="50"
+            cy="50"
+            r={RADIUS}
             className={`timer-tile__fg timer-tile__fg--${status}`}
             transform="rotate(-90 50 50)"
             style={{ strokeDasharray: CIRC, strokeDashoffset: CIRC * (1 - pct) }}
@@ -75,9 +83,15 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
         <div className="timer-tile__center">
           <div className="timer-tile__remaining">{fmtRemaining(remaining)}</div>
           <div className="timer-tile__controls">
-            <button type="button" className="timer-tile__btn" onClick={call('start')} aria-label="start">▶</button>
-            <button type="button" className="timer-tile__btn" onClick={call('pause')} aria-label="pause">⏸</button>
-            <button type="button" className="timer-tile__btn" onClick={call('cancel')} aria-label="cancel">✕</button>
+            <button type="button" className="timer-tile__btn" onClick={call('start')} aria-label="start">
+              ▶
+            </button>
+            <button type="button" className="timer-tile__btn" onClick={call('pause')} aria-label="pause">
+              ⏸
+            </button>
+            <button type="button" className="timer-tile__btn" onClick={call('cancel')} aria-label="cancel">
+              ✕
+            </button>
           </div>
         </div>
       </div>

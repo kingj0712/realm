@@ -13,14 +13,7 @@ interface SliderTileProps {
   step?: number;
 }
 
-export const SliderTile: FC<SliderTileProps> = ({
-  entityId,
-  label,
-  icon,
-  min = 0,
-  max = 100,
-  step = 1,
-}) => {
+export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0, max = 100, step = 1 }) => {
   const entity = useEntity(entityId);
   const store = useHass();
   const [dragValue, setDragValue] = useState<number | null>(null);
@@ -36,9 +29,12 @@ export const SliderTile: FC<SliderTileProps> = ({
 
   // Translate HA brightness (0-255) to 0-100 for display.
   const brightnessRaw = entity.attributes.brightness as number | undefined;
-  const realValue = entity.state === 'on' && brightnessRaw != null
-    ? Math.round((brightnessRaw / 255) * 100)
-    : entity.state === 'on' ? 100 : 0;
+  const realValue =
+    entity.state === 'on' && brightnessRaw != null
+      ? Math.round((brightnessRaw / 255) * 100)
+      : entity.state === 'on'
+        ? 100
+        : 0;
 
   const value = dragValue ?? realValue;
   const isOn = entity.state === 'on' || value > 0;

@@ -30,7 +30,9 @@ interface TileSpec {
 // Each row's Y is anchored to the tallest tile in that row to avoid overlap.
 function pack(specs: TileSpec[], cols = 12): LayoutItem[] {
   const items: LayoutItem[] = [];
-  let x = 0, y = 0, rowMaxH = 0;
+  let x = 0,
+    y = 0,
+    rowMaxH = 0;
   for (const spec of specs) {
     const meta = TILE_BY_TYPE[spec.type];
     if (!meta) continue;
@@ -44,7 +46,10 @@ function pack(specs: TileSpec[], cols = 12): LayoutItem[] {
     items.push({
       id: uid(),
       type: spec.type,
-      x, y, w, h,
+      x,
+      y,
+      w,
+      h,
       props: { ...meta.defaultProps, ...(spec.props ?? {}) },
     });
     x += w;
@@ -66,34 +71,65 @@ export interface SampleLayout {
 // brand-new install looks intentional regardless of what HA entities exist.
 export function welcomeLayout(): LayoutItem[] {
   return pack([
-    { type: 'HeaderTile', w: 12, h: 4, props: {
-      text: 'REALM',
-      subtitle: 'A custom dashboard for Home Assistant — tiles, tabs, alarms, all yours.',
-      accent: 'info',
-    } },
-    { type: 'HeaderTile', w: 12, h: 2, props: {
-      text: 'GET STARTED',
-      subtitle: 'Click the pencil in the top-right (or press E) to enter EDIT MODE.',
-    } },
-    { type: 'HeaderTile', w: 4, h: 5, props: {
-      text: '+ ADD TILE',
-      subtitle: 'Searchable palette with 60+ widget types — values, gauges, plots, controls, scenes, and more.',
-      accent: 'ok',
-    } },
-    { type: 'HeaderTile', w: 4, h: 5, props: {
-      text: 'TEMPLATES',
-      subtitle: 'Load a starter layout (Smart Home, Homestead, full Showcase) into a brand-new tab.',
-      accent: 'info',
-    } },
-    { type: 'HeaderTile', w: 4, h: 5, props: {
-      text: '+ NEW TAB',
-      subtitle: 'Build multiple dashboards. Per-tab alarm chips appear only when something fires.',
-      accent: 'warn',
-    } },
-    { type: 'HeaderTile', w: 12, h: 2, props: {
-      text: 'EVERYTHING SAVES AUTOMATICALLY',
-      subtitle: 'Hit DONE to exit edit mode. RESET clears just the active tab if you want to start over.',
-    } },
+    {
+      type: 'HeaderTile',
+      w: 12,
+      h: 4,
+      props: {
+        text: 'REALM',
+        subtitle: 'A custom dashboard for Home Assistant — tiles, tabs, alarms, all yours.',
+        accent: 'info',
+      },
+    },
+    {
+      type: 'HeaderTile',
+      w: 12,
+      h: 2,
+      props: {
+        text: 'GET STARTED',
+        subtitle: 'Click the pencil in the top-right (or press E) to enter EDIT MODE.',
+      },
+    },
+    {
+      type: 'HeaderTile',
+      w: 4,
+      h: 5,
+      props: {
+        text: '+ ADD TILE',
+        subtitle:
+          'Searchable palette with 60+ widget types — values, gauges, plots, controls, scenes, and more.',
+        accent: 'ok',
+      },
+    },
+    {
+      type: 'HeaderTile',
+      w: 4,
+      h: 5,
+      props: {
+        text: 'TEMPLATES',
+        subtitle: 'Load a starter layout (Smart Home, Homestead, full Showcase) into a brand-new tab.',
+        accent: 'info',
+      },
+    },
+    {
+      type: 'HeaderTile',
+      w: 4,
+      h: 5,
+      props: {
+        text: '+ NEW TAB',
+        subtitle: 'Build multiple dashboards. Per-tab alarm chips appear only when something fires.',
+        accent: 'warn',
+      },
+    },
+    {
+      type: 'HeaderTile',
+      w: 12,
+      h: 2,
+      props: {
+        text: 'EVERYTHING SAVES AUTOMATICALLY',
+        subtitle: 'Hit DONE to exit edit mode. RESET clears just the active tab if you want to start over.',
+      },
+    },
   ]);
 }
 
@@ -111,7 +147,8 @@ export function smartHomeStarterLayout(): LayoutItem[] {
     H('HOME', 'info', 0, 0),
     T('WeatherTile', 0, 2, 5, 11),
     T('PresenceListTile', 5, 2, 4, 11, {
-      label: 'PRESENCE', icon: 'mdiAccountGroup',
+      label: 'PRESENCE',
+      icon: 'mdiAccountGroup',
       personIds: ['person.user_1', 'person.user_2', 'person.guest'],
     }),
     T('SunMoonTile', 9, 2, 3, 7),
@@ -126,8 +163,10 @@ export function smartHomeStarterLayout(): LayoutItem[] {
     T('GaugeTile', 4, 15, 4, 12),
     T('BarTile', 8, 15, 4, 6),
     T('ValueTile', 8, 21, 4, 6, {
-      entityId: 'sensor.outdoor_temperature', precision: 0,
-      icon: 'mdiThermometer', label: 'OUTDOOR TEMP',
+      entityId: 'sensor.outdoor_temperature',
+      precision: 0,
+      icon: 'mdiThermometer',
+      label: 'OUTDOOR TEMP',
     }),
 
     // ===== SECURITY (y=27..40) =====
@@ -135,21 +174,43 @@ export function smartHomeStarterLayout(): LayoutItem[] {
     // so the 16:9 viewport reads as the hero, same as Showcase Security.
     H('SECURITY', 'warn', 0, 27),
     T('StatusListTile', 0, 29, 4, 11, {
-      label: 'ENTRY POINTS', icon: 'mdiDoor',
+      label: 'ENTRY POINTS',
+      icon: 'mdiDoor',
       entries: [
-        { entityId: 'binary_sensor.front_door',  label: 'FRONT',  stateLabels: { on: 'OPEN', off: 'CLOSED' }, activeStatus: 'warn' },
-        { entityId: 'binary_sensor.back_door',   label: 'BACK',   stateLabels: { on: 'OPEN', off: 'CLOSED' }, activeStatus: 'warn' },
-        { entityId: 'binary_sensor.garage_door', label: 'GARAGE', stateLabels: { on: 'OPEN', off: 'CLOSED' }, activeStatus: 'warn' },
+        {
+          entityId: 'binary_sensor.front_door',
+          label: 'FRONT',
+          stateLabels: { on: 'OPEN', off: 'CLOSED' },
+          activeStatus: 'warn',
+        },
+        {
+          entityId: 'binary_sensor.back_door',
+          label: 'BACK',
+          stateLabels: { on: 'OPEN', off: 'CLOSED' },
+          activeStatus: 'warn',
+        },
+        {
+          entityId: 'binary_sensor.garage_door',
+          label: 'GARAGE',
+          stateLabels: { on: 'OPEN', off: 'CLOSED' },
+          activeStatus: 'warn',
+        },
       ],
     }),
     T('CameraTile', 4, 29, 5, 11, {
-      entityId: 'camera.front_porch', icon: 'mdiCamera', placeholderLabel: 'FRONT PORCH',
+      entityId: 'camera.front_porch',
+      icon: 'mdiCamera',
+      placeholderLabel: 'FRONT PORCH',
     }),
     T('AlarmTile', 9, 29, 3, 5, {
-      entityId: 'binary_sensor.smoke_basement', icon: 'mdiSmokeDetectorVariant', label: 'SMOKE',
+      entityId: 'binary_sensor.smoke_basement',
+      icon: 'mdiSmokeDetectorVariant',
+      label: 'SMOKE',
     }),
     T('AlarmTile', 9, 34, 3, 6, {
-      entityId: 'binary_sensor.water_leak_basement', icon: 'mdiWaterAlert', label: 'WATER LEAK',
+      entityId: 'binary_sensor.water_leak_basement',
+      icon: 'mdiWaterAlert',
+      label: 'WATER LEAK',
     }),
 
     // ===== CONTROLS (y=40..49) =====
@@ -158,10 +219,12 @@ export function smartHomeStarterLayout(): LayoutItem[] {
     // are quick toggles.
     H('CONTROLS', 'info', 0, 40),
     T('ButtonTile', 0, 42, 4, 7, {
-      entityId: 'cover.garage_door', icon: 'mdiGarage', buttonText: 'OPERATE',
+      entityId: 'cover.garage_door',
+      icon: 'mdiGarage',
+      buttonText: 'OPERATE',
       states: {
-        open:   { pill: 'OPEN',   status: 'warn', buttonText: 'CLOSE' },
-        closed: { pill: 'CLOSED', status: 'ok',   buttonText: 'OPEN' },
+        open: { pill: 'OPEN', status: 'warn', buttonText: 'CLOSE' },
+        closed: { pill: 'CLOSED', status: 'ok', buttonText: 'OPEN' },
       },
       confirmBeforeAction: true,
       confirmMessage: 'Operate the garage door?',
@@ -196,8 +259,10 @@ export function homesteadOpsLayout(): LayoutItem[] {
     T('WeeklyDigestTile', 4, 2, 5, 11, { demo: true, label: 'OPERATIONS BRIEF' }),
     T('WindCompassTile', 9, 2, 3, 7),
     T('ValueTile', 9, 9, 3, 4, {
-      entityId: 'sensor.outdoor_humidity', precision: 0,
-      icon: 'mdiWaterPercent', label: 'OUTDOOR HUMIDITY',
+      entityId: 'sensor.outdoor_humidity',
+      precision: 0,
+      icon: 'mdiWaterPercent',
+      label: 'OUTDOOR HUMIDITY',
     }),
 
     // ===== POWER & WATER (y=13..25) =====
@@ -210,10 +275,14 @@ export function homesteadOpsLayout(): LayoutItem[] {
     T('TankTile', 3, 15, 3, 10, { entityId: 'sensor.propane_level', icon: 'mdiBarrel', capacity: '500 GAL' }),
     T('GeneratorTile', 6, 15, 3, 10),
     T('AlarmTile', 9, 15, 3, 5, {
-      entityId: 'binary_sensor.sump_high_water', icon: 'mdiWaterAlert', label: 'SUMP HIGH',
+      entityId: 'binary_sensor.sump_high_water',
+      icon: 'mdiWaterAlert',
+      label: 'SUMP HIGH',
     }),
     T('AlarmTile', 9, 20, 3, 5, {
-      entityId: 'binary_sensor.water_leak_basement', icon: 'mdiWaterAlert', label: 'WATER LEAK',
+      entityId: 'binary_sensor.water_leak_basement',
+      icon: 'mdiWaterAlert',
+      label: 'WATER LEAK',
     }),
 
     // ===== LAND & ANIMALS (y=25..37) =====
@@ -269,29 +338,72 @@ export function showcaseLayout(): LayoutItem[] {
     H('ENVIRONMENT', 'info', 0, 0),
     // Hero row. WeatherTile h=11 fits hero + 3-day forecast cleanly.
     T('WeatherTile', 0, 2, 6, 11),
-    T('PresenceListTile', 6, 2, 3, 11, { label: 'PRESENCE', icon: 'mdiAccountGroup', personIds: ['person.user_1', 'person.user_2', 'person.guest'] }),
+    T('PresenceListTile', 6, 2, 3, 11, {
+      label: 'PRESENCE',
+      icon: 'mdiAccountGroup',
+      personIds: ['person.user_1', 'person.user_2', 'person.guest'],
+    }),
     T('NotificationFeedTile', 9, 2, 3, 11),
     // Compact environment sub-row. Aligned bottom edge at y=22 across all
     // tiles: SunMoon/Wind take h=9; right side stacks Value h=5 + Clock h=4.
     T('SunMoonTile', 0, 13, 3, 9),
     T('WindCompassTile', 3, 13, 3, 9),
-    T('ValueTile', 6, 13, 3, 5, { entityId: 'sensor.outdoor_temperature', precision: 0, icon: 'mdiThermometer', label: 'OUTDOOR TEMP' }),
-    T('ValueTile', 9, 13, 3, 5, { entityId: 'sensor.outdoor_humidity', precision: 0, icon: 'mdiWaterPercent', label: 'HUMIDITY' }),
+    T('ValueTile', 6, 13, 3, 5, {
+      entityId: 'sensor.outdoor_temperature',
+      precision: 0,
+      icon: 'mdiThermometer',
+      label: 'OUTDOOR TEMP',
+    }),
+    T('ValueTile', 9, 13, 3, 5, {
+      entityId: 'sensor.outdoor_humidity',
+      precision: 0,
+      icon: 'mdiWaterPercent',
+      label: 'HUMIDITY',
+    }),
     T('ClockTile', 6, 18, 6, 4),
 
     // ===== Section 2: House Status =====
     H('HOUSE STATUS', 'warn', 0, 22),
     T('StatusListTile', 0, 24, 4, 8, {
-      label: 'ENTRY POINTS', icon: 'mdiDoor',
+      label: 'ENTRY POINTS',
+      icon: 'mdiDoor',
       entries: [
-        { entityId: 'binary_sensor.front_door',  label: 'FRONT',  stateLabels: { on: 'OPEN', off: 'CLOSED' }, activeStatus: 'warn' },
-        { entityId: 'binary_sensor.back_door',   label: 'BACK',   stateLabels: { on: 'OPEN', off: 'CLOSED' }, activeStatus: 'warn' },
-        { entityId: 'binary_sensor.patio_door',  label: 'PATIO',  stateLabels: { on: 'OPEN', off: 'CLOSED' }, activeStatus: 'warn' },
-        { entityId: 'binary_sensor.garage_door', label: 'GARAGE', stateLabels: { on: 'OPEN', off: 'CLOSED' }, activeStatus: 'warn' },
+        {
+          entityId: 'binary_sensor.front_door',
+          label: 'FRONT',
+          stateLabels: { on: 'OPEN', off: 'CLOSED' },
+          activeStatus: 'warn',
+        },
+        {
+          entityId: 'binary_sensor.back_door',
+          label: 'BACK',
+          stateLabels: { on: 'OPEN', off: 'CLOSED' },
+          activeStatus: 'warn',
+        },
+        {
+          entityId: 'binary_sensor.patio_door',
+          label: 'PATIO',
+          stateLabels: { on: 'OPEN', off: 'CLOSED' },
+          activeStatus: 'warn',
+        },
+        {
+          entityId: 'binary_sensor.garage_door',
+          label: 'GARAGE',
+          stateLabels: { on: 'OPEN', off: 'CLOSED' },
+          activeStatus: 'warn',
+        },
       ],
     }),
-    T('AlarmTile', 4, 24, 2, 8, { entityId: 'binary_sensor.water_leak_basement', icon: 'mdiWaterAlert', label: 'WATER LEAK' }),
-    T('AlarmTile', 6, 24, 2, 8, { entityId: 'binary_sensor.sump_high_water', icon: 'mdiWaterAlert', label: 'SUMP HIGH' }),
+    T('AlarmTile', 4, 24, 2, 8, {
+      entityId: 'binary_sensor.water_leak_basement',
+      icon: 'mdiWaterAlert',
+      label: 'WATER LEAK',
+    }),
+    T('AlarmTile', 6, 24, 2, 8, {
+      entityId: 'binary_sensor.sump_high_water',
+      icon: 'mdiWaterAlert',
+      label: 'SUMP HIGH',
+    }),
     T('MailboxTile', 8, 24, 2, 8),
     T('TrashScheduleTile', 10, 24, 2, 8),
 
@@ -319,11 +431,24 @@ export function showcaseLayout(): LayoutItem[] {
     // right column stacks a compact garage button + blinds animation so
     // neither tile ends up as a single control in a tall empty box.
     H('SECURITY', 'warn', 0, 71),
-    T('CameraTile', 0, 73, 5, 11, { entityId: 'camera.front_porch', icon: 'mdiCamera', placeholderLabel: 'DRIVEWAY FEED' }),
-    T('CameraTile', 5, 73, 5, 11, { entityId: 'camera.backyard', icon: 'mdiCamera', placeholderLabel: 'BACKYARD FEED' }),
+    T('CameraTile', 0, 73, 5, 11, {
+      entityId: 'camera.front_porch',
+      icon: 'mdiCamera',
+      placeholderLabel: 'DRIVEWAY FEED',
+    }),
+    T('CameraTile', 5, 73, 5, 11, {
+      entityId: 'camera.backyard',
+      icon: 'mdiCamera',
+      placeholderLabel: 'BACKYARD FEED',
+    }),
     T('ButtonTile', 10, 73, 2, 4, {
-      entityId: 'cover.garage_door', icon: 'mdiGarage', buttonText: 'OPERATE',
-      states: { open: { pill: 'OPEN', status: 'warn', buttonText: 'CLOSE' }, closed: { pill: 'CLOSED', status: 'ok', buttonText: 'OPEN' } },
+      entityId: 'cover.garage_door',
+      icon: 'mdiGarage',
+      buttonText: 'OPERATE',
+      states: {
+        open: { pill: 'OPEN', status: 'warn', buttonText: 'CLOSE' },
+        closed: { pill: 'CLOSED', status: 'ok', buttonText: 'OPEN' },
+      },
       confirmBeforeAction: true,
       confirmMessage: 'Operate the garage door?',
     }),
@@ -368,7 +493,14 @@ function H(text: string, accent: string, x: number, y: number): TileSpec {
 }
 
 // Curated tile spec with explicit grid placement. props merge over registry defaults.
-function T(type: string, x: number, y: number, w: number, h: number, props?: Record<string, unknown>): TileSpec {
+function T(
+  type: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  props?: Record<string, unknown>,
+): TileSpec {
   return { type, x, y, w, h, props };
 }
 
@@ -392,25 +524,29 @@ export const SAMPLE_LAYOUTS: SampleLayout[] = [
   {
     id: 'welcome',
     name: 'Welcome',
-    description: 'First-run intro screen. Zero entity dependencies — pure instruction tiles. Re-add any time you want a reminder of what each control does.',
+    description:
+      'First-run intro screen. Zero entity dependencies — pure instruction tiles. Re-add any time you want a reminder of what each control does.',
     build: welcomeLayout,
   },
   {
     id: 'smart-home',
     name: 'Smart Home Starter',
-    description: 'Compact 5-section dashboard for a typical install: Home, Climate, Security, Controls, Systems. Sized for "above the fold" usefulness; fork from here for everyday rooms.',
+    description:
+      'Compact 5-section dashboard for a typical install: Home, Climate, Security, Controls, Systems. Sized for "above the fold" usefulness; fork from here for everyday rooms.',
     build: smartHomeStarterLayout,
   },
   {
     id: 'homestead',
     name: 'Homestead Ops',
-    description: 'SCADA-leaning operations board for property/utility/homestead monitoring: weather brief, tanks + generator + water alarms, irrigation + hive + mail/trash, trend charts, network gear. Five sections aligned for view mode.',
+    description:
+      'SCADA-leaning operations board for property/utility/homestead monitoring: weather brief, tanks + generator + water alarms, irrigation + hive + mail/trash, trend charts, network gear. Five sections aligned for view mode.',
     build: homesteadOpsLayout,
   },
   {
     id: 'showcase',
     name: 'Showcase',
-    description: 'Curated polished dashboard example — Environment / House Status / Energy / Comfort / Security / Systems / Household / Homestead. ~25 tiles, sectioned and aligned. The /components page is the exhaustive tile catalog.',
+    description:
+      'Curated polished dashboard example — Environment / House Status / Energy / Comfort / Security / Systems / Household / Homestead. ~25 tiles, sectioned and aligned. The /components page is the exhaustive tile catalog.',
     build: showcaseLayout,
   },
 ];

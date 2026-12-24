@@ -31,7 +31,10 @@ export interface StarterSuggestion {
 // Decide which tile type best represents a live entity. Numeric sensors get
 // ValueTile; binary sensors get StatusTile; etc. Always biased toward the
 // most general tile so suggestions stay reliable.
-function pickTileType(entityId: string, store: HassStore): { type: string; rowSpan: number; colSpan: number } | null {
+function pickTileType(
+  entityId: string,
+  store: HassStore,
+): { type: string; rowSpan: number; colSpan: number } | null {
   const domain = entityId.split('.')[0];
   const entity = store.getEntity(entityId);
   if (!entity) return null;
@@ -53,7 +56,9 @@ function pickTileType(entityId: string, store: HassStore): { type: string; rowSp
 }
 
 export function scanStarterEntities(store: HassStore): StarterSuggestion[] {
-  const all = Object.keys(store.getAllEntities()).filter((id) => store.isLiveEntity(id)).sort();
+  const all = Object.keys(store.getAllEntities())
+    .filter((id) => store.isLiveEntity(id))
+    .sort();
   const byDomain = new Map<string, string[]>();
   for (const id of all) {
     const dom = id.split('.')[0];
@@ -83,10 +88,7 @@ export function scanStarterEntities(store: HassStore): StarterSuggestion[] {
 // Lay suggestions out in a tidy grid. Each row gets up to 4 LG-column tiles
 // (12 cols / 3 each). Larger tiles (camera, weather) take col=4. Y increments
 // based on the tallest tile in the row.
-export function buildStarterLayout(
-  suggestions: StarterSuggestion[],
-  store: HassStore,
-): LayoutItem[] {
+export function buildStarterLayout(suggestions: StarterSuggestion[], store: HassStore): LayoutItem[] {
   const items: LayoutItem[] = [];
   let x = 0;
   let y = 0;
@@ -103,7 +105,8 @@ export function buildStarterLayout(
     items.push({
       id: uid(),
       type,
-      x, y,
+      x,
+      y,
       w: colSpan,
       h: rowSpan,
       props: defaultPropsFor(type, s.entityId, store),
@@ -119,12 +122,18 @@ function defaultPropsFor(type: string, entityId: string, store: HassStore): Reco
   // emit. We only need the entity binding for the v1 starter; users will
   // tweak the rest in Inspector.
   switch (type) {
-    case 'WeatherTile': return { entityId };
-    case 'CameraTile': return { entityId };
-    case 'PersonTile': return { entityId };
-    case 'SetpointTile': return { entityId };
-    case 'ToggleTile': return { entityId };
-    case 'StatusTile': return { entityId };
+    case 'WeatherTile':
+      return { entityId };
+    case 'CameraTile':
+      return { entityId };
+    case 'PersonTile':
+      return { entityId };
+    case 'SetpointTile':
+      return { entityId };
+    case 'ToggleTile':
+      return { entityId };
+    case 'StatusTile':
+      return { entityId };
     case 'ButtonTile': {
       const friendly = store.getEntity(entityId)?.attributes?.friendly_name as string | undefined;
       return { entityId, buttonText: friendly ? 'OPERATE' : 'TOGGLE' };
@@ -134,6 +143,7 @@ function defaultPropsFor(type: string, entityId: string, store: HassStore): Reco
       const precision = entity && Number.isFinite(parseFloat(entity.state)) ? 1 : undefined;
       return precision != null ? { entityId, precision } : { entityId };
     }
-    default: return { entityId };
+    default:
+      return { entityId };
   }
 }

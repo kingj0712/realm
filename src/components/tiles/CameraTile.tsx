@@ -20,7 +20,14 @@ interface CameraTileProps {
   placeholderLabel?: string;
 }
 
-export const CameraTile: FC<CameraTileProps> = ({ entityId, label, icon, snapshotUrl, refreshSeconds = 10, placeholderLabel }) => {
+export const CameraTile: FC<CameraTileProps> = ({
+  entityId,
+  label,
+  icon,
+  snapshotUrl,
+  refreshSeconds = 10,
+  placeholderLabel,
+}) => {
   const entity = useEntity(entityId);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
   const [time, setTime] = useState(() => new Date());
@@ -49,7 +56,8 @@ export const CameraTile: FC<CameraTileProps> = ({ entityId, label, icon, snapsho
     );
   }
 
-  const status: TileStatus = entity.state === 'recording' ? 'alarm' : entity.state === 'streaming' ? 'info' : 'idle';
+  const status: TileStatus =
+    entity.state === 'recording' ? 'alarm' : entity.state === 'streaming' ? 'info' : 'idle';
   const pill = entity.state.toUpperCase();
   const timeStr = time.toLocaleTimeString('en-US', { hour12: false });
   const baseUrl = snapshotUrl ?? (entity.attributes.entity_picture as string | undefined);
@@ -91,12 +99,7 @@ export const CameraTile: FC<CameraTileProps> = ({ entityId, label, icon, snapsho
         </div>
       </BaseTile>
       {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={pill}
-          onClose={() => setOpen(false)}
-        >
+        <EntityDetailModal entityId={entityId} title={friendly} pill={pill} onClose={() => setOpen(false)}>
           <div className="camera-detail">
             <div className="camera-detail__viewport">
               {url ? (
@@ -139,7 +142,9 @@ export const CameraTile: FC<CameraTileProps> = ({ entityId, label, icon, snapsho
               )}
               <div className="camera-detail__meta-row">
                 <span className="camera-detail__meta-label">REFRESH</span>
-                <span className="camera-detail__meta-value">{refreshSeconds ? `${refreshSeconds}s` : 'manual'}</span>
+                <span className="camera-detail__meta-value">
+                  {refreshSeconds ? `${refreshSeconds}s` : 'manual'}
+                </span>
               </div>
             </div>
           </div>

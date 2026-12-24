@@ -12,9 +12,12 @@ interface InspectorProps {
   item: LayoutItem;
 }
 
-const PropField: FC<{ name: string; descriptor: PropDescriptor; value: unknown; onChange: (v: unknown) => void }> = ({
-  name, descriptor, value, onChange,
-}) => {
+const PropField: FC<{
+  name: string;
+  descriptor: PropDescriptor;
+  value: unknown;
+  onChange: (v: unknown) => void;
+}> = ({ name, descriptor, value, onChange }) => {
   switch (descriptor.kind) {
     case 'entity':
       return (
@@ -50,11 +53,7 @@ const PropField: FC<{ name: string; descriptor: PropDescriptor; value: unknown; 
     case 'boolean':
       return (
         <label className="insp-field insp-field--check">
-          <input
-            type="checkbox"
-            checked={!!value}
-            onChange={(e) => onChange(e.target.checked)}
-          />
+          <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
           <span>{descriptor.label}</span>
         </label>
       );
@@ -75,7 +74,11 @@ const PropField: FC<{ name: string; descriptor: PropDescriptor; value: unknown; 
             onChange={(e) => onChange(e.target.value || undefined)}
           >
             <option value="">(none)</option>
-            {(descriptor.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
+            {(descriptor.options ?? []).map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
           </select>
         </div>
       );
@@ -91,8 +94,15 @@ const PropField: FC<{ name: string; descriptor: PropDescriptor; value: unknown; 
             defaultValue={stringValue}
             onBlur={(e) => {
               const v = e.target.value.trim();
-              if (!v) { onChange(undefined); return; }
-              try { onChange(JSON.parse(v)); } catch { /* keep prev */ }
+              if (!v) {
+                onChange(undefined);
+                return;
+              }
+              try {
+                onChange(JSON.parse(v));
+              } catch {
+                /* keep prev */
+              }
             }}
           />
         </div>
@@ -102,7 +112,12 @@ const PropField: FC<{ name: string; descriptor: PropDescriptor; value: unknown; 
       return (
         <div className="insp-field">
           <label className="insp-field__label">{descriptor.label}</label>
-          <RowEditor rowKind={descriptor.rowKind ?? 'simple-entities'} value={value as unknown[]} onChange={onChange} fieldName={name} />
+          <RowEditor
+            rowKind={descriptor.rowKind ?? 'simple-entities'}
+            value={value as unknown[]}
+            onChange={onChange}
+            fieldName={name}
+          />
         </div>
       );
     default:
@@ -126,7 +141,14 @@ export const Inspector: FC<InspectorProps> = ({ item }) => {
           <div className="inspector__title">{meta.name}</div>
           <div className="inspector__type">{meta.type}</div>
         </div>
-        <button type="button" className="inspector__close" onClick={() => selectTile(null)} aria-label="close">✕</button>
+        <button
+          type="button"
+          className="inspector__close"
+          onClick={() => selectTile(null)}
+          aria-label="close"
+        >
+          ✕
+        </button>
       </div>
 
       <div className="inspector__section">

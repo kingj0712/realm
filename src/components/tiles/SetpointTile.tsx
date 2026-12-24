@@ -12,8 +12,7 @@ interface SetpointTileProps {
 export const SetpointTile: FC<SetpointTileProps> = ({ entityId, label, icon, step }) => {
   const entity = useEntity(entityId);
   const store = useHass();
-  const friendly =
-    label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
   if (!entity) {
     return (
@@ -37,19 +36,11 @@ export const SetpointTile: FC<SetpointTileProps> = ({ entityId, label, icon, ste
     e.stopPropagation();
     if (target == null) return;
     const next = Math.max(minTemp, Math.min(maxTemp, target + delta));
-    store.callService(
-      'climate',
-      'set_temperature',
-      { temperature: next },
-      { entity_id: entityId },
-    );
+    store.callService('climate', 'set_temperature', { temperature: next }, { entity_id: entityId });
   };
 
   const status: TileStatus =
-    mode === 'heat' ? 'warn'
-    : mode === 'cool' ? 'info'
-    : mode === 'off' ? 'idle'
-    : 'ok';
+    mode === 'heat' ? 'warn' : mode === 'cool' ? 'info' : mode === 'off' ? 'idle' : 'ok';
 
   return (
     <BaseTile label={friendly} status={status} icon={icon} pill={mode}>
@@ -58,7 +49,9 @@ export const SetpointTile: FC<SetpointTileProps> = ({ entityId, label, icon, ste
           <span className="setpoint-tile__num">{current ?? 'n/a'}</span>
           <span className="setpoint-tile__unit">{unit}</span>
         </span>
-        <span className="setpoint-tile__arrow" aria-hidden>→</span>
+        <span className="setpoint-tile__arrow" aria-hidden>
+          →
+        </span>
         <span className="setpoint-tile__target">
           <span className="setpoint-tile__num">{target ?? 'n/a'}</span>
           <span className="setpoint-tile__unit">{unit}</span>

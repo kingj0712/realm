@@ -31,8 +31,7 @@ const StatusListRow: FC<StatusListEntry> = ({
   const state = entity?.state;
   const active = state === activeWhen;
 
-  const stateText =
-    (active ? stateLabels?.on : stateLabels?.off) ?? state?.toUpperCase() ?? 'n/a';
+  const stateText = (active ? stateLabels?.on : stateLabels?.off) ?? state?.toUpperCase() ?? 'n/a';
 
   const rowClasses = ['status-list-tile__row'];
   if (active) rowClasses.push('status-list-tile__row--active');

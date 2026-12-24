@@ -11,7 +11,12 @@ interface UDMTileProps {
 export const UDMTile: FC<UDMTileProps> = ({ entityId, label, icon }) => {
   const entity = useEntity(entityId);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
   const wan = (entity.attributes.wan_status as string | undefined) ?? entity.state;
   const wanOk = wan === 'connected' || wan === 'online';
@@ -29,8 +34,14 @@ export const UDMTile: FC<UDMTileProps> = ({ entityId, label, icon }) => {
           <span className="udm-tile__clients-label">CLIENTS</span>
         </div>
         <div className="udm-tile__stats">
-          <div className="udm-tile__stat"><span className="udm-tile__stat-arrow">↓</span>{down ?? '--'} <span className="udm-tile__stat-unit">Mbps</span></div>
-          <div className="udm-tile__stat"><span className="udm-tile__stat-arrow">↑</span>{up ?? '--'} <span className="udm-tile__stat-unit">Mbps</span></div>
+          <div className="udm-tile__stat">
+            <span className="udm-tile__stat-arrow">↓</span>
+            {down ?? '--'} <span className="udm-tile__stat-unit">Mbps</span>
+          </div>
+          <div className="udm-tile__stat">
+            <span className="udm-tile__stat-arrow">↑</span>
+            {up ?? '--'} <span className="udm-tile__stat-unit">Mbps</span>
+          </div>
           {uptime != null && <div className="udm-tile__uptime">UPTIME {uptime}D</div>}
         </div>
       </div>

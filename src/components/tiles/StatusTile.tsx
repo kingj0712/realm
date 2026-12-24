@@ -24,13 +24,17 @@ const DEFAULT_STATES: Required<NonNullable<StatusTileProps['states']>> = {
 export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states = DEFAULT_STATES }) => {
   const entity = useEntity(entityId);
   const store = useHass();
-  const friendly =
-    label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
   const missing = getEntityDisplayState(entityId, entity, store);
   if (missing.kind !== 'live-ok' || !entity) {
     return (
-      <BaseTile label={friendly} status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'} icon={icon} pill={missing.pill}>
+      <BaseTile
+        label={friendly}
+        status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'}
+        icon={icon}
+        pill={missing.pill}
+      >
         <div className="status-tile__state status-tile__state--idle">{missing.text}</div>
       </BaseTile>
     );

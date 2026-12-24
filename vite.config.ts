@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -15,14 +16,23 @@ export default defineConfig({
       formats: ['es'],
       fileName: () => 'realm.js',
     },
-    rollupOptions: {
+    // HA loads one module_url, so everything (including lazy imports) must
+    // land in a single file. Vite 8 / Rolldown spells this codeSplitting:false.
+    rolldownOptions: {
       output: {
-        inlineDynamicImports: true,
+        codeSplitting: false,
       },
     },
     cssCodeSplit: false,
     target: 'es2022',
-    minify: 'esbuild',
+    // Vite 8 minifies with Oxc by default; esbuild is no longer bundled.
+    minify: true,
     sourcemap: true,
+  },
+  test: {
+    // Unit tests cover pure modules (layout math, migrations, registry).
+    // Browser-level behavior stays in Playwright under tests/.
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    environment: 'jsdom',
   },
 });

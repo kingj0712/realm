@@ -64,24 +64,84 @@ export const EditModeBanner: FC<EditModeBannerProps> = ({
       </div>
       <div className="edit-banner__actions">
         <ActionGroup label="ADD">
-          <button type="button" className="edit-banner__btn edit-banner__btn--primary" onClick={onAddTile} data-testid="edit-add-tile">+ TILE</button>
-          <button type="button" className="edit-banner__btn" onClick={onOpenTemplates} data-testid="edit-templates">TEMPLATES</button>
-          <button type="button" className="edit-banner__btn" onClick={onBuildFromHA} data-testid="edit-build-from-ha">BUILD FROM HA</button>
+          <button
+            type="button"
+            className="edit-banner__btn edit-banner__btn--primary"
+            onClick={onAddTile}
+            data-testid="edit-add-tile"
+          >
+            + TILE
+          </button>
+          <button
+            type="button"
+            className="edit-banner__btn"
+            onClick={onOpenTemplates}
+            data-testid="edit-templates"
+          >
+            TEMPLATES
+          </button>
+          <button
+            type="button"
+            className="edit-banner__btn"
+            onClick={onBuildFromHA}
+            data-testid="edit-build-from-ha"
+          >
+            BUILD FROM HA
+          </button>
         </ActionGroup>
         <ActionGroup label="CONFIGURE">
-          <button type="button" className="edit-banner__btn" onClick={onOpenRemap} data-testid="edit-remap">REMAP</button>
-          <button type="button" className="edit-banner__btn" onClick={onConfigureAlarms} data-testid="edit-alarms">ALARMS</button>
+          <button type="button" className="edit-banner__btn" onClick={onOpenRemap} data-testid="edit-remap">
+            REMAP
+          </button>
+          <button
+            type="button"
+            className="edit-banner__btn"
+            onClick={onConfigureAlarms}
+            data-testid="edit-alarms"
+          >
+            ALARMS
+          </button>
         </ActionGroup>
         <ActionGroup label="BACKUP">
-          <button type="button" className="edit-banner__btn" onClick={onOpenSnapshots} data-testid="edit-snapshots">SNAPSHOTS</button>
-          <button type="button" className="edit-banner__btn" onClick={onExport} data-testid="edit-export">EXPORT</button>
-          <button type="button" className="edit-banner__btn" onClick={() => fileInputRef.current?.click()} data-testid="edit-import">IMPORT</button>
+          <button
+            type="button"
+            className="edit-banner__btn"
+            onClick={onOpenSnapshots}
+            data-testid="edit-snapshots"
+          >
+            SNAPSHOTS
+          </button>
+          <button type="button" className="edit-banner__btn" onClick={onExport} data-testid="edit-export">
+            EXPORT
+          </button>
+          <button
+            type="button"
+            className="edit-banner__btn"
+            onClick={() => fileInputRef.current?.click()}
+            data-testid="edit-import"
+          >
+            IMPORT
+          </button>
         </ActionGroup>
         <ActionGroup label="DANGER" tone="danger">
-          <button type="button" className="edit-banner__btn edit-banner__btn--danger" onClick={onReset} data-testid="edit-reset">RESET</button>
+          <button
+            type="button"
+            className="edit-banner__btn edit-banner__btn--danger"
+            onClick={onReset}
+            data-testid="edit-reset"
+          >
+            RESET
+          </button>
         </ActionGroup>
         <div className="edit-banner__group edit-banner__group--done">
-          <button type="button" className="edit-banner__btn edit-banner__btn--done" onClick={() => setEditing(false)} data-testid="edit-done">DONE</button>
+          <button
+            type="button"
+            className="edit-banner__btn edit-banner__btn--done"
+            onClick={() => setEditing(false)}
+            data-testid="edit-done"
+          >
+            DONE
+          </button>
         </div>
       </div>
       <input
@@ -95,7 +155,11 @@ export const EditModeBanner: FC<EditModeBannerProps> = ({
   );
 };
 
-const ActionGroup: FC<{ label: string; tone?: 'default' | 'danger'; children: ReactNode }> = ({ label, tone = 'default', children }) => (
+const ActionGroup: FC<{ label: string; tone?: 'default' | 'danger'; children: ReactNode }> = ({
+  label,
+  tone = 'default',
+  children,
+}) => (
   <div className={`edit-banner__group${tone === 'danger' ? ' edit-banner__group--danger' : ''}`}>
     <span className="edit-banner__group-label">{label}</span>
     <div className="edit-banner__group-actions">{children}</div>

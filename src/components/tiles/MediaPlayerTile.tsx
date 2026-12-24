@@ -1,11 +1,5 @@
 import type { FC, MouseEvent, ReactNode } from 'react';
-import {
-  mdiPause,
-  mdiPlay,
-  mdiSkipNext,
-  mdiSkipPrevious,
-  mdiMusic,
-} from '@mdi/js';
+import { mdiPause, mdiPlay, mdiSkipNext, mdiSkipPrevious, mdiMusic } from '@mdi/js';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity, useHass } from '../../hass';
 import { Icon } from '../Icon';
@@ -67,13 +61,20 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
           )}
           {isPlaying && (
             <div className="media-tile__eq" aria-hidden>
-              <span /><span /><span /><span />
+              <span />
+              <span />
+              <span />
+              <span />
             </div>
           )}
         </div>
         <div className="media-tile__info">
-          <div className="media-tile__title" title={title}>{title}</div>
-          <div className="media-tile__artist" title={artist}>{artist}</div>
+          <div className="media-tile__title" title={title}>
+            {title}
+          </div>
+          <div className="media-tile__artist" title={artist}>
+            {artist}
+          </div>
           <div className="media-tile__progress">
             <div className="media-tile__progress-track">
               <div className="media-tile__progress-fill" style={{ width: `${progress}%` }} />
@@ -84,7 +85,12 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
             </div>
           </div>
           <div className="media-tile__controls">
-            <button type="button" className="media-tile__btn" onClick={callMedia('media_previous_track')} aria-label="previous">
+            <button
+              type="button"
+              className="media-tile__btn"
+              onClick={callMedia('media_previous_track')}
+              aria-label="previous"
+            >
               <Icon path={mdiSkipPrevious} size={18} />
             </button>
             <button
@@ -95,7 +101,12 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
             >
               <Icon path={isPlaying ? mdiPause : mdiPlay} size={20} />
             </button>
-            <button type="button" className="media-tile__btn" onClick={callMedia('media_next_track')} aria-label="next">
+            <button
+              type="button"
+              className="media-tile__btn"
+              onClick={callMedia('media_next_track')}
+              aria-label="next"
+            >
               <Icon path={mdiSkipNext} size={18} />
             </button>
           </div>

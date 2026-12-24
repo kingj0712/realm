@@ -12,16 +12,23 @@ function fmtTime(iso: string | undefined): string {
   if (!iso) return '---';
   try {
     return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  } catch { return '---'; }
+  } catch {
+    return '---';
+  }
 }
 
 export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => {
   const entity = useEntity(entityId);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity) return <BaseTile label={friendly} status="stale" icon={icon} pill="unavail"><div>n/a</div></BaseTile>;
+  if (!entity)
+    return (
+      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
+        <div>n/a</div>
+      </BaseTile>
+    );
 
-  const packages = entity.attributes.packages as number | undefined ?? 0;
-  const mail = entity.attributes.mail as number | undefined ?? 0;
+  const packages = (entity.attributes.packages as number | undefined) ?? 0;
+  const mail = (entity.attributes.mail as number | undefined) ?? 0;
   const last = entity.attributes.last_delivery as string | undefined;
   const total = packages + mail;
   const status: TileStatus = total > 0 ? 'info' : 'idle';

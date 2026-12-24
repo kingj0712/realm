@@ -20,9 +20,11 @@ export const IconPicker: FC<IconPickerProps> = ({ value, onChange }) => {
   return (
     <div className="icon-picker">
       <button type="button" className="icon-picker__current" onClick={() => setOpen((o) => !o)}>
-        {value && ICON_LIBRARY[value]
-          ? <Icon path={ICON_LIBRARY[value]} size={16} />
-          : <span className="icon-picker__none">none</span>}
+        {value && ICON_LIBRARY[value] ? (
+          <Icon path={ICON_LIBRARY[value]} size={16} />
+        ) : (
+          <span className="icon-picker__none">none</span>
+        )}
         <span className="icon-picker__name">{value ?? 'none'}</span>
       </button>
       {open && (
@@ -38,7 +40,10 @@ export const IconPicker: FC<IconPickerProps> = ({ value, onChange }) => {
             <button
               type="button"
               className={`icon-picker__cell${!value ? ' icon-picker__cell--active' : ''}`}
-              onClick={() => { onChange(undefined); setOpen(false); }}
+              onClick={() => {
+                onChange(undefined);
+                setOpen(false);
+              }}
               title="(none)"
             >
               ✕
@@ -48,7 +53,10 @@ export const IconPicker: FC<IconPickerProps> = ({ value, onChange }) => {
                 key={name}
                 type="button"
                 className={`icon-picker__cell${value === name ? ' icon-picker__cell--active' : ''}`}
-                onClick={() => { onChange(name); setOpen(false); }}
+                onClick={() => {
+                  onChange(name);
+                  setOpen(false);
+                }}
                 title={name}
               >
                 <Icon path={ICON_LIBRARY[name]} size={16} />

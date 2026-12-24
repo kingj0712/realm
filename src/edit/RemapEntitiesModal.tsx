@@ -57,9 +57,10 @@ export const RemapEntitiesModal: FC<RemapEntitiesModalProps> = ({ open, onClose 
     onClose();
   };
 
-  const summary = demoUsages.length === 0
-    ? 'No demo entities found on this tab.'
-    : `${demoUsages.length} demo entit${demoUsages.length === 1 ? 'y' : 'ies'} found on this tab.`;
+  const summary =
+    demoUsages.length === 0
+      ? 'No demo entities found on this tab.'
+      : `${demoUsages.length} demo entit${demoUsages.length === 1 ? 'y' : 'ies'} found on this tab.`;
 
   return (
     <TileModal title="Remap Entities" subtitle={activeTab.name} onClose={cancel} size="lg">
@@ -94,7 +95,9 @@ export const RemapEntitiesModal: FC<RemapEntitiesModalProps> = ({ open, onClose 
                       <span className="remap-row__count">used {u.count}×</span>
                     </div>
                   </div>
-                  <div className="remap-row__arrow" aria-hidden>→</div>
+                  <div className="remap-row__arrow" aria-hidden>
+                    →
+                  </div>
                   <div className="remap-row__to">
                     <EntityPicker
                       value={target}
@@ -102,7 +105,9 @@ export const RemapEntitiesModal: FC<RemapEntitiesModalProps> = ({ open, onClose 
                       domains={[domain]}
                     />
                     {target && (
-                      <div className={`remap-row__target remap-row__target--${store.getEntitySource(target)}`}>
+                      <div
+                        className={`remap-row__target remap-row__target--${store.getEntitySource(target)}`}
+                      >
                         will replace with <strong>{target}</strong>
                       </div>
                     )}
