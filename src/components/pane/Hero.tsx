@@ -22,25 +22,37 @@ interface HeroProps {
   unit?: string;
   // The value is the last one known, not a live one.
   muted?: boolean;
+  // The value is what the operator asks for: under a finger on a slider, or on
+  // its way to the device. In the operator's color until the device agrees.
+  requested?: boolean;
+  // Px in front of the number in the same row: a lamp and its gap.
+  lead?: number;
 }
 
 // The pane's one big number. Goes in BaseTile's `primary` slot, which gives it
 // the shared baseline. It takes the step of the pane's height (32, 44 or 56)
 // and drops whole steps when it does not fit.
-export const Hero: FC<HeroProps> = ({ value, shorter = [], unit = '', muted = false }) => {
+export const Hero: FC<HeroProps> = ({
+  value,
+  shorter = [],
+  unit = '',
+  muted = false,
+  requested = false,
+  lead = 0,
+}) => {
   const place = useContext(LeadContext);
   const { h } = usePaneSize();
   const forms = [value, ...shorter];
   // One string, so a resize re-renders the number only when the answer changes.
   const answer = usePaneValue((box) => {
-    const { form, rung } = fitForms(forms, unit, heroRoom(box, place), h);
+    const { form, rung } = fitForms(forms, unit, heroRoom(box, place) - lead, h);
     return `${form}|${rung}`;
   });
   const [form, rung] = answer.split('|') as [string, Rung];
   const text = forms[Number(form)];
   return (
     <span
-      className={`hero hero--${rung}${muted ? ' hero--muted' : ''}`}
+      className={`hero hero--${rung}${muted ? ' hero--muted' : ''}${requested ? ' is-requested' : ''}`}
       title={text === value ? undefined : value}
     >
       <span className="hero__num">

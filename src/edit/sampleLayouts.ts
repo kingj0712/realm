@@ -249,20 +249,15 @@ const smokeAlarm = () => alarm('binary_sensor.smoke_basement', 'Smoke', 'mdiSmok
 
 // Four doors keep the list at M honest: three rows or fewer would fit S.
 function entryPoints(): PaneSpec {
-  const door = (entityId: string, label: string) => ({
-    entityId,
-    label,
-    stateLabels: { on: 'OPEN', off: 'CLOSED' },
-    activeStatus: 'warn',
-  });
+  const door = (entityId: string, label: string) => ({ entityId, label, activeStatus: 'warn' });
   return pane('StatusListTile', 'M', {
     label: 'Entry points',
     icon: 'mdiDoor',
     entries: [
-      door('binary_sensor.front_door', 'FRONT'),
-      door('binary_sensor.back_door', 'BACK'),
-      door('binary_sensor.patio_door', 'PATIO'),
-      door('binary_sensor.garage_door', 'GARAGE'),
+      door('binary_sensor.front_door', 'Front'),
+      door('binary_sensor.back_door', 'Back'),
+      door('binary_sensor.patio_door', 'Patio'),
+      door('binary_sensor.garage_door', 'Garage'),
     ],
   });
 }
@@ -272,13 +267,7 @@ function garageDoorButton(): PaneSpec {
   return pane('ButtonTile', 'S', {
     entityId: 'cover.garage_door',
     icon: 'mdiGarage',
-    buttonText: 'OPERATE',
-    states: {
-      open: { pill: 'OPEN', status: 'warn', buttonText: 'CLOSE' },
-      closed: { pill: 'CLOSED', status: 'ok', buttonText: 'OPEN' },
-    },
     confirmBeforeAction: true,
-    confirmMessage: 'Operate the garage door?',
   });
 }
 

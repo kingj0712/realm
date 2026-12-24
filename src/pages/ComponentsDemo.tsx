@@ -120,6 +120,7 @@ import { Icon } from '../components/Icon';
 import { Pane } from '../layout/PaneContext';
 import { gridPaneBox } from '../layout/paneSize';
 import { SIZE, type SizeClass } from '../edit/types';
+import { ControlsDemo } from './ControlsDemo';
 
 interface DemoGridProps {
   // The size a dashboard would give these panes. Set it for every migrated
@@ -150,6 +151,8 @@ export const ComponentsDemo: FC = () => (
   <div className="page">
     <h1 className="page__title">Components</h1>
     <p className="page__lede">Every tile variant against the mock dataset. Click to interact.</p>
+
+    <ControlsDemo />
 
     <section className="demo-section">
       <h2 className="demo-section__title">ClimateThermostatTile (NEW)</h2>
@@ -380,7 +383,7 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">HeatmapTile · HistoryBarsTile · ServerStatsTile</h2>
+      <h2 className="demo-section__title">HeatmapTile · HistoryBarsTile</h2>
       <DemoGrid>
         <HeatmapTile entityId="sensor.daily_energy" icon={<Icon path={mdiChartTimelineVariant} />} />
         <HistoryBarsTile
@@ -389,11 +392,24 @@ export const ComponentsDemo: FC = () => (
           attributeKey="history_28d"
           bars={14}
         />
+      </DemoGrid>
+    </section>
+
+    <section className="demo-section">
+      <h2 className="demo-section__title">ServerStatsTile</h2>
+      <DemoGrid size="M">
         <ServerStatsTile
           icon={<Icon path={mdiServerNetwork} />}
           cpuEntityId="sensor.ha_cpu"
           memoryEntityId="sensor.ha_memory"
           diskEntityId="sensor.ha_disk"
+        />
+        <ServerStatsTile
+          label="Docker host"
+          icon={<Icon path={mdiServerNetwork} />}
+          cpuEntityId="sensor.docker_host_cpu"
+          memoryEntityId="sensor.docker_host_memory"
+          diskEntityId=""
         />
       </DemoGrid>
     </section>
@@ -592,9 +608,10 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">SliderTile</h2>
-      <DemoGrid>
+      <DemoGrid size="S">
         <SliderTile entityId="light.living_room_dimmer" icon={<Icon path={mdiBrightness6} />} />
         <SliderTile entityId="light.kitchen_main" icon={<Icon path={mdiBrightness6} />} />
+        <SliderTile entityId="light.basement_workshop" icon={<Icon path={mdiBrightness6} />} />
       </DemoGrid>
     </section>
 
@@ -721,44 +738,24 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">StatusListTile</h2>
-      <DemoGrid>
+      <DemoGrid size="M">
         <StatusListTile
-          label="ENTRY POINTS"
+          label="Entry points"
           icon={<Icon path={mdiDoor} />}
           entries={[
-            {
-              entityId: 'binary_sensor.front_door',
-              label: 'FRONT',
-              stateLabels: { on: 'OPEN', off: 'CLOSED' },
-              activeStatus: 'warn',
-            },
-            {
-              entityId: 'binary_sensor.back_door',
-              label: 'BACK',
-              stateLabels: { on: 'OPEN', off: 'CLOSED' },
-              activeStatus: 'warn',
-            },
-            {
-              entityId: 'binary_sensor.patio_door',
-              label: 'PATIO',
-              stateLabels: { on: 'OPEN', off: 'CLOSED' },
-              activeStatus: 'warn',
-            },
-            {
-              entityId: 'binary_sensor.garage_door',
-              label: 'GARAGE',
-              stateLabels: { on: 'OPEN', off: 'CLOSED' },
-              activeStatus: 'warn',
-            },
+            { entityId: 'binary_sensor.front_door', label: 'Front', activeStatus: 'warn' },
+            { entityId: 'binary_sensor.back_door', label: 'Back', activeStatus: 'warn' },
+            { entityId: 'binary_sensor.patio_door', label: 'Patio', activeStatus: 'warn' },
+            { entityId: 'binary_sensor.garage_door', label: 'Garage', activeStatus: 'warn' },
           ]}
         />
         <StatusListTile
-          label="LIGHTS"
+          label="Lights"
           icon={<Icon path={mdiLightbulbOn} />}
           entries={[
-            { entityId: 'light.kitchen_main', label: 'KITCHEN', activeStatus: 'info' },
-            { entityId: 'light.basement_workshop', label: 'WORKSHOP', activeStatus: 'info' },
-            { entityId: 'switch.porch_light', label: 'PORCH', activeStatus: 'info' },
+            { entityId: 'light.kitchen_main', label: 'Kitchen' },
+            { entityId: 'light.basement_workshop', label: 'Workshop' },
+            { entityId: 'switch.porch_light', label: 'Porch' },
           ]}
         />
       </DemoGrid>
@@ -787,24 +784,11 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">ButtonTile</h2>
-      <DemoGrid>
-        <ButtonTile
-          entityId="cover.garage_door"
-          icon={<Icon path={mdiGarage} />}
-          buttonText="OPERATE"
-          states={{
-            open: { pill: 'OPEN', status: 'warn', buttonText: 'CLOSE' },
-            closed: { pill: 'CLOSED', status: 'ok', buttonText: 'OPEN' },
-            opening: { pill: 'OPENING', status: 'info', buttonText: 'STOP' },
-            closing: { pill: 'CLOSING', status: 'info', buttonText: 'STOP' },
-          }}
-        />
-        <ButtonTile
-          entityId="light.basement_workshop"
-          icon={<Icon path={mdiLightbulbOn} />}
-          buttonText="TOGGLE"
-          states={{ on: { pill: 'ON', status: 'info' }, off: { pill: 'OFF', status: 'idle' } }}
-        />
+      <DemoGrid size="S">
+        <ButtonTile entityId="cover.garage_door" icon={<Icon path={mdiGarage} />} confirmBeforeAction />
+        <ButtonTile entityId="cover.bedroom_blinds" icon={<Icon path={mdiWindowOpen} />} />
+        <ButtonTile entityId="lock.tesla_model3_lock" icon={<Icon path={mdiLockOutline} />} />
+        <ButtonTile entityId="light.basement_workshop" icon={<Icon path={mdiLightbulbOn} />} />
       </DemoGrid>
     </section>
 
@@ -858,10 +842,11 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">ToggleTile</h2>
-      <DemoGrid>
+      <DemoGrid size="S">
         <ToggleTile entityId="switch.porch_light" icon={<Icon path={mdiPowerPlug} />} />
         <ToggleTile entityId="light.kitchen_main" icon={<Icon path={mdiLightbulbOn} />} />
         <ToggleTile entityId="light.basement_workshop" icon={<Icon path={mdiLightbulbOn} />} />
+        <ToggleTile entityId="light.living_room_accent" icon={<Icon path={mdiLightbulbOn} />} />
       </DemoGrid>
     </section>
 

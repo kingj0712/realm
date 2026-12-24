@@ -128,10 +128,10 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **ValueTile** | Info | Single numeric value + unit. Optional thresholds tint the value (`warn`/`alarm`). |
 | **StatusTile** | Info | Binary entity as a big labeled state (e.g. `OPEN` / `CLOSED`). State→status map configurable. |
 | **AlarmTile** | Info | Active/clear alarm with pulsing outer glow when triggered and `●` indicator dot. |
-| **ToggleTile** | Control | Click to toggle; visual pill switch + ON/OFF label. |
-| **ButtonTile** | Control | Explicit action button with state-aware pill and button label. Defaults to `${domain}.toggle`. |
+| **ToggleTile** | Control | A light or a switch: the lamp switches it, the rest of the pane opens the details. Since when, and how often in the last day. |
+| **ButtonTile** | Control | A state and the one thing to do about it. The verb follows the state (Open, Close, Stop, Unlock, Press) unless the pane sets its own words or service. |
 | **SetpointTile** | Control | Climate current → target with −/+ adjusters. Mode pill (heat/cool/off). |
-| **SliderTile** | Control | Drag for brightness 0-100; commits `light.turn_on` with `brightness_pct` on release. |
+| **SliderTile** | Control | A dimmable light: lamp, level, slider (`light.turn_on` with `brightness_pct` on release), four levels in a tall pane. |
 | **ColorPickerTile** | Control | Hue strip (rainbow gradient) + brightness slider. Swatch shows the light's real color; a hue change commits `hs_color` and keeps the current saturation. |
 | **TankTile** | Visualization | Vertical tank SVG with animated liquid level. Color follows status thresholds. Tick marks at 25/50/75%. |
 | **GaugeTile** | Visualization | 270° arc gauge. Min/max range, smooth fill animation, thresholds. |
@@ -148,7 +148,7 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **ClockTile** | Info | Big mono time + day/date. Minute-aligned by default; optional seconds. |
 | **AreaListTile** | Group | Multiple entities per row, each cell typed (`value` / `binary` / `toggle`). The bedroom-style group tile. |
 | **MultiMetricTile** | Group | Grid of label+value cells in one tile (e.g. boiler Supply/Return/Delta-T/PSI). Per-metric thresholds. |
-| **StatusListTile** | Group | List of binary entities with `●`/`○` symbology and per-row state labels. |
+| **StatusListTile** | Group | Doors, lights, pumps: how many are open or on as the hero, which ones and for how long as rows, their day as strips in bigger panes. |
 | **PresenceListTile** | Group | List of people with avatar (initials) and zone state. |
 | **CalendarTile** | Info | Upcoming events from a `calendar.*` entity with day/time + summary. |
 | **TodoListTile** | Info | Checkable items from a `todo.*` entity; clicking toggles status via `todo.update_item`. |
@@ -158,7 +158,7 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **WindCompassTile** | Visualization | Compass rose with a bearing marker on the rim + speed/unit center label. |
 | **SunMoonTile** | Visualization | Sunrise/sunset arc with the sun placed by time of day + sunrise/sunset times + moon phase glyph. |
 | **NetworkTile** | Info | Internet status with down/up Mbps and ping. Down arrow = info, up arrow = warn. |
-| **ServerStatsTile** | Info | CPU / RAM / Disk bars with threshold-colored values. |
+| **ServerStatsTile** | Info | CPU, RAM and disk of a host: three figures over three meters, and the day of CPU and RAM. |
 | **VacuumTile** | Control | Battery + state with start/stop/dock buttons. Spinner while active. |
 | **BeehiveTile** | Homestead | Weight + temp + humidity with brood-temperature health check. |
 | **IrrigationTile** | Homestead | Per-zone running indicator, click to toggle. |

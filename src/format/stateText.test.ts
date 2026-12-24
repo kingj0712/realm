@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HassEntity } from '../types';
-import { isSafetyEntity, sentenceCase, stateText } from './stateText';
+import { isSafetyEntity, ownWord, sentenceCase, stateText } from './stateText';
 
 function entity(id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity {
   return {
@@ -388,5 +388,14 @@ describe('isSafetyEntity', () => {
     expect(isSafetyEntity(entity('cover.mystery', 'open'))).toBe(false);
     expect(isSafetyEntity(entity('sensor.outdoor_temperature', '54'))).toBe(false);
     expect(isSafetyEntity(entity('switch.porch_light', 'on'))).toBe(false);
+  });
+});
+
+describe('ownWord', () => {
+  it("keeps the owner's word, and writes the usual one the usual way", () => {
+    expect(ownWord('Wide open', 'Open')).toBe('Wide open');
+    expect(ownWord('OPEN', 'Open')).toBe('Open');
+    expect(ownWord('ZU', 'Closed')).toBe('ZU');
+    expect(ownWord(undefined, 'Open')).toBe('Open');
   });
 });

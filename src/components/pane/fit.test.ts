@@ -5,12 +5,16 @@ import {
   fitNumeral,
   fitVocabulary,
   fitWords,
+  fitsBeside,
+  footPx,
+  footRows,
   heroRoom,
   listsFigures,
   microFits,
   numeralWidth,
   plotHeight,
   roomUnderLead,
+  segmentsFit,
   stripIsLabeled,
   TREND_MIN,
   WELL_MIN,
@@ -205,5 +209,43 @@ describe('microFits', () => {
     const line = 'H 60.9 L 48.9 in 24 h';
     expect(microFits({ w: 336, h: 104 }, hero, line)).toBe(true);
     expect(microFits({ w: 268, h: 104 }, hero, line)).toBe(false);
+  });
+});
+
+describe('room for controls', () => {
+  const box = (h: number, w = 336) => ({ w, h });
+
+  it('takes one row from a regular pane and up to two from a tall one', () => {
+    expect([104, 216, 328].map((h) => footRows(box(h)))).toEqual([1, 1, 2]);
+    expect(footPx(box(216), 1, 32)).toBe(48);
+    expect(footPx(box(328), 2, 32)).toBe(88);
+    // Touch rows are 48px with their air inside.
+    expect(footPx(box(328), 2, 48)).toBe(112);
+    // Beside the hero, not under it.
+    expect(footPx(box(104), 1, 32)).toBe(0);
+  });
+
+  it('leaves the spec its 40px for a chart over a row of buttons, and 24 on a touch screen', () => {
+    expect(roomUnderLead(box(216), footPx(box(216), 1, 32))).toBe(40);
+    expect(roomUnderLead(box(216), footPx(box(216), 1, 48))).toBe(24);
+  });
+
+  it('puts a button beside a word only where both fit whole', () => {
+    expect(fitsBeside(box(104), 130, 64)).toBe(true);
+    expect(fitsBeside(box(104, 175), 130, 64)).toBe(false);
+    expect(fitsBeside(box(104, 242), 130, 64, 'A line that is a good deal longer than that')).toBe(false);
+  });
+});
+
+describe('segmentsFit', () => {
+  it('needs 56px for each option, and room for the longest word', () => {
+    expect(segmentsFit(['Off', 'Low', 'High'], 168)).toBe(true);
+    expect(segmentsFit(['Off', 'Low', 'High'], 167)).toBe(false);
+    expect(segmentsFit(['Auto', 'Circulate'], 170)).toBe(true);
+    expect(segmentsFit(['Auto', 'Circulate'], 120)).toBe(false);
+  });
+
+  it('never puts more than four side by side', () => {
+    expect(segmentsFit(['A', 'B', 'C', 'D', 'E'], 2000)).toBe(false);
   });
 });

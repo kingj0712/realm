@@ -981,7 +981,8 @@ export function createMockStore(): HassStore {
           break;
         }
         case 'button.press':
-          store.setEntity(id, { attributes: { ...cur.attributes } });
+          // As in HA, the state of a button is the time of its last press.
+          store.setEntity(id, { state: new Date().toISOString() });
           break;
         case 'cover.open_cover':
           store.setEntity(id, { state: 'open', attributes: { ...cur.attributes, current_position: 100 } });

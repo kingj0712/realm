@@ -121,7 +121,7 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
               <EntityPicker
                 value={r.entityId}
                 onChange={(v) => replace(i, { ...r, entityId: v })}
-                domains={['binary_sensor']}
+                domains={['binary_sensor', 'light', 'switch', 'input_boolean', 'lock', 'cover', 'fan']}
               />
               <div className="row-editor__row-actions">
                 <button type="button" onClick={() => move(i, -1)}>
@@ -143,8 +143,7 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
           onClick={() =>
             add({
               entityId: 'binary_sensor.front_door',
-              label: 'NEW',
-              stateLabels: { on: 'ON', off: 'OFF' },
+              label: 'New',
               activeStatus: 'info',
             })
           }

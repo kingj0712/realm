@@ -1,0 +1,150 @@
+import { useCallback, useLayoutEffect, useRef, useState, type FC, type KeyboardEvent } from 'react';
+import { mdiChevronDown } from '@mdi/js';
+import { observeSize } from '../../layout/observeSize';
+import { Icon } from '../Icon';
+import { segmentsFit } from './fit';
+import { Menu, type Option } from './Menu';
+
+interface SegmentedProps {
+  // What is being chosen: Mode, Fan speed. Printed when the control is one
+  // button, read out always.
+  label: string;
+  options: readonly Option[];
+  // The option the device reports. Something that is not in the list (a preset
+  // set in another app) lights none of them.
+  value: string;
+  // The option asked for, while the device has not reported it.
+  requested?: string;
+  onSelect: (value: string) => void;
+  pending?: boolean;
+  disabled?: boolean;
+}
+
+// One of a few: Off, Low, High. Up to four options beside each other where every
+// one gets 56px and its whole word; otherwise one button with the current value,
+// which opens the list (spec 7.6).
+//
+// Notes to self:
+// - It measures itself, not the pane: the same control sits in a footer, in the
+//   column of an L pane and in the details.
+// - The arrow keys only move the focus and Enter or Space picks, unlike a plain
+//   radio group. Every pick is a command, and arrowing from Heat to Off must not
+//   start the cooling on the way.
+export const Segmented: FC<SegmentedProps> = ({
+  label,
+  options,
+  value,
+  requested,
+  onSelect,
+  pending = false,
+  disabled = false,
+}) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const [asMenu, setAsMenu] = useState(false);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const labels = options.map((o) => o.label).join('\n');
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = (w: number) => setAsMenu(!segmentsFit(labels.split('\n'), w));
+    // By hand first: the observer reports after the first paint (see ListSlot).
+    if (el.clientWidth > 0) fit(el.clientWidth);
+    return observeSize(el, fit);
+  }, [labels]);
+
+  const close = useCallback(() => {
+    setAnchor(null);
+    opener.current?.focus();
+  }, []);
+
+  const pick = (next: string) => {
+    if (next !== (requested ?? value)) onSelect(next);
+  };
+  const shown = options.find((o) => o.value === (requested ?? value));
+  const state = `${pending ? ' is-pending' : ''}${requested != null && requested !== value ? ' is-asked' : ''}`;
+
+  if (asMenu) {
+    return (
+      <div ref={ref} className="segmented">
+        <button
+          ref={opener}
+          type="button"
+          className={`btn btn--choice${state}`}
+          aria-haspopup="menu"
+          aria-expanded={anchor != null}
+          aria-label={shown ? `${label}: ${shown.label}` : label}
+          disabled={disabled}
+          onClick={(e) => {
+            e.stopPropagation();
+            setAnchor(e.currentTarget.getBoundingClientRect());
+          }}
+        >
+          <span className="btn__name">{label}</span>
+          {shown && <span className="btn__label">{shown.label}</span>}
+          <Icon path={mdiChevronDown} size={16} />
+        </button>
+        {anchor && (
+          <Menu
+            label={label}
+            options={options}
+            value={shown?.value ?? ''}
+            anchor={anchor}
+            onClose={close}
+            onSelect={(next) => {
+              close();
+              pick(next);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const selected = Math.max(
+    0,
+    options.findIndex((o) => o.value === (requested ?? value)),
+  );
+  const move = (e: KeyboardEvent<HTMLDivElement>) => {
+    const all = [...e.currentTarget.querySelectorAll('button')];
+    const at = all.indexOf(e.target as HTMLButtonElement);
+    const to = {
+      ArrowRight: at + 1,
+      ArrowDown: at + 1,
+      ArrowLeft: at - 1,
+      ArrowUp: at - 1,
+      Home: 0,
+      End: all.length - 1,
+    }[e.key];
+    if (to == null) return;
+    e.preventDefault();
+    all[(to + all.length) % all.length]?.focus();
+  };
+
+  return (
+    <div ref={ref} className="segmented">
+      <div className={`segmented__row${state}`} role="radiogroup" aria-label={label} onKeyDown={move}>
+        {options.map((o, i) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={o.value === value}
+            className={`segmented__option${o.value === value ? ' is-selected' : ''}${
+              o.value === requested && requested !== value ? ' is-requested' : ''
+            }`}
+            tabIndex={i === selected ? 0 : -1}
+            disabled={disabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              pick(o.value);
+            }}
+          >
+            <span className="btn__label">{o.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import type { HassEntity } from '../../types';
+import { buttonActions, isPressOnly, type ButtonInput } from './buttonActions';
+
+const entity = (id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity => ({
+  entity_id: id,
+  state,
+  attributes,
+  last_changed: '',
+  last_updated: '',
+  context: { id: 'c', user_id: null, parent_id: null },
+});
+const act = (id: string, state: string, more: Partial<ButtonInput> & { attributes?: object } = {}) =>
+  buttonActions({ entity: entity(id, state, { ...more.attributes }), ...more }).map(
+    ({ label, spec }) => `${label}: ${spec.domain}.${spec.service}`,
+  );
+
+describe('buttonActions', () => {
+  it('names what the press will do, from the state', () => {
+    expect(act('cover.garage', 'closed')).toEqual(['Open: cover.open_cover']);
+    expect(act('cover.garage', 'open')).toEqual(['Close: cover.close_cover']);
+    expect(act('lock.front', 'locked')).toEqual(['Unlock: lock.unlock']);
+    expect(act('lock.front', 'jammed')).toEqual(['Lock: lock.lock']);
+    expect(act('light.hall', 'off')).toEqual(['Turn on: light.turn_on']);
+    expect(act('script.bedtime', 'off')).toEqual(['Run: script.turn_on']);
+    expect(act('input_button.bell', 'unknown')).toEqual(['Press: input_button.press']);
+    expect(act('scene.movie', 'unknown')).toEqual(['Activate: scene.turn_on']);
+  });
+
+  it('offers Stop while a cover moves, if it can stop, and never asks before it', () => {
+    const moving = buttonActions({ entity: entity('cover.garage', 'opening', { supported_features: 11 }) });
+    expect(moving).toHaveLength(1);
+    expect(moving[0]).toMatchObject({ label: 'Stop', always: true });
+    expect(act('cover.garage', 'opening', { attributes: { supported_features: 3 } })).toEqual([
+      'Close: cover.close_cover',
+    ]);
+  });
+
+  it('has both ways to go for a cover that stands half open', () => {
+    expect(act('cover.blinds', 'open', { attributes: { current_position: 60 } })).toHaveLength(2);
+    expect(act('cover.blinds', 'open', { attributes: { current_position: 100 } })).toHaveLength(1);
+  });
+
+  it("keeps the owner's words, but not the old defaults", () => {
+    expect(act('cover.garage', 'closed', { buttonText: 'OPERATE' })).toEqual(['Open: cover.open_cover']);
+    expect(act('light.hall', 'on', { buttonText: 'Toggle' })).toEqual(['Turn off: light.turn_off']);
+    expect(act('light.hall', 'on', { buttonText: 'Lamp' })).toEqual(['Lamp: light.turn_off']);
+    expect(act('cover.garage', 'closed', { buttonText: 'OPERATE', stateLabel: 'Let me in' })).toEqual([
+      'Let me in: cover.open_cover',
+    ]);
+  });
+
+  it('calls a service of the owner as it is and does not wait for the entity', () => {
+    const service = { domain: 'script', service: 'open_gate', data: { who: 'me' } };
+    const [action] = buttonActions({ entity: entity('cover.gate', 'closed'), service });
+    expect(action.label).toBe('Run');
+    expect(action.spec).toEqual(service);
+    expect(action.spec.done).toBeUndefined();
+    // A plain toggle written out is the default written out.
+    expect(act('cover.gate', 'closed', { service: { domain: 'cover', service: 'toggle' } })).toEqual([
+      'Open: cover.open_cover',
+    ]);
+  });
+
+  it('knows which entities have no state to wait for', () => {
+    expect(isPressOnly('button.start')).toBe(true);
+    expect(isPressOnly('cover.garage')).toBe(false);
+  });
+});

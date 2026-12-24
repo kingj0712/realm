@@ -84,6 +84,13 @@
    size shows; these areas only say where they go. Top-left always: height that
    nobody claims collects at the bottom, in the 1fr row. */
 .tile__body--slots {
+  /* The body clips, so it reaches out to the pane's own edges and holds its
+     content in with padding. That is what lets the hit area of a lamp run to the
+     edge of the pane, and a focus ring stand clear of a button. */
+  --edge-x: calc(var(--pane-inset-x) - var(--pane-border-w));
+  --edge-bottom: calc(var(--pane-inset-bottom) - var(--pane-border-w));
+  margin: calc(-1 * var(--pane-head-gap)) calc(-1 * var(--edge-x)) calc(-1 * var(--edge-bottom));
+  padding: var(--pane-head-gap) var(--edge-x) var(--edge-bottom);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -120,10 +127,33 @@
 .tile__micro {
   grid-area: micro;
 }
+/* Controls. The box, its gaps and the 8px above it take a click and do nothing
+   with it (BaseTile swallows it): a near miss must not open the details. */
 .tile__footer {
   grid-area: foot;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
+  gap: var(--control-gap);
+  cursor: default;
+}
+.tile__footer::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--space-2)) calc(-1 * var(--edge-x)) calc(-1 * var(--edge-bottom));
+}
+.tile__foot-row {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+  height: var(--touch-min);
+}
+.tile__foot-row > * {
+  flex: 1 1 0;
+  min-width: 0;
 }
 /* Group gaps. Written with the class the slot follows, so they out-rank the
    margin reset above. */
@@ -139,6 +169,47 @@
 .tile__body--slots:not(.has-flex) {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas: 'lead' 'attrs' '.' 'foot';
+}
+
+/* No hero: a list that needs the height for its rows starts where a hero would. */
+.tile__body--slots.no-lead > :is(.tile__flex, .tile__attrs) {
+  margin-top: 0;
+}
+
+/* Controls in a short pane: to the right of the hero, on the line of the lamp.
+   There is no bottom to pin them to. */
+.tile__body--slots.has-side {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'lead foot' '. foot';
+  column-gap: var(--col-gap);
+}
+.has-side > .tile__footer {
+  margin-top: 0;
+}
+.has-side > .tile__footer::before {
+  inset: calc(-1 * var(--pane-head-gap)) calc(-1 * var(--edge-x)) 0 calc(-1 * var(--space-2));
+}
+.has-side .tile__foot-row {
+  height: max(var(--hero-short), var(--control-h));
+}
+.has-side .tile__foot-row > .btn {
+  flex: none;
+}
+/* Or across the whole width, where the context line would be (a slider). The
+   cap keeps its touch size and reaches up over the empty part of the row. */
+.pane[data-pane='S'] .tile__body--slots.has-under {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'lead' 'foot' '.';
+}
+.has-under > .tile__footer {
+  margin-top: 0;
+}
+.has-under > .tile__footer::before {
+  inset: 0 calc(-1 * var(--edge-x)) calc(-1 * var(--edge-bottom));
+}
+.has-under .tile__foot-row {
+  height: var(--lamp-short);
 }
 
 /* S: the hero, and a trend beside it when there is room for one. */
@@ -185,6 +256,46 @@
   grid-template-areas: 'lead attrs' '. .' 'foot foot';
   column-gap: var(--col-gap);
 }
+/* Controls at W: hero, chart, controls. The chart gives way first. */
+.pane[data-pane='W'] .tile__body--slots.has-side {
+  grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 1fr) auto;
+  grid-template-areas: 'lead . foot' '. . foot';
+}
+.pane[data-pane='W'] .tile__body--slots.has-side.has-flex {
+  grid-template-areas: 'lead flex foot' '. flex foot';
+}
+.pane[data-pane='W'] .tile__body--slots.has-side.has-attrs:not(.has-flex) {
+  grid-template-areas: 'lead attrs foot' '. attrs foot';
+}
+.pane[data-pane='W'] .tile__body--slots.has-side.has-flex.has-attrs {
+  grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 448px) minmax(0, 1fr) auto;
+  grid-template-areas: 'lead flex attrs foot' '. flex attrs foot';
+}
+/* A slider takes the width the chart would have. */
+.pane[data-pane='W'] .tile__body--slots.has-side:not(.has-flex, .has-attrs):has(.slider) {
+  grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 1fr);
+  grid-template-areas: 'lead foot' '. foot';
+}
+/* XL: buttons stand in the two columns of the pane, not at a width of their own. */
+.pane[data-pane='XL'] .tile__foot-row:has(> .btn) {
+  gap: var(--col-gap-split);
+}
+.pane[data-pane='XL'] .tile__foot-row > .btn {
+  max-width: calc((100% - var(--col-gap-split)) / 2);
+}
+/* L: the controls stand under what they control, and the chart keeps its whole
+   height. A row of them across 656px would be further from the state it changes
+   than from the chart. */
+.pane[data-pane='L'] .tile__body--slots.has-foot.has-flex:not(.has-graphic, .has-visual) {
+  grid-template-columns: minmax(280px, auto) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead flex' 'attrs flex' '. flex' 'foot flex';
+}
+/* And the same width when there is no chart. */
+.pane[data-pane='L'] .tile__body--slots.has-foot:not(.has-flex, .has-graphic, .has-visual) > .tile__footer {
+  max-width: 280px;
+}
+
 /* With no chart to take the width, the figures would. A label and its value stay
    within one glance (4.8). */
 .pane[data-pane='W'] .tile__body--slots:not(.has-flex) > .tile__attrs,
@@ -274,6 +385,13 @@
 }
 .pane[data-pane-h='tall'] .tile__primary:has(> .hero-word--tall) > :is(.lamp, .annunciator) {
   margin-bottom: 4px;
+}
+/* The same beside a number, whose digits are taller than a word's capitals. */
+.tile__primary:has(> .hero--regular) > .lamp {
+  margin-bottom: 4px;
+}
+.tile__primary:has(> .hero--tall) > .lamp {
+  margin-bottom: 8px;
 }
 
 .hero {
@@ -886,6 +1004,17 @@
   flex-direction: column;
 }
 
+/* The same two in a detail window, which has the width for both. */
+.state-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-4) var(--col-gap-split);
+  align-items: start;
+}
+.state-detail > * {
+  height: 184px;
+}
+
 /* ---- stats (4.8) -------------------------------------------------------------- */
 
 .stats--cells {
@@ -952,11 +1081,643 @@
   height: var(--list-row);
   min-width: 0;
 }
+.list-slot > .list-slot__foot {
+  height: var(--lh-16);
+}
 .list-slot__more {
   display: flex;
   align-items: center;
   font: var(--type-meta);
   color: var(--on-surface-muted);
+}
+
+.list-slot--columns {
+  display: grid;
+  grid-template-columns: repeat(var(--list-cols), minmax(0, var(--cell-w)));
+  grid-template-rows: repeat(var(--list-lines), var(--list-row));
+  grid-auto-flow: column;
+  column-gap: var(--col-gap-split);
+}
+/* A row of buttons: its slot clips, so the ring goes inside. */
+.list-slot :focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+
+/* ---- row (4.8, 7.5) --------------------------------------------------------------- */
+
+.row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+}
+.row__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* 16px, the width of the header icon, so the dots stand under its center. */
+.row__mark {
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  width: 16px;
+}
+.row__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--stroke-faint);
+}
+.row.is-active .row__dot {
+  border: none;
+  background: var(--on-surface);
+}
+.row__name {
+  flex: 1 1 0;
+  min-width: 0;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.is-active .row__name {
+  color: var(--on-surface);
+  font-weight: var(--weight-strong);
+}
+.row.has-middle .row__name {
+  flex: 0 0 var(--row-name-w);
+}
+.row__middle {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.row__aside {
+  flex: none;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+.row.has-middle .row__aside {
+  min-width: var(--row-aside-w);
+}
+.row__word {
+  flex: none;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  margin-right: calc(-1 * var(--track-caps));
+  text-transform: uppercase;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+}
+.row.is-active .row__word {
+  color: var(--on-surface);
+}
+.row.is-untrusted .row__word {
+  color: var(--on-surface-muted);
+}
+.row__below {
+  display: block;
+  margin: var(--space-half) 0 0 calc(16px + var(--space-2));
+}
+/* The name and the state are what a phone half pane has room for. */
+.pane[data-pane-w='narrow'] .row__aside {
+  display: none;
+}
+.row--press {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .row--press:hover {
+    background-color: var(--bg-control-hover);
+  }
+}
+.row--press:active {
+  background-color: var(--bg-control-pressed);
+}
+
+/* ---- meter (7.4) --------------------------------------------------------------------- */
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--row-h-compact);
+}
+.meter__label {
+  flex: none;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+.meter__bar {
+  flex: 1 1 0;
+  display: block;
+  position: relative;
+  min-width: 0;
+  height: var(--meter-h);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+}
+.meter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill-normal);
+  transition: width var(--motion-data) var(--ease-standard);
+}
+.meter__fill--ok {
+  background: var(--fill-in-band);
+}
+.meter__fill--warn {
+  background: var(--status-warn);
+}
+.meter__fill--alarm {
+  background: var(--status-alarm);
+}
+/* Crosses the bar, with a hairline of pane on each side so that it also shows on
+   the fill. */
+.meter__limit {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink-limit);
+  box-shadow: 0 0 0 1px var(--bg-pane);
+}
+.meter__value {
+  flex: none;
+  min-width: 5ch;
+  font: var(--type-value-sm);
+  color: var(--on-surface);
+  text-align: right;
+  white-space: nowrap;
+}
+.meter .unit {
+  --unit-size: var(--fs-caption);
+}
+
+/* ---- controls (7.6) -------------------------------------------------------------------- */
+
+/* Notes to self: a solid --line-required line around a word means you can press
+   it, and nothing else in a pane gets one. Drawn --control-h tall; the ::after
+   makes the target --touch-min without drawing it. */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--inline-icon);
+  height: var(--control-h);
+  min-width: var(--control-min);
+  max-width: var(--control-max);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-control);
+  color: var(--on-surface);
+  font: var(--type-control);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.btn::after,
+.segmented__option::after {
+  content: '';
+  position: absolute;
+  /* From inside the 1px stroke. */
+  inset: calc((var(--control-h) - var(--touch-min)) / 2 - 1px) -1px;
+}
+.btn__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) {
+  .btn:enabled:hover {
+    background-color: var(--bg-control-hover);
+  }
+}
+/* No easing into a press: the answer to a finger is now. */
+.btn:enabled:active {
+  background-color: var(--bg-control-pressed);
+  transition-duration: 0s;
+}
+.btn--primary {
+  border-color: transparent;
+  background-color: var(--accent);
+  color: var(--accent-on);
+}
+@media (hover: hover) {
+  .btn--primary:enabled:hover {
+    background-color: var(--accent);
+    filter: brightness(1.12);
+  }
+}
+.btn--primary:enabled:active {
+  background-color: var(--accent);
+  filter: brightness(0.85);
+}
+.btn.is-pending,
+.segmented__row.is-pending {
+  border: 1px dashed var(--accent);
+}
+.btn:disabled,
+.switch:disabled,
+.segmented__option:disabled,
+.slider.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn--square {
+  flex: none;
+  width: var(--control-h);
+  min-width: 0;
+  padding: 0;
+}
+/* One button in place of a row of options: what it is, what it says now. */
+.btn--choice {
+  width: 100%;
+  max-width: none;
+  justify-content: flex-end;
+}
+.btn__name {
+  margin-right: auto;
+  color: var(--on-surface-muted);
+}
+.is-asked > .btn__label,
+.segmented__option.is-requested {
+  color: var(--accent);
+}
+
+.segmented {
+  min-width: 0;
+}
+.segmented__row {
+  display: flex;
+  height: var(--control-h);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-control);
+}
+.segmented__option {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--on-surface-muted);
+  font: var(--type-control);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.segmented__option + .segmented__option {
+  border-left: 1px solid var(--line-control);
+}
+@media (hover: hover) {
+  .segmented__option:enabled:hover {
+    background-color: var(--bg-control-hover);
+  }
+}
+.segmented__option:enabled:active {
+  background-color: var(--bg-control-pressed);
+  transition-duration: 0s;
+}
+/* What the device reports: the bar and the tone. What was asked for is only a
+   word in the operator's color, until the bar moves over to it. */
+.segmented__option.is-selected {
+  background-color: var(--bg-control-pressed);
+  box-shadow: inset 0 calc(-1 * var(--select-bar-w)) var(--accent);
+  color: var(--on-surface);
+}
+
+/* A slide switch: square, one family with the lamp. */
+.switch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.switch__word {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+}
+.switch.is-on .switch__word {
+  color: var(--on-surface);
+}
+.switch__track {
+  flex: none;
+  display: block;
+  position: relative;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.switch__knob {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((var(--switch-w) - 6px) / 2);
+  border-radius: 1px;
+  background: var(--on-surface-muted);
+  transition: transform var(--motion-instant) var(--ease-standard);
+}
+.switch.is-on .switch__track {
+  border-color: transparent;
+  background-color: var(--status-active);
+}
+.switch.is-on .switch__knob {
+  transform: translateX(100%);
+  background: var(--on-status);
+}
+.switch.is-pending .switch__track {
+  outline: 1px dashed var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .switch:enabled:hover .switch__track {
+    background-color: var(--bg-control-hover);
+  }
+  .switch.is-on:enabled:hover .switch__track {
+    background-color: var(--status-active);
+    filter: brightness(1.12);
+  }
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stepper__value {
+  flex: 1 1 auto;
+  text-align: center;
+  font: var(--type-value);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.stepper .unit {
+  --unit-size: var(--fs-caption);
+}
+.stepper__value.is-asked {
+  color: var(--accent);
+}
+.stepper.is-pending .btn {
+  border: 1px dashed var(--accent);
+}
+
+/* Slider. --at and --reported are 0 to 1, set by the component. */
+.slider {
+  container: slider / inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+}
+.slider__row {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  cursor: pointer;
+  /* Sideways is ours, up and down belongs to the page. */
+  touch-action: pan-y;
+  user-select: none;
+}
+.slider__track {
+  position: absolute;
+  inset: calc(50% - var(--slider-track-h) / 2) 0 auto;
+  height: var(--slider-track-h);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+  overflow: hidden;
+}
+.slider__fill {
+  height: 100%;
+  width: calc(var(--reported) * (100% - var(--slider-cap-w)) + var(--slider-cap-w) / 2);
+  background: var(--status-active);
+  transition: width var(--motion-data) var(--ease-standard);
+}
+/* The cap of a fader. It is what you ask for, so it takes the operator's color as
+   soon as it is not where the device is, and goes back when the two agree. The
+   ring of pane around it keeps it apart from the fill. */
+.slider__thumb {
+  position: absolute;
+  top: calc(50% - var(--slider-cap-h) / 2);
+  left: calc(var(--at) * (100% - var(--slider-cap-w)));
+  width: var(--slider-cap-w);
+  height: var(--slider-cap-h);
+  border-radius: var(--radius-sm);
+  background: var(--on-surface);
+  box-shadow: 0 0 0 2px var(--bg-pane);
+  cursor: grab;
+  transition: left var(--motion-fast) var(--ease-standard);
+}
+.slider__thumb::before {
+  content: '';
+  position: absolute;
+  inset: 5px calc(50% - 1px);
+  background: var(--bg-pane);
+}
+.slider__thumb::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--slider-cap-h) - var(--touch-min)) / 2) calc((var(--slider-cap-w) - var(--touch-min)) / 2);
+}
+@media (hover: hover) {
+  .slider:not(.is-disabled) .slider__row:hover .slider__thumb {
+    filter: brightness(1.1);
+  }
+}
+.slider.is-moving .slider__thumb {
+  transition: none;
+  cursor: grabbing;
+}
+.slider.is-asked .slider__thumb {
+  background: var(--accent);
+}
+.slider.is-pending .slider__thumb {
+  outline: 1px dashed var(--accent);
+  outline-offset: 3px;
+}
+.slider .slider__thumb:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
+.slider.is-disabled :is(.slider__row, .slider__thumb) {
+  cursor: default;
+}
+/* Single steps for a finger, where there is room beside a track worth having. */
+.slider__end {
+  display: none;
+}
+@media (pointer: coarse) {
+  @container slider (min-width: 240px) {
+    .slider__end {
+      display: inline-flex;
+    }
+  }
+  /* 32px of height, right under the lamp: the cap fits there, the buttons do not. */
+  .has-under .slider__end {
+    display: none;
+  }
+}
+
+.menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu);
+  /* The modal root lets everything through. */
+  pointer-events: auto;
+}
+.menu {
+  position: fixed;
+  max-height: calc(100vh - 2 * var(--space-2));
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  background: var(--bg-overlay);
+  box-shadow: var(--shadow-overlay);
+}
+.menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--on-surface-variant);
+  font: var(--type-control);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.menu__item.is-selected {
+  color: var(--on-surface);
+}
+.menu__item:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+@media (hover: hover) {
+  .menu__item:hover {
+    background-color: var(--bg-overlay-control);
+  }
+}
+.menu__item:active {
+  background-color: var(--bg-overlay-control);
+}
+
+/* ---- a command on its way (8.6) ---------------------------------------------------------- */
+
+/* What was asked for, in the operator's color, in place of the context line. */
+.request-line,
+.hero.is-requested .hero__num {
+  color: var(--accent);
+}
+.request-line--failed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--on-surface);
+}
+.request-line--failed > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile__tag--operator {
+  background: var(--accent-bg);
+}
+/* The device did it: one green line under the state that changed, once. */
+.tile.is-confirmed .tile__primary :is(.hero__num, .hero-word) {
+  position: relative;
+}
+.tile.is-confirmed .tile__primary :is(.hero__num, .hero-word)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--status-ok);
+  animation: confirm-fade var(--motion-confirm) var(--ease-exit) forwards;
+}
+@keyframes confirm-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The label of a pane with controls is the button that opens the details, for the
+   keyboard and for a screen reader. It looks like any other label, and the ring
+   goes around what it opens: the pane. */
+.tile__open {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: inherit;
+}
+@supports selector(:has(a)) {
+  .tile:has(> .tile__header .tile__open:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .tile__header .tile__open:focus-visible {
+    outline: none;
+  }
+}
+/* A control under the pointer answers for itself. The pane behind it stays put. */
+@media (hover: hover) {
+  .tile--clickable:hover:has(:is(.tile__footer, .lamp):hover) {
+    background-color: var(--bg-pane);
+  }
+}
+.tile--clickable:active:has(:is(.tile__footer, .lamp):active) {
+  background-color: var(--bg-pane);
+}
+.tile__body--slots :focus-visible {
+  outline-offset: var(--focus-offset);
+}
+.segmented__option:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+  z-index: 1;
 }
 
 /* ---- lamp and annunciator window (7.6, 7.7) ---------------------------------------- */
@@ -987,25 +1748,55 @@
   border-color: transparent;
   color: var(--on-status);
 }
-.lamp--pending {
+/* The line around a lit square stands off it: cyan on sky cannot be seen. */
+.lamp.is-pending {
   border: 1px dashed var(--accent);
+}
+.lamp--on.is-pending {
+  border-color: transparent;
+  outline: 1px dashed var(--accent);
+  outline-offset: 1px;
 }
 .lamp--unavailable {
   border: 1px dashed var(--status-stale);
   cursor: default;
 }
-/* The hit area: out to the pane's left edge, 8px past the lamp, and down to the
-   bottom of the pane (the context line and the spare under it). */
+/* The hit area (7.6): from the header down to the end of the context line, out to
+   the pane's left edge, and 8px past the square. In a short pane it goes on to
+   the bottom edge, 52 x 76. Below a taller pane's context line there is a chart,
+   and a press on a chart opens the details. */
 .lamp::after {
   content: '';
   position: absolute;
-  inset: -6px -8px -34px calc(-1 * var(--pane-inset-x));
+  --below: calc(var(--stack-tight) + var(--lh-16));
+  inset: calc(-1 * (var(--hero-step) - var(--lamp-size) + var(--pane-head-gap))) calc(-1 * var(--space-2))
+    calc(-1 * (var(--below) + var(--space-2))) calc(-1 * var(--edge-x, 0px));
+}
+.pane[data-pane='S'] .lamp::after,
+.pane[data-pane='W'] .lamp::after {
+  bottom: calc(-1 * (var(--below) + var(--space-3) + var(--edge-bottom, 0px)));
+}
+.pane[data-pane='S'] .has-under .lamp::after {
+  bottom: 0;
 }
 @media (hover: hover) {
   .lamp--off:hover {
     background-color: var(--bg-control-hover);
     color: var(--on-surface);
   }
+  .lamp--on:hover {
+    filter: brightness(1.12);
+  }
+}
+.lamp:enabled:active {
+  transition-duration: 0s;
+}
+.lamp--off:enabled:active {
+  background-color: var(--bg-control-pressed);
+  color: var(--on-surface);
+}
+.lamp--on:enabled:active {
+  filter: brightness(0.8);
 }
 /* A window, not a control: no stroke, no pointer. */
 .annunciator {
@@ -1070,7 +1861,14 @@
   }
   .range-strip__pointer,
   .dial__fill,
-  .vessel__liquid {
+  .vessel__liquid,
+  .meter__fill,
+  .slider__fill,
+  .slider__thumb,
+  .switch__knob {
     transition: none;
+  }
+  .tile.is-confirmed .tile__primary :is(.hero__num, .hero-word)::after {
+    animation: none;
   }
 }

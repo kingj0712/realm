@@ -274,9 +274,10 @@ test.describe('pane status', () => {
       );
     });
     expect(colored).toEqual([]);
-    // Two leaks and a low tank. Recording, heating and running are not here.
+    // Two leaks, a low tank, and a patio door that has been open for half an hour.
+    // Recording, heating and running are not here.
     await expect(page.locator('.tile--alarm')).toHaveCount(2);
-    await expect(page.locator('.tile--warn')).toHaveCount(1);
+    await expect(page.locator('.tile--warn .tile__label')).toHaveText(['Entry points', 'Propane']);
   });
 
   test('the alarm blinks for a minute, then holds steady and stays red', async ({ page }) => {

@@ -123,11 +123,11 @@ export interface TileRegistryEntry extends TileMeta {
 //         wide the grid is 18px too tall for M (fourth row cut, legend
 //         hidden). T holds it at every width; back to M when the square cells
 //         go.
-//       StatusList, Irrigation: S, not M. Their default content is 1 door and
-//         2 zones, and an M pane around that is three quarters blank. Same
-//         rule as PresenceList (S for 2 people): a list starts at the class
-//         its default rows fill and the user grows it when adding rows (S
-//         holds 3 StatusList rows or 2 zones; more need M).
+//       Irrigation: S, not M. Its default content is 2 zones, and an M pane
+//         around that is three quarters blank. Same rule as PresenceList (S for
+//         2 people): a list starts at the class its default rows fill and the
+//         user grows it when adding rows. StatusList starts with four doors, so
+//         it is M; at S it has room for the count and the names only.
 //   - Only new panes use these. Saved layouts and the templates in
 //     sampleLayouts.ts carry their own sizes.
 export const TILE_REGISTRY: TileRegistryEntry[] = [
@@ -219,12 +219,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'ToggleTile',
     name: 'Toggle',
     category: 'Control',
-    description: 'Click to toggle a switch or light.',
+    description: 'A light or a switch: the lamp turns it on and off.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'switch.porch_light', icon: 'mdiPowerPlug' },
     schema: {
-      entityId: { kind: 'entity', label: 'Entity', domains: ['switch', 'light'] },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['switch', 'light', 'fan', 'input_boolean'] },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
     },
@@ -240,15 +240,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'ButtonTile',
     name: 'Button',
     category: 'Control',
-    description: 'Action button with state-aware pill and label.',
+    description: 'A state and the one thing to do about it: open, lock, run, press.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
-    defaultProps: { entityId: 'cover.garage_door', icon: 'mdiGarage', buttonText: 'OPERATE' },
+    defaultProps: { entityId: 'cover.garage_door', icon: 'mdiGarage' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
-      buttonText: { kind: 'string', label: 'Button text', optional: true },
+      buttonText: { kind: 'string', label: 'Button text (left out, it follows the state)', optional: true },
       service: {
         kind: 'json',
         label: 'Service override',
@@ -299,7 +299,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'SliderTile',
     name: 'Slider',
     category: 'Control',
-    description: 'Drag to set light brightness (or 0–100 value).',
+    description: 'A dimmable light: on, off and how bright.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'light.living_room_dimmer', icon: 'mdiBrightness6' },
@@ -884,19 +884,17 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'StatusListTile',
     name: 'Status List',
     category: 'Group',
-    description: 'List of binary states with ● / ○ symbology.',
-    defaultColSpan: SIZE.S.w,
-    defaultRowSpan: SIZE.S.h,
+    description: 'Doors, lights, pumps: which are open or on, for how long, and how many.',
+    defaultColSpan: SIZE.M.w,
+    defaultRowSpan: SIZE.M.h,
     defaultProps: {
       label: 'Doors',
       icon: 'mdiDoor',
       entries: [
-        {
-          entityId: 'binary_sensor.front_door',
-          label: 'FRONT',
-          stateLabels: { on: 'OPEN', off: 'CLOSED' },
-          activeStatus: 'warn',
-        },
+        { entityId: 'binary_sensor.front_door', label: 'Front', activeStatus: 'warn' },
+        { entityId: 'binary_sensor.back_door', label: 'Back', activeStatus: 'warn' },
+        { entityId: 'binary_sensor.patio_door', label: 'Patio', activeStatus: 'warn' },
+        { entityId: 'binary_sensor.garage_door', label: 'Garage', activeStatus: 'warn' },
       ],
     },
     schema: {

@@ -1,2 +1,47 @@
 /* Panes you operate: switches, buttons, sliders, covers, climate, media, vehicle.
    Loaded after pane.css. Shared pieces belong there, not here. */
+
+/* The Controls section of the Components page (src/pages/ControlsDemo.tsx). */
+.controls-demo {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(336px, 100%), 1fr));
+  gap: var(--space-2);
+}
+.controls-demo__kind {
+  padding: var(--space-3);
+  border: 1px solid var(--line-edge);
+  border-radius: var(--radius-md);
+  background: var(--bg-pane);
+}
+.controls-demo__title,
+.controls-demo__name {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  color: var(--on-surface-muted);
+}
+.controls-demo__title {
+  margin: 0 0 var(--space-2);
+  text-transform: uppercase;
+}
+.controls-demo__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: var(--touch-min);
+  margin-bottom: var(--space-2);
+}
+.controls-demo__name {
+  flex: 1 0 100%;
+  font: var(--type-meta);
+  letter-spacing: 0;
+}
+.controls-demo__state > :is(.segmented, .slider, .stepper) {
+  flex: 1 1 100px;
+}
+.controls-demo__state > .slider {
+  height: var(--touch-min);
+}
+.controls-demo__kind > .row {
+  height: var(--row-h-lg);
+}

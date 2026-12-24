@@ -1,8 +1,20 @@
-import type { FC, ReactNode, KeyboardEvent } from 'react';
+import type { FC, ReactNode, KeyboardEvent, MouseEvent } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { useAlarmBlink } from '../pane/alarmBlink';
-import { TREND_MIN, listsFigures, roomUnderLead, type LeadPlace } from '../pane/fit';
+import type { CommandView } from '../pane/command';
+import {
+  GROUP_GAP,
+  ROW_PX,
+  TREND_MIN,
+  footPx,
+  footRows,
+  listsFigures,
+  roomUnderLead,
+  type LeadPlace,
+} from '../pane/fit';
 import { LeadContext } from '../pane/leadContext';
+import { RequestLine } from '../pane/RequestLine';
+import { FootContext, useTouchPx } from '../pane/room';
 import { StatusGlyph, type GlyphKind } from '../pane/StatusGlyph';
 
 // What a pane knows about its process. Notes to self (spec 6.2):
@@ -48,9 +60,17 @@ interface BaseTileProps {
   // is in alarm, and every reading would count as a new one (alarmBlink.ts).
   since?: string;
 
+  // ---- controls ----
+  // From useCommand(): the request is shown in the accent under the hero, the
+  // header says PENDING or SENT, the green mark follows, or the reason it failed.
+  // Pass it in every pane that can be operated. It also says that this pane has
+  // buttons of its own, so the pane itself is not one (see `operable` below).
+  command?: CommandView;
+
   // ---- body, slots ----
   // Passing `primary` switches the pane to slots; `children` is then ignored.
   // Pass a slot only when it has something in it.
+  // null = a pane without a hero: a list that needs the height for its rows.
   primary?: ReactNode; // the hero, or a lamp and a word
   context?: ReactNode; // one line or strip under it
   flex?: ReactNode; // the one block that grows. Not shown at S.
@@ -61,7 +81,16 @@ interface BaseTileProps {
   // From regular height up it takes the place of primary and context, centered
   // in its own slot. S and W still show primary and context, so pass both.
   visual?: ReactNode;
-  footer?: ReactNode; // controls, pinned to the bottom
+  // Controls (Button, Segmented, Stepper, Slider), pinned to the bottom. One
+  // row, or an array of rows with the main one first: it is the one nearest the
+  // bottom edge, and the only one left where there is no room for two.
+  // A short pane has no bottom to pin to. There the first row stands to the
+  // right of the hero; ask useRoomBeside() before you pass it.
+  footer?: ReactNode | readonly ReactNode[];
+  // 'under': in an S pane the row takes the place of the context line, across
+  // the whole width. For a slider, which wants the width more than the pane
+  // wants a second line.
+  footerAtS?: 'beside' | 'under';
 
   // Everything an unmigrated tile draws.
   children?: ReactNode;
@@ -81,27 +110,65 @@ function placeOf(graphic: boolean, micro: boolean, split: boolean): LeadPlace {
 
 type SlotProps = Pick<
   BaseTileProps,
-  'primary' | 'context' | 'flex' | 'attrs' | 'micro' | 'graphic' | 'visual' | 'footer'
+  | 'primary'
+  | 'context'
+  | 'flex'
+  | 'attrs'
+  | 'micro'
+  | 'graphic'
+  | 'visual'
+  | 'footer'
+  | 'footerAtS'
+  | 'command'
 >;
+
+// Near misses. The footer, its gaps and the 8px above it (pane.css) take the
+// click and do nothing with it, or a finger that lands between two buttons
+// opens the details on top of them.
+const swallow = (e: MouseEvent) => e.stopPropagation();
 
 // The slotted body. Which slots a size shows is decided here, so no tile has to
 // remember that a short pane has no chart; where they go is CSS grid areas in
 // pane.css, off the data-pane attributes.
-const Slots: FC<SlotProps> = ({ primary, context, flex, attrs, micro, graphic, visual, footer }) => {
+const Slots: FC<SlotProps> = ({
+  primary,
+  context,
+  flex,
+  attrs,
+  micro,
+  graphic,
+  visual,
+  footer,
+  footerAtS = 'beside',
+  command,
+}) => {
   const { cls } = usePaneSize();
-  const figures = usePaneValue(listsFigures);
+  const touch = useTouchPx();
+  const wanted = (Array.isArray(footer) ? footer : [footer]).filter((row) => row != null && row !== false);
+  const rows = wanted.slice(0, usePaneValue(footRows));
+  const foot = usePaneValue((box) => footPx(box, rows.length, touch));
+  const figures = usePaneValue((box) => listsFigures(box, foot));
   // A regular pane dragged very low has a hero, a line, and nothing under it.
-  const roomy = usePaneValue((box) => roomUnderLead(box) >= TREND_MIN);
+  const roomy = usePaneValue((box) => roomUnderLead(box, foot) >= TREND_MIN);
+  const oneRow = usePaneValue((box) => roomUnderLead(box, foot) >= ROW_PX);
+  // On a touch screen that same pane has its controls instead of the line.
+  const cramped = usePaneValue((box) => foot > 0 && roomUnderLead(box, foot) < -GROUP_GAP);
   const short = cls === 'S' || cls === 'W';
+  const under = cls === 'S' && footerAtS === 'under' && rows.length > 0;
+  // What was asked for, or why it did not work, for as long as that is news.
+  const news = command && (command.says ?? command.reason) != null ? <RequestLine command={command} /> : null;
+  const line = under || cramped ? null : (news ?? context);
   const block = flex != null && cls !== 'S' && (cls !== 'M' || roomy);
   const show = {
+    lead: primary != null || line != null,
     graphic: !short && graphic != null,
     visual: !short && visual != null,
-    micro: cls === 'S' && micro != null,
+    // Controls beside the hero, or a chart, not both.
+    micro: cls === 'S' && micro != null && (rows.length === 0 || under),
     flex: block,
     // At M there is one block under the hero. With no chart to be that block,
     // the figures are.
-    attrs: attrs != null && (cls === 'M' ? !block : figures),
+    attrs: attrs != null && (cls === 'M' ? !block && oneRow : figures),
   };
   const classes = ['tile__body', 'tile__body--slots'];
   if (show.graphic) classes.push('has-graphic');
@@ -109,26 +176,48 @@ const Slots: FC<SlotProps> = ({ primary, context, flex, attrs, micro, graphic, v
   if (show.micro) classes.push('has-micro');
   if (show.flex) classes.push('has-flex');
   if (show.attrs) classes.push('has-attrs');
+  if (!show.lead && !show.visual) classes.push('no-lead');
+  if (rows.length > 0) classes.push('has-foot');
+  if (rows.length > 0 && short && !under) classes.push('has-side');
+  if (under) classes.push('has-under');
   return (
-    <div className={classes.join(' ')}>
-      {show.graphic && <div className="tile__graphic">{graphic}</div>}
-      {show.visual ? (
-        <div className="tile__visual">{visual}</div>
-      ) : (
-        <div className="tile__lead">
-          <LeadContext.Provider value={placeOf(show.graphic, show.micro, show.flex)}>
-            <div className="tile__primary">{primary}</div>
-            {context != null && <div className="tile__context">{context}</div>}
-          </LeadContext.Provider>
-        </div>
-      )}
-      {show.micro && <div className="tile__micro">{micro}</div>}
-      {show.flex && <div className="tile__flex">{flex}</div>}
-      {show.attrs && <div className="tile__attrs">{attrs}</div>}
-      {footer != null && <div className="tile__footer">{footer}</div>}
-    </div>
+    <FootContext.Provider value={foot}>
+      <div className={classes.join(' ')}>
+        {show.graphic && <div className="tile__graphic">{graphic}</div>}
+        {show.visual ? (
+          <div className="tile__visual">{visual}</div>
+        ) : (
+          show.lead && (
+            <div className="tile__lead">
+              <LeadContext.Provider value={placeOf(show.graphic, show.micro, show.flex)}>
+                {primary != null && <div className="tile__primary">{primary}</div>}
+                {line != null && <div className="tile__context">{line}</div>}
+              </LeadContext.Provider>
+            </div>
+          )
+        )}
+        {show.micro && <div className="tile__micro">{micro}</div>}
+        {show.flex && <div className="tile__flex">{flex}</div>}
+        {show.attrs && <div className="tile__attrs">{attrs}</div>}
+        {rows.length > 0 && (
+          <div className="tile__footer" onClick={swallow}>
+            {/* The main row last, at the bottom edge. */}
+            {rows
+              .map((row, i) => (
+                <div key={i} className="tile__foot-row">
+                  {row}
+                </div>
+              ))
+              .reverse()}
+          </div>
+        )}
+      </div>
+    </FootContext.Provider>
   );
 };
+
+// The tag of a command that is out, or that a scene has just taken.
+const TAGS: Partial<Record<CommandView['phase'], string>> = { pending: 'Pending', delivered: 'Sent' };
 
 // The mark at the right end of the header. One at most, the worst one.
 function glyphFor(p: BaseTileProps, status: TileStatus): GlyphKind | null {
@@ -153,6 +242,8 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
     quality,
     entityId,
     since,
+    command,
+    footer,
     primary,
     children,
   } = props;
@@ -165,8 +256,16 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
   // unacknowledged. The alarm step takes this class off when it is.
   if (status === 'alarm') classes.push('is-unacked');
   if (blinking) classes.push('is-blinking');
+  if (command?.phase === 'confirmed') classes.push('is-confirmed');
 
-  const handleKey = onClick
+  // A pane with buttons of its own cannot be a button as well: a screen reader
+  // then reads one long name and never finds the ones inside. It is a group, and
+  // what opens the details by keyboard is its label. A click or a tap anywhere
+  // on the pane still does.
+  const operable = command != null || footer != null;
+  const pressable = onClick != null && !operable;
+
+  const handleKey = pressable
     ? (e: KeyboardEvent<HTMLDivElement>) => {
         // Only keys pressed on the tile itself open it. keydown bubbles, so
         // without this guard Enter or Space on a button inside the tile (a
@@ -181,25 +280,43 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
     : undefined;
 
   const glyph = glyphFor(props, status);
-  const state = word ?? pill;
+  const request = command && TAGS[command.phase];
+  // One indicator: a request that is out is worth more than the state word.
+  const state = request ? undefined : (word ?? pill);
   return (
     <div
       className={classes.join(' ')}
       onClick={onClick}
       onKeyDown={handleKey}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
+      role={pressable ? 'button' : operable ? 'group' : undefined}
+      tabIndex={pressable ? 0 : undefined}
+      aria-label={operable ? label : undefined}
     >
       <div className="tile__header">
         <span className="tile__label-group">
           {icon && <span className="tile__icon">{icon}</span>}
-          <span className="tile__label">{label}</span>
+          {operable && onClick ? (
+            <button
+              type="button"
+              className="tile__label tile__open"
+              aria-label={`${label}, details`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onClick();
+              }}
+            >
+              {label}
+            </button>
+          ) : (
+            <span className="tile__label">{label}</span>
+          )}
         </span>
-        {(meta != null || state || tag || glyph) && (
+        {(meta != null || state || tag || request || glyph) && (
           <span className="tile__aside">
             {meta != null && <span className="tile__meta">{meta}</span>}
             {state && <span className="tile__pill">{state}</span>}
             {tag && <span className="tile__tag">{tag}</span>}
+            {request && <span className="tile__tag tile__tag--operator">{request}</span>}
             {glyph && <StatusGlyph kind={glyph} blinking={blinking} />}
           </span>
         )}

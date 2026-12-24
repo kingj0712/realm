@@ -78,7 +78,7 @@ After the first deploy, HA needs a full restart (not just YAML reload) for `pane
 
 ## Migrating a tile to slots
 
-`ValueTile` (a number), `StatusTile` (a word), `TankTile` (a graphic), `GaugeTile` (a dial) and `NetworkTile` (two numbers) are the references. Steps:
+`ValueTile` (a number), `StatusTile` (a word), `TankTile` (a graphic), `GaugeTile` (a dial) and `NetworkTile` (two numbers) are the references, and for panes you operate or that hold rows: `ToggleTile` (a lamp), `ButtonTile` (a word and a verb), `SliderTile` (two rows of controls), `StatusListTile` (a list) and `ServerStatsTile` (meters). Steps:
 
 1. **Hooks first, then the missing check.** `useEntityDisplay`, `useHassEnv`, `usePaneSize`, history hooks (pass `''` when there is nothing to read), then `if (display.missing) return <MissingTile ... />`.
 2. **Read the state** with `readingOf(entity, env, precision)` (`value`, `text`, `unit`, `format`, `formatLimit`; null when it is a word) or `stateText`.
@@ -90,6 +90,43 @@ After the first deploy, HA needs a full restart (not just YAML reload) for `pane
 8. **CSS**: delete the tile's old block from components.css. New rules go in the group's file in `src/styles/panes/` (controls, charts, environment, lists, systems); pane.css is for pieces two groups share. Sizes off `data-pane*`, values from tokens.
 9. **Components page**: give its `<DemoGrid>` a `size`. A slotted tile has no height of its own.
 10. **Look at it** at S 3x4, M 3x8, L 6x8, XL 6x12, at 3x6 and 3x7 (the heights in between), and 175px wide, and add the type to its group in `tests/panes/` (`panes.spec.ts` renders every entry at every size and fails on anything cut off or overprinted; `PANE_GROUP=charts` runs one group).
+
+### Controls, rows and meters
+
+All from `src/components/pane`; every state of each is in "Controls and rows" at the top of the Components page.
+
+**A command.** `useCommand(entityId)` is the one a pane has out. Pass it to BaseTile and the rest follows (8.6): the request in the accent under the hero, PENDING after a second, a green line when the device reports, the reason for ten seconds and a toast with Retry when it does not. The hero keeps showing what the device REPORTS. Ready-made: `switchCommand`, `dimCommand`, `coverCommand`, `coverPositionCommand`, `lockCommand`; anything else is `{ domain, service, data, says, value, done }`. Leave `done` out for a scene or a script, and the pane says SENT.
+
+```tsx
+const command = useCommand(entityId);
+<BaseTile command={command} onClick={openDetails} ... />
+command.send(switchCommand(entityId, !on));
+```
+
+**Which control.**
+
+- `Lamp`: the pane IS one on/off thing. It opens the primary row, before `<StateWord lead={useLampLead()}>`. Icons from `lampIcons(icon, entityId)`, a light's color from `lampColor(entity)`. `<Lamp state={on ? 'on' : 'off'} pending={command.phase === 'pending'} {...lampIcons(icon, entityId)} label={name} onPress={toggle} />`
+- `Button`: a verb that follows the state (Open, Stop), never Toggle. The square in front of the word is then an `Annunciator`, not a second button. `<Button label="Open" name="Open Garage" onPress={open} />`
+- `Segmented`: one of a few. Turns into one button with a list by itself when the options do not fit. `<Segmented label="Fan" options={[{ value: 'low', label: 'Low' }]} value={reported} requested={asked} onSelect={set} />`
+- `Slider`: how much. Fill is reported, handle is asked for; sends on release. `track` for a hue or a color temperature. `<Slider label="Position" value={60} requested={asked} format={percent} onCommit={set} />`
+- `Stepper` with `useSetpoint()`: a number in steps, a run of presses is one command. Leave `text` out when the hero is that number (`<Hero requested={setpoint.asked}>`).
+- `Switch`: on/off inside something else: a Row, a footer, the details.
+
+**Where they go.** `footer={row}`, or an array of rows with the main one first (two in a tall pane, one elsewhere, the main one at the bottom edge). At S and W the row stands to the right of the hero: ask `useRoomBeside({ words }, lead, buttonsWidth(['Open']), line)` first and leave the footer out when it says no; the lamp still works, and `<EntityDetailModal controls={...}>` has them all. A slider sets `footerAtS="under"` and takes the context line's place there. A block above a footer has 48px less (64 with a finger): `useRoomFor(px, rows)`. A pane with a `command` or a `footer` is a group and its label is the button that opens it, so never put `role="button"` around controls.
+
+**On/off history.** `useStateStory({ entity, describe, activeWord, quiet, words, lead, note })` gives `held`, `line`, `micro`, `flex` and `attrs` for anything with a state word. `isRestState(state)` says which word is the quiet one.
+
+**Rows.** `Row` in a `ListSlot`: a name and a state, for whatever is a list of things. `active` is bright and filled, rest is dim and hollow, color comes only with `glyph`. Pass `first` for the rows that must not be the ones cut, `columnPx` in wide panes, `rowPx={32}` (48 for a finger, `useTouchPx()`) when a row can be pressed. `primary={null}` gives a list the hero's height; the count then goes in `word`.
+
+```tsx
+<ListSlot
+  rows={doors}
+  first={(d) => d.open}
+  render={(d) => <Row key={d.id} name={d.name} word="Open" active aside="4 min" />}
+/>
+```
+
+**Meter.** How full: fuel, filter, disk, CPU, battery. `as="row"` is one 20px line, `as="bar"` goes under a number that is already printed. Green only when limits were checked and met. A process value with a normal range takes the `RangeStrip`, a tank the `Vessel`. `<Meter label="Fuel" value={78} text="78" unit="%" thresholds={{ warn: { lt: 25 } }} />`
 
 ## Phases
 
@@ -109,7 +146,7 @@ After the first deploy, HA needs a full restart (not just YAML reload) for `pane
 - **REMAP**: `src/edit/RemapEntitiesModal.tsx`, helpers in `src/edit/entityRemap.ts`. Walks active-tab tile props via `findEntityIds` + `replaceEntityIds` (structured recursion, never string-replace). Domain-restricts the per-row EntityPicker.
 - **BUILD FROM HA**: `src/edit/StarterFromLiveModal.tsx`, builder in `src/edit/starterFromLive.ts`. Domain-by-domain scan, capped per domain, conservative tile-type picks. Preview-before-add (user can uncheck rows).
 - **SNAPSHOTS**: `src/edit/SnapshotsModal.tsx`. localStorage key `realm:layout:snapshots`. Store actions `saveSnapshot/restoreSnapshot/renameSnapshot/deleteSnapshot`; export is `serialize(snapshot.state)`. A restore is one undo step.
-- **Toasts**: `src/components/ToastHost.tsx`, store side in `HassStore.subscribeServiceEvents`. Every `callService` emits one `{ type: 'success'|'error'|'no-handler', domain, service, entityIds, source, message? }` event. App messages that aren't service calls go through `pushToast()` in `src/components/toasts.ts`, optionally with an action button (the delete Undo uses this).
+- **Toasts**: `src/components/ToastHost.tsx`, store side in `HassStore.subscribeServiceEvents`. Every `callService` emits one `{ type: 'success'|'error'|'no-handler', domain, service, entityIds, source, message? }` event. A pane that passes `command` to BaseTile answers for its own calls: those get no toast unless they fail, and then one with Retry. App messages that aren't service calls go through `pushToast()` in `src/components/toasts.ts`, optionally with an action button (the delete Undo uses this).
 - **TileErrorBoundary**: `src/components/TileErrorBoundary.tsx`. Wraps each tile render in `Overview.tsx`. Edit mode adds Edit Props / Delete actions.
 - **getEntityDisplayState**: `src/hass/entityDisplayState.ts`, wrapped for tiles by the `useEntityDisplay(entityId)` hook. Use it instead of inlining `if (!entity)` blocks: `const display = useEntityDisplay(entityId); if (display.missing) return <MissingTile label={label} icon={icon} state={display.missing} />`, then read `display.entity`. The older `kind`, `pill`, `text` fields are still there for Bar, which has not moved yet.
 - **ConfirmModal**: `src/components/ConfirmModal.tsx`. Shadow-root-friendly replacement for `window.confirm`. Wired into ButtonTile via `confirmBeforeAction`/`confirmMessage` props; VehicleTile remote start always confirms.

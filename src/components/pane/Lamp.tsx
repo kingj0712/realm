@@ -19,7 +19,11 @@ export function useLampLead(): number {
 const glyphPx = (h: string) => (h === 'short' ? 20 : 24);
 
 interface LampProps {
-  state: 'off' | 'on' | 'pending' | 'unavailable';
+  // What the device reports. A request that is out does not change it.
+  state: 'off' | 'on' | 'unavailable';
+  // A command is out and the device has not reported yet: a dashed line around
+  // the square, lit or not.
+  pending?: boolean;
   // mdi paths. Off should be the outline variant and on the filled one, so the
   // shape says it too.
   icon: string;
@@ -27,16 +31,20 @@ interface LampProps {
   // A light that reports a color lights the lamp with it. Clamp it to 3:1
   // against the pane first (format/color.ts).
   color?: string;
-  // What a press does, for a screen reader: "Turn off Porch light".
+  // What it switches, for a screen reader: "Porch light". Not what a press does:
+  // aria-pressed already says whether it is on.
   label: string;
   onPress?: () => void;
 }
 
-// Notes to self: the hit area is bigger than the square (a ::after in
-// pane.css): from the pane's left edge to 8px past the lamp, and from the
-// header down to the bottom of the pane. The press stops here, so it never
-// also opens the pane's details.
-export const Lamp: FC<LampProps> = ({ state, icon, iconOn, color, label, onPress }) => {
+// Notes to self:
+// - The hit area is bigger than the square (a ::after in pane.css): from the
+//   pane's left edge to 8px past the lamp, and from the header down to the end of
+//   the context line, or to the bottom edge of a short pane. The press stops
+//   here, so it never also opens the pane's details.
+// - The lamp acts, anywhere else opens the details. A pane never does both with
+//   one press.
+export const Lamp: FC<LampProps> = ({ state, pending = false, icon, iconOn, color, label, onPress }) => {
   const { h } = usePaneSize();
   const on = state === 'on';
   const press = (e: MouseEvent) => {
@@ -47,7 +55,7 @@ export const Lamp: FC<LampProps> = ({ state, icon, iconOn, color, label, onPress
   return (
     <button
       type="button"
-      className={`lamp lamp--${state}`}
+      className={`lamp lamp--${state}${pending ? ' is-pending' : ''}`}
       style={on && color ? { backgroundColor: color } : undefined}
       aria-label={label}
       aria-pressed={on}

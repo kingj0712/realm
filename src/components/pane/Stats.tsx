@@ -2,6 +2,7 @@ import type { FC, ReactNode } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { Digits } from './Digits';
 import { ROW_PX, roomUnderLead } from './fit';
+import { useFoot } from './room';
 import type { Stat } from './statText';
 
 const Unit: FC<{ unit?: string }> = ({ unit }) =>
@@ -55,11 +56,12 @@ const CELL_GAP = 8;
 // of an L) only as many are shown as there is height for.
 export const Stats: FC<StatsProps> = ({ items, as }) => {
   const { cls, w } = usePaneSize();
+  const foot = useFoot();
   const cells = as ? as === 'cells' : w !== 'narrow' && (cls === 'T' || cls === 'XL' || cls === 'W');
   // Cells under each other happen in one place, beside the slim tank of a phone.
   const room = usePaneValue((box) => {
     if (cls !== 'M' && cls !== 'L') return Infinity;
-    const px = roomUnderLead(box);
+    const px = roomUnderLead(box, foot);
     if (cells && w !== 'narrow') return Infinity;
     return Math.max(0, Math.floor(cells ? (px + CELL_GAP) / (CELL_PX + CELL_GAP) : px / ROW_PX));
   });

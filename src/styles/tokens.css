@@ -253,15 +253,11 @@
        height of the spec. A migrated tag (no border, no vertical padding)
        takes --type-tag and its 16px line box.
      - value-lg (was 24px at a faked 700): the primary number of a multi-part
-       pane. Still 24px until those panes take the hero steps (32, 44, 56).
-     - state-word is temporary: the state word of an unmigrated Toggle pane, in
-       the display face at the size of the numerals in the panes beside it.
-       StateWord (components/pane/Hero.tsx) replaces it with --hero-word-*. */
+       pane. Still 24px until those panes take the hero steps (32, 44, 56). */
   --type-headline: var(--type-title);
   --type-label-sm: var(--weight-label) var(--fs-micro) / calc(12px * var(--canvas-scale)) var(--font-display);
   --type-pill: var(--type-label-sm);
   --type-value-lg: var(--hero-weight) calc(24px * var(--canvas-scale)) / var(--lh-24) var(--font-mono);
-  --type-state-word: var(--weight-label) var(--fs-value) / var(--lh-24) var(--font-display);
 
   /* Spacing scale. Every vertical metric is a multiple of 4. */
   --space-half: 2px; /* inline nudges only */
@@ -299,6 +295,9 @@
   /* What sits inside the frame (4.4 to 4.6, 7.2 to 7.7). Notes to self: the
      width ones are mirrored in src/components/pane/fit.ts, which works out how
      big a hero may be from them. Change both. */
+  /* What a quarter pane holds between its insets. A name and its state are never
+     further apart than this. */
+  --cell-w: calc(312px * var(--canvas-scale));
   --lead-min: calc(200px * var(--canvas-scale)); /* hero column beside a chart */
   --micro-w: calc(132px * var(--canvas-scale)); /* trend beside a short pane's hero */
   --graphic-w: calc(96px * var(--canvas-scale)); /* equipment graphic (the tank) */
@@ -310,6 +309,10 @@
   --strip-track-h: calc(8px * var(--canvas-scale));
   --state-strip-h: calc(12px * var(--canvas-scale)); /* on/off history bar */
   --day-name-w: calc(36px * var(--canvas-scale)); /* weekday column beside a bar per day */
+  /* A list row with a bar in its middle: the name and the time keep their width,
+     so the bars of all rows and the axis under them start and end on one line. */
+  --row-name-w: calc(112px * var(--canvas-scale));
+  --row-aside-w: calc(48px * var(--canvas-scale));
 
   /* Stacks inside the body. The ladder has four rungs and nothing in between:
      pair 0, tight 4, row 8, group 16. */
@@ -332,6 +335,18 @@
   /* Controls. --touch-min is the hit box and the row pitch; --control-h is what is drawn. */
   --touch-min: calc(32px * var(--canvas-scale));
   --control-h: calc(32px * var(--canvas-scale));
+  /* Between two rows of controls. Touch rows have their air inside the 48px pitch. */
+  --control-gap: var(--space-2);
+  --control-max: calc(320px * var(--canvas-scale)); /* a wider button is an empty bar, not a bigger target */
+  --control-min: calc(64px * var(--canvas-scale)); /* mirrored in components/pane/room.ts */
+  /* Slider: a flat fader cap, not a round knob, so it is one family with the
+     square lamp and the switch. */
+  --slider-track-h: calc(4px * var(--canvas-scale));
+  --slider-cap-w: calc(12px * var(--canvas-scale));
+  --slider-cap-h: calc(20px * var(--canvas-scale));
+  --switch-w: calc(36px * var(--canvas-scale));
+  --switch-h: calc(20px * var(--canvas-scale));
+  --meter-h: calc(6px * var(--canvas-scale)); /* the bar of a Meter */
 
   /* Page */
   --grid-gutter: 8px; /* mirrors GRID_MARGIN in src/layout/grid.ts; change both */
@@ -363,6 +378,7 @@
      overlays; nothing depends on it. */
   --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
   --scrim: rgba(0, 0, 0, 0.6);
+  --z-menu: 5; /* in the modal root: over a detail window (1), under the toasts (10) */
 
   /* Motion (8.1). Notes to self: chrome gets productive motion only: short, no
      overshoot, no springs. Animate transform and opacity only (wall tablets are
@@ -374,6 +390,7 @@
   --motion-base: 200ms; /* popover, toast, sheet exit, drag glide home */
   --motion-slow: 300ms; /* sheet, faceplate and inspector enter */
   --motion-data: 400ms; /* geometry of data: liquid level, arc, bar, pointer */
+  --motion-confirm: 600ms; /* the green mark of a command that worked. CONFIRMED_MS in components/pane/command.ts */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
@@ -416,12 +433,18 @@
   :host {
     --touch-min: calc(48px * var(--canvas-scale));
     --control-h: calc(40px * var(--canvas-scale));
+    --control-gap: 0px;
+    --slider-cap-w: calc(20px * var(--canvas-scale));
+    --slider-cap-h: calc(28px * var(--canvas-scale));
   }
 }
 :host([data-profile='wall']),
 :host([data-profile='phone']) {
   --touch-min: calc(48px * var(--canvas-scale));
   --control-h: calc(40px * var(--canvas-scale));
+  --control-gap: 0px;
+  --slider-cap-w: calc(20px * var(--canvas-scale));
+  --slider-cap-h: calc(28px * var(--canvas-scale));
 }
 
 * {

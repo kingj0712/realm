@@ -35,7 +35,11 @@ const DEMO_BURN_PER_DAY: Record<string, number> = {
   'sensor.fuel_oil_tank': 0.9,
   'sensor.propane_level': 0.55,
   'sensor.softener_salt': 1.1,
+  // Below zero it fills up: a disk only ever does.
+  'sensor.ha_disk': -0.3,
 };
+// Idle most of the day and busy for minutes at a time.
+const DEMO_BUSY = /_cpu$/;
 // Going back in time the level climbs to this, and before that the tank was
 // nearly empty: that step is the delivery.
 const DEMO_FULL = 92;
@@ -149,7 +153,8 @@ function startTrack(entity: HassEntity, now: number): Track {
     // ordinary step away from the reading, so the line never ends in a cliff.
     // Network traffic moves a lot more than a temperature does.
     const jumpy = entity.attributes.device_class === 'data_rate' ? 5 : 1;
-    const swing = Math.max(Math.abs(current) * 0.05, 0.5) * jumpy;
+    const busy = DEMO_BUSY.test(entity.entity_id) ? 8 : 1;
+    const swing = Math.max(Math.abs(current) * 0.05, 0.5) * jumpy * busy;
     const limits = historyLimits(current, entity.attributes);
     const { lo } = limits;
     // A line reads about its best when nothing else is using it, so the past

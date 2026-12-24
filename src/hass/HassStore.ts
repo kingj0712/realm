@@ -34,6 +34,9 @@ export interface ServiceEvent {
   source: 'live' | 'demo' | 'none';
   message?: string;
   error?: unknown;
+  // The very object the caller passed as target. A pane that sent a command
+  // knows its own answer by it (components/pane/command.ts).
+  target?: ServiceTarget;
 }
 type ServiceListener = (event: ServiceEvent) => void;
 
@@ -72,6 +75,13 @@ function getTargetEntityIds(target?: ServiceTarget): string[] {
   if (Array.isArray(entityId)) return entityId;
   if (typeof entityId === 'string' && entityId) return [entityId];
   return [];
+}
+
+// Home Assistant rejects a call with a plain { code, message } object, not an
+// Error. String() of that printed "[object Object]" in the toast.
+function errorText(e: unknown): string {
+  const message = (e as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message ? message : String(e);
 }
 
 // Per-entity pub/sub keyed by entity_id. Designed to back useSyncExternalStore:
@@ -229,6 +239,7 @@ export class HassStore {
         entityIds: targetedIds,
         source: 'none',
         message: 'No service handler registered',
+        target,
       });
       return;
     }
@@ -240,6 +251,7 @@ export class HassStore {
         service,
         entityIds: targetedIds,
         source: shouldUseLive ? 'live' : 'demo',
+        target,
       });
     } catch (e) {
       this.emitServiceEvent({
@@ -249,7 +261,8 @@ export class HassStore {
         entityIds: targetedIds,
         source: shouldUseLive ? 'live' : 'demo',
         error: e,
-        message: e instanceof Error ? e.message : String(e),
+        message: errorText(e),
+        target,
       });
       console.warn('[realm] callService failed:', domain, service, e);
     }

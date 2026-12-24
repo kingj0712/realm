@@ -194,6 +194,14 @@ export function sentenceCase(raw: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+// The owner's own word for a state. Many saved panes spell out the usual word in
+// capitals (OPEN), from the days when a pane printed what it was given. Set in
+// the body face, in a list, that shouts, so the same word is taken as we write
+// it. Anything else is theirs, letter for letter.
+export function ownWord(own: string | undefined, usual: string): string {
+  return own == null || own.toLowerCase() === usual.toLowerCase() ? usual : own;
+}
+
 // What to print when no table knows the state. Two things are printed
 // exactly as sent, because sentence-casing would damage them:
 // - a zone name on a person or tracker: it is the user's own text ("Work",

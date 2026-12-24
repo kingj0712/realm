@@ -8,3 +8,16 @@ export function rowsThatFit(count: number, room: number | null): { shown: number
   if (room <= 1) return { shown: Math.min(count, Math.max(0, room)), more: 0 };
   return { shown: room - 1, more: count - (room - 1) };
 }
+
+// Which rows those are: the ones that matter first, in the order they came in.
+// Rows never trade places when a door opens (spec V16), but the open one is not
+// the one that is left out.
+export function pickRows<T>(rows: readonly T[], shown: number, first?: (row: T) => boolean): readonly T[] {
+  if (shown >= rows.length || !first) return rows.slice(0, shown);
+  const wanted = new Set([...rows.filter(first), ...rows.filter((row) => !first(row))].slice(0, shown));
+  return rows.filter((row) => wanted.has(row));
+}
+
+// Columns of at least `min` px in a slot `width` px wide, with `gap` between.
+export const columnsThatFit = (width: number, min: number, gap: number): number =>
+  Math.max(1, Math.floor((width + gap) / (min + gap)));

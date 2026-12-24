@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Pane } from '../../layout/PaneContext';
 import { BLINK_MS, CHATTER_MS, forgetBlinks } from '../pane/alarmBlink';
+import type { CommandView } from '../pane';
 import { BaseTile, type TileStatus } from './BaseTile';
 
 // Notes to self: the keyboard block exists for one line in BaseTile, the
@@ -222,12 +223,55 @@ describe('BaseTile slots', () => {
   };
 
   it('shows what each size has room for', () => {
-    expect(shown(336, 104)).toEqual(['lead', 'micro', 'footer']); // S
+    expect(shown(336, 104, { footer: undefined })).toEqual(['lead', 'micro']); // S
     expect(shown(336, 216)).toEqual(['lead', 'flex', 'graphic', 'footer']); // M
     expect(shown(336, 328)).toEqual(['lead', 'flex', 'attrs', 'graphic', 'footer']); // T
     expect(shown(680, 104)).toEqual(['lead', 'flex', 'footer']); // W
     expect(shown(1368, 104)).toEqual(['lead', 'flex', 'attrs', 'footer']); // a 12 column strip
     expect(shown(680, 216)).toEqual(['lead', 'flex', 'attrs', 'graphic', 'footer']); // L
+  });
+
+  it('puts the controls of a short pane where the trend would be, or under the hero', () => {
+    expect(shown(336, 104)).toEqual(['lead', 'footer']);
+    // A slider takes the width and the place of the context line. The trend stays.
+    expect(shown(336, 104, { footerAtS: 'under' })).toEqual(['lead', 'micro', 'footer']);
+    const { container } = render(
+      <Pane initial={{ w: 336, h: 104 }}>
+        <BaseTile label="Pane" primary="p" context="c" footer="b" footerAtS="under" />
+      </Pane>,
+    );
+    expect(container.querySelector('.tile__context')).toBeNull();
+  });
+
+  it('starts at the top without a hero, for a list that needs the rows', () => {
+    expect(
+      shown(336, 216, { primary: null, context: undefined, footer: undefined, graphic: undefined }),
+    ).toEqual(['flex']);
+  });
+
+  it('has two rows of controls only in a tall pane, the main one at the bottom', () => {
+    const rows = (h: number) => {
+      const { container } = render(
+        <Pane initial={{ w: 336, h }}>
+          <BaseTile label="Pane" primary="p" footer={['main', 'second']} />
+        </Pane>,
+      );
+      const found = [...container.querySelectorAll('.tile__foot-row')].map((r) => r.textContent);
+      cleanup();
+      return found;
+    };
+    expect(rows(104)).toEqual(['main']);
+    expect(rows(216)).toEqual(['main']);
+    expect(rows(328)).toEqual(['second', 'main']);
+  });
+
+  it('drops the chart of a low pane before its controls run into it', () => {
+    // 188px: 60 under the hero, 48 of them for the controls.
+    expect(shown(336, 188, { attrs: undefined, graphic: undefined })).toEqual(['lead', 'footer']);
+    expect(shown(336, 188, { attrs: undefined, graphic: undefined, footer: undefined })).toEqual([
+      'lead',
+      'flex',
+    ]);
   });
 
   it('lets the figures be the block of a regular pane that has no chart', () => {
@@ -244,5 +288,66 @@ describe('BaseTile slots', () => {
     const { container } = render(<BaseTile label="Old">body</BaseTile>);
     expect(container.querySelector('.tile__body')?.textContent).toBe('body');
     expect(container.querySelector('.tile__body--slots')).toBeNull();
+  });
+});
+
+describe('BaseTile with controls', () => {
+  const mount = (command: CommandView = { phase: 'idle' }) => {
+    const open = vi.fn();
+    const press = vi.fn();
+    const { container } = render(
+      <Pane initial={{ w: 336, h: 216 }}>
+        <BaseTile
+          label="Garage"
+          word="Closed"
+          onClick={open}
+          command={command}
+          primary="p"
+          context="Since noon"
+          footer={
+            <button type="button" onClick={press}>
+              Open
+            </button>
+          }
+        />
+      </Pane>,
+    );
+    return { open, press, container };
+  };
+
+  it('is a group whose label opens the details, not a button around buttons', () => {
+    const { open, container } = mount();
+    const pane = container.querySelector('.tile')!;
+    expect(pane.getAttribute('role')).toBe('group');
+    expect(pane.hasAttribute('tabindex')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Garage, details' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.click(pane);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing when a press lands beside a control in the footer', () => {
+    const { open, press, container } = mount();
+    fireEvent.click(container.querySelector('.tile__footer')!);
+    fireEvent.click(container.querySelector('.tile__foot-row')!);
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(press).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('shows the request, the wait and the reason in place of the line and the word', () => {
+    const read = (command: CommandView) => {
+      const { container } = mount(command);
+      const text = (s: string) => container.querySelector(s)?.textContent ?? null;
+      const found = [text('.context-line'), text('.tile__tag'), text('.tile__pill')];
+      cleanup();
+      return found;
+    };
+    expect(read({ phase: 'idle' })).toEqual([null, null, 'Closed']);
+    expect(read({ phase: 'asked', says: 'Opening' })).toEqual(['Opening', null, 'Closed']);
+    expect(read({ phase: 'pending', says: 'Opening' })).toEqual(['Opening', 'Pending', null]);
+    expect(read({ phase: 'failed', reason: 'No response' })).toEqual(['No response', null, 'Closed']);
+    expect(read({ phase: 'delivered' })).toEqual([null, 'Sent', null]);
   });
 });

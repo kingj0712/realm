@@ -9,9 +9,31 @@ export { StatCell, Stats, TagRow } from './Stats';
 export { amountStat, type Stat } from './statText';
 export { dayRangeLine, dayRangeText, dayStats } from './dayStats';
 export { ListSlot } from './ListSlot';
+export { Row, rowWords } from './Row';
+export { Meter } from './Meter';
 export { Annunciator, Lamp, useLampLead } from './Lamp';
+export { lampIcons } from './lampIcons';
+export { Button } from './Button';
+export { Switch } from './Switch';
+export { Segmented } from './Segmented';
+export type { Option } from './Menu';
+export { Stepper } from './Stepper';
+export { useSetpoint, type Setpoint } from './setpoint';
+export { Slider } from './Slider';
+export { useCommand, type Command } from './useCommand';
+export type { CommandSpec, CommandView } from './command';
+export {
+  brightnessOf,
+  coverCommand,
+  coverPositionCommand,
+  dimCommand,
+  lockCommand,
+  positionOf,
+  switchCommand,
+} from './commands';
+export { isRestState, useStateStory } from './stateStory';
 export { StatusGlyph, type GlyphKind } from './StatusGlyph';
-export { useHeld, useMinute } from './clock';
+export { useAges, useHeld, useMinute } from './clock';
 export {
   bandOf,
   evaluateThresholds,
@@ -26,9 +48,18 @@ export { minSpanFor } from './trend';
 export { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 export { NumberContext } from './NumberContext';
 export { StateDays, StateHistory, StateLog, hasStateHistory, useStateWindow } from './StateHistory';
-export { isKnownState, lastStretch, quietText, stateStats, tallyStates, uptimeStats } from './spells';
-export { WELL_MIN } from './fit';
-export { useListsFigures, useRoomFor } from './room';
+export {
+  heldSince,
+  heldText,
+  isKnownState,
+  lastStretch,
+  quietText,
+  stateStats,
+  tallyStates,
+  uptimeStats,
+} from './spells';
+export { TREND_MIN, WELL_MIN } from './fit';
+export { buttonsWidth, useListsFigures, useRoomBeside, useRoomFor, useTouchPx } from './room';
 export { attrText, readingOf, type Reading } from './reading';
 export { HeroParts, type HeroPart } from './HeroParts';
 export { MirrorTrend } from './MirrorTrend';

@@ -1,2 +1,56 @@
 /* Network gear, servers, storage and equipment.
    Loaded after pane.css. Shared pieces belong there, not here. */
+
+/* ServerStats: figures side by side, each over its name and its bar. The numbers
+   stand on the baseline every hero of the band stands on. */
+.host-stats {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--host-cols), minmax(0, 1fr));
+  column-gap: var(--col-gap);
+  align-items: baseline;
+  min-width: 0;
+  --hero-size: var(--hero-short);
+}
+.host-stats.hero--regular {
+  --hero-size: var(--hero-regular);
+}
+.host-stats.hero--min {
+  --hero-size: var(--fs-hero-min);
+}
+.host-stats.hero--min .hero__num,
+.host-stats.hero--short .hero__num {
+  font-weight: var(--hero-weight);
+}
+.host-stats__num {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.host-stats--bars {
+  align-items: start;
+}
+.host-stats__name {
+  display: block;
+  margin-bottom: var(--space-1);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.pane[data-pane-w='narrow'] .host-stats {
+  column-gap: var(--space-2);
+}
+/* Smaller than the row they stand in, they leave a hole under the header, so the
+   row comes down with them (as for .hero-parts in pane.css). */
+.tile__primary:has(> .host-stats.hero--min) {
+  --hero-step: var(--hero-short);
+}
+.pane[data-pane-h='tall'] .tile__primary:has(> .host-stats.hero--short) {
+  --hero-step: var(--hero-regular);
+}
+/* The second line is there to be compared with, not looked at. */
+.host-trend__second {
+  stroke: var(--on-surface-muted);
+  stroke-width: 1px;
+}

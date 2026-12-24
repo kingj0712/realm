@@ -5,6 +5,7 @@ import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { useMinute } from './clock';
 import { ROW_PX, daysThatFit, roomUnderLead } from './fit';
 import { ListSlot } from './ListSlot';
+import { useFoot } from './room';
 import { splitDays } from './stateDays';
 import { StateStrip, type StripTone } from './StateStrip';
 import { Stats } from './Stats';
@@ -33,6 +34,7 @@ export function hasStateHistory(segments: readonly StateSegment[]): boolean {
 // A list of one or two changes says what the hero and the line under it already
 // said, beside an empty half pane.
 const MIN_LOG = 3;
+const MIN_DAYS = 3;
 const STRIP_PX = 28; // the bar and its two labels
 const STRIP_GAP = 8;
 
@@ -54,16 +56,19 @@ interface StateHistoryProps {
 export const StateHistory: FC<StateHistoryProps> = ({ segments, tone, word, stats }) => {
   const { cls } = usePaneSize();
   const days = DAYS[cls];
+  const foot = useFoot();
   const rows = usePaneValue((box) =>
-    Math.max(0, Math.floor((roomUnderLead(box) - STRIP_PX - STRIP_GAP) / ROW_PX)),
+    Math.max(0, Math.floor((roomUnderLead(box, foot) - STRIP_PX - STRIP_GAP) / ROW_PX)),
   );
-  const dayRows = usePaneValue((box) => daysThatFit(box, days));
+  const dayRows = usePaneValue((box) => daysThatFit(box, days, foot));
   if (segments.length === 0) return null;
-  if (days === 1) {
+  // Over two rows of controls there is room for a day or two, which is no week.
+  // The last 24 hours then, as at M.
+  if (days === 1 || (foot > 0 && dayRows < MIN_DAYS)) {
     return (
       <div className="state-history">
         <StateStrip segments={segments} windowMs={DAY_MS} tone={tone} />
-        <Stats items={stats.slice(0, rows)} as="rows" />
+        {days === 1 && <Stats items={stats.slice(0, rows)} as="rows" />}
       </div>
     );
   }

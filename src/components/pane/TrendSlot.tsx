@@ -3,6 +3,7 @@ import type { HistoryPoint } from '../../hass';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { useMinute } from './clock';
 import { WELL_MIN, plotHeight, roomUnderLead } from './fit';
+import { useFoot } from './room';
 import { bandOf, limitsOf, type Thresholds } from './thresholds';
 import {
   coveredSpan,
@@ -67,12 +68,13 @@ export const TrendSlot: FC<TrendSlotProps> = ({
 }) => {
   const { cls, h } = usePaneSize();
   const now = useMinute();
-  const lineOnly = usePaneValue((box) => micro || (cls === 'M' && roomUnderLead(box) < WELL_MIN));
+  const foot = useFoot();
+  const lineOnly = usePaneValue((box) => micro || (cls === 'M' && roomUnderLead(box, foot) < WELL_MIN));
   // The plot's height decides which limit numbers fit. All of that is worked out
   // in here, so a resize re-renders the trend only when a number comes or goes.
   const drawn = hasTrend(points) ? drawing(points, windowMs, buckets, now, thresholds, minSpan, zero) : null;
   const labeled = usePaneValue((box) =>
-    lineOnly || !drawn ? '' : labelsThatFit(drawn.limits, plotHeight(box)).join(),
+    lineOnly || !drawn ? '' : labelsThatFit(drawn.limits, plotHeight(box, foot)).join(),
   );
   if (!drawn) return null;
   const { band, covered, limits, paths, y } = drawn;

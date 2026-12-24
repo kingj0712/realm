@@ -1,86 +1,154 @@
-import type { ChangeEvent, CSSProperties, FC, ReactNode } from 'react';
-import { useState } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity, useHass } from '../../hass';
+import { useState, type FC, type ReactNode } from 'react';
+import { BaseTile } from './BaseTile';
+import { MissingTile } from './MissingTile';
+import { useEntityDisplay } from '../../hass';
+import { lampColor } from '../../format/color';
+import type { HassEntity } from '../../types';
+import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  ContextLine,
+  Hero,
+  Lamp,
+  Segmented,
+  Slider,
+  StateWord,
+  Switch,
+  brightnessOf,
+  dimCommand,
+  lampIcons,
+  switchCommand,
+  useCommand,
+  useLampLead,
+  usePaneSize,
+  useStateStory,
+} from '../pane';
 
 interface SliderTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
-  // Defaults assume a dimmable light (light.turn_on with brightness_pct).
+  // Of a dimmable light, in percent.
   min?: number;
   max?: number;
   step?: number;
 }
 
+const LEVELS = [25, 50, 75, 100];
+const levelOptions = LEVELS.map((level) => ({ value: String(level), label: `${level}%` }));
+const percent = (value: number) => `${value}%`;
+
+// A bulb that can only be on or off says so. Anything that does not say is taken
+// for a dimmer, or why would it be on this pane.
+function canDim(entity: HassEntity): boolean {
+  const modes = entity.attributes.supported_color_modes;
+  return !Array.isArray(modes) || modes.some((mode) => mode !== 'onoff');
+}
+
+// A light and how bright it is. The lamp switches it, the slider dims it.
 export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0, max = 100, step = 1 }) => {
-  const entity = useEntity(entityId);
-  const store = useHass();
-  const [dragValue, setDragValue] = useState<number | null>(null);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const display = useEntityDisplay(entityId);
+  const command = useCommand(entityId);
+  const lead = useLampLead();
+  const { cls } = usePaneSize();
+  const [draft, setDraft] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const story = useStateStory({
+    entity: display.missing ? null : display.entity,
+    describe: (state) => ({
+      text: state === 'off' ? 'Off' : 'On',
+      tone: state === 'off' ? 'rest' : 'active',
+    }),
+    activeWord: 'On',
+    quiet: 'No change',
+  });
 
-  if (!entity) {
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div className="slider-tile">n/a</div>
-      </BaseTile>
-    );
-  }
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
+  const entity = display.entity;
 
-  // Translate HA brightness (0-255) to 0-100 for display.
-  const brightnessRaw = entity.attributes.brightness as number | undefined;
-  const realValue =
-    entity.state === 'on' && brightnessRaw != null
-      ? Math.round((brightnessRaw / 255) * 100)
-      : entity.state === 'on'
-        ? 100
-        : 0;
+  const on = entity.state !== 'off';
+  const reported = brightnessOf(entity);
+  const asked = typeof command.value === 'number' ? command.value : undefined;
+  const shown = draft ?? asked ?? reported;
+  const pending = command.phase === 'pending';
+  const dims = canDim(entity);
 
-  const value = dragValue ?? realValue;
-  const isOn = entity.state === 'on' || value > 0;
-  const status: TileStatus = isOn ? 'info' : 'idle';
+  const wanted = command.value === 'on' || command.value === 'off' ? command.value === 'on' : on;
+  const toggle = () => command.send(switchCommand(entityId, !wanted));
+  const dim = (value: number) => command.send(dimCommand(value));
 
-  const onChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setDragValue(Number(e.target.value));
-  };
-
-  const commit = () => {
-    if (dragValue == null) return;
-    if (dragValue === 0) {
-      store.callService('light', 'turn_off', undefined, { entity_id: entityId });
-    } else {
-      store.callService('light', 'turn_on', { brightness_pct: dragValue }, { entity_id: entityId });
-    }
-    setDragValue(null);
-  };
-
-  const sliderStyle: CSSProperties = {
-    // Drive the filled-track gradient via custom properties.
-    ['--slider-pct' as string]: `${value}%`,
-  };
+  const slider = (
+    <Slider
+      label={`${friendly} brightness`}
+      value={reported}
+      requested={asked}
+      min={min}
+      max={max}
+      step={step}
+      format={percent}
+      pending={pending && asked != null}
+      onDraft={setDraft}
+      onCommit={dim}
+    />
+  );
+  const levels = (
+    <Segmented
+      label="Level"
+      options={levelOptions}
+      value={String(reported)}
+      requested={asked == null ? undefined : String(asked)}
+      onSelect={(level) => dim(Number(level))}
+    />
+  );
 
   return (
-    <BaseTile label={friendly} status={status} icon={icon} pill={isOn ? 'ON' : 'OFF'}>
-      <div className="slider-tile">
-        <div className="slider-tile__head">
-          <span className="slider-tile__num">{value}</span>
-          <span className="slider-tile__unit unit--tight">%</span>
-        </div>
-        <input
-          type="range"
-          className={`slider-tile__input slider-tile__input--${status}`}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={onChange}
-          onMouseUp={commit}
-          onTouchEnd={commit}
-          onKeyUp={commit}
-          style={sliderStyle}
-          aria-label={`${friendly} brightness`}
+    <>
+      <BaseTile
+        entityId={entityId}
+        label={friendly}
+        status={on ? 'info' : 'idle'}
+        meta={story.held}
+        command={command}
+        onClick={() => setOpen(true)}
+        primary={
+          <>
+            <Lamp
+              state={on ? 'on' : 'off'}
+              pending={pending && asked == null}
+              {...lampIcons(icon, entityId)}
+              color={lampColor(entity)}
+              label={friendly}
+              onPress={toggle}
+            />
+            {dims && (shown > 0 || shown !== reported) ? (
+              <Hero value={String(shown)} unit="%" requested={shown !== reported} lead={lead} />
+            ) : (
+              <StateWord text={on ? 'On' : 'Off'} words={['On', 'Off']} active={on} lead={lead} />
+            )}
+          </>
+        }
+        context={<ContextLine>{story.line}</ContextLine>}
+        // W has one row of 64px: the slider takes the place of the history.
+        flex={cls === 'W' ? undefined : story.flex}
+        attrs={cls === 'W' ? undefined : story.attrs}
+        footerAtS="under"
+        footer={dims ? [slider, levels] : undefined}
+      />
+      {open && (
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={on ? 'On' : 'Off'}
+          onClose={() => setOpen(false)}
+          controls={
+            <>
+              <Switch on={on} word={on ? 'On' : 'Off'} label={friendly} onChange={toggle} />
+              {dims && slider}
+              {dims && levels}
+            </>
+          }
         />
-      </div>
-    </BaseTile>
+      )}
+    </>
   );
 };

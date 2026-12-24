@@ -1,2 +1,33 @@
 /* Panes made of rows: people, areas, zones, tasks, notifications.
    Loaded after pane.css. Shared pieces belong there, not here. */
+
+/* StatusList: one time axis under the strips of all its rows. */
+.status-list__axis {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+  height: var(--lh-16);
+  /* Where the names start: the mark and its gap. */
+  margin-left: calc(16px + var(--space-2));
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.status-list__span {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+}
+/* Between the names and the ages, like the strips. */
+.status-list__axis--middle .status-list__span {
+  margin-left: calc(var(--row-name-w) + var(--space-2));
+  margin-right: calc(var(--row-aside-w) + var(--space-2));
+}
+.status-list__window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* In a list the strips are a texture beside the words, not a chart. */
+.row .state-strip__track {
+  height: var(--strip-track-h);
+}

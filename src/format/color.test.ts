@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hsToRgb, rgbToHs } from './color';
+import { contrast, hsToRgb, lampColor, rgbToHs, visibleOnPane, type Rgb } from './color';
 
 describe('hsToRgb', () => {
   it('gives the pure hues at full saturation', () => {
@@ -54,5 +54,23 @@ describe('rgbToHs', () => {
       const [h, s] = rgbToHs(r, g, b);
       expect(hsToRgb(h, s)).toEqual([r, g, b]);
     }
+  });
+});
+
+describe('lampColor', () => {
+  const PANE: Rgb = [20, 23, 27];
+
+  it('uses the color a light reports, and none for one that reports none', () => {
+    expect(lampColor({ attributes: { rgb_color: [255, 128, 64] } })).toBe('rgb(255, 128, 64)');
+    expect(lampColor({ attributes: { hs_color: [120, 100] } })).toBe('rgb(0, 255, 0)');
+    expect(lampColor({ attributes: { brightness: 120 } })).toBeUndefined();
+    expect(lampColor({ attributes: { rgb_color: null, hs_color: 'red' } })).toBeUndefined();
+  });
+
+  it('lifts a deep color until a lit lamp stands out from the pane', () => {
+    expect(contrast([0, 0, 255], PANE)).toBeLessThan(3);
+    expect(contrast(visibleOnPane([0, 0, 255]), PANE)).toBeGreaterThanOrEqual(3);
+    expect(contrast(visibleOnPane([0, 0, 0]), PANE)).toBeGreaterThanOrEqual(3);
+    expect(visibleOnPane([255, 255, 255])).toEqual([255, 255, 255]);
   });
 });
