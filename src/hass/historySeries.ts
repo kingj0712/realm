@@ -1,0 +1,249 @@
+import { parseNumber } from '../format/value';
+
+// Pure helpers for entity history. No store, no React, no clock: every
+// function takes its times as arguments so the tests can pin them.
+//
+// The model: one raw series per entity, a sorted list of (time, state string)
+// points where each state holds until the next point. Numeric charts and
+// on/off timelines are both views of that one series, so the cache never has
+// to know what a caller will draw.
+
+export const MINUTE_MS = 60_000;
+export const HOUR_MS = 60 * MINUTE_MS;
+export const DAY_MS = 24 * HOUR_MS;
+
+// Every caller that does not ask for a window gets the last 24 hours.
+export const DEFAULT_HISTORY_WINDOW_MS = DAY_MS;
+
+// One recorded state: `s` took effect at `t` (epoch ms) and holds until the
+// next point. Raw strings are kept so "on", "home" and "21.4" share a cache.
+export interface RawPoint {
+  t: number;
+  s: string;
+}
+
+// One time bucket of a numeric series. `t` is the START of the bucket (the
+// same convention HA statistics use). `v` is the time-weighted mean inside
+// it, except for the bucket still in progress, which carries the latest
+// reading (see resample).
+export interface HistoryPoint {
+  t: number;
+  v: number;
+}
+
+// One unbroken run of a state, for on/off, person and zone timelines.
+export interface StateSegment {
+  state: string;
+  start: number;
+  end: number;
+}
+
+// The same rule the panes use (parseNumber in format/value.ts), on purpose:
+// text a tile shows as a number is charted, and text it shows as a word is a
+// gap. Not parseFloat(): parseFloat('2026-12-24T10:00') is 2026, which would
+// turn every timestamp sensor into a flat line at the year. Not a bare
+// Number() either: '0x1A' is a tag id, not a reading of 26.
+// "unavailable", "unknown" and friends come back null and read as a gap.
+export function parseNumericState(state: string): number | null {
+  return parseNumber(state);
+}
+
+// Index of the last point at or before `t`, or -1. That point is the
+// "carry-in": the state already in effect when a window opens.
+export function lastIndexAtOrBefore(series: readonly RawPoint[], t: number): number {
+  let lo = 0;
+  let hi = series.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (series[mid].t <= t) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return found;
+}
+
+function isSorted(series: readonly RawPoint[]): boolean {
+  for (let i = 1; i < series.length; i += 1) {
+    if (series[i].t < series[i - 1].t) return false;
+  }
+  return true;
+}
+
+function sameSeries(a: readonly RawPoint[], b: readonly RawPoint[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i].t !== b[i].t || a[i].s !== b[i].s) return false;
+  }
+  return true;
+}
+
+// Union of two series by timestamp. On the same timestamp `incoming` wins
+// (a fetch is more authoritative than what we appended ourselves). A point
+// that repeats the state before it adds nothing under hold-last-value, so it
+// is dropped; that also swallows the "state at window start" row HA puts at
+// the head of every history response.
+// Returns `existing` itself when nothing changed, so callers can skip a
+// version bump with a reference check.
+export function mergeSeries(
+  existing: readonly RawPoint[],
+  incoming: readonly RawPoint[],
+): readonly RawPoint[] {
+  if (incoming.length === 0) return existing;
+  const added = isSorted(incoming) ? incoming : [...incoming].sort((a, b) => a.t - b.t);
+  const merged: RawPoint[] = [];
+  const push = (point: RawPoint) => {
+    const last = merged[merged.length - 1];
+    if (last && last.t === point.t) {
+      merged[merged.length - 1] = point;
+      // The replacement may now repeat the point before it.
+      const before = merged[merged.length - 2];
+      if (before && before.s === point.s) merged.pop();
+      return;
+    }
+    if (last && last.s === point.s) return;
+    merged.push(point);
+  };
+  let i = 0;
+  let j = 0;
+  while (i < existing.length || j < added.length) {
+    // `<=` on purpose: on a tie the existing point goes in first and the
+    // incoming one then replaces it.
+    if (j >= added.length || (i < existing.length && existing[i].t <= added[j].t)) {
+      push(existing[i]);
+      i += 1;
+    } else {
+      push(added[j]);
+      j += 1;
+    }
+  }
+  return sameSeries(existing, merged) ? existing : merged;
+}
+
+// Add one live state change. The common case (newer than everything cached)
+// is a cheap append; anything out of order goes through the full merge.
+export function insertPoint(series: readonly RawPoint[], point: RawPoint): readonly RawPoint[] {
+  const last = series[series.length - 1];
+  if (!last) return [point];
+  if (point.t > last.t) return last.s === point.s ? series : [...series, point];
+  return mergeSeries(series, [point]);
+}
+
+// Drop points older than `cutoffMs`, keeping the newest of them as the
+// carry-in so a window that opens at the cutoff still knows its first state.
+export function trimSeries(series: readonly RawPoint[], cutoffMs: number): readonly RawPoint[] {
+  const carry = lastIndexAtOrBefore(series, cutoffMs);
+  return carry <= 0 ? series : series.slice(carry);
+}
+
+// Resample a raw series into `buckets` equal TIME buckets across
+// [startMs, endMs). Each bucket's value is the time-weighted mean of the
+// held values inside it, so a reading that sat for 50 minutes counts for
+// more than a 10 second blip, and x positions are proportional to time
+// (the old code sampled by row index, which is neither).
+//
+// Gaps are honest: a bucket with no known numeric value (before the first
+// point, or while the entity was unavailable) is left out instead of being
+// invented. Callers that draw against time see the hole via `t`.
+//
+// `liveAtMs` says the window is live and that instant is "now". Two things
+// follow. The last point holds until then and no further. And the bucket
+// "now" falls in is still filling, so it reports the reading in effect right
+// now instead of a mean: a trend line then ends on the same number the tile
+// shows, and a jump is visible the moment it happens instead of creeping in
+// as the average catches up. Once that bucket is finished it settles to its
+// mean like the rest. Leave `liveAtMs` out for a window that lies wholly in
+// the past; every bucket is then a plain mean.
+export function resample(
+  series: readonly RawPoint[],
+  startMs: number,
+  endMs: number,
+  buckets: number,
+  liveAtMs?: number,
+): HistoryPoint[] {
+  const count = Math.floor(buckets);
+  if (!(count >= 1) || !(endMs > startMs) || series.length === 0) return [];
+  const bucketMs = (endMs - startMs) / count;
+  const until = liveAtMs == null ? endMs : Math.min(liveAtMs, endMs);
+
+  const sum = new Array<number>(count).fill(0);
+  const held = new Array<number>(count).fill(0);
+  const low = new Array<number>(count).fill(Infinity);
+  const high = new Array<number>(count).fill(-Infinity);
+
+  for (let i = Math.max(0, lastIndexAtOrBefore(series, startMs)); i < series.length; i += 1) {
+    const point = series[i];
+    if (point.t >= until) break;
+    const value = parseNumericState(point.s);
+    if (value == null) continue;
+    const from = Math.max(point.t, startMs);
+    const to = Math.min(i + 1 < series.length ? series[i + 1].t : until, until);
+    if (to <= from) continue;
+    // Spread [from, to) over every bucket it touches.
+    let bucket = Math.min(count - 1, Math.max(0, Math.floor((from - startMs) / bucketMs)));
+    let cursor = from;
+    while (cursor < to && bucket < count) {
+      const bucketEnd = bucket === count - 1 ? endMs : startMs + (bucket + 1) * bucketMs;
+      const stop = Math.min(to, bucketEnd);
+      if (stop > cursor) {
+        sum[bucket] += value * (stop - cursor);
+        held[bucket] += stop - cursor;
+        if (value < low[bucket]) low[bucket] = value;
+        if (value > high[bucket]) high[bucket] = value;
+        cursor = stop;
+      }
+      bucket += 1;
+    }
+  }
+
+  // The bucket still in progress (the one "now" falls in, or ends on) and
+  // the reading in effect at that instant. -1 / null for a past window, or
+  // when the entity has no numeric value right now.
+  let liveBucket = -1;
+  let liveValue: number | null = null;
+  if (liveAtMs != null && until > startMs) {
+    liveBucket = Math.min(count - 1, Math.ceil((until - startMs) / bucketMs) - 1);
+    const current = lastIndexAtOrBefore(series, until);
+    liveValue = current >= 0 ? parseNumericState(series[current].s) : null;
+  }
+
+  const out: HistoryPoint[] = [];
+  for (let b = 0; b < count; b += 1) {
+    const t = Math.round(startMs + b * bucketMs);
+    if (b === liveBucket && liveValue != null) {
+      out.push({ t, v: liveValue });
+      continue;
+    }
+    if (held[b] <= 0) continue;
+    // A bucket holding one constant value returns exactly that value. Going
+    // through sum/held can be off by one floating point step, which would
+    // make an idle sensor look "changed" on every recompute.
+    const v = low[b] === high[b] ? low[b] : Math.min(high[b], Math.max(low[b], sum[b] / held[b]));
+    out.push({ t, v });
+  }
+  return out;
+}
+
+// Cut a raw series into runs of one state across [startMs, endMs). The last
+// run always ends at `endMs` (the state is still in effect), so the window a
+// timeline should draw is [lastSegment.end - windowMs, lastSegment.end].
+// "unavailable" and "unknown" stay as their own segments; a timeline can
+// choose to draw them as gaps.
+export function toSegments(series: readonly RawPoint[], startMs: number, endMs: number): StateSegment[] {
+  if (!(endMs > startMs)) return [];
+  const out: StateSegment[] = [];
+  for (let i = Math.max(0, lastIndexAtOrBefore(series, startMs)); i < series.length; i += 1) {
+    const point = series[i];
+    if (point.t >= endMs) break;
+    const start = Math.max(point.t, startMs);
+    const end = Math.min(i + 1 < series.length ? series[i + 1].t : endMs, endMs);
+    if (end <= start) continue;
+    const last = out[out.length - 1];
+    if (last && last.state === point.s && last.end === start) last.end = end;
+    else out.push({ state: point.s, start, end });
+  }
+  return out;
+}

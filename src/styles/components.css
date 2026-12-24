@@ -359,11 +359,14 @@
   width: 100%;
 }
 
-/* StatusTile */
+/* StatusTile. The state word arrives in natural case ("Open", "Leak") from
+   format/stateText.ts and is uppercased here, so the case is a style choice
+   and not something baked into the strings. */
 .status-tile__state {
   font: var(--type-value);
   color: var(--on-surface);
   letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .status-tile__state--warn {
   color: var(--status-warn);
@@ -6614,12 +6617,14 @@
   background: var(--status-alarm-bg, rgba(248, 113, 113, 0.1));
 }
 
-/* Standard missing-entity text inside tile bodies. Faint but readable. */
-.value-tile__num--missing,
+/* Old missing-entity text, for the tiles that have not moved to MissingState
+   yet (Tank, Gauge, Bar). Notes to self: .status-tile__state--idle used to be
+   in this list, which painted a healthy Off or Closed in the missing style.
+   A normal reading must never share a rule with a missing one. Delete this
+   block when the last of the three has moved. */
 .tank-tile--missing,
 .gauge-tile--missing,
-.bar-tile--missing,
-.status-tile__state--idle {
+.bar-tile--missing {
   color: var(--on-surface-muted);
   font-family: var(--font-mono);
 }
@@ -6633,6 +6638,136 @@
   font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* ===== MissingState =====
+   The body of a pane with nothing to show (no device, not found, offline, no
+   data, empty list, needs setup, demo). Markup in components/MissingState.tsx,
+   wording in format/missing.ts. Notes to self:
+   - One message, top-left, right under the pane header, in the body face.
+     Never centered and never in the value face: a missing pane must not look
+     like a pane that reads zero, Off or Closed.
+   - .missing-state takes the whole body (flex: 1). That keeps the message at
+     the top whether the body centers its content or not, and gives the ghost
+     the rest of the height.
+   - The ghost is a dashed outline of what will be here, at --ghost-opacity.
+     Outlines only: no background, no fill level, no arc, no digits.
+   - Every size and color is a token (the --missing-* and --ghost-* group in
+     tokens.css). No px in this block. */
+.missing-state {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-half);
+  padding-top: var(--space-half);
+  overflow: hidden;
+}
+/* Two lines at most, then an ellipsis. A long entity id may break anywhere so
+   it wraps inside a narrow pane instead of being cut off at the edge. */
+.missing-state__line,
+.missing-state__hint {
+  flex: none;
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.missing-state__line {
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.missing-state__id {
+  font-family: var(--font-mono);
+  color: var(--on-surface);
+}
+.missing-state__hint {
+  font: var(--missing-hint);
+  color: var(--on-surface-muted);
+}
+/* What the owner can do about it ("Choose device", "Remap"). Hidden unless
+   the grid is in edit mode. Not a button: in edit mode the grid's overlay
+   sits on top of the pane, a click anywhere selects it, and the Inspector
+   that opens is where the device is chosen. */
+.missing-state__action {
+  display: none;
+  flex: none;
+  max-width: 100%;
+  margin-top: var(--space-half);
+  font: var(--type-label);
+  letter-spacing: var(--missing-action-tracking);
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-tile--editing .missing-state__action {
+  display: block;
+}
+/* The ghost takes whatever height is left and shows whole blocks only: the
+   column wraps, every block that does not fit moves to a second column, and
+   that column is outside the box where the overflow hides it. A block cut in
+   half would look like a rendering fault. clip (where supported) so nothing
+   can scroll the hidden blocks into view. */
+.missing-state__ghost {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 0;
+  margin-top: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-1);
+  opacity: var(--ghost-opacity);
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+.missing-state__ghost-block {
+  flex: none;
+  width: 100%;
+  height: var(--ghost-row-height);
+  border: var(--ghost-outline);
+  border-radius: var(--radius-sm);
+}
+.missing-state__ghost--value .missing-state__ghost-block {
+  width: var(--ghost-value-width);
+  max-width: 100%;
+  height: var(--ghost-value-height);
+}
+/* Rows get shorter down the list, like real rows of text, so the ghost reads
+   as "a list goes here" and not as three progress bars. */
+.missing-state__ghost--rows .missing-state__ghost-block:nth-child(2) {
+  width: 82%;
+}
+.missing-state__ghost--rows .missing-state__ghost-block:nth-child(3) {
+  width: 64%;
+}
+/* One box over all the space that is left: no wrapping, and it may shrink
+   to nothing in a pane that has no room. */
+.missing-state__ghost--frame {
+  flex-wrap: nowrap;
+}
+.missing-state__ghost--frame .missing-state__ghost-block {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+/* A pane's own skeleton (a tank outline, a gauge track) fills the slot. */
+.missing-state__ghost--custom {
+  flex-wrap: nowrap;
+}
+.missing-state__ghost--custom > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: 100%;
 }
 
 /* ===== ConfirmModal ===== */

@@ -1,5 +1,6 @@
 export { BaseTile, type TileStatus } from './BaseTile';
 export { TileModal } from './TileModal';
+export { MissingTile } from './MissingTile';
 export { StatusTile } from './StatusTile';
 export { ValueTile } from './ValueTile';
 export { ToggleTile } from './ToggleTile';

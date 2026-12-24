@@ -1,7 +1,10 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity, useHass, getEntityDisplayState } from '../../hass';
+import { MissingTile } from './MissingTile';
+import { useEntityDisplay, useHassEnv } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { stateText } from '../../format/stateText';
+import { decimalsFor, formatNumber, joinUnitText, parseNumber } from '../../format/value';
 
 interface Threshold {
   warn?: { lt?: number; gt?: number };
@@ -12,6 +15,9 @@ interface ValueTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
+  // Decimals set on this pane. Wins over everything. Leave it unset and the
+  // shared resolver decides (HA's display precision, then the unit, then the
+  // size of the reading), see format/value.ts.
   precision?: number;
   thresholds?: Threshold;
 }
@@ -30,38 +36,33 @@ function evaluateStatus(value: number, t?: Threshold): TileStatus {
 }
 
 export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision, thresholds }) => {
-  const entity = useEntity(entityId);
-  const store = useHass();
+  const display = useEntityDisplay(entityId);
+  const env = useHassEnv();
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
-  const missing = getEntityDisplayState(entityId, entity, store);
-  if (missing.kind !== 'live-ok' || !entity) {
-    return (
-      <BaseTile
-        label={friendly}
-        status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'}
-        icon={icon}
-        pill={missing.pill}
-      >
-        <div className="value-tile__row">
-          <span className="value-tile__num value-tile__num--missing">{missing.text}</span>
-        </div>
-      </BaseTile>
-    );
-  }
+  if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
+  const entity = display.entity;
 
   const unit = (entity.attributes.unit_of_measurement as string | undefined) ?? '';
-  const raw = parseFloat(entity.state);
-  const isNumeric = Number.isFinite(raw);
-  const display = isNumeric && precision != null ? raw.toFixed(precision) : entity.state;
-  const status: TileStatus = isNumeric ? evaluateStatus(raw, thresholds) : 'idle';
+  const raw = parseNumber(entity.state);
+  // A number is formatted here. A state that is a word (an enum sensor) gets
+  // the same humanized wording as every other pane.
+  const text =
+    raw != null
+      ? formatNumber(
+          raw,
+          precision ?? decimalsFor(entity, { displayPrecision: env.entities?.[entityId]?.display_precision }),
+          env.locale,
+        )
+      : stateText(entity, { formatEntityState: env.formatEntityState, language: env.locale?.language }).text;
+  const status: TileStatus = raw != null ? evaluateStatus(raw, thresholds) : 'idle';
 
   return (
     <>
       <BaseTile label={friendly} status={status} icon={icon} onClick={() => setOpen(true)}>
         <div className="value-tile__row">
-          <span className="value-tile__num">{display}</span>
+          <span className="value-tile__num">{text}</span>
           {unit && <span className="value-tile__unit">{unit}</span>}
         </div>
       </BaseTile>
@@ -69,7 +70,7 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
-          pill={`${display}${unit ? ' ' + unit : ''}`}
+          pill={joinUnitText(text, unit)}
           onClose={() => setOpen(false)}
         />
       )}

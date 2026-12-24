@@ -1,45 +1,188 @@
-// Turns a raw Home Assistant state enum into words a person would say.
-// Notes to self: this is the quick fix only. It covers the two places where
-// raw enums were reaching the screen (weather conditions and climate modes)
-// plus a sentence-case fallback. The plan is for this to grow into
-// stateText(entity) -> { text, status } with device_class tables (door Open
-// or Closed, moisture Leak or Dry) and hass.formatEntityState for non-English
-// installs. Keep new word tables in this file so that swap stays one edit.
+// Turns a raw Home Assistant state into the word a person would say, plus
+// the status that word carries. "on" means Open for a door, Leak for a
+// moisture sensor and Unlocked for a lock, and only the device class knows.
 //
-// Strings are authored in natural case. Uppercase is a CSS decision
-// (text-transform on the class that shows the text), never done here.
+// Notes to self:
+// - Strings are authored in natural case. Uppercase is a CSS decision
+//   (text-transform on the class that shows the text), never done here.
+// - Read order for stateText(entity): unavailable and unknown first, then the
+//   tables in this file, then HA's own formatter (hass.formatEntityState),
+//   then a sentence-cased fallback.
+// - On a non-English install HA's formatter writes every word. The tables
+//   still decide the status, because status does not depend on language.
+// - This is for states that are words. A number goes through format/value.ts.
+// - Keep every word table in this file so a wording change is one edit.
+import type { TileStatus } from '../components/tiles/BaseTile';
+import type { HassEntity, HassFormatEntityState } from '../types';
+
+export interface StateText {
+  text: string;
+  status: TileStatus;
+}
+
+// The activity channel: on, running, home, detected. The status is still
+// called 'info' today and is due to be renamed 'active'. Change it here once.
+const ACTIVE: TileStatus = 'info';
+
+const word = (text: string, status: TileStatus): StateText => ({ text, status });
+
+interface OnOff {
+  on: StateText;
+  off: StateText;
+}
+
+const OPENING: OnOff = { on: word('Open', 'warn'), off: word('Closed', 'ok') };
+const HAZARD: OnOff = { on: word('Detected', 'alarm'), off: word('Clear', 'ok') };
+const SENSED: OnOff = { on: word('Detected', ACTIVE), off: word('Clear', 'idle') };
+
+// binary_sensor words by device class. The words follow HA's own frontend,
+// with two deliberate changes: moisture says Leak (HA says Wet) and tamper
+// says Tampered (HA says Tampering detected), both shorter on a small pane.
+// Statuses: red only for what needs action now (leak, smoke, gas, CO,
+// unsafe). An open door is a warning, not an alarm. Motion and the like are
+// activity, never health.
+const BINARY_SENSOR: Record<string, OnOff> = {
+  battery: { on: word('Low', 'warn'), off: word('Normal', 'ok') },
+  battery_charging: { on: word('Charging', ACTIVE), off: word('Not charging', 'idle') },
+  carbon_monoxide: HAZARD,
+  cold: { on: word('Cold', 'warn'), off: word('Normal', 'ok') },
+  connectivity: { on: word('Connected', 'ok'), off: word('Disconnected', 'warn') },
+  door: OPENING,
+  garage_door: OPENING,
+  gas: HAZARD,
+  heat: { on: word('Hot', 'warn'), off: word('Normal', 'ok') },
+  light: { on: word('Light detected', ACTIVE), off: word('No light', 'idle') },
+  // Inverted on purpose: for a binary_sensor lock, on means UNLOCKED.
+  lock: { on: word('Unlocked', 'warn'), off: word('Locked', 'ok') },
+  moisture: { on: word('Leak', 'alarm'), off: word('Dry', 'ok') },
+  motion: SENSED,
+  moving: { on: word('Moving', ACTIVE), off: word('Not moving', 'idle') },
+  occupancy: SENSED,
+  opening: OPENING,
+  plug: { on: word('Plugged in', ACTIVE), off: word('Unplugged', 'idle') },
+  power: { on: word('On', ACTIVE), off: word('Off', 'idle') },
+  presence: { on: word('Home', ACTIVE), off: word('Away', 'idle') },
+  problem: { on: word('Problem', 'warn'), off: word('OK', 'ok') },
+  running: { on: word('Running', ACTIVE), off: word('Not running', 'idle') },
+  safety: { on: word('Unsafe', 'alarm'), off: word('Safe', 'ok') },
+  smoke: HAZARD,
+  sound: SENSED,
+  tamper: { on: word('Tampered', 'warn'), off: word('Clear', 'ok') },
+  update: { on: word('Update available', 'idle'), off: word('Up to date', 'idle') },
+  vibration: SENSED,
+  window: OPENING,
+};
 
 // Words follow Home Assistant's own frontend where it has them. clear-night is
 // "Clear" because the moon icon already says it is night.
-const WEATHER: Record<string, string> = {
-  'clear-night': 'Clear',
-  cloudy: 'Cloudy',
-  exceptional: 'Exceptional',
-  fog: 'Fog',
-  hail: 'Hail',
-  lightning: 'Lightning',
-  'lightning-rainy': 'Lightning, rainy',
-  partlycloudy: 'Partly cloudy',
-  pouring: 'Pouring',
-  rainy: 'Rainy',
-  snowy: 'Snowy',
-  'snowy-rainy': 'Snowy, rainy',
-  sunny: 'Sunny',
-  windy: 'Windy',
-  'windy-variant': 'Windy, cloudy',
+const WEATHER: Record<string, StateText> = {
+  'clear-night': word('Clear', 'idle'),
+  cloudy: word('Cloudy', 'idle'),
+  exceptional: word('Exceptional', 'idle'),
+  fog: word('Fog', 'idle'),
+  hail: word('Hail', 'idle'),
+  lightning: word('Lightning', 'idle'),
+  'lightning-rainy': word('Lightning, rainy', 'idle'),
+  partlycloudy: word('Partly cloudy', 'idle'),
+  pouring: word('Pouring', 'idle'),
+  rainy: word('Rainy', 'idle'),
+  snowy: word('Snowy', 'idle'),
+  'snowy-rainy': word('Snowy, rainy', 'idle'),
+  sunny: word('Sunny', 'idle'),
+  windy: word('Windy', 'idle'),
+  'windy-variant': word('Windy, cloudy', 'idle'),
 };
 
 // Only the climate enums the fallback gets wrong need a row. Everything else
 // (heat, cool, heating, idle, eco) sentence-cases correctly on its own.
-const CLIMATE: Record<string, string> = {
-  heat_cool: 'Heat/Cool',
-  fan_only: 'Fan only',
+const CLIMATE: Record<string, StateText> = {
+  heat_cool: word('Heat/Cool', 'idle'),
+  fan_only: word('Fan only', 'idle'),
 };
 
-const TABLES: Record<string, Record<string, string>> = {
+const LOCK: Record<string, StateText> = {
+  locked: word('Locked', 'ok'),
+  unlocked: word('Unlocked', 'warn'),
+  locking: word('Locking', ACTIVE),
+  unlocking: word('Unlocking', ACTIVE),
+  opening: word('Opening', ACTIVE),
+  open: word('Open', 'warn'),
+  jammed: word('Jammed', 'alarm'),
+};
+
+// Other zones are left to the fallback, which prints the zone name as sent.
+const WHEREABOUTS: Record<string, StateText> = {
+  home: word('Home', ACTIVE),
+  not_home: word('Away', 'idle'),
+};
+
+const ALARM_PANEL: Record<string, StateText> = {
+  disarmed: word('Disarmed', 'idle'),
+  armed_home: word('Armed home', 'ok'),
+  armed_away: word('Armed away', 'ok'),
+  armed_night: word('Armed night', 'ok'),
+  armed_vacation: word('Armed vacation', 'ok'),
+  armed_custom_bypass: word('Armed custom bypass', 'ok'),
+  arming: word('Arming', ACTIVE),
+  disarming: word('Disarming', ACTIVE),
+  pending: word('Pending', 'warn'),
+  triggered: word('Triggered', 'alarm'),
+};
+
+const BY_DOMAIN: Record<string, Record<string, StateText>> = {
   weather: WEATHER,
   climate: CLIMATE,
+  lock: LOCK,
+  person: WHEREABOUTS,
+  device_tracker: WHEREABOUTS,
+  alarm_control_panel: ALARM_PANEL,
 };
+
+// Covers that are a way into the house. Open is worth a warning for these
+// and is just a position for blinds, shades and awnings.
+const BARRIER_COVERS = new Set(['garage', 'door', 'gate', 'window']);
+
+function coverWord(state: string, deviceClass: string | undefined): StateText | undefined {
+  const barrier = deviceClass != null && BARRIER_COVERS.has(deviceClass);
+  switch (state) {
+    case 'open':
+      return word('Open', barrier ? 'warn' : 'idle');
+    case 'closed':
+      return word('Closed', barrier ? 'ok' : 'idle');
+    case 'opening':
+      return word('Opening', ACTIVE);
+    case 'closing':
+      return word('Closing', ACTIVE);
+    default:
+      return undefined;
+  }
+}
+
+// Own properties only, so a state called 'constructor' or 'toString' never
+// finds a property of Object.prototype in a table. Spelled the long way
+// because Object.hasOwn is missing on Safari before 15.4 (old wall tablets).
+function own<T>(table: Record<string, T> | undefined, key: string | undefined): T | undefined {
+  return table && key != null && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+}
+
+// The tables, and nothing else. undefined means "no table knows this".
+function lookup(domain: string, state: string, deviceClass?: string): StateText | undefined {
+  if (domain === 'binary_sensor') {
+    const pair = own(BINARY_SENSOR, deviceClass);
+    if (pair && (state === 'on' || state === 'off')) return pair[state];
+  }
+  if (domain === 'cover') {
+    const cover = coverWord(state, deviceClass);
+    if (cover) return cover;
+  }
+  const byDomain = own(own(BY_DOMAIN, domain), state);
+  if (byDomain) return byDomain;
+  // Whatever the domain (switch, light, fan, input_boolean, a binary_sensor
+  // with no device class): on is activity, off is nothing to report.
+  if (state === 'on') return word('On', ACTIVE);
+  if (state === 'off') return word('Off', 'idle');
+  return undefined;
+}
 
 // 'not_home' to 'Not home', 'windy-variant' to 'Windy variant'.
 // Used when no table knows the word, so an unknown enum still reads as text
@@ -51,11 +194,114 @@ export function sentenceCase(raw: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-// Notes to self: the tables are plain objects, so a bare TABLES[domain][state]
-// also finds Object.prototype members. A preset called 'constructor' or
-// 'toString' came back as a function, and the caller's .toUpperCase() threw.
-// Object.hasOwn keeps both lookups to the rows written above.
-export function stateText(domain: string, state: string): string {
-  const table = Object.hasOwn(TABLES, domain) ? TABLES[domain] : undefined;
-  return table && Object.hasOwn(table, state) ? table[state] : sentenceCase(state);
+// What to print when no table knows the state. Two things are printed
+// exactly as sent, because sentence-casing would damage them:
+// - a zone name on a person or tracker: it is the user's own text ("Work",
+//   "Lake House", "co-op");
+// - anything that starts with a digit: a date, a timestamp, "3:45". Those are
+//   values, not enums, and '2026-05-14' must not become '2026 05 14'.
+function fallbackText(domain: string, state: string): string {
+  if (domain === 'person' || domain === 'device_tracker') return state;
+  return /^[-+]?\d/.test(state) ? state : sentenceCase(state);
+}
+
+// Device classes where losing the sensor is itself worth a warning: if the
+// smoke detector is offline, nobody is watching for smoke.
+const SAFETY_CLASSES = new Set([
+  'smoke',
+  'moisture',
+  'gas',
+  'carbon_monoxide',
+  'safety',
+  'tamper',
+  'problem',
+  'door',
+  'window',
+  'garage_door',
+  'opening',
+  'lock',
+]);
+
+function domainOf(entityId: string): string {
+  const dot = entityId.indexOf('.');
+  return dot > 0 ? entityId.slice(0, dot) : '';
+}
+
+function deviceClassOf(entity: HassEntity): string | undefined {
+  const dc = entity.attributes.device_class;
+  return typeof dc === 'string' ? dc : undefined;
+}
+
+// True for entities that guard something: safety sensors, locks, alarm
+// panels and the covers that are doors. An offline one is a warning, where
+// any other offline entity is only stale.
+export function isSafetyEntity(entity: HassEntity): boolean {
+  const domain = domainOf(entity.entity_id);
+  const deviceClass = deviceClassOf(entity);
+  if (domain === 'lock' || domain === 'alarm_control_panel') return true;
+  if (domain === 'cover') return deviceClass != null && BARRIER_COVERS.has(deviceClass);
+  return deviceClass != null && SAFETY_CLASSES.has(deviceClass);
+}
+
+export interface StateTextOptions {
+  // hass.formatEntityState, when the HA version has it.
+  formatEntityState?: HassFormatEntityState;
+  // hass.locale.language. Anything that is not English hands the wording to
+  // HA's formatter.
+  language?: string;
+}
+
+function isEnglishLanguage(language: string | undefined): boolean {
+  return language == null || /^en(-|$)/i.test(language);
+}
+
+// HA's wording, or undefined when it has nothing better than the raw enum.
+// (Before its translations load, HA's formatter just echoes the state back.)
+function fromHa(entity: HassEntity, format: HassFormatEntityState | undefined): string | undefined {
+  if (!format) return undefined;
+  try {
+    const text = format(entity);
+    return typeof text === 'string' && text.trim() !== '' && text !== entity.state ? text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function entityStateText(entity: HassEntity, opts: StateTextOptions): StateText {
+  const { state } = entity;
+  const domain = domainOf(entity.entity_id);
+  const translated = isEnglishLanguage(opts.language) ? undefined : fromHa(entity, opts.formatEntityState);
+
+  // Same words as the MissingState pills, so a list row and a whole pane
+  // describe a dead sensor the same way.
+  if (state === 'unavailable') {
+    return word(translated ?? 'Offline', isSafetyEntity(entity) ? 'warn' : 'stale');
+  }
+  if (state === 'unknown') return word(translated ?? 'No data', 'stale');
+
+  const known = lookup(domain, state, deviceClassOf(entity));
+  if (known) return translated ? word(translated, known.status) : known;
+  return word(translated ?? fromHa(entity, opts.formatEntityState) ?? fallbackText(domain, state), 'idle');
+}
+
+// Two ways to call it:
+//   stateText(entity, opts)            -> { text, status }, for a pane or a row
+//   stateText(domain, state, class?)   -> the word alone, for a bare enum that
+//                                         has no entity behind it (one mode in
+//                                         a list of hvac_modes, the condition
+//                                         of a forecast row)
+// The bare form only knows the tables and the sentence-case fallback. It does
+// not turn 'unavailable' into Offline: that is a fact about an entity.
+export function stateText(entity: HassEntity, opts?: StateTextOptions): StateText;
+export function stateText(domain: string, state: string, deviceClass?: string): string;
+export function stateText(
+  subject: HassEntity | string,
+  second?: StateTextOptions | string,
+  deviceClass?: string,
+): StateText | string {
+  if (typeof subject === 'string') {
+    const state = typeof second === 'string' ? second : '';
+    return lookup(subject, state, deviceClass)?.text ?? fallbackText(subject, state);
+  }
+  return entityStateText(subject, typeof second === 'object' ? second : {});
 }

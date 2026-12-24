@@ -1,29 +1,76 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { useHass } from './HassProvider';
-import { useEntity } from './useEntity';
+import type { HassStore } from './HassStore';
+import { DEFAULT_HISTORY_WINDOW_MS, type HistoryPoint, type StateSegment } from './historySeries';
 
-// Returns N most-recent numeric history points for an entity.
-// Re-evaluates when entity.last_changed advances (a state event), so the
-// sparkline can refresh on updates without polling.
-export function useHistory(entityId: string, points: number = 24): number[] {
+// All three hooks work the same way: subscribe to the store's history cache
+// for one entity and read a snapshot from it. Subscribing is what starts the
+// load and keeps the series fresh, so there is no effect and no local state
+// here. Several tiles on one sensor share one cached series and one fetch,
+// and a state change appends a point instead of refetching.
+//
+// The subscribe callback must keep its identity between renders (hence
+// useCallback): React resubscribes whenever it changes, and a resubscribe on
+// every render would keep restarting the store's refresh timer.
+function useHistorySubscription(store: HassStore, entityId: string, windowMs: number) {
+  return useCallback(
+    (onChange: () => void) => store.subscribeHistory(entityId, onChange, windowMs),
+    [store, entityId, windowMs],
+  );
+}
+
+// Numeric history as plain values, oldest first: the last `windowMs` (24h
+// unless told otherwise) cut into `points` time buckets, each the average of
+// what the sensor read during it. The last value is the current reading (its
+// bucket is still filling). Buckets with no data are skipped, so the result
+// can be shorter than `points` (and is empty while a live entity's first
+// load is still out).
+//
+// Known limit: plain values carry no timestamps, so a caller that places
+// them by array index (Sparkline, Plot and HistoryBars today) closes every
+// gap up. A sensor with two hours of recorded history draws those two hours
+// stretched across the full width, and a night spent unavailable joins the
+// evening to the morning with no break. Demo data never shows this (it fills
+// every bucket). Anything that needs honest gaps or a time axis uses
+// useHistoryPoints and positions by `t`; move those three tiles over when
+// they take a window prop.
+export function useHistory(
+  entityId: string,
+  points: number = 24,
+  windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
+): number[] {
   const store = useHass();
-  const entity = useEntity(entityId);
-  const key = `${entityId}:${points}:${entity?.last_changed ?? ''}`;
-  // Async results are tagged with the key they were loaded for, so a stale
-  // response never shows under a newer entity/points combination.
-  const [loaded, setLoaded] = useState<{ key: string; data: number[] } | null>(null);
+  return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
+    store.getHistory(entityId, points, windowMs),
+  );
+}
 
-  useEffect(() => {
-    let cancelled = false;
-    store.loadHistory(entityId, points).then((data) => {
-      if (!cancelled) setLoaded({ key, data });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [store, entityId, points, key]);
+// Same series with timestamps: `t` is the start of each bucket (epoch ms).
+// Use this for anything drawn against a time axis.
+export function useHistoryPoints(
+  entityId: string,
+  points: number = 24,
+  windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
+): readonly HistoryPoint[] {
+  const store = useHass();
+  return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
+    store.getHistoryPoints(entityId, points, windowMs),
+  );
+}
 
-  // Until the async load lands, fall back to whatever the store has cached
-  // (demo history is synchronous, so demo tiles never flash empty).
-  return loaded?.key === key ? loaded.data : store.getHistory(entityId, points);
+// State timeline for on/off, person and zone entities: runs of one state,
+// oldest first, covering the last `windowMs`. The last segment is the
+// current state and ends at the window's end, so a timeline draws
+// [last.end - windowMs, last.end]. Counting segments with state "on" gives
+// "open 4 times in the last 24 hours". Not "today": the window is a rolling
+// one and does not start at local midnight. (A run that was already going
+// when the window opened is one of the four.)
+export function useStateHistory(
+  entityId: string,
+  windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
+): readonly StateSegment[] {
+  const store = useHass();
+  return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
+    store.getStateHistory(entityId, windowMs),
+  );
 }

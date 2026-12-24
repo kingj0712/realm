@@ -39,12 +39,58 @@ export interface ServiceTarget {
   area_id?: string | string[];
 }
 
+// The user's HA profile settings (HA calls this FrontendLocaleData). The
+// format fields are plain strings on purpose: HA adds values now and then and
+// an unknown one must fall back to a default here, not fail a type check.
+export interface HassLocale {
+  language: string;
+  // 'language' | 'system' | 'comma_decimal' | 'decimal_comma' | 'space_comma' | 'quote_decimal' | 'none'
+  number_format?: string;
+  // 'language' | 'system' | '12' | '24'
+  time_format?: string;
+  // 'language' | 'system' | 'DMY' | 'MDY' | 'YMD'
+  date_format?: string;
+  // 'local' (the browser's zone) | 'server' (hass.config.time_zone)
+  time_zone?: string;
+  first_weekday?: string;
+}
+
+// One row of hass.entities (HA calls it EntityRegistryDisplayEntry): the
+// slim copy of the entity registry the frontend keeps in memory.
+// display_precision is the decimals the user picked for the entity in HA, or
+// the integration's suggestion when the user picked none.
+export interface HassEntityRegistryEntry {
+  entity_id: string;
+  name?: string | null;
+  icon?: string | null;
+  device_id?: string | null;
+  area_id?: string | null;
+  labels?: string[];
+  hidden?: boolean;
+  entity_category?: string | null;
+  translation_key?: string | null;
+  platform?: string;
+  display_precision?: number | null;
+}
+
+// A websocket command for hass.callWS, for example
+// { type: 'todo/item/list', entity_id: 'todo.shopping' }.
+export interface HassWsMessage {
+  type: string;
+  [key: string]: unknown;
+}
+
+// HA's own formatter for a state: translated, with the unit for numbers.
+// On hass from HA 2023.9. Pass `state` to format a value other than the
+// entity's current one (a history row, an option in a list).
+export type HassFormatEntityState = (stateObj: HassEntity, state?: string) => string;
+
 export interface Hass {
   states: Record<string, HassEntity>;
   user?: HassUser;
   themes?: HassThemes;
   language?: string;
-  locale?: { language: string; number_format: string; time_format: string };
+  locale?: HassLocale;
   config?: HassConfig;
   callService: (
     domain: string,
@@ -54,6 +100,27 @@ export interface Hass {
   ) => Promise<unknown>;
   callApi: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
   connection: unknown;
+}
+
+// The part of HA's `hass` object Realm reads, with every field optional.
+// Notes to self:
+// - Optional because the panel also runs with no HA at all (npm run dev) and
+//   on HA versions that predate a field. Feature-detect before every use.
+// - main.tsx is the only place that touches this object. It copies what the
+//   app needs into HassStore; tiles never see `hass` (it is replaced on every
+//   state change, so anything holding it would re-render constantly).
+// - locale, entities and formatEntityState feed the formatters in src/format
+//   (through HassStore.setEnv and the useHassEnv hook).
+// - callWS is declared for the live data sources (todo items, forecasts,
+//   websocket history). Nothing calls it yet.
+export interface HassLike {
+  states?: Record<string, HassEntity>;
+  callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
+  callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
+  locale?: HassLocale;
+  entities?: Record<string, HassEntityRegistryEntry>;
+  formatEntityState?: HassFormatEntityState;
+  callWS?: <T = unknown>(msg: HassWsMessage) => Promise<T>;
 }
 
 export interface Route {

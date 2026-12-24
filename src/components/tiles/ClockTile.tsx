@@ -1,21 +1,25 @@
 import type { FC, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { BaseTile } from './BaseTile';
+import { useHassEnv } from '../../hass';
+import { formatClock, formatDate } from '../../format/time';
 
 interface ClockTileProps {
   label?: string;
   icon?: ReactNode;
   showSeconds?: boolean;
+  // true forces 12-hour, false forces 24-hour. Unset follows the dashboard's
+  // clock format: the Time format in the HA profile, or the browser's when
+  // there is no HA.
+  // Notes to self: the registry still writes hour12: false into every new
+  // clock, so panes made from the palette stay 24-hour until that default is
+  // dropped. Do that together with the clock's size rework, not here.
   hour12?: boolean;
 }
 
-export const ClockTile: FC<ClockTileProps> = ({
-  label = 'TIME',
-  icon,
-  showSeconds = false,
-  hour12 = false,
-}) => {
+export const ClockTile: FC<ClockTileProps> = ({ label = 'Time', icon, showSeconds = false, hour12 }) => {
   const [now, setNow] = useState(() => new Date());
+  const { locale } = useHassEnv();
 
   useEffect(() => {
     // Tick every second if showing seconds, otherwise align to the next minute.
@@ -36,18 +40,10 @@ export const ClockTile: FC<ClockTileProps> = ({
     };
   }, [showSeconds]);
 
-  const timeStr = now.toLocaleTimeString('en-US', {
-    hour12,
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(showSeconds ? { second: '2-digit' } : {}),
-  });
-
-  const dateStr = now.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+  // Language and clock format come from the HA profile through format/time.ts
+  // (they used to be hardcoded to en-US here).
+  const timeStr = formatClock(now, { locale, hour12, seconds: showSeconds });
+  const dateStr = formatDate(now, { locale, weekday: true, year: false });
 
   return (
     <BaseTile label={label} icon={icon}>
