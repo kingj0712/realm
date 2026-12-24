@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { SIZES, type PaneCase } from './panes/cases';
+import { findCutOrOverprinted } from './panes/measure';
 
 // The pane system where only a real browser can see it: sizes measured from the
 // page, colors after the cascade, a blink that stops. The logic behind it has
@@ -14,7 +16,7 @@ type Item = {
   props: Record<string, unknown>;
 };
 
-const SIX: Array<[id: string, type: string, props: Record<string, unknown>]> = [
+const SIX: PaneCase[] = [
   ['value', 'ValueTile', { entityId: 'sensor.outdoor_temperature', precision: 1, icon: 'mdiThermometer' }],
   [
     'strip',
@@ -83,79 +85,14 @@ async function open(page: Page, items: Item[]) {
 const pane = (page: Page, id: string) => page.locator(`[data-tile-id="${id}"] .pane`);
 
 test.describe('pane size', () => {
-  const CASES: Array<[name: string, w: number, h: number, screen: number, cls: string]> = [
-    ['S', 3, 4, 1440, 'S'],
-    ['M', 3, 8, 1440, 'M'],
-    ['T', 3, 12, 1440, 'T'],
-    ['W', 6, 4, 1440, 'W'],
-    ['L', 6, 8, 1440, 'L'],
-    ['XL', 6, 12, 1440, 'XL'],
-    ['band', 12, 4, 1440, 'W'],
-    // A pane can be dragged to any number of rows, so the heights between the
-    // classes count too. Six rows (160px) is where they used to break.
-    ['5 rows', 3, 5, 1440, 'S'],
-    ['6 rows', 3, 6, 1440, 'M'],
-    ['7 rows', 3, 7, 1440, 'M'],
-    ['10 rows', 3, 10, 1440, 'M'],
-    ['11 rows', 3, 11, 1440, 'T'],
-    ['wide, 6 rows', 6, 6, 1440, 'L'],
-    ['wide, 11 rows', 6, 11, 1440, 'XL'],
-    // Just wide enough for a trend beside the hero (264px and up).
-    ['laptop S', 3, 4, 1160, 'S'],
-    ['small laptop S', 3, 4, 1024, 'S'],
-    ['small laptop M', 3, 8, 1024, 'M'],
-    ['phone S', 3, 4, 390, 'S'],
-    ['phone 6 rows', 3, 6, 390, 'M'],
-    ['phone M', 3, 8, 390, 'M'],
-    ['phone T', 3, 12, 390, 'T'],
-  ];
-  for (const [name, w, h, screen, cls] of CASES) {
+  for (const [name, w, h, screen, cls] of SIZES) {
     test(`${name}: every migrated pane knows its size, nothing is cut off or overprinted`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: screen, height: 900 });
       await open(page, wall(w, h));
       await expect(pane(page, 'value')).toHaveAttribute('data-pane', cls);
-      const cut = await page.evaluate(() => {
-        const root = document.querySelector('realm-panel')!.shadowRoot!;
-        const out: string[] = [];
-        for (const tile of root.querySelectorAll<HTMLElement>('.grid-tile')) {
-          const over = (el: Element) =>
-            el.scrollWidth - el.clientWidth > 1 || el.scrollHeight - el.clientHeight > 1;
-          const body = tile.querySelector('.tile__body')!;
-          if (over(body)) out.push(`${tile.dataset.tileId}: body`);
-          for (const el of tile.querySelectorAll('.tile__label, .hero__num, .hero-word, .context-line')) {
-            if (el.scrollWidth - el.clientWidth > 1) out.push(`${tile.dataset.tileId}: "${el.textContent}"`);
-          }
-          // Every piece of text by the box of its ink: the line box is taller
-          // than the letters, and line boxes may touch.
-          const ink: Array<{ text: string; l: number; r: number; t: number; b: number }> = [];
-          const walker = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) {
-            const node = walker.currentNode;
-            const text = node.textContent!.trim();
-            const parent = node.parentElement!;
-            const style = getComputedStyle(parent);
-            // A decimal point is pulled in between its digits on purpose.
-            if (!text || /^[.,]$/.test(text) || parent.closest('.sr-only') || style.visibility === 'hidden')
-              continue;
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            const box = range.getBoundingClientRect();
-            const middle = (box.top + box.bottom) / 2;
-            const half = parseFloat(style.fontSize) * 0.36;
-            ink.push({ text, l: box.left, r: box.right, t: middle - half, b: middle + half });
-          }
-          ink.forEach((a, i) => {
-            for (const b of ink.slice(i + 1)) {
-              const x = Math.min(a.r, b.r) - Math.max(a.l, b.l);
-              const y = Math.min(a.b, b.b) - Math.max(a.t, b.t);
-              if (x > 0.5 && y > 0.5) out.push(`${tile.dataset.tileId}: "${a.text}" on "${b.text}"`);
-            }
-          });
-        }
-        return out;
-      });
+      const cut = await page.evaluate(findCutOrOverprinted);
       expect(cut).toEqual([]);
     });
   }

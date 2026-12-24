@@ -6,6 +6,11 @@ import type { HassLike } from './types';
 import tokensCss from './styles/tokens.css?inline';
 import componentsCss from './styles/components.css?inline';
 import paneCss from './styles/pane.css?inline';
+import controlsCss from './styles/panes/controls.css?inline';
+import chartsCss from './styles/panes/charts.css?inline';
+import environmentCss from './styles/panes/environment.css?inline';
+import listsCss from './styles/panes/lists.css?inline';
+import systemsCss from './styles/panes/systems.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
 // react-grid-layout ships its own stylesheets — pull them as ?inline so they
@@ -96,7 +101,18 @@ class RealmPanel extends HTMLElement {
     const shadow = this.attachShadow({ mode: 'open' });
 
     const style = document.createElement('style');
-    style.textContent = `${tokensCss}\n${componentsCss}\n${paneCss}\n${rglCss}\n${resizableCss}`;
+    style.textContent = [
+      tokensCss,
+      componentsCss,
+      paneCss,
+      controlsCss,
+      chartsCss,
+      environmentCss,
+      listsCss,
+      systemsCss,
+      rglCss,
+      resizableCss,
+    ].join('\n');
     shadow.appendChild(style);
 
     this.mountNode = document.createElement('div');

@@ -61,7 +61,7 @@ After the first deploy, HA needs a full restart (not just YAML reload) for `pane
   - `defaultLayouts.ts` — thin re-export of `welcomeLayout`; the real layouts live in `sampleLayouts.ts`
 - **Detail modal:** `src/components/EntityDetailModal.tsx` — generic body is `PlotTile` + attributes; accepts `children` to override (used by WeatherTile + CameraTile for custom extended views).
 - **Routes:** `src/pages/Overview.tsx` (config-driven, editable, RGL-backed) and `src/pages/ComponentsDemo.tsx` (static reference for every tile variant).
-- **Tokens + component CSS:** `src/styles/tokens.css`, `src/styles/components.css` (chrome and the tiles that are not migrated), `src/styles/pane.css` (slots and pane primitives), all `?inline`-imported into Shadow DOM.
+- **Tokens + component CSS:** `src/styles/tokens.css`, `src/styles/components.css` (chrome and the tiles that are not migrated), `src/styles/pane.css` (slots and pane primitives), `src/styles/panes/*.css` (the migrated tiles, one file per group), all `?inline`-imported into Shadow DOM.
 
 ## Conventions
 
@@ -87,9 +87,9 @@ After the first deploy, HA needs a full restart (not just YAML reload) for `pane
 5. **`context`**: one line. `<NumberContext>` picks it for a number: the strip, the 24 h high and low, or the change (`figures` says the pane lists the high and low itself, ask `useListsFigures()`). For a state word it is `useHeld(entity, segments, locale).line`, which sees through restarts; do not use `last_changed` for "how long". Otherwise `<ContextLine>` with a plain string; numbers in it brighten by themselves.
 6. **`flex`**: the one block that grows: `<TrendSlot>`, `<MirrorTrend>`, `<StateHistory>`, `<ListSlot>` or the tile's own graphic. Pass it only when it has something to show (`hasTrend`; `hasStateHistory` and no `quietText`) and, if it needs more than 28px, when `useRoomFor(px)` says so.
 7. **`attrs`**: `<Stats items>` with two to four `{ label, value, unit }`, the most important first. Shown at L, T, XL, and at M when there is no `flex`, as many as fit. Nothing in it may repeat the context line. **`micro`**: a small trend beside a short hero, after asking `useMicroFits`.
-8. **CSS**: delete the tile's old block from components.css. New rules go in pane.css, sizes off `data-pane*`, values from tokens.
+8. **CSS**: delete the tile's old block from components.css. New rules go in the group's file in `src/styles/panes/` (controls, charts, environment, lists, systems); pane.css is for pieces two groups share. Sizes off `data-pane*`, values from tokens.
 9. **Components page**: give its `<DemoGrid>` a `size`. A slotted tile has no height of its own.
-10. **Look at it** at S 3x4, M 3x8, L 6x8, XL 6x12, at 3x6 and 3x7 (the heights in between), and 175px wide, and add the type to `SIX` in `tests/pane.spec.ts` (nothing cut off or overprinted at any size).
+10. **Look at it** at S 3x4, M 3x8, L 6x8, XL 6x12, at 3x6 and 3x7 (the heights in between), and 175px wide, and add the type to its group in `tests/panes/` (`panes.spec.ts` renders every entry at every size and fails on anything cut off or overprinted; `PANE_GROUP=charts` runs one group).
 
 ## Phases
 
