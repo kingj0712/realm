@@ -130,10 +130,6 @@
     background 0.12s ease,
     border-color 0.12s ease;
 }
-/* Disable hover effects on tiles when in edit mode (drag/drop UX) */
-.editable-tile--editing .tile:hover {
-  background: var(--surface-container-low);
-}
 
 .tile--clickable {
   cursor: pointer;
@@ -2919,64 +2915,7 @@
 /* Overview grid (responsive 4/8/12 columns) */
 .overview {
   position: relative;
-}
-/* react-grid-layout container — class names come from RGL itself; we override
-   the visual chrome to match Realm's aesthetic. */
-.overview-grid.react-grid-layout {
-  position: relative;
-  width: 100%;
-}
-.react-grid-item.react-grid-placeholder {
-  background: var(--accent) !important;
-  opacity: 0.2 !important;
-  border-radius: var(--radius-md) !important;
-  z-index: 2;
-}
-.react-grid-item > .react-resizable-handle {
-  background-image: none !important;
-  background: var(--surface-container-high);
-  border-top: 1px solid var(--accent);
-  border-left: 1px solid var(--accent);
-  border-top-left-radius: var(--radius-sm);
-  width: 18px;
-  height: 18px;
-  bottom: 0;
-  right: 0;
-  padding: 0;
-  cursor: nwse-resize;
-}
-.react-grid-item > .react-resizable-handle::after {
-  content: '↘';
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--accent);
-  border: none;
-  width: auto;
-  height: auto;
-}
-.react-grid-item > .react-resizable-handle:hover {
-  background: var(--accent);
-}
-.react-grid-item > .react-resizable-handle:hover::after {
-  color: var(--surface);
-}
-/* Hide resize handle when not editing */
-.overview:not(.overview--editing) .react-grid-item > .react-resizable-handle {
-  display: none;
-}
-
-.editable-tile > .tile {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-.editable-tile .tile {
-  min-height: 40px;
+  transition: margin-right 0.18s ease;
 }
 
 /* Round-6 tile styles (simplified LightFan, BlindsTile, ECharts PlotTile, WeeklyDigest, EntityDetailModal) */
@@ -3358,100 +3297,6 @@
   }
 }
 
-/* Editable tile wrapper */
-.editable-tile {
-  position: relative;
-  min-width: 0;
-}
-.editable-tile--editing {
-  cursor: pointer;
-}
-.editable-tile--editing .tile {
-  outline: 1px dashed rgba(255, 255, 255, 0.1);
-  outline-offset: -1px;
-}
-.editable-tile--selected .tile {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.editable-tile__overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 4px;
-  background: rgba(13, 15, 18, 0.15);
-  pointer-events: auto;
-}
-.editable-tile__overlay-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 4px;
-}
-.editable-tile__actions {
-  display: flex;
-  gap: 4px;
-  align-items: flex-start;
-}
-.editable-tile__handle {
-  background: var(--surface-container-high);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-sm);
-  color: var(--on-surface-variant);
-  padding: 2px 6px;
-  cursor: grab;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.2em;
-}
-.editable-tile__handle:active {
-  cursor: grabbing;
-}
-.editable-tile__type {
-  background: rgba(13, 15, 18, 0.85);
-  color: var(--on-surface-muted);
-  font: var(--type-label-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  align-self: flex-end;
-  margin-top: auto;
-}
-.editable-tile__delete {
-  background: var(--status-alarm-bg);
-  border: 1px solid var(--status-alarm-border);
-  border-radius: var(--radius-sm);
-  color: var(--status-alarm);
-  padding: 2px 6px;
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-.editable-tile__delete:hover {
-  background: var(--status-alarm);
-  color: var(--surface);
-}
-
-.editable-tile__action {
-  background: var(--surface-container-high);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-sm);
-  color: var(--on-surface-variant);
-  padding: 2px 6px;
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-.editable-tile__action:hover {
-  background: var(--accent);
-  color: var(--surface);
-  border-color: var(--accent);
-}
-
 /* ===== Round-9 chrome ===== */
 
 /* Tab bar */
@@ -3732,65 +3577,6 @@
 .laundry-tile__extra-value {
   font-family: var(--font-mono);
   color: var(--on-surface-variant);
-}
-
-/* Resize handle (bottom-right corner, edit mode only) */
-.editable-tile__resize {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 18px;
-  height: 18px;
-  cursor: nwse-resize;
-  background: var(--surface-container-high);
-  border-top: 1px solid var(--accent);
-  border-left: 1px solid var(--accent);
-  border-top-left-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--accent);
-  z-index: 6;
-  user-select: none;
-  touch-action: none;
-}
-.editable-tile__resize:hover {
-  background: var(--accent);
-  color: var(--surface);
-}
-.editable-tile--resizing {
-  outline: 2px dashed var(--accent);
-  outline-offset: -2px;
-}
-.editable-tile--resizing .tile {
-  transition: none;
-}
-/* Show a small size readout while resizing */
-.editable-tile__size-badge {
-  position: absolute;
-  bottom: 22px;
-  right: 4px;
-  background: var(--surface-container);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  padding: 2px 6px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--accent);
-  pointer-events: none;
-  z-index: 7;
-  letter-spacing: 0.1em;
-}
-.editable-tile--missing {
-  background: var(--surface-container-low);
-  border: 1px dashed var(--status-alarm);
-  padding: var(--space-3);
-  color: var(--status-alarm);
-  font: var(--type-label);
-  text-transform: uppercase;
-  border-radius: var(--radius-md);
 }
 
 /* Palette modal */
@@ -7117,4 +6903,183 @@
   color: var(--on-surface-muted);
   font-size: 14px;
   line-height: 1.5;
+}
+
+/* While the Inspector is open, make room for it instead of letting it cover
+   the right side of the grid. Edit mode always renders the 12-col layout,
+   so narrowing the canvas here never flips breakpoints. */
+@media (min-width: 701px) {
+  .overview--inspecting {
+    margin-right: 440px;
+  }
+}
+
+/* ===== Dashboard grid (src/layout/DashboardGrid.tsx) ===== */
+.dashboard-grid-container {
+  width: 100%;
+}
+.dashboard-grid {
+  position: relative;
+  width: 100%;
+}
+.grid-tile {
+  position: relative;
+  min-width: 0;
+}
+.grid-tile > .tile {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.grid-tile__missing {
+  height: 100%;
+  background: var(--surface-container-low);
+  border: 1px dashed var(--status-alarm);
+  padding: var(--space-3);
+  color: var(--status-alarm);
+  font: var(--type-label);
+  text-transform: uppercase;
+  border-radius: var(--radius-md);
+}
+
+/* Edit mode: the whole tile is the drag surface. The overlay swallows clicks
+   so tile controls don't fire while arranging. */
+.grid-tile--editing {
+  cursor: grab;
+}
+.grid-tile--editing.react-draggable-dragging {
+  cursor: grabbing;
+}
+.grid-tile--editing > .tile {
+  outline: 1px dashed rgba(255, 255, 255, 0.12);
+  outline-offset: -1px;
+}
+.grid-tile--editing > .tile:hover {
+  background: var(--surface-container-low);
+}
+.grid-tile--selected > .tile {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.grid-tile__overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+.grid-tile--editing:hover .grid-tile__overlay {
+  background: rgba(34, 211, 238, 0.04);
+}
+
+/* Actions and type name stay hidden until hover/selection so they never sit
+   on top of tile content (status pills, section titles) while arranging. */
+.grid-tile__actions,
+.grid-tile__name {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.grid-tile--editing:hover .grid-tile__actions,
+.grid-tile--editing:hover .grid-tile__name,
+.grid-tile--selected .grid-tile__actions,
+.grid-tile--selected .grid-tile__name {
+  opacity: 1;
+  pointer-events: auto;
+}
+.grid-tile__actions {
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-container-highest);
+  border: var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  z-index: 3;
+}
+.grid-tile__action {
+  min-width: 26px;
+  height: 24px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  cursor: pointer;
+}
+.grid-tile__action:hover {
+  background: var(--accent);
+  color: var(--accent-on);
+}
+.grid-tile__action--danger:hover {
+  background: var(--status-alarm);
+  color: var(--surface);
+}
+.grid-tile__name {
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 40px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: rgba(13, 15, 18, 0.88);
+  color: var(--on-surface-muted);
+  font: var(--type-label-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+/* Freshly added/duplicated tile: brief accent pulse so the eye finds it. */
+@keyframes grid-tile-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0);
+  }
+  30% {
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.65);
+  }
+}
+.grid-tile--flash > .tile {
+  animation: grid-tile-flash 1.4s ease-out;
+}
+
+/* RGL chrome */
+.react-grid-item.react-grid-placeholder {
+  background: var(--accent) !important;
+  opacity: 0.18 !important;
+  border-radius: var(--radius-md) !important;
+}
+.react-grid-item > .react-resizable-handle {
+  background-image: none !important;
+  width: 18px;
+  height: 18px;
+  bottom: 0;
+  right: 0;
+  padding: 0;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 3;
+}
+.react-grid-item > .react-resizable-handle::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  border-left: none;
+  border-top: none;
+}
+/* RGL merges its classes onto our .grid-tile div, so these are siblings
+   of the tile content, not descendants of another wrapper. */
+.grid-tile--editing:hover > .react-resizable-handle,
+.grid-tile--selected > .react-resizable-handle {
+  opacity: 1;
 }

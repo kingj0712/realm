@@ -7,6 +7,10 @@ import { defineConfig, devices } from '@playwright/test';
 // Tests target the local Vite dev server (npm run dev) which renders the
 // panel standalone with the mock data store. We intentionally do not hit
 // Home Assistant here; that surface is too unstable to depend on in CI.
+// E2E_BASE_URL lets you point the suite at a dev server you already have
+// running (Vite 8 refuses to start a second dev server in the same project).
+const externalBaseUrl = process.env.E2E_BASE_URL;
+
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
@@ -17,7 +21,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: externalBaseUrl ?? 'http://localhost:4173',
     trace: 'retain-on-failure',
     video: 'off',
     screenshot: 'only-on-failure',
@@ -30,12 +34,14 @@ export default defineConfig({
   ],
   // Tests get their own Vite dev server on a dedicated port (4173) so a
   // long-running interactive dev session on 5173 never collides with CI.
-  webServer: {
-    command: 'npm run dev -- --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-    stdout: 'ignore',
-    stderr: 'pipe',
-  },
+  webServer: externalBaseUrl
+    ? undefined
+    : {
+        command: 'npm run dev -- --port 4173 --strictPort',
+        url: 'http://localhost:4173',
+        reuseExistingServer: !process.env.CI,
+        timeout: 60_000,
+        stdout: 'ignore',
+        stderr: 'pipe',
+      },
 });
