@@ -1,6 +1,7 @@
-import type { FC, ReactNode } from 'react';
+import { useEffect, useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { useEntity } from '../../hass';
+import { SUN_ARC, sunArcPath, sunArcPoint, sunDayFraction } from './sunArc';
 
 interface SunMoonTileProps {
   label?: string;
@@ -37,16 +38,28 @@ export const SunMoonTile: FC<SunMoonTileProps> = ({
 }) => {
   const sun = useEntity(sunEntityId);
   const moon = useEntity(moonEntityId ?? '');
-  const elev = sun ? ((sun.attributes.elevation as number | undefined) ?? 0) : 0;
-  const azim = sun ? ((sun.attributes.azimuth as number | undefined) ?? 0) : 0;
-  const sunrise = fmtTime(sun?.attributes.next_rising as string | undefined);
-  const sunset = fmtTime(sun?.attributes.next_setting as string | undefined);
+  const nextRising = sun?.attributes.next_rising as string | undefined;
+  const nextSetting = sun?.attributes.next_setting as string | undefined;
+  const sunrise = fmtTime(nextRising);
+  const sunset = fmtTime(nextSetting);
   const above = sun?.state === 'above_horizon';
 
-  // Sun position along an arc: x from 0 (left) to 100 (right), based on azimuth 90-270.
-  const norm = Math.max(0, Math.min(1, (azim - 90) / 180));
-  const sunX = norm * 100;
-  const sunY = 60 - Math.max(0, Math.min(40, elev)) * 0.8;
+  // The dot moves with the clock, not with entity updates, so keep our own
+  // "now". One tick a minute is under a tenth of a pixel of travel.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Sun position is the fraction of daylight passed, placed on the same curve
+  // the path draws (see sunArc.ts). No fraction (missing or broken times)
+  // means no dot, never a guess.
+  const fraction =
+    nextRising && nextSetting
+      ? sunDayFraction(now, new Date(nextRising).getTime(), new Date(nextSetting).getTime())
+      : null;
+  const sunPoint = above && fraction != null ? sunArcPoint(fraction) : null;
 
   const moonState = moon?.state ?? 'full_moon';
   const moonGlyph = MOON_GLYPH[moonState] ?? '🌕';
@@ -55,11 +68,17 @@ export const SunMoonTile: FC<SunMoonTileProps> = ({
     <BaseTile label={label} icon={icon} pill={above ? 'DAY' : 'NIGHT'}>
       <div className="sunmoon-tile">
         <svg className="sunmoon-tile__svg" viewBox="0 0 100 70" aria-hidden>
-          {/* Horizon arc */}
-          <path d="M 5,60 Q 50,5 95,60" className="sunmoon-tile__arc" />
-          <line x1="0" y1="60" x2="100" y2="60" className="sunmoon-tile__horizon" />
-          {/* Sun */}
-          {above && <circle cx={sunX} cy={sunY} r="4" className="sunmoon-tile__sun" />}
+          {/* Day arc, sunrise at the left foot and sunset at the right */}
+          <path d={sunArcPath()} className="sunmoon-tile__arc" />
+          <line
+            x1="0"
+            y1={SUN_ARC.horizonY}
+            x2="100"
+            y2={SUN_ARC.horizonY}
+            className="sunmoon-tile__horizon"
+          />
+          {/* Sun, only while it is up */}
+          {sunPoint && <circle cx={sunPoint.x} cy={sunPoint.y} r="4" className="sunmoon-tile__sun" />}
         </svg>
         <div className="sunmoon-tile__times">
           <div className="sunmoon-tile__time">

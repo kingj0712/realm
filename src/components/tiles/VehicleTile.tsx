@@ -3,15 +3,26 @@ import { BaseTile, type TileStatus } from './BaseTile';
 import { TileModal } from './TileModal';
 import { ConfirmModal } from '../ConfirmModal';
 import { useEntity, useHass } from '../../hass';
+import {
+  isClimateOn,
+  lockDisplay,
+  resolveStartCall,
+  type LockDisplay,
+  type StartService,
+} from './vehicleStart';
 
 interface VehicleTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
-  // Optional related entities — wire these to actually control the vehicle.
+  // Optional related entities. Wire these to actually control the vehicle.
   lockEntityId?: string;
   climateEntityId?: string;
-  startService?: { domain: string; service: string };
+  // What Start presses: a button, input_button, script or switch entity.
+  startEntityId?: string;
+  // Optional override for integrations with their own start service. It is
+  // sent to startEntityId when that is set, otherwise to the vehicle entity.
+  startService?: StartService;
 }
 
 export const VehicleTile: FC<VehicleTileProps> = ({
@@ -20,6 +31,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   icon,
   lockEntityId,
   climateEntityId,
+  startEntityId,
   startService,
 }) => {
   const entity = useEntity(entityId);
@@ -40,8 +52,18 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   const battery = entity.attributes.battery_level as number | undefined;
   const range = entity.attributes.range_miles as number | undefined;
   const charging = entity.attributes.charging as boolean | undefined;
-  const locked = (entity.attributes.locked as boolean | undefined) ?? lock?.state === 'locked';
-  const climateOn = (entity.attributes.climate_on as boolean | undefined) ?? climate?.state === 'on';
+  // The lock and climate entities come first: they are what a command
+  // changes. The sensor's own locked / climate_on attributes are only a
+  // fallback for setups without those entities. Reading the attributes first
+  // meant the highlight never moved after a tap.
+  // lockShown is 'locked', 'unlocked' or null. null (locking, jammed,
+  // unavailable, nothing known) highlights neither button.
+  const lockShown = lockDisplay(lock?.state, entity.attributes.locked);
+  const climateOn = climate
+    ? isClimateOn(climate.state)
+    : ((entity.attributes.climate_on as boolean | undefined) ?? false);
+  // null when no start target is configured. The button is disabled then.
+  const startCall = resolveStartCall(entityId, startEntityId, startService);
   const status: TileStatus = charging ? 'info' : entity.state === 'driving' ? 'warn' : 'idle';
   const batteryStatus: TileStatus =
     battery != null ? (battery < 15 ? 'alarm' : battery < 30 ? 'warn' : 'ok') : 'idle';
@@ -54,13 +76,12 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   };
   const remoteStart = (e: MouseEvent) => {
     e.stopPropagation();
-    setPendingStart(true);
+    if (startCall) setPendingStart(true);
   };
   const confirmStart = () => {
     setPendingStart(false);
-    const dom = startService?.domain ?? 'button';
-    const svc = startService?.service ?? 'press';
-    store.callService(dom, svc, undefined, { entity_id: entityId });
+    if (!startCall) return;
+    store.callService(startCall.domain, startCall.service, undefined, { entity_id: startCall.target });
   };
   const toggleClimate = (e: MouseEvent) => {
     e.stopPropagation();
@@ -98,7 +119,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
           <div className="vehicle-tile__controls">
             <button
               type="button"
-              className={`vehicle-tile__btn${locked ? ' vehicle-tile__btn--active' : ''}`}
+              className={`vehicle-tile__btn${lockShown === 'locked' ? ' vehicle-tile__btn--active' : ''}`}
               onClick={callLock(true)}
               title="Lock"
             >
@@ -106,13 +127,19 @@ export const VehicleTile: FC<VehicleTileProps> = ({
             </button>
             <button
               type="button"
-              className={`vehicle-tile__btn${!locked ? ' vehicle-tile__btn--active' : ''}`}
+              className={`vehicle-tile__btn${lockShown === 'unlocked' ? ' vehicle-tile__btn--active' : ''}`}
               onClick={callLock(false)}
               title="Unlock"
             >
               🔓
             </button>
-            <button type="button" className="vehicle-tile__btn" onClick={remoteStart} title="Remote start">
+            <button
+              type="button"
+              className="vehicle-tile__btn"
+              onClick={remoteStart}
+              disabled={!startCall}
+              title={startCall ? 'Remote start' : 'Set a remote start entity in edit mode'}
+            >
               START
             </button>
             <button
@@ -143,9 +170,10 @@ export const VehicleTile: FC<VehicleTileProps> = ({
           pill={charging ? 'CHARGING' : stateLabel}
           battery={battery}
           range={range}
-          locked={locked}
+          lockShown={lockShown}
           climateOn={climateOn}
           charging={charging ?? false}
+          canStart={startCall != null}
           onLock={callLock(true)}
           onUnlock={callLock(false)}
           onStart={remoteStart}
@@ -163,9 +191,10 @@ interface VehicleModalProps {
   pill?: string;
   battery?: number;
   range?: number;
-  locked: boolean;
+  lockShown: LockDisplay;
   climateOn: boolean;
   charging: boolean;
+  canStart: boolean;
   onLock: (e: MouseEvent) => void;
   onUnlock: (e: MouseEvent) => void;
   onStart: (e: MouseEvent) => void;
@@ -179,9 +208,10 @@ const VehicleModal: FC<VehicleModalProps> = ({
   pill,
   battery,
   range,
-  locked,
+  lockShown,
   climateOn,
   charging,
+  canStart,
   onLock,
   onUnlock,
   onStart,
@@ -252,19 +282,25 @@ const VehicleModal: FC<VehicleModalProps> = ({
           <div className="vehicle-modal__controls-row">
             <button
               type="button"
-              className={`vehicle-modal__btn${locked ? ' vehicle-modal__btn--active' : ''}`}
+              className={`vehicle-modal__btn${lockShown === 'locked' ? ' vehicle-modal__btn--active' : ''}`}
               onClick={onLock}
             >
               LOCK
             </button>
             <button
               type="button"
-              className={`vehicle-modal__btn${!locked ? ' vehicle-modal__btn--active' : ''}`}
+              className={`vehicle-modal__btn${lockShown === 'unlocked' ? ' vehicle-modal__btn--active' : ''}`}
               onClick={onUnlock}
             >
               UNLOCK
             </button>
-            <button type="button" className="vehicle-modal__btn vehicle-modal__btn--accent" onClick={onStart}>
+            <button
+              type="button"
+              className="vehicle-modal__btn vehicle-modal__btn--accent"
+              onClick={onStart}
+              disabled={!canStart}
+              title={canStart ? undefined : 'Set a remote start entity in edit mode'}
+            >
               REMOTE START
             </button>
             <button

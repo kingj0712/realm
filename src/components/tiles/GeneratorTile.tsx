@@ -47,6 +47,8 @@ export const GeneratorTile: FC<GeneratorTileProps> = ({ entityId, label, icon })
     <BaseTile label={friendly} status={status} icon={icon} pill={state.toUpperCase()}>
       <div className="generator-tile">
         <div className="generator-tile__fuel">
+          {/* A bare percentage needs a noun: 78% of what. */}
+          <span className="generator-tile__fuel-label">Fuel</span>
           <div className="generator-tile__fuel-bar">
             <div
               className={`generator-tile__fuel-fill generator-tile__fuel-fill--${fuelStatus}`}

@@ -7,15 +7,191 @@
 import type { HassEntity } from '../types';
 import { HassStore } from './HassStore';
 import { uid } from './uid';
+import { hsToRgb, rgbToHs } from '../format/color';
+
+// ---- Demo clock -------------------------------------------------------------
+// Notes to self: demo timestamps are relative to page load so the Showcase never ages.
+// A wall tablet left on for days will see results go stale, which the stale rules then flag. Fine.
+// (They used to be fixed dates in May 2026: by December the speedtest read
+// "209d ago" and the vacation countdown had expired.)
+const T0 = Date.now();
+const MIN = 60_000;
+const DAY_MIN = 1440;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+// The instant `mins` minutes from page load (negative is the past), as ISO.
+export const rel = (mins: number) => new Date(T0 + mins * MIN).toISOString();
+
+// The local calendar date `days` days from page load, as 'YYYY-MM-DD'.
+// Steps by calendar day (setDate), not by 24 hours, so a daylight-saving
+// change inside the range cannot land it on the wrong date.
+export const relDate = (days: number) => {
+  const d = new Date(T0);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+
+// A fixed local clock time on a relative day: relAt(1, '09:00') is 9 AM
+// tomorrow. No zone suffix, so every parser reads it as local time. Use this
+// where a date-only string would go through new Date() and be read as UTC.
+export const relAt = (days: number, clock: string) => `${relDate(days)}T${clock}:00`;
+
+// The next time the local clock reads h:m. This is how HA's sun.sun reports
+// its next_rising, next_setting and friends.
+function nextClock(h: number, m: number): string {
+  const d = new Date(T0);
+  d.setHours(h, m, 0, 0);
+  if (d.getTime() <= T0) d.setDate(d.getDate() + 1);
+  return d.toISOString();
+}
+
+// Minutes since the local clock last read h:m (the mirror of nextClock).
+// Notes to self: for demo events that belong to a time of day, like the Good
+// Morning scene or the mail. As a plain "N minutes before page load" they
+// landed wherever the page happened to open: at 23:58 the scene had run at
+// 18:58 and the mail had come at 22:28.
+function minsSinceClock(h: number, m: number): number {
+  const d = new Date(T0);
+  d.setHours(h, m, 0, 0);
+  if (d.getTime() > T0) d.setDate(d.getDate() - 1);
+  return (T0 - d.getTime()) / MIN;
+}
+
+// The day offset relAt() needs for "the next time the clock reads h:m": 0 for
+// today, 1 for tomorrow. Today only counts while it is still `leadMins` away,
+// so an appointment is never shown as starting in two minutes.
+function nextClockDay(h: number, m: number, leadMins: number): 0 | 1 {
+  const d = new Date(T0);
+  d.setHours(h, m, 0, 0);
+  return d.getTime() - T0 > leadMins * MIN ? 0 : 1;
+}
+
+// The demo sun keeps fixed hours on the local clock: up at 6:00, down at 20:30.
+const SUNRISE_MIN = 6 * 60;
+const SUNSET_MIN = 20 * 60 + 30;
+
+// Where the demo sun is at a given moment. Elevation and azimuth are rough (a
+// sine hump by day, a shallower dip by night, a steady east to west sweep).
+// They only have to agree with the state, so the attribute table never shows
+// "below_horizon" next to an elevation of 42. Exported for the unit test.
+export function demoSunAt(when: Date): {
+  up: boolean;
+  elevation: number;
+  azimuth: number;
+  changedMinsAgo: number;
+} {
+  const clock = when.getHours() * 60 + when.getMinutes();
+  const up = clock >= SUNRISE_MIN && clock < SUNSET_MIN;
+  const dayLen = SUNSET_MIN - SUNRISE_MIN;
+  // Minutes since the sun last crossed the horizon, then how far through this
+  // day (or night) that is, 0 to 1.
+  const since = up ? clock - SUNRISE_MIN : (clock - SUNSET_MIN + DAY_MIN) % DAY_MIN;
+  const f = since / (up ? dayLen : DAY_MIN - dayLen);
+  return {
+    up,
+    elevation: Math.round((up ? 62 : -28) * Math.sin(Math.PI * f) * 10) / 10,
+    azimuth: Math.round(up ? 65 + 230 * f : (295 + 130 * f) % 360),
+    changedMinsAgo: since,
+  };
+}
+const SUN = demoSunAt(new Date(T0));
+
+// ---- Demo story -------------------------------------------------------------
+// One timeline for the demo, in minutes before page load. The notification
+// feed, the entities it talks about and their own timestamp attributes all
+// read these, so they cannot tell different stories.
+// Two entries are clock times, not fixed ages, because they only make sense
+// at a time of day: the mail comes at 13:30 and Good Morning runs at 7:00,
+// today if the clock is past that, otherwise yesterday. Their place in the
+// order therefore moves, which is why the feed below sorts itself.
+const STORY = {
+  garageClosed: 9,
+  garageOpened: 12,
+  sumpHigh: 27,
+  frontDoorUnlocked: 57,
+  mailDelivered: minsSinceClock(13, 30),
+  speedtestRan: 120,
+  leak: 142,
+  goodMorning: minsSinceClock(7, 0),
+  generatorRan: 6 * DAY_MIN,
+  // The oven timer: a 1:30 run with this many minutes still on the clock.
+  ovenTimerLeft: 24.3,
+} as const;
+// Days until the next pickup. State, next_date and days_until all come from it.
+const TRASH_IN_DAYS = 2;
+// The dentist is at 15:00 on the next day that still has it at least half an
+// hour ahead. (It was "three hours from page load", which is 3 AM for a page
+// opened at midnight.)
+const DENTIST_DAY = nextClockDay(15, 0, 30);
+
+// Stable 32-bit hash of a string (FNV-1a). The demo uses it wherever it wants
+// "random, but the same on every load": the default ages just below and the
+// history seeds further down.
+export function hashId(id: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+// How long ago each demo entity last changed, in minutes before page load.
+// Notes to self: every entity used to be stamped with the page-load time, so
+// any "since 9:12" or "closed for 3 h" line would read "just now" on every
+// pane. This is a lookup by id and not a fourth ent() argument on purpose: a
+// trailing argument makes Prettier re-indent the whole entity, which turns a
+// one-number change into a rewrite of lines other branches also touch.
+// Only entities whose age is part of the story are listed. Everything else
+// falls back to defaultChangedMinsAgo(). Exported so the unit test can check
+// every id here still exists (a renamed entity would quietly lose its age).
+export const CHANGED_MINS_AGO: Record<string, number> = {
+  // In step with the notification feed.
+  'binary_sensor.garage_door': STORY.garageClosed,
+  'cover.garage_door': STORY.garageClosed,
+  'binary_sensor.sump_high_water': STORY.sumpHigh,
+  'binary_sensor.water_leak_basement': STORY.leak,
+  // In step with the timestamp each one carries in its own attributes.
+  'sensor.mailbox': STORY.mailDelivered,
+  'sensor.speedtest': STORY.speedtestRan,
+  'sensor.generator': STORY.generatorRan,
+  'timer.oven': 90 - STORY.ovenTimerLeft,
+  'sun.sun': SUN.changedMinsAgo,
+  // An open door is minutes old, not half a day.
+  'binary_sensor.front_door': 4,
+  'binary_sensor.patio_door': 35,
+  // People.
+  'person.user_1': 95,
+  'person.user_2': 250,
+  'person.guest': 2 * DAY_MIN,
+  // Mid-cycle things started recently, believable next to their time left.
+  'sensor.washing_machine': 22,
+  'sensor.dishwasher': 58,
+  'sensor.oven': 8,
+  'sensor.stovetop': 14,
+  'switch.irrigation_zone_2': 18,
+  'camera.backyard': 2,
+  'vacuum.living_room': 190,
+};
+
+// Everything not listed above gets a stable age derived from its id, so the
+// pool looks lived in: a reading (numeric state) moved within the last quarter
+// hour, a mode or position (door, light, lock) has held for 20 minutes to 8
+// hours.
+function defaultChangedMinsAgo(entityId: string, state: string): number {
+  const r = hashId(entityId) / 2 ** 32;
+  const isReading = state.trim() !== '' && Number.isFinite(Number(state));
+  return isReading ? 1 + r * 14 : 20 + r * 460;
+}
 
 function ent(entity_id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity {
-  const now = new Date().toISOString();
+  const changed = rel(-(CHANGED_MINS_AGO[entity_id] ?? defaultChangedMinsAgo(entity_id, state)));
   return {
     entity_id,
     state,
     attributes,
-    last_changed: now,
-    last_updated: now,
+    last_changed: changed,
+    last_updated: changed,
     context: { id: uid(), user_id: null, parent_id: null },
   };
 }
@@ -215,12 +391,15 @@ const initialStates: Record<string, HassEntity> = {
     temperature_unit: '°F',
     humidity: 62,
     pressure: 30.1,
+    // HA weather entities name their own units. 30.1 is inches of mercury.
+    pressure_unit: 'inHg',
     wind_speed: 8,
+    wind_speed_unit: 'mph',
     wind_bearing: 270,
     forecast: [
-      { datetime: '2026-05-15T12:00:00', condition: 'cloudy', temperature: 58, templow: 42 },
-      { datetime: '2026-05-16T12:00:00', condition: 'rainy', temperature: 55, templow: 41 },
-      { datetime: '2026-05-17T12:00:00', condition: 'sunny', temperature: 64, templow: 46 },
+      { datetime: relAt(1, '12:00'), condition: 'cloudy', temperature: 58, templow: 42 },
+      { datetime: relAt(2, '12:00'), condition: 'rainy', temperature: 55, templow: 41 },
+      { datetime: relAt(3, '12:00'), condition: 'sunny', temperature: 64, templow: 46 },
     ],
   }),
   'camera.front_porch': ent('camera.front_porch', 'idle', {
@@ -255,6 +434,12 @@ const initialStates: Record<string, HassEntity> = {
     media_album_name: 'The Dark Side of the Moon',
     media_duration: 412,
     media_position: 158,
+    // media_position is only true at this instant. A tile that wants a moving
+    // progress bar adds the time since then while the state is 'playing'.
+    // The play and pause handlers below do not re-stamp it yet.
+    media_position_updated_at: rel(0),
+    volume_level: 0.35,
+    source: 'Spotify',
     entity_picture: null,
     supported_features: 152431,
   }),
@@ -263,16 +448,21 @@ const initialStates: Record<string, HassEntity> = {
   // CalendarTile
   'calendar.home': ent('calendar.home', 'on', {
     friendly_name: 'Home Calendar',
+    // Soonest first, as HA sends them. Sorted here because the dentist can be
+    // today or tomorrow afternoon, which is before or after the stand-up.
+    // Every start is a relAt() string, and those sort as text.
     all_events: [
-      { start: '2026-05-14T15:00:00', end: '2026-05-14T16:00:00', summary: 'Dentist' },
-      { start: '2026-05-15T09:00:00', end: '2026-05-15T10:00:00', summary: 'Stand-up' },
-      { start: '2026-05-16T14:00:00', end: '2026-05-16T17:00:00', summary: 'Yard work' },
-      { start: '2026-05-18T19:00:00', end: '2026-05-18T21:00:00', summary: 'Dinner with User 2' },
-    ],
+      { start: relAt(DENTIST_DAY, '15:00'), end: relAt(DENTIST_DAY, '16:00'), summary: 'Dentist' },
+      { start: relAt(1, '09:00'), end: relAt(1, '10:00'), summary: 'Stand-up' },
+      { start: relAt(2, '14:00'), end: relAt(2, '17:00'), summary: 'Yard work' },
+      { start: relAt(4, '19:00'), end: relAt(4, '21:00'), summary: 'Dinner with User 2' },
+    ].sort((a, b) => a.start.localeCompare(b.start)),
   }),
 
-  // TodoListTile
-  'todo.house_chores': ent('todo.house_chores', '4', {
+  // TodoListTile. Like HA, the state is the number of open (needs_action)
+  // items: three below. It said 4 once. The tile counts the items itself, so
+  // the mismatch only showed where the raw state is printed (detail view).
+  'todo.house_chores': ent('todo.house_chores', '3', {
     friendly_name: 'House Chores',
     items: [
       { uid: '1', summary: 'Take out trash', status: 'needs_action' },
@@ -312,13 +502,16 @@ const initialStates: Record<string, HassEntity> = {
   // Notifications
   'sensor.notifications': ent('sensor.notifications', '5', {
     friendly_name: 'Notifications',
+    // Newest first. Sorted here because Good Morning is pinned to 7:00, so
+    // where it falls among the others depends on when the page loaded. Every
+    // time is a rel() string (UTC ISO), and those sort as text.
     items: [
-      { time: '2026-05-14T10:30:00', level: 'info', text: 'Garage door opened' },
-      { time: '2026-05-14T10:15:00', level: 'warn', text: 'Sump high water alarm' },
-      { time: '2026-05-14T09:45:00', level: 'info', text: 'Front door unlocked' },
-      { time: '2026-05-14T08:20:00', level: 'alarm', text: 'Basement water leak' },
-      { time: '2026-05-14T07:00:00', level: 'info', text: 'Good Morning scene activated' },
-    ],
+      { time: rel(-STORY.garageOpened), level: 'info', text: 'Garage door opened' },
+      { time: rel(-STORY.sumpHigh), level: 'warn', text: 'Sump high water alarm' },
+      { time: rel(-STORY.frontDoorUnlocked), level: 'info', text: 'Front door unlocked' },
+      { time: rel(-STORY.leak), level: 'alarm', text: 'Basement water leak' },
+      { time: rel(-STORY.goodMorning), level: 'info', text: 'Good Morning scene activated' },
+    ].sort((a, b) => b.time.localeCompare(a.time)),
   }),
 
   // Wind
@@ -331,16 +524,23 @@ const initialStates: Record<string, HassEntity> = {
     unit_of_measurement: '°',
   }),
 
-  // Sun / Moon
-  'sun.sun': ent('sun.sun', 'above_horizon', {
-    next_dawn: '2026-05-15T05:30:00',
-    next_dusk: '2026-05-14T20:15:00',
-    next_midnight: '2026-05-15T00:30:00',
-    next_noon: '2026-05-14T12:45:00',
-    next_rising: '2026-05-15T06:00:00',
-    next_setting: '2026-05-14T20:30:00',
-    elevation: 42,
-    azimuth: 220,
+  // Sun / Moon. State and position are read from the local clock once, at
+  // page load (see demoSunAt), so a page opened at midnight says NIGHT. They
+  // do not move after that: a demo tab left open from the afternoon keeps
+  // saying DAY until it is reloaded. Left that way on purpose. A timer would
+  // have to call setEntity('sun.sun'), and that writes to the same pool the
+  // live Home Assistant states are laid over, so inside HA it would fight the
+  // real sun entity. Keep the rising and setting times equal to SUNRISE_MIN
+  // and SUNSET_MIN.
+  'sun.sun': ent('sun.sun', SUN.up ? 'above_horizon' : 'below_horizon', {
+    next_dawn: nextClock(5, 30),
+    next_dusk: nextClock(21, 0),
+    next_midnight: nextClock(1, 15),
+    next_noon: nextClock(13, 15),
+    next_rising: nextClock(6, 0),
+    next_setting: nextClock(20, 30),
+    elevation: SUN.elevation,
+    azimuth: SUN.azimuth,
   }),
   'sensor.moon_phase': ent('sensor.moon_phase', 'waxing_gibbous', { friendly_name: 'Moon' }),
 
@@ -375,6 +575,7 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Roomba',
     battery_level: 87,
     fan_speed: 'auto',
+    fan_speed_list: ['eco', 'auto', 'performance'],
     supported_features: 12347,
   }),
 
@@ -399,18 +600,18 @@ const initialStates: Record<string, HassEntity> = {
   'switch.irrigation_zone_4': ent('switch.irrigation_zone_4', 'off', { friendly_name: 'Orchard' }),
 
   // Trash schedule
-  'sensor.trash_pickup': ent('sensor.trash_pickup', '2', {
+  'sensor.trash_pickup': ent('sensor.trash_pickup', String(TRASH_IN_DAYS), {
     friendly_name: 'Trash Pickup',
-    next_date: '2026-05-16',
+    next_date: relDate(TRASH_IN_DAYS),
     next_type: 'recycling',
-    days_until: 2,
+    days_until: TRASH_IN_DAYS,
   }),
 
   // Generator
   'sensor.generator': ent('sensor.generator', 'standby', {
     friendly_name: 'Generac',
     fuel_level: 78,
-    last_run: '2026-05-10T14:20:00',
+    last_run: rel(-STORY.generatorRan),
     runtime_hours: 42.5,
   }),
 
@@ -419,7 +620,7 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Mailbox',
     packages: 2,
     mail: 1,
-    last_delivery: '2026-05-14T11:30:00',
+    last_delivery: rel(-STORY.mailDelivered),
   }),
 
   // Timer
@@ -427,7 +628,7 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Oven Timer',
     duration: '01:30:00',
     remaining: '00:24:18',
-    finishes_at: '2026-05-14T13:45:00',
+    finishes_at: rel(STORY.ovenTimerLeft),
   }),
   'timer.irrigation': ent('timer.irrigation', 'idle', {
     friendly_name: 'Irrigation',
@@ -441,7 +642,8 @@ const initialStates: Record<string, HassEntity> = {
     schedule: [
       62, 62, 62, 62, 62, 62, 68, 70, 70, 68, 68, 68, 68, 68, 68, 68, 68, 70, 72, 72, 70, 68, 66, 64,
     ],
-    current_hour: 13,
+    // No current_hour on purpose (it was pinned at 13). Without it the tile
+    // reads the local clock, so the NOW marker agrees with the header clock.
   }),
 
   // ---- new in round 5 -----------------------------------------------------
@@ -468,6 +670,7 @@ const initialStates: Record<string, HassEntity> = {
   'fan.living_room_purifier': ent('fan.living_room_purifier', 'on', {
     friendly_name: 'Air Purifier',
     percentage: 50,
+    percentage_step: 25,
     preset_modes: ['auto', 'sleep', 'turbo'],
     preset_mode: 'auto',
   }),
@@ -483,6 +686,7 @@ const initialStates: Record<string, HassEntity> = {
   'fan.ceiling_fan': ent('fan.ceiling_fan', 'on', {
     friendly_name: 'Ceiling Fan',
     percentage: 50,
+    percentage_step: 25,
     direction: 'forward',
     preset_modes: ['breeze', 'whoosh'],
     preset_mode: null,
@@ -521,7 +725,7 @@ const initialStates: Record<string, HassEntity> = {
     download: 942.1,
     upload: 35.8,
     ping: 16,
-    last_run: '2026-05-14T11:00:00',
+    last_run: rel(-STORY.speedtestRan),
   }),
 
   // StarlinkTile
@@ -557,6 +761,11 @@ const initialStates: Record<string, HassEntity> = {
   'climate.tesla_model3_climate': ent('climate.tesla_model3_climate', 'off', {
     friendly_name: 'Tesla Climate',
   }),
+  // What the Vehicle tile's Start button presses. A button entity's state is
+  // the time of its last press, or 'unknown' before the first one.
+  'button.tesla_model3_remote_start': ent('button.tesla_model3_remote_start', 'unknown', {
+    friendly_name: 'Tesla Remote Start',
+  }),
 
   // LaundryTile
   'sensor.washing_machine': ent('sensor.washing_machine', 'running', {
@@ -569,7 +778,7 @@ const initialStates: Record<string, HassEntity> = {
   // CountdownTile
   'sensor.vacation_countdown': ent('sensor.vacation_countdown', '23', {
     friendly_name: 'Vacation',
-    target_iso: '2026-06-06T00:00:00',
+    target_iso: relDate(23),
     repeat: 'none',
   }),
 
@@ -623,16 +832,91 @@ function toArray(v: string | string[] | undefined): string[] {
   return Array.isArray(v) ? v : [v];
 }
 
-function fakeHistory(currentValue: number, totalPoints: number): number[] {
-  const stepVariance = Math.max(Math.abs(currentValue) * 0.05, 0.5);
-  let val = currentValue + (Math.random() - 0.5) * stepVariance * 8;
-  const result: number[] = [];
-  for (let i = 0; i < totalPoints - 1; i++) {
-    val += (Math.random() - 0.5) * stepVariance;
-    result.push(val);
+// Small seeded random source (mulberry32), returns numbers in 0..1.
+// Notes to self: Math.random redrew every demo chart on each reload. Seeding
+// from the entity id (see the history provider at the bottom) keeps the demo,
+// and screenshots of it, the same from one load to the next.
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+// The range a made-up history must stay inside, from what the entity says it
+// measures. Either end can be infinite.
+export function historyLimits(current: number, attrs: Record<string, unknown>): { lo: number; hi: number } {
+  const unit = attrs.unit_of_measurement;
+  const cls = attrs.device_class;
+  let lo = -Infinity;
+  let hi = Infinity;
+  if (unit === '%' || cls === 'humidity' || cls === 'battery' || cls === 'moisture') {
+    lo = 0;
+    hi = 100;
+  } else if (unit === '°') {
+    // A bearing, like wind direction.
+    lo = 0;
+    hi = 360;
+  } else if (cls !== 'temperature' && unit !== '°F' && unit !== '°C' && current >= 0) {
+    // Power, energy, speed, pressure, weight, counts: none of them go below
+    // zero. Temperatures can, and so can anything already reading negative
+    // (battery power while charging), so those are left open.
+    lo = 0;
   }
-  result.push(currentValue);
-  return result;
+  // Never fence out the reading itself.
+  return { lo: Math.min(lo, current), hi: Math.max(hi, current) };
+}
+
+// Made-up history for a demo entity: a walk that keeps getting pulled back
+// toward the current value, so it wanders without drifting away, and ends on
+// the current value without a jump.
+//
+// Notes to self: the old version was a free random walk with its last point
+// overwritten by the current value. That drew a cliff at the right edge of
+// every sparkline (it read as a sensor fault) and let a power sensor dip below
+// zero.
+//
+// This one is built backwards. It starts on the current value and steps into
+// the past, then the list is flipped. The newest points are therefore the ones
+// closest to the current value, and the last step is an ordinary step. (A
+// forward walk with the leftover gap ramped out over the last 10 points was
+// tried first. It put a visible slope on the tail whenever the walk happened
+// to end far from the reading.)
+export function fakeHistory(
+  currentValue: number,
+  totalPoints: number,
+  {
+    lo = -Infinity,
+    hi = Infinity,
+    rand = Math.random,
+  }: { lo?: number; hi?: number; rand?: () => number } = {},
+): number[] {
+  const n = Math.floor(totalPoints);
+  if (n <= 0) return [];
+
+  // Typical distance from the current value. The floor keeps a reading near
+  // zero from drawing a dead flat line.
+  const spread = Math.max(Math.abs(currentValue) * 0.05, 0.5);
+  // Share of the gap to the current value closed on each step.
+  const pull = 0.05;
+  // Size of the random step. With this pull, 0.54 makes the walk settle at a
+  // standard deviation of about one spread.
+  const kick = spread * 0.54;
+
+  const newestFirst = [currentValue];
+  let val = currentValue;
+  for (let i = 1; i < n; i++) {
+    val += pull * (currentValue - val) + (rand() * 2 - 1) * kick;
+    // Clamp the walk itself, not just the output, so it leaves a limit as
+    // soon as the next step points away from it.
+    val = Math.min(hi, Math.max(lo, val));
+    newestFirst.push(val);
+  }
+  return newestFirst.reverse();
 }
 
 export function createMockStore(): HassStore {
@@ -659,9 +943,18 @@ export function createMockStore(): HassStore {
           const brightPct = serviceData?.brightness_pct;
           const brightAbs = serviceData?.brightness;
           const rgb = serviceData?.rgb_color;
+          const hs = serviceData?.hs_color;
           if (typeof brightPct === 'number') attrs.brightness = Math.round((brightPct / 100) * 255);
           else if (typeof brightAbs === 'number') attrs.brightness = brightAbs;
-          if (Array.isArray(rgb) && rgb.length === 3) attrs.rgb_color = rgb;
+          // Like HA, keep hs_color and rgb_color in step whichever one the
+          // caller sent, so a tile reading either sees the new color.
+          if (Array.isArray(rgb) && rgb.length === 3) {
+            attrs.rgb_color = rgb;
+            attrs.hs_color = rgbToHs(rgb[0], rgb[1], rgb[2]);
+          } else if (Array.isArray(hs) && hs.length === 2) {
+            attrs.hs_color = hs;
+            attrs.rgb_color = hsToRgb(hs[0], hs[1]);
+          }
           store.setEntity(id, { state: 'on', attributes: attrs });
           break;
         }
@@ -831,7 +1124,10 @@ export function createMockStore(): HassStore {
       if (!entity) return [];
       const cur = parseFloat(entity.state);
       if (!Number.isFinite(cur)) return [];
-      h = fakeHistory(cur, Math.max(points, 120));
+      h = fakeHistory(cur, Math.max(points, 120), {
+        ...historyLimits(cur, entity.attributes),
+        rand: seededRandom(hashId(entityId)),
+      });
       historyCache.set(entityId, h);
     }
     return h.slice(-points);

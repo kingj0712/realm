@@ -1452,6 +1452,9 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       icon: 'mdiHome',
       lockEntityId: 'lock.tesla_model3_lock',
       climateEntityId: 'climate.tesla_model3_climate',
+      // Start needs its own target. The vehicle status sensor cannot be
+      // pressed, so with this unset the Start button is disabled.
+      startEntityId: 'button.tesla_model3_remote_start',
     },
     schema: {
       entityId: { kind: 'entity', label: 'Vehicle status entity' },
@@ -1459,7 +1462,18 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       icon: { kind: 'icon', label: 'Icon', optional: true },
       lockEntityId: { kind: 'entity', label: 'Lock entity', optional: true, domains: ['lock'] },
       climateEntityId: { kind: 'entity', label: 'Climate entity', optional: true, domains: ['climate'] },
-      startService: { kind: 'json', label: 'Remote start service', optional: true },
+      startEntityId: {
+        kind: 'entity',
+        label: 'Remote start entity',
+        optional: true,
+        domains: ['button', 'input_button', 'script', 'switch'],
+      },
+      startService: {
+        kind: 'json',
+        label: 'Remote start service (override)',
+        optional: true,
+        hint: '{ "domain":"button", "service":"press" }',
+      },
     },
     render: (p) => (
       <VehicleTile
@@ -1468,6 +1482,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         icon={iconEl(p.icon)}
         lockEntityId={p.lockEntityId as string | undefined}
         climateEntityId={p.climateEntityId as string | undefined}
+        startEntityId={p.startEntityId as string | undefined}
         startService={p.startService as never}
       />
     ),
@@ -1527,14 +1542,19 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultProps: {
       label: 'POWER FLOW',
       icon: 'mdiTransmissionTower',
+      // These balance in the demo: 1.8 + 3.2 in, 4.5 to the home and 0.5 into
+      // the battery, the same story the Energy Flow pane tells. BATTERY is
+      // listed as a source on purpose: its reading is negative while it
+      // charges, which moves it to the consumer column (see sankeyInput.ts).
+      // CIRCUITS (sensor.power_consumption) used to be a second consumer. It
+      // is a slice of HOME, so the load was counted twice and the pane showed
+      // 1.9 kW of Unmetered supply.
       sources: [
         { entityId: 'sensor.grid_power', label: 'GRID' },
         { entityId: 'sensor.solar_power', label: 'SOLAR' },
+        { entityId: 'sensor.battery_power', label: 'BATTERY' },
       ],
-      consumers: [
-        { entityId: 'sensor.home_consumption', label: 'HOME' },
-        { entityId: 'sensor.power_consumption', label: 'CIRCUITS' },
-      ],
+      consumers: [{ entityId: 'sensor.home_consumption', label: 'HOME' }],
     },
     schema: {
       label: { kind: 'string', label: 'Label' },

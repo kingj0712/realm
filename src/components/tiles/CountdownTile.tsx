@@ -2,6 +2,7 @@ import type { FC, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity } from '../../hass';
+import { parseHaDate } from '../../format/time';
 
 interface CountdownTileProps {
   // Provide either an entity (reads target_iso/repeat attributes) or direct props.
@@ -30,7 +31,9 @@ function fmtDate(iso: string): string {
 }
 
 function nextOccurrence(targetIso: string, repeat: string): Date {
-  const target = new Date(targetIso);
+  // A date-only target ('2026-06-06') means local midnight on that day.
+  // new Date() would read it as UTC midnight, hours early west of UTC.
+  const target = parseHaDate(targetIso);
   const now = new Date();
   while (repeat !== 'none' && target.getTime() < now.getTime()) {
     if (repeat === 'daily') target.setDate(target.getDate() + 1);

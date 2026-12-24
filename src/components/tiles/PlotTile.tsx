@@ -96,9 +96,10 @@ export const PlotTile: FC<PlotTileProps> = ({
         textStyle: { color: '#e2e8f0', fontFamily: 'Share Tech Mono', fontSize: 10 },
         padding: [4, 8],
         formatter: (params: { value: number; dataIndex: number }[]) => {
+          // Unit is printed as HA reports it (kW stays kW), same as the tile.
           const p = params[0];
           const tFromNow = history.length - 1 - p.dataIndex;
-          return `<div style="color:#8a96ac;font-size:9px;letter-spacing:0.08em">T-${tFromNow}</div><div style="color:#e2e8f0;font-weight:700">${p.value.toFixed(precision)} <span style="color:#8a96ac;font-size:9px">${unit.toUpperCase()}</span></div>`;
+          return `<div style="color:#8a96ac;font-size:9px;letter-spacing:0.08em">T-${tFromNow}</div><div style="color:#e2e8f0;font-weight:700">${p.value.toFixed(precision)} <span style="color:#8a96ac;font-size:9px">${unit}</span></div>`;
         },
         axisPointer: {
           type: 'line',

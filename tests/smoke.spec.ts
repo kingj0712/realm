@@ -133,3 +133,91 @@ test.describe('Realm dashboard — smoke', () => {
     expect(real, real.join('\n')).toEqual([]);
   });
 });
+
+// Behavior that lives in components and CSS, where the unit tests (pure
+// modules, plus a few panes in jsdom) cannot see it: real key events, real
+// computed styles. Each case here guards a fix that once had no test at all,
+// so removing the fix left every check green.
+test.describe('pane behavior', () => {
+  test('Enter and Space on a control inside a pane press the control, not the pane', async ({ page }) => {
+    await gotoFresh(page, '#/components');
+    const pane = page.locator('.tile', { has: page.locator('.thermo-tile') });
+    const target = pane.locator('.thermo-tile__target');
+    const plus = pane.locator('.thermo-tile__adj').last();
+    const modal = page.locator('.tile-modal');
+    await expect(target).toHaveText(/^\d+/);
+    const start = parseFloat(await target.innerText());
+
+    // keydown bubbles from the button to the pane. The pane used to take it
+    // as its own, cancel it and open the modal, so the setpoint never moved.
+    await plus.focus();
+    await page.keyboard.press('Enter');
+    await expect(target).toHaveText(new RegExp(`^${start + 1}\\D`));
+    await page.keyboard.press('Space');
+    await expect(target).toHaveText(new RegExp(`^${start + 2}\\D`));
+    await expect(modal).toHaveCount(0);
+
+    // The same keys on the pane itself still open it.
+    await pane.focus();
+    await page.keyboard.press('Enter');
+    await expect(modal).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await pane.focus();
+    await page.keyboard.press('Space');
+    await expect(modal).toBeVisible();
+  });
+
+  test('reduced motion stops every looping animation', async ({ page }) => {
+    // Elements (and their ::before / ::after) whose animation never ends.
+    const looping = () =>
+      page.evaluate(() => {
+        const root = document.querySelector('realm-panel')!.shadowRoot!;
+        const found = new Set<string>();
+        for (const el of root.querySelectorAll('*')) {
+          for (const pseudo of [null, '::before', '::after']) {
+            const cs = getComputedStyle(el, pseudo);
+            if (cs.animationName !== 'none' && cs.animationIterationCount.includes('infinite')) {
+              found.add(`${el.getAttribute('class')}${pseudo ?? ''}: ${cs.animationName}`);
+            }
+          }
+        }
+        return [...found];
+      });
+
+    // The Components page has every pane type, the Showcase tab adds the
+    // alarm state on real dashboard panes.
+    await gotoFresh(page, '#/components');
+    await expect(page.locator('.flow-line--active').first()).toBeAttached();
+    // Without the preference there are loops to find. This keeps the check
+    // below honest: an empty list must mean "stopped", not "looked wrong".
+    expect((await looping()).length).toBeGreaterThan(5);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await looping()).toEqual([]);
+
+    await page.goto('/#/');
+    await page.locator('.tab-bar__label', { hasText: 'Showcase' }).click();
+    await expect(page.locator('text=ENVIRONMENT').first()).toBeVisible();
+    await expect(page.locator('.flow-line--active').first()).toBeAttached();
+    expect(await looping()).toEqual([]);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    expect((await looping()).length).toBeGreaterThan(0);
+  });
+
+  test('units keep the case Home Assistant reports them in', async ({ page }) => {
+    await gotoFresh(page, '#/components');
+    await expect(page.locator('.value-tile__unit').first()).toBeVisible();
+    // Every unit element on the page, by its class and computed transform.
+    // Uppercase turned kWh into KWH and made mW and MW the same thing.
+    const units = await page.evaluate(() => {
+      const root = document.querySelector('realm-panel')!.shadowRoot!;
+      return [...root.querySelectorAll('[class*="unit"]')].map((el) => ({
+        cls: [...el.classList].find((c) => c.includes('unit')),
+        transform: getComputedStyle(el).textTransform,
+      }));
+    });
+    expect(units.map((u) => u.cls)).toContain('value-tile__unit');
+    expect(units.length).toBeGreaterThan(20);
+    expect(units.filter((u) => u.transform !== 'none')).toEqual([]);
+  });
+});

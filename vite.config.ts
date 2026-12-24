@@ -30,9 +30,14 @@ export default defineConfig({
     sourcemap: true,
   },
   test: {
-    // Unit tests cover pure modules (layout math, migrations, registry).
-    // Browser-level behavior stays in Playwright under tests/.
+    // Unit tests cover pure modules (layout math, migrations, registry) and a
+    // few panes rendered in jsdom, where the bug was in the wiring between a
+    // pane and its pure module. Real key events and computed styles stay in
+    // Playwright under tests/.
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'jsdom',
+    // Pins the time zone west of UTC so the date-only parsing tests can fail
+    // on CI, which runs in UTC. See the file for why.
+    globalSetup: './vitest.global-setup.ts',
   },
 });

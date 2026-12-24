@@ -1,8 +1,11 @@
 import { useState, type FC, type ReactNode } from 'react';
 import {
+  mdiAlertCircleOutline,
   mdiWeatherCloudy,
   mdiWeatherFog,
+  mdiWeatherHail,
   mdiWeatherLightning,
+  mdiWeatherNight,
   mdiWeatherPartlyCloudy,
   mdiWeatherPouring,
   mdiWeatherSnowy,
@@ -13,6 +16,7 @@ import { BaseTile } from './BaseTile';
 import { useEntity } from '../../hass';
 import { Icon } from '../Icon';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { stateText } from '../../format/stateText';
 
 interface ForecastEntry {
   datetime: string;
@@ -30,9 +34,13 @@ interface WeatherTileProps {
 const CONDITION_ICON: Record<string, string> = {
   sunny: mdiWeatherSunny,
   clear: mdiWeatherSunny,
-  'clear-night': mdiWeatherSunny,
+  // A clear night is a moon, not a sun.
+  'clear-night': mdiWeatherNight,
   partlycloudy: mdiWeatherPartlyCloudy,
   cloudy: mdiWeatherCloudy,
+  hail: mdiWeatherHail,
+  // HA's catch-all for severe or unusual weather. A plain cloud undersold it.
+  exceptional: mdiAlertCircleOutline,
   rainy: mdiWeatherPouring,
   pouring: mdiWeatherPouring,
   snowy: mdiWeatherSnowy,
@@ -62,8 +70,17 @@ function dateLabel(iso: string): string {
   }
 }
 
+// Natural-case words ("Partly cloudy"). Where the design wants capitals the
+// CSS class does it (the pill, .weather-detail__current-cond and so on).
 function conditionLabel(condition: string): string {
-  return condition.replace(/-/g, ' ').toUpperCase();
+  return stateText('weather', condition);
+}
+
+// "8 mph", or just "8" when the entity does not say what it measures in.
+// The unit always comes from the entity: guessing mph for a metric install,
+// or calling an inHg reading PSI, is worse than showing no unit.
+function withUnit(value: string | number, unit: string | undefined): string {
+  return unit ? `${value} ${unit}` : String(value);
 }
 
 export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => {
@@ -84,9 +101,12 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   const tempUnit = (entity.attributes.temperature_unit as string | undefined) ?? '°F';
   const humidity = entity.attributes.humidity as number | undefined;
   const wind = entity.attributes.wind_speed as number | undefined;
+  const windUnit = entity.attributes.wind_speed_unit as string | undefined;
   const windBearing = entity.attributes.wind_bearing as number | undefined;
   const pressure = entity.attributes.pressure as number | undefined;
+  const pressureUnit = entity.attributes.pressure_unit as string | undefined;
   const visibility = entity.attributes.visibility as number | undefined;
+  const visibilityUnit = entity.attributes.visibility_unit as string | undefined;
   const dewPoint = entity.attributes.dew_point as number | undefined;
   const uv = entity.attributes.uv_index as number | undefined;
   const forecast = (entity.attributes.forecast as ForecastEntry[] | undefined) ?? [];
@@ -116,14 +136,16 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
             )}
             {wind != null && (
               <span className="weather-tile__stat">
-                <span className="weather-tile__stat-label">WIND</span>
-                <span className="weather-tile__stat-value">{wind} mph</span>
+                <span className="weather-tile__stat-label">Wind</span>
+                <span className="weather-tile__stat-value">{withUnit(wind, windUnit)}</span>
               </span>
             )}
             {pressure != null && (
               <span className="weather-tile__stat">
-                <span className="weather-tile__stat-label">PSI</span>
-                <span className="weather-tile__stat-value">{pressure.toFixed(1)}</span>
+                <span className="weather-tile__stat-label">Pressure</span>
+                <span className="weather-tile__stat-value">
+                  {withUnit(pressure.toFixed(1), pressureUnit)}
+                </span>
               </span>
             )}
           </div>
@@ -152,7 +174,9 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
-          pill={condText}
+          // The modal pill has no CSS uppercase (other tiles put values with
+          // units in it), so this one spot still capitalizes in code.
+          pill={condText.toUpperCase()}
           onClose={() => setOpen(false)}
         >
           <div className="weather-detail">
@@ -179,20 +203,23 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
                 <div className="weather-detail__metric">
                   <div className="weather-detail__metric-label">WIND</div>
                   <div className="weather-detail__metric-value">
-                    {wind} mph{windBearing != null ? ` @ ${Math.round(windBearing)}°` : ''}
+                    {withUnit(wind, windUnit)}
+                    {windBearing != null ? ` @ ${Math.round(windBearing)}°` : ''}
                   </div>
                 </div>
               )}
               {pressure != null && (
                 <div className="weather-detail__metric">
                   <div className="weather-detail__metric-label">PRESSURE</div>
-                  <div className="weather-detail__metric-value">{pressure.toFixed(2)}</div>
+                  <div className="weather-detail__metric-value">
+                    {withUnit(pressure.toFixed(2), pressureUnit)}
+                  </div>
                 </div>
               )}
               {visibility != null && (
                 <div className="weather-detail__metric">
                   <div className="weather-detail__metric-label">VISIBILITY</div>
-                  <div className="weather-detail__metric-value">{visibility} mi</div>
+                  <div className="weather-detail__metric-value">{withUnit(visibility, visibilityUnit)}</div>
                 </div>
               )}
               {dewPoint != null && (
