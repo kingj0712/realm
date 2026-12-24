@@ -12,7 +12,7 @@ interface BeehiveTileProps {
 }
 
 export const BeehiveTile: FC<BeehiveTileProps> = ({
-  label = 'HIVE',
+  label = 'Hive',
   icon,
   weightEntityId,
   tempEntityId,
@@ -63,7 +63,7 @@ export const BeehiveTile: FC<BeehiveTileProps> = ({
             <span className="beehive-tile__label">HUMID</span>
             <span className="beehive-tile__value">
               {parseFloat(humidity.state).toFixed(0)}
-              <span className="beehive-tile__unit">%</span>
+              <span className="beehive-tile__unit unit--tight">%</span>
             </span>
           </div>
         )}

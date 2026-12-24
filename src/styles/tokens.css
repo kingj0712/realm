@@ -104,16 +104,18 @@
      - The ghost is the dashed skeleton under the message. Keep its opacity
        between 0.25 and 0.35: fainter and it disappears on the wall tablet,
        stronger and an empty outline starts to read as a real zero.
+     - The value block is exactly the room a two-line message leaves in a short
+       pane (16px of its 64px body). Taller, and it is cut off at the bottom.
      - The hint is the smallest body text in a pane. Do not take it under
        12px, and keep it on --on-surface-muted or brighter: the fainter grays
        fail contrast for text on the pane surface. */
-  --missing-hint: 400 12px/1.35 var(--font-body);
+  --missing-hint: var(--weight-body) var(--fs-caption) / var(--lh-16) var(--font-body);
   --missing-action-tracking: var(--track-caps); /* same tracking as the pane label */
   --ghost-opacity: 0.3;
   --ghost-outline: 1px dashed var(--on-surface-muted);
-  --ghost-value-width: 84px; /* about five digits of the value face */
-  --ghost-value-height: 20px;
-  --ghost-row-height: 12px;
+  --ghost-value-width: calc(84px * var(--canvas-scale)); /* about five digits of the value face */
+  --ghost-value-height: calc(16px * var(--canvas-scale));
+  --ghost-row-height: calc(12px * var(--canvas-scale));
 
   /* Context ink for instruments (spec section 7). */
   --ink-track: var(--surface-container-highest); /* inactive tracks, 1.27:1 */
@@ -384,11 +386,6 @@
   font-synthesis: none;
   -webkit-font-smoothing: antialiased; /* macOS only: stops light-on-dark text bloating */
   -moz-osx-font-smoothing: grayscale;
-  font-variant-numeric: tabular-nums lining-nums;
-  /* Contextual alternates off. IBM Plex Mono has none to lose, but the runner-up
-     (JetBrains Mono) keeps its code ligatures there and would merge strings such
-     as -- and <= that a dashboard prints literally. */
-  font-variant-ligatures: no-contextual;
   /* Was 0.01em on everything, lowercase included. Capitals get a --track-*
      token in the rule that sets them. */
   letter-spacing: 0;
@@ -412,13 +409,23 @@
 
 * {
   box-sizing: border-box;
+  /* Digits of one width everywhere, so a live number never moves its neighbors
+     (in the label face a proportional 1 is 40% narrower than a 0), and no
+     contextual alternates: IBM Plex Mono has none to lose, but the runner-up
+     (JetBrains Mono) keeps its code ligatures there and would merge strings such
+     as -- and <= that a dashboard prints literally.
+     Notes to self: !important on purpose, and here rather than on :host. The
+     font: shorthand resets every font-variant-* property, and nearly every rule
+     uses font: var(--type-*), so a value that is only inherited never reaches
+     the text. */
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-variant-ligatures: no-contextual !important;
 }
 
 /* Mono role for new markup: live numerals and machine strings only. Old rules
    still set font-family: var(--font-mono) themselves. */
 .mono {
   font-family: var(--font-mono);
-  font-variant-ligatures: none;
 }
 
 /* Unit role for new markup. Notes to self: its own stepped size, never an em of

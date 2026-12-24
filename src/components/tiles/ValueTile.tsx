@@ -4,7 +4,7 @@ import { MissingTile } from './MissingTile';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { stateText } from '../../format/stateText';
-import { decimalsFor, formatNumber, joinUnitText, parseNumber } from '../../format/value';
+import { decimalsFor, formatNumber, joinUnitText, parseNumber, unitClass } from '../../format/value';
 
 interface Threshold {
   warn?: { lt?: number; gt?: number };
@@ -63,7 +63,7 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
       <BaseTile label={friendly} status={status} icon={icon} onClick={() => setOpen(true)}>
         <div className="value-tile__row">
           <span className="value-tile__num">{text}</span>
-          {unit && <span className="value-tile__unit">{unit}</span>}
+          {unit && <span className={unitClass('value-tile__unit', unit)}>{unit}</span>}
         </div>
       </BaseTile>
       {open && (

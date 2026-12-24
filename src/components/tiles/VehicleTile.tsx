@@ -257,7 +257,7 @@ const VehicleModal: FC<VehicleModalProps> = ({
               <div className="vehicle-modal__reading-label">FUEL</div>
               <div className="vehicle-modal__reading-value">
                 {fuel}
-                <span className="vehicle-modal__reading-unit">%</span>
+                <span className="vehicle-modal__reading-unit unit--tight">%</span>
               </div>
             </div>
           )}

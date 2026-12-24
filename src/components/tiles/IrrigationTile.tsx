@@ -34,7 +34,7 @@ const ZoneRow: FC<{ zone: IrrigationZone }> = ({ zone }) => {
   );
 };
 
-export const IrrigationTile: FC<IrrigationTileProps> = ({ label = 'IRRIGATION', icon, zones }) => {
+export const IrrigationTile: FC<IrrigationTileProps> = ({ label = 'Irrigation', icon, zones }) => {
   return (
     <BaseTile label={label} icon={icon}>
       <div className="irrigation-tile">

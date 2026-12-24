@@ -194,8 +194,8 @@ interface ClimateThermostatModalProps {
   onClose: () => void;
 }
 
-// Detail modal: bigger numbers, full mode/fan/preset rows, a trend chart of
-// either the paired temperature sensor or the climate target. No raw
+// Detail modal: bigger numbers, full mode/fan/preset rows, and a trend chart
+// of the paired temperature sensor when one is set. No raw
 // attribute dump — the focused view is more useful for tablets.
 const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
   entityId,
@@ -229,7 +229,6 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
   const minTemp = (entity.attributes.min_temp as number | undefined) ?? 50;
   const maxTemp = (entity.attributes.max_temp as number | undefined) ?? 90;
   const step = (entity.attributes.target_temp_step as number | undefined) ?? 1;
-  const chartEntity = temperatureHistoryEntityId || entityId;
 
   const call = (service: string, data?: Record<string, unknown>) => (e: MouseEvent) => {
     e.stopPropagation();
@@ -349,12 +348,17 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
           </div>
         )}
 
-        <div className="thermo-modal__chart">
-          <div className="thermo-modal__chart-head">RECENT TEMPERATURE — {chartEntity}</div>
-          <div className="thermo-modal__chart-body">
-            <PlotTile entityId={chartEntity} points={60} timeRange="60m" />
+        {/* Only with a history sensor set in the Inspector. The climate entity
+            itself cannot be plotted: its state is the mode, so the chart read
+            "heat °F" over an empty plot. */}
+        {temperatureHistoryEntityId && (
+          <div className="thermo-modal__chart">
+            <div className="thermo-modal__chart-head">RECENT TEMPERATURE</div>
+            <div className="thermo-modal__chart-body">
+              <PlotTile entityId={temperatureHistoryEntityId} points={60} timeRange="60m" />
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </TileModal>
   );

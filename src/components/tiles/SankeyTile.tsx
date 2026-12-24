@@ -17,7 +17,7 @@ interface SankeyTileProps {
 // tested. This file only subscribes and draws what those two return.
 // The split between consumers is proportional (src_i * con_j / total), not
 // measured: real per-device allocation would need submetering from HA.
-export const SankeyTile: FC<SankeyTileProps> = ({ label = 'POWER FLOW', icon, sources, consumers }) => {
+export const SankeyTile: FC<SankeyTileProps> = ({ label = 'Power flow', icon, sources, consumers }) => {
   const [open, setOpen] = useState(false);
   return (
     <>

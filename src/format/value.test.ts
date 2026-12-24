@@ -9,6 +9,7 @@ import {
   parseNumber,
   resetDecimalsCache,
   resolveDecimals,
+  unitClass,
 } from './value';
 
 function sensor(id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity {
@@ -49,6 +50,14 @@ describe('joinUnitText', () => {
     expect(joinUnitText('5', 'mW')).toBe(`5${NNBSP}mW`);
     expect(joinUnitText('5', 'MW')).toBe(`5${NNBSP}MW`);
     expect(joinUnitText('38', 'kWh')).toBe(`38${NNBSP}kWh`);
+  });
+});
+
+describe('unitClass', () => {
+  it('closes the gap for the same units joinUnitText keeps tight', () => {
+    expect(unitClass('value-tile__unit', '%')).toBe('value-tile__unit unit--tight');
+    expect(unitClass('value-tile__unit', '°')).toBe('value-tile__unit unit--tight');
+    expect(unitClass('value-tile__unit', '°F')).toBe('value-tile__unit');
   });
 });
 

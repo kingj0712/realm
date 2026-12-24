@@ -15,7 +15,7 @@ function compassPoint(deg: number): string {
 }
 
 export const WindCompassTile: FC<WindCompassTileProps> = ({
-  label = 'WIND',
+  label = 'Wind',
   icon,
   speedEntityId,
   directionEntityId,

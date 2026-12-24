@@ -8,7 +8,7 @@ interface WeatherRadarTileProps {
   iframeUrl?: string;
 }
 
-export const WeatherRadarTile: FC<WeatherRadarTileProps> = ({ label = 'WEATHER RADAR', icon, iframeUrl }) => {
+export const WeatherRadarTile: FC<WeatherRadarTileProps> = ({ label = 'Weather radar', icon, iframeUrl }) => {
   return (
     <BaseTile label={label} icon={icon} pill={iframeUrl ? 'LIVE' : 'PLACEHOLDER'}>
       <div className="radar-tile">

@@ -2,6 +2,7 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity, useHistory } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { unitClass } from '../../format/value';
 
 interface HistoryBarsTileProps {
   entityId: string;
@@ -71,7 +72,7 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
         <div className="history-bars">
           <div className="history-bars__head">
             <span className="history-bars__num">{display}</span>
-            {unit && <span className="history-bars__unit">{unit}</span>}
+            {unit && <span className={unitClass('history-bars__unit', unit)}>{unit}</span>}
             <span className="history-bars__range">{bars}D</span>
           </div>
           <div className={`history-bars__bars history-bars__bars--${status}`}>

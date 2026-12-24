@@ -58,7 +58,7 @@ const HostRow: FC<{ host: HomelabHost }> = ({ host }) => {
   );
 };
 
-export const HomelabTile: FC<HomelabTileProps> = ({ label = 'HOMELAB', icon, hosts }) => {
+export const HomelabTile: FC<HomelabTileProps> = ({ label = 'Homelab', icon, hosts }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -123,23 +123,32 @@ const HomelabModalRow: FC<{ host: HomelabHost }> = ({ host }) => {
   return (
     <div className="homelab-modal__row">
       <div className="homelab-modal__cell homelab-modal__cell--name">{host.name}</div>
-      <div className="homelab-modal__cell">
+      <div className="homelab-modal__cell homelab-modal__cell--state">
         <span className={`homelab-modal__dot homelab-modal__dot--${isUp ? 'ok' : 'alarm'}`} />
         <span>{isUp ? 'UP' : 'DOWN'}</span>
       </div>
-      <Metric pct={cpuSafe} available={Number.isFinite(cpuPct)} />
-      <Metric pct={memSafe} available={Number.isFinite(memPct)} />
-      <Metric pct={diskSafe} available={!!host.diskEntityId && Number.isFinite(diskPct)} />
-      <div className="homelab-modal__cell homelab-modal__cell--uptime">{uptime?.state ?? '—'}</div>
+      <Metric name="CPU" pct={cpuSafe} available={Number.isFinite(cpuPct)} />
+      <Metric name="RAM" pct={memSafe} available={Number.isFinite(memPct)} />
+      <Metric name="DISK" pct={diskSafe} available={!!host.diskEntityId && Number.isFinite(diskPct)} />
+      <div className="homelab-modal__cell homelab-modal__cell--uptime" data-label="UPTIME">
+        {uptime?.state ?? '—'}
+      </div>
     </div>
   );
 };
 
-const Metric: FC<{ pct: number; available: boolean }> = ({ pct, available }) => {
-  if (!available) return <div className="homelab-modal__cell homelab-modal__cell--muted">—</div>;
+// data-label is the column name. Phones have no header row, so the CSS prints it
+// inside the cell there.
+const Metric: FC<{ name: string; pct: number; available: boolean }> = ({ name, pct, available }) => {
+  if (!available)
+    return (
+      <div className="homelab-modal__cell homelab-modal__cell--muted" data-label={name}>
+        —
+      </div>
+    );
   const status: TileStatus = statusForPct(pct);
   return (
-    <div className="homelab-modal__cell">
+    <div className="homelab-modal__cell" data-label={name}>
       <div className={`homelab-modal__bar homelab-modal__bar--${status}`}>
         <div className="homelab-modal__bar-fill" style={{ width: `${Math.min(100, pct)}%` }} />
       </div>

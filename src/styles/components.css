@@ -177,10 +177,20 @@
   letter-spacing: var(--track-caps-sm);
 }
 
+/* The catalog shows each pane at about its dashboard size. Notes to self:
+   - 240px columns: at 180 the longest header (Basement water leak, ACTIVE) lost
+     its end, and this page has no .grid-tile container, so the narrow-pane
+     rules at the end of the file never help here.
+   - 104px is the short pane of the dashboard. A pane whose body is a size
+     container (ClockTile) reports no height of its own, so with only the 64px
+     minimum of .tile it was sliced top and bottom. */
 .demo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: var(--space-2);
+}
+.demo-grid > .tile {
+  min-height: 104px;
 }
 
 /* BaseTile chrome */
@@ -433,13 +443,13 @@
    - overflow: clip (where supported) rather than hidden alone: a hidden box
      still scrolls sideways when a keyboard user tabs to an out-of-view row
      button, which would swap the visible rows for the hidden ones.
-   - Not for .notif-feed (it still scrolls inside its own max-height) or
-     .digest-tile (running text, it has its own excerpt and fade). */
+   - Not for .digest-tile (running text, it has its own excerpt and fade). */
 .tile__body > .area-list-tile,
 .tile__body > .status-list-tile,
 .tile__body > .presence-list,
 .tile__body > .calendar-tile,
 .tile__body > .todo-tile,
+.tile__body > .notif-feed,
 .tile__body > .irrigation-tile,
 .tile__body > .homelab-tile {
   min-height: 0;
@@ -453,6 +463,7 @@
 .tile__body > .presence-list > *,
 .tile__body > .calendar-tile > *,
 .tile__body > .todo-tile > *,
+.tile__body > .notif-feed > *,
 .tile__body > .irrigation-tile > *,
 .tile__body > .homelab-tile > * {
   width: 100%;
@@ -488,7 +499,6 @@
 .value-tile__row {
   display: flex;
   align-items: baseline;
-  gap: 4px;
 }
 .value-tile__num {
   font: var(--type-value);
@@ -496,11 +506,14 @@
 }
 /* Notes to self, for every *__unit class in this file: units print exactly
    as Home Assistant reports them (kW, kWh, Mbps). Do not add text-transform
-   here. Uppercase turned kWh into KWH and makes mW and MW the same thing. */
+   here. Uppercase turned kWh into KWH and makes mW and MW the same thing.
+   The gap to the number is the unit's own margin (--unit-gap), so .unit--tight
+   can close it for % (see the rule near the end of the file). */
 .value-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
   letter-spacing: var(--track-none);
+  margin-left: var(--unit-gap);
 }
 
 /* ToggleTile */
@@ -675,7 +688,7 @@
 .tank-tile__pct-unit {
   font: var(--type-label);
   color: var(--on-surface-muted);
-  margin-left: 2px;
+  margin-left: 0; /* always %, which attaches to the number */
 }
 
 .tank-tile__capacity {
@@ -728,7 +741,6 @@
 .bar-tile__value {
   display: flex;
   align-items: baseline;
-  gap: 4px;
 }
 
 .bar-tile__num {
@@ -740,6 +752,7 @@
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
   letter-spacing: var(--track-none);
+  margin-left: var(--unit-gap);
 }
 
 .bar-tile__track {
@@ -954,7 +967,6 @@
 .sparkline-tile__head {
   display: flex;
   align-items: baseline;
-  gap: 4px;
 }
 .sparkline-tile__num {
   font: var(--type-value);
@@ -964,6 +976,7 @@
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
   letter-spacing: var(--track-none);
+  margin-left: var(--unit-gap);
 }
 .sparkline-tile__svg {
   width: 100%;
@@ -1035,7 +1048,7 @@
 }
 .multi-metric-tile__label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -1072,14 +1085,14 @@
   grid-template-columns: 14px 1fr auto;
   gap: var(--space-2);
   align-items: center;
-  padding: 3px 0;
+  padding: var(--space-1) 0;
   font: var(--type-label);
   color: var(--on-surface-variant);
 }
 .status-list-tile__dot {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--on-surface-faint);
+  color: var(--stroke-faint);
   text-align: center;
   line-height: 1;
 }
@@ -1200,7 +1213,7 @@
 }
 
 .area-cell--binary {
-  color: var(--on-surface-faint);
+  color: var(--stroke-faint);
   transition: color 0.15s ease;
 }
 .area-cell--binary--active-info {
@@ -1242,7 +1255,7 @@
 .area-cell--toggle--on {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 @media (hover: hover) {
   .area-cell--toggle--on:hover {
@@ -1260,7 +1273,6 @@
 .slider-tile__head {
   display: flex;
   align-items: baseline;
-  gap: 4px;
 }
 .slider-tile__num {
   font: var(--type-value);
@@ -1270,6 +1282,7 @@
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
   letter-spacing: var(--track-none);
+  margin-left: var(--unit-gap);
 }
 
 .slider-tile__input {
@@ -1409,7 +1422,7 @@
 .weather-tile__hero {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start; /* one left edge with the stats under it */
   gap: var(--space-4);
 }
 .weather-tile__hero-icon {
@@ -1419,7 +1432,7 @@
 .weather-tile__hero-temp {
   display: inline-flex;
   align-items: baseline;
-  gap: 2px;
+  gap: var(--unit-gap);
 }
 .weather-tile__hero-num {
   font: var(--type-value-lg);
@@ -1434,7 +1447,7 @@
 }
 .weather-tile__stats {
   display: inline-flex;
-  gap: var(--space-3);
+  gap: var(--col-gap);
 }
 .weather-tile__stat {
   display: inline-flex;
@@ -1443,7 +1456,7 @@
 }
 .weather-tile__stat-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -1478,11 +1491,9 @@
 .weather-tile__forecast-temps {
   display: inline-flex;
   gap: 4px;
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-stamp);
 }
 .weather-tile__forecast-hi {
-  font-weight: var(--weight-value);
   color: var(--on-surface);
 }
 .weather-tile__forecast-lo {
@@ -1529,7 +1540,7 @@
   font-family: var(--font-display);
   font-size: 14px;
   letter-spacing: var(--track-caps-wide);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   font-weight: var(--weight-label);
 }
 /* Designed placeholder used when the camera has no entity_picture/snapshot.
@@ -1593,8 +1604,10 @@
 }
 .camera-tile__overlay {
   position: absolute;
-  top: 4px;
-  right: 16px;
+  /* Clear of the corner bracket (4px in, 10px long): at 16px the last digit sat
+     2px from it and looked like it ended in a stray stroke. */
+  top: var(--space-2);
+  right: calc(var(--space-4) + var(--space-1));
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -1618,8 +1631,7 @@
 }
 .camera-tile__time {
   color: var(--on-surface-variant);
-  font-family: var(--font-mono);
-  font-weight: var(--weight-value);
+  font: var(--type-stamp);
 }
 @keyframes camera-rec-pulse {
   0%,
@@ -2045,7 +2057,8 @@
 }
 .calendar-tile__row {
   display: grid;
-  grid-template-columns: 90px 1fr;
+  /* The widest date ("WED, DEC 30") is about 66px. */
+  grid-template-columns: 72px minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
   padding: 4px 0;
@@ -2061,7 +2074,7 @@
 }
 .calendar-tile__day {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -2104,7 +2117,7 @@
   }
 }
 .todo-tile__row--done {
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
 }
 .todo-tile__row--done .todo-tile__summary {
   text-decoration: line-through;
@@ -2241,6 +2254,7 @@
 }
 .presence-list__state {
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
 }
 .presence-list__state--ok {
   color: var(--status-ok);
@@ -2288,22 +2302,24 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  max-height: 200px;
-  overflow-y: auto;
 }
+/* One-line rows sit on the 24px sentence pitch; a message that wraps takes
+   36px. The time column is as wide as the time (always five mono cells) and the
+   dot column as wide as the dot: in a phone half pane every spare px goes to the
+   message, or all five of them wrap and the last row no longer fits. */
 .notif-feed__row {
   display: grid;
-  grid-template-columns: 38px 8px 1fr;
+  grid-template-columns: max-content 6px minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
-  padding: 3px 0;
+  min-height: var(--row-h);
+  padding: var(--space-half) 0;
   /* Sentences, so the meta role (500, no tracking) and not the 600 caps label.
      They move to the body face when the list rows are rebuilt. */
   font: var(--type-meta);
 }
 .notif-feed__time {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font: var(--type-stamp);
   color: var(--on-surface-muted);
 }
 .notif-feed__dot {
@@ -2412,17 +2428,15 @@
 }
 .sunmoon-tile__time-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
 .sunmoon-tile__time-value {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: var(--weight-value);
+  font: var(--type-stamp);
   color: var(--on-surface);
-  /* "6:00 AM" is 46px in the mono and a phone half pane gives each column 45:
-     let it lean 1px into the column gap instead of breaking before AM. */
+  /* "6:00 AM" is 51px in the mono and a phone half pane gives each clock column
+     about 53: never let it break before AM. */
   white-space: nowrap;
 }
 .sunmoon-tile__moon {
@@ -2503,18 +2517,18 @@
 }
 .network-tile__ping {
   display: flex;
+  align-items: baseline;
   gap: var(--space-2);
   margin-top: 2px;
 }
 .network-tile__ping-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
 .network-tile__ping-value {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-stamp);
   color: var(--on-surface-variant);
 }
 
@@ -2557,9 +2571,7 @@
   background: var(--status-alarm);
 }
 .server-stats__value {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: var(--weight-value);
+  font: var(--type-stamp);
   text-align: right;
   color: var(--on-surface);
 }
@@ -2648,7 +2660,7 @@
 }
 .beehive-tile__label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -2665,7 +2677,7 @@
 .beehive-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  margin-left: 2px;
+  margin-left: var(--unit-gap);
 }
 
 /* IrrigationTile */
@@ -2698,7 +2710,7 @@
 .irrigation-tile__dot {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--on-surface-faint);
+  color: var(--stroke-faint);
   text-align: center;
 }
 .irrigation-tile__row--running .irrigation-tile__dot {
@@ -2710,6 +2722,7 @@
 }
 .irrigation-tile__state {
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
 }
 .irrigation-tile__row--running .irrigation-tile__state {
   color: var(--status-info);
@@ -2743,6 +2756,7 @@
 }
 .trash-tile__date {
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
   color: var(--on-surface-variant);
 }
 
@@ -2797,13 +2811,12 @@
 .generator-tile__fuel-label,
 .generator-tile__meta-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
 .generator-tile__meta-value {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-stamp);
   color: var(--on-surface);
 }
 
@@ -2839,21 +2852,24 @@
 }
 .mailbox-tile__last {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  letter-spacing: var(--track-caps-sm);
+  color: var(--on-surface-muted);
   text-align: center;
 }
 
 /* TimerTile */
 .timer-tile {
   position: relative;
-  min-height: 110px;
+  /* The 80px button row has to fit INSIDE the ring: at 110px it covered the
+     track and hid the end of the arc, which is the reading. */
+  min-height: 140px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .timer-tile__svg {
-  width: 110px;
-  height: 110px;
+  width: 140px;
+  height: 140px;
 }
 .timer-tile__bg {
   fill: none;
@@ -2949,7 +2965,7 @@
   display: flex;
   justify-content: space-between;
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -2963,7 +2979,6 @@
 .history-bars__head {
   display: flex;
   align-items: baseline;
-  gap: 4px;
 }
 .history-bars__num {
   font: var(--type-value);
@@ -2973,11 +2988,12 @@
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
   letter-spacing: var(--track-none);
+  margin-left: var(--unit-gap);
 }
 .history-bars__range {
   margin-left: auto;
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -3047,7 +3063,7 @@
     border-color 0.12s;
 }
 @media (hover: hover) {
-  .lightfan-tile__btn:hover {
+  .lightfan-tile__btn:hover:not([class*='--on']) {
     background: var(--surface-container-high);
     color: var(--accent);
     border-color: var(--accent);
@@ -3056,17 +3072,17 @@
 .lightfan-tile__btn--on {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 .lightfan-tile__btn--on-light {
   background: rgba(245, 158, 11, 0.12);
   color: var(--status-warn);
-  border-color: var(--status-warn-border);
+  border-color: currentColor;
 }
 .lightfan-tile__btn--on-fan {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 .lightfan-tile__btn-text {
   font: var(--type-label);
@@ -3125,7 +3141,6 @@
 .plot-tile__head {
   display: flex;
   align-items: baseline;
-  gap: 4px;
   flex-shrink: 0;
 }
 .plot-tile__num {
@@ -3136,11 +3151,12 @@
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
   letter-spacing: var(--track-none);
+  margin-left: var(--unit-gap);
 }
 .plot-tile__range {
   margin-left: auto;
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -3174,18 +3190,19 @@
   min-height: 0;
   overflow: hidden;
 }
-/* The fade covers the last line or so of a tall excerpt, and never more than
-   the bottom third of a short one (an S pane shows about two lines, and its
-   first line has to stay fully readable). */
+/* The fade softens the cut edge and no more: 8px, less than half a line. When
+   the last line happens to fit whole it stays readable (24px used to wash out
+   all of it), and a line that is cut through still fades instead of ending in
+   sliced letters. */
 .digest-tile__excerpt--clipped {
-  --digest-fade-from: max(66%, calc(100% - var(--space-5)));
+  --digest-fade-from: calc(100% - var(--space-2));
   -webkit-mask-image: linear-gradient(to bottom, black var(--digest-fade-from), transparent);
   mask-image: linear-gradient(to bottom, black var(--digest-fade-from), transparent);
 }
 .digest-tile__blocks {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(34ch, 100%), 1fr));
-  gap: var(--space-3) var(--space-5);
+  gap: var(--space-3) var(--col-gap-split); /* column two lands on the grid column of the panes above */
   align-items: start;
 }
 .digest-tile__block {
@@ -3791,7 +3808,7 @@
   padding: 2px 4px;
 }
 .laundry-tile__extra-label {
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps);
 }
@@ -3852,7 +3869,7 @@
   }
 }
 .palette__search-wrap {
-  padding: var(--space-2) var(--space-4) 0;
+  padding: var(--space-4) var(--space-4) 0; /* the field opens focused: leave its ring room under the header line */
 }
 .palette__search {
   width: 100%;
@@ -3903,7 +3920,7 @@
 }
 .palette__tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: var(--space-2);
   overflow-y: auto;
   align-content: start;
@@ -3943,6 +3960,26 @@
 .palette__tile-desc {
   font: var(--type-body);
   color: var(--on-surface-variant);
+}
+/* Phones: the 180px category column left the cards about half their width. The
+   categories become a wrapping row above a single column of cards, and the
+   selected bar moves to the bottom edge like any other chip row. */
+@media (max-width: 700px) {
+  .palette__body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .palette__cats {
+    flex-flow: row wrap;
+    overflow: visible;
+  }
+  .palette__cat {
+    padding: var(--space-2);
+  }
+  .palette__cat--active {
+    box-shadow: inset 0 calc(-1 * var(--select-bar-w)) 0 var(--accent);
+  }
 }
 .palette__empty {
   grid-column: 1 / -1;
@@ -4044,9 +4081,8 @@
   border-radius: var(--radius-sm);
   padding: 10px 8px;
   color: var(--on-surface);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: var(--weight-value);
+  font: var(--type-control);
+  letter-spacing: var(--track-caps);
   cursor: pointer;
   transition:
     background 0.12s,
@@ -4155,6 +4191,7 @@
 }
 .entity-picker__select {
   padding: 6px;
+  font-size: var(--fs-body);
 }
 .entity-picker__select option {
   padding: 5px 7px;
@@ -4189,7 +4226,7 @@
 .entity-picker__filter-label {
   font: var(--type-label-sm);
   letter-spacing: var(--track-caps-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   min-width: 50px;
 }
 .entity-picker__chip {
@@ -4237,7 +4274,7 @@
   color: var(--on-surface-muted);
 }
 .icon-picker__none {
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   font-family: var(--font-mono);
   font-size: 11px;
 }
@@ -4379,8 +4416,7 @@
   border-radius: var(--radius-sm);
   padding: 4px 6px;
   color: var(--on-surface);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-body);
 }
 .row-editor__input--narrow {
   max-width: 100px;
@@ -4449,13 +4485,12 @@
   color: var(--on-surface);
 }
 .tile-modal__subtitle {
-  font: var(--type-label-sm);
+  font: var(--type-meta); /* entity ids and short phrases: print them as written */
   color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
 }
 .tile-modal__pill {
   font: var(--type-pill);
+  letter-spacing: var(--track-caps-sm);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   background: var(--status-info-bg);
@@ -4586,14 +4621,14 @@
 }
 .thermo-tile__group-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
   min-width: 44px;
 }
 .thermo-tile__btns {
   display: flex;
-  gap: 2px;
+  gap: var(--space-1); /* two 3:1 strokes need air: at 2px they read as one double line */
   flex-wrap: wrap;
   flex: 1;
 }
@@ -4610,24 +4645,29 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .thermo-tile__btn:hover {
+  .thermo-tile__btn:hover:not([class*='--active']) {
     color: var(--accent);
   }
 }
+/* Selected option, here and in every other segment row and on/off button of a
+   pane or its modal. Notes to self: the unselected buttons carry the 4:1
+   --line-required stroke, so the chosen one takes its own text color as the
+   stroke. The 30% status border was under 2:1 and made the selected option the
+   faintest box in the row. */
 .thermo-tile__btn--active {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 .thermo-tile__btn--active-heat {
   background: var(--status-warn-bg);
   color: var(--status-warn);
-  border-color: var(--status-warn-border);
+  border-color: currentColor;
 }
 .thermo-tile__btn--active-cool {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 .thermo-tile__btn--active-off {
   background: var(--bg-control-pressed);
@@ -4653,7 +4693,7 @@
 }
 .air-tile__pm-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -4677,6 +4717,7 @@
 }
 .air-tile__filter-label {
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
   color: var(--on-surface-muted);
 }
 .air-tile__filter-bar {
@@ -4697,8 +4738,7 @@
   background: var(--status-alarm);
 }
 .air-tile__filter-pct {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-stamp);
   color: var(--on-surface);
   text-align: right;
 }
@@ -4710,7 +4750,7 @@
 }
 .air-tile__presets {
   display: flex;
-  gap: 2px;
+  gap: var(--space-1);
   flex-wrap: wrap;
 }
 .air-tile__preset {
@@ -4720,17 +4760,18 @@
   padding: 3px 6px;
   color: var(--on-surface-muted);
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
   cursor: pointer;
 }
 @media (hover: hover) {
-  .air-tile__preset:hover {
+  .air-tile__preset:hover:not(.air-tile__preset--active) {
     color: var(--accent);
   }
 }
 .air-tile__preset--active {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 /* The animated glow that used to sit here is gone (no glow anywhere, spec 5.4).
    The span is still rendered while the purifier runs; a real flow graphic
@@ -4823,14 +4864,13 @@
 }
 .nas-tile__metric-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
   min-width: 42px;
 }
 .nas-tile__metric-val {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-stamp);
   color: var(--on-surface);
 }
 
@@ -4874,11 +4914,11 @@
 }
 .speedtest-tile__ping-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  letter-spacing: var(--track-caps-sm);
+  color: var(--on-surface-muted);
 }
 .speedtest-tile__ping-val {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-stamp);
   color: var(--on-surface-variant);
 }
 .speedtest-tile__run {
@@ -4940,11 +4980,11 @@
 }
 .starlink-tile__stat-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  letter-spacing: var(--track-caps-sm);
+  color: var(--on-surface-muted);
 }
 .starlink-tile__stat-val {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-stamp);
   color: var(--on-surface);
 }
 .starlink-tile__obstr {
@@ -4955,6 +4995,7 @@
 }
 .starlink-tile__obstr-label {
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
   color: var(--on-surface-muted);
 }
 .starlink-tile__obstr-bar {
@@ -4973,8 +5014,7 @@
   background: var(--status-warn);
 }
 .starlink-tile__obstr-val {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font: var(--type-stamp);
   color: var(--on-surface-variant);
 }
 
@@ -4999,6 +5039,7 @@
 }
 .udm-tile__clients-label {
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
   color: var(--on-surface-muted);
 }
 .udm-tile__stats {
@@ -5024,7 +5065,8 @@
 }
 .udm-tile__uptime {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  letter-spacing: var(--track-caps-sm);
+  color: var(--on-surface-muted);
 }
 
 /* VehicleTile */
@@ -5070,8 +5112,7 @@
   color: var(--status-alarm);
 }
 .vehicle-tile__range {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: var(--type-stamp);
   color: var(--on-surface-muted);
 }
 .vehicle-tile__controls {
@@ -5101,7 +5142,7 @@
 .vehicle-tile__btn--active {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 
 /* LaundryTile */
@@ -5140,7 +5181,9 @@
 }
 .laundry-tile__state {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  letter-spacing: var(--track-caps-sm);
+  /* A state word at rest, so brighter than the WASHER / DRYER label beside it. */
+  color: var(--on-surface-variant);
 }
 .laundry-tile__state--active {
   color: var(--status-info);
@@ -5266,6 +5309,7 @@
 }
 .countdown-tile__u {
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
   color: var(--on-surface-muted);
 }
 .countdown-tile__target {
@@ -5275,7 +5319,7 @@
 }
 .countdown-tile__repeat {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   letter-spacing: var(--track-caps-sm);
 }
 
@@ -5327,7 +5371,7 @@
   position: absolute;
   bottom: 8px;
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   letter-spacing: var(--track-caps-sm);
 }
 
@@ -5348,16 +5392,22 @@
 }
 .appliance-tile__row-label {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
   min-width: 80px;
 }
 .appliance-tile__row-val {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: var(--weight-value); /* the row is a 600 label; the value is not */
+  font: var(--type-stamp); /* the row is a 600 label; the value is not */
   color: var(--on-surface);
+}
+/* Words (cycle name, door state) take the display face; the mono is for readings. */
+.appliance-tile__row-val--word {
+  font: var(--type-label);
+}
+.appliance-tile__row-val--state {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
 }
 .appliance-tile__row-val--warn {
   color: var(--status-warn);
@@ -5392,6 +5442,7 @@
 }
 .homelab-tile__bar-label {
   font: var(--type-label-sm);
+  letter-spacing: var(--track-caps-sm);
   color: var(--on-surface-muted);
 }
 .homelab-tile__bar {
@@ -5415,8 +5466,7 @@
   background: var(--status-alarm);
 }
 .homelab-tile__bar-val {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font: var(--type-stamp);
   color: var(--on-surface);
   text-align: right;
 }
@@ -5791,11 +5841,11 @@
 }
 .remap-row__count {
   font: var(--type-label-sm);
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
 }
 .remap-row__arrow {
   font-size: 18px;
-  color: var(--on-surface-faint);
+  color: var(--stroke-faint);
   text-align: center;
 }
 .remap-row__to {
@@ -5828,9 +5878,12 @@
   padding: 8px 14px;
   cursor: pointer;
   letter-spacing: var(--track-caps);
+  text-transform: uppercase;
 }
 @media (hover: hover) {
-  .remap-modal__btn:hover:not(:disabled) {
+  /* Not on --primary: the neutral fill would win over the accent one and leave
+     dark accent text on a dark button. Same in the snapshot and starter modals. */
+  .remap-modal__btn:hover:not(:disabled):not(.remap-modal__btn--primary) {
     border-color: var(--line-required);
     background: var(--bg-control-hover);
   }
@@ -5901,8 +5954,7 @@
   min-width: 0;
 }
 .toast__title {
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font: var(--type-body);
   color: var(--on-surface);
   word-break: break-word;
 }
@@ -6011,16 +6063,15 @@
 .thermo-modal__hero-value {
   display: inline-flex;
   align-items: baseline;
-  gap: var(--space-1);
   font-family: var(--font-mono);
   font-size: 28px;
   font-weight: var(--hero-weight);
   color: var(--on-surface);
 }
 .thermo-modal__hero-unit {
-  font-size: 14px;
+  font: var(--type-meta);
   color: var(--on-surface-muted);
-  margin-left: 4px;
+  margin-left: var(--unit-gap);
 }
 .thermo-modal__adj {
   background: var(--surface-container);
@@ -6032,13 +6083,28 @@
   cursor: pointer;
   font: var(--type-value); /* same reason as .thermo-tile__adj: buttons do not inherit a font */
 }
+.thermo-modal__adj:first-child {
+  margin-right: var(--space-2);
+}
+.thermo-modal__adj:last-child {
+  margin-left: var(--space-2);
+}
 @media (hover: hover) {
   .thermo-modal__adj:hover {
     background: var(--surface-container-high);
     color: var(--accent);
   }
 }
+/* The strut is an empty character in the numerals' own font: it puts the word on
+   the same baseline as the readings beside it, whatever the two faces measure. */
+.thermo-modal__hero-action::before {
+  content: '\200b';
+  font-family: var(--font-mono);
+  font-size: 28px;
+}
 .thermo-modal__hero-action {
+  display: flex;
+  align-items: baseline;
   font-family: var(--font-display);
   font-size: 20px;
   text-transform: uppercase;
@@ -6063,7 +6129,7 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0; /* labels share the left edge of the well above */
 }
 .thermo-modal__group-label {
   font: var(--type-label);
@@ -6090,7 +6156,9 @@
   min-width: 64px;
 }
 @media (hover: hover) {
-  .thermo-modal__btn:hover {
+  /* Unselected options only: :hover outranks the one-class --active rules, so a
+     plain hover fill would wipe the selected look while the pointer is on it. */
+  .thermo-modal__btn:hover:not([class*='--active']) {
     border-color: var(--line-required);
     background: var(--bg-control-hover);
   }
@@ -6098,17 +6166,17 @@
 .thermo-modal__btn--active {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 .thermo-modal__btn--active-heat {
   background: var(--status-warn-bg);
   color: var(--status-warn);
-  border-color: var(--status-warn-border);
+  border-color: currentColor;
 }
 .thermo-modal__btn--active-cool {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 .thermo-modal__btn--active-off {
   background: var(--bg-control-pressed);
@@ -6124,7 +6192,10 @@
   letter-spacing: var(--track-caps);
   color: var(--on-surface-muted);
 }
+/* A grid so the chart pane stretches to the full height instead of leaving a
+   blank strip under it. */
 .thermo-modal__chart-body {
+  display: grid;
   height: 220px;
 }
 .thermo-modal__empty {
@@ -6187,9 +6258,12 @@
   color: var(--on-surface-muted);
 }
 .laundry-modal__metric-value {
-  font-family: var(--font-mono);
-  font-size: 18px;
+  font: var(--type-value);
   color: var(--on-surface);
+}
+/* The cycle is a word ("Heavy Duty"), so the display face at the same size. */
+.laundry-modal__metric-value--word {
+  font: var(--type-display);
 }
 .laundry-modal__extras {
   display: flex;
@@ -6228,7 +6302,7 @@
 .vehicle-modal__readings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-6);
   padding: var(--space-3);
   background: var(--surface-container-lowest);
   border-radius: var(--radius-md);
@@ -6246,14 +6320,15 @@
   color: var(--on-surface-muted);
 }
 .vehicle-modal__reading-value {
-  font-family: var(--font-mono);
-  font-size: 22px;
+  display: flex;
+  align-items: baseline;
+  font: var(--type-value);
   color: var(--on-surface);
 }
 .vehicle-modal__reading-unit {
-  font-size: 12px;
+  font: var(--type-meta);
   color: var(--on-surface-muted);
-  margin-left: 4px;
+  margin-left: var(--unit-gap);
 }
 .vehicle-modal__reading-note {
   font-size: 11px;
@@ -6323,7 +6398,8 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .vehicle-modal__btn:hover:not(:disabled) {
+  /* Not on the filled variants; same reason as .thermo-modal__btn. */
+  .vehicle-modal__btn:hover:not(:disabled):not(.vehicle-modal__btn--active):not(.vehicle-modal__btn--accent) {
     border-color: var(--line-required);
     background: var(--bg-control-hover);
   }
@@ -6335,12 +6411,12 @@
 .vehicle-modal__btn--active {
   background: var(--status-info-bg);
   color: var(--status-info);
-  border-color: var(--status-info-border);
+  border-color: currentColor;
 }
 .vehicle-modal__btn--accent {
   background: var(--status-warn-bg);
   color: var(--status-warn);
-  border-color: var(--status-warn-border);
+  border-color: currentColor;
 }
 
 /* Sankey modal */
@@ -6456,7 +6532,7 @@
 .homelab-modal__row {
   display: grid;
   grid-template-columns: 1.2fr 0.8fr 1.2fr 1.2fr 1.2fr 0.9fr;
-  gap: var(--space-2);
+  gap: var(--col-gap); /* at 8px "59%" and the dash of the next column read as one value */
   align-items: center;
 }
 .homelab-modal__head {
@@ -6474,21 +6550,23 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font: var(--type-stamp);
   color: var(--on-surface);
   min-width: 0;
 }
 .homelab-modal__cell--name {
-  font-family: var(--font-mono);
-  font-weight: var(--weight-label);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
 }
 .homelab-modal__cell--uptime {
-  font-size: 12px;
   color: var(--on-surface-muted);
 }
+.homelab-modal__cell--state {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+}
 .homelab-modal__cell--muted {
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
 }
 .homelab-modal__dot {
   display: inline-block;
@@ -6523,18 +6601,28 @@
   transition: width 0.3s ease;
 }
 .homelab-modal__bar-val {
-  font-size: 11px;
   color: var(--on-surface-muted);
   min-width: 32px;
   text-align: right;
 }
+/* Phones: each host is a 2 x 3 block, so a header row cannot name the columns.
+   It goes, and every reading prints its own name from data-label (set in
+   HomelabTile.tsx). Host and status need none. */
 @media (max-width: 720px) {
-  .homelab-modal__head,
-  .homelab-modal__row {
-    grid-template-columns: 1fr 1fr;
-  }
-  .homelab-modal__head span:nth-child(n + 3) {
+  .homelab-modal__head {
     display: none;
+  }
+  .homelab-modal__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+  .homelab-modal__cell[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    min-width: 44px;
+    font: var(--type-label-sm);
+    letter-spacing: var(--track-caps-sm);
+    color: var(--on-surface-muted);
   }
 }
 
@@ -6555,17 +6643,18 @@
 }
 .snap-modal__save {
   display: flex;
+  flex-wrap: wrap; /* phones: the button drops to its own row */
   gap: var(--space-2);
   align-items: stretch;
 }
 .snap-modal__input {
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 0;
   background: var(--surface-container-lowest);
   border: 1px solid var(--line-required);
   border-radius: var(--radius-sm);
   color: var(--on-surface);
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font: var(--type-body);
   padding: 8px 10px;
 }
 .snap-modal__empty {
@@ -6599,8 +6688,8 @@
   gap: 4px;
 }
 .snap-row__title {
-  font-family: var(--font-mono);
-  font-size: 14px;
+  font: var(--type-body);
+  font-weight: var(--weight-strong);
   color: var(--on-surface);
   word-break: break-word;
 }
@@ -6644,10 +6733,12 @@
   font: var(--type-label);
   padding: 6px 12px;
   cursor: pointer;
+  white-space: nowrap;
   letter-spacing: var(--track-caps);
+  text-transform: uppercase;
 }
 @media (hover: hover) {
-  .snap-modal__btn:hover:not(:disabled) {
+  .snap-modal__btn:hover:not(:disabled):not(.snap-modal__btn--primary) {
     border-color: var(--line-required);
     background: var(--bg-control-hover);
   }
@@ -6723,16 +6814,11 @@
 .gauge-tile--missing,
 .bar-tile--missing {
   color: var(--on-surface-muted);
-  font-family: var(--font-display);
-}
-.tank-tile--missing,
-.gauge-tile--missing,
-.bar-tile--missing {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--space-2);
-  font-size: var(--fs-label);
+  font: var(--type-label);
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
 }
@@ -6891,6 +6977,7 @@
   color: var(--on-surface);
   font: var(--type-control);
   letter-spacing: var(--track-caps);
+  text-transform: uppercase;
   padding: 8px 16px;
   cursor: pointer;
   min-width: 92px;
@@ -6967,7 +7054,7 @@
 .starter-group__count {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--on-surface-faint);
+  color: var(--on-surface-muted);
 }
 .starter-group__rows {
   display: flex;
@@ -7025,9 +7112,10 @@
   padding: 8px 14px;
   cursor: pointer;
   letter-spacing: var(--track-caps);
+  text-transform: uppercase;
 }
 @media (hover: hover) {
-  .starter-modal__btn:hover:not(:disabled) {
+  .starter-modal__btn:hover:not(:disabled):not(.starter-modal__btn--primary) {
     border-color: var(--line-required);
     background: var(--bg-control-hover);
   }
@@ -7243,6 +7331,25 @@
   }
   .tile__label {
     letter-spacing: var(--track-caps-narrow);
+    /* The blank tracking after the last letter may be clipped. It is half a px,
+       and half a px was the difference between MAIN THERMOSTAT and an ellipsis
+       at 390. Same reason for the uneven tag padding below. */
+    margin-right: calc(-1 * var(--track-caps-narrow));
+  }
+  .tile__header {
+    gap: var(--space-1);
+  }
+  .tile__pill {
+    padding-inline: var(--space-1) calc(var(--space-1) - var(--track-caps-narrow));
+    letter-spacing: var(--track-caps-narrow);
+  }
+  /* The condition ("PARTLY CLOUDY") took half the header from the pane's name.
+     The big icon in the body says the same thing and the modal prints it. */
+  .tile:has(.weather-tile__hero) .tile__pill {
+    display: none;
+  }
+  .notif-feed__row {
+    gap: var(--space-1h);
   }
   /* Tank: the number steps down so "47.0 %" fits beside the vessel. */
   .tank-tile {
@@ -7269,6 +7376,14 @@
      times get the room and do not run into each other. */
   .sunmoon-tile__times {
     grid-template-columns: 1fr 1fr auto;
+  }
+}
+/* Thermostat: with 4px between the chips the MODE row needs a 316px pane, and
+   below that it wraps and pushes PRESET out of a 3x8 pane. A laptop with the HA
+   sidebar open gives about 306, so narrower panes pay with chip padding. */
+@container grid-tile (max-width: 319px) {
+  .thermo-tile__btn {
+    padding-inline: var(--space-1);
   }
 }
 .grid-tile > .tile {
@@ -7459,6 +7574,13 @@
   .react-grid-item > .react-resizable-handle {
     opacity: 1;
   }
+}
+
+/* Units that attach to the number: 78% and 247 degrees, but 54.3 °F. The class
+   comes from unitClass() in format/value.ts. Down here so it wins over the
+   *__unit rules above by source order. */
+.unit--tight {
+  margin-left: 0;
 }
 
 /* Reduced motion (prefers-reduced-motion: reduce).

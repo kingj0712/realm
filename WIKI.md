@@ -185,7 +185,7 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **BlindsTile** | Control | Blinds descend from top of window, scale with cover position. Smooth CSS-animated SVG matrix transform. |
 | **WeeklyDigestTile** | Info | Pulls weekly digest text from a configurable endpoint. Default URL is empty so the tile shows a SAMPLE digest until you point it at your own service. Server must allow CORS from the HA origin. |
 | **EntityDetailModal** | (infra) | Generic detail modal — shows a chart + attributes table for an entity. Wire from any tile's `onClick`. Pattern: `useState(false)` → modal element conditional → onClick on BaseTile. |
-| **HeaderTile** | Misc | Section header text (no BaseTile chrome). Configurable text, optional subtitle, accent underline color (default/ok/warn/alarm/info). Drop above a group of tiles to label that section. Defaults to full width × 40px. |
+| **HeaderTile** | Misc | Section header text (no BaseTile chrome). Configurable text and optional subtitle. The rule is neutral: the old `accent` prop still loads from saved layouts but no longer colors anything. Drop above a group of tiles to label that section. Defaults to full width × 40px. |
 
 ---
 

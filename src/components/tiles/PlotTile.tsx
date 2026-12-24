@@ -1,11 +1,12 @@
 import type { FC, ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, MarkLineComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity, useHistory } from '../../hass';
+import { unitClass } from '../../format/value';
 
 echarts.use([LineChart, GridComponent, TooltipComponent, MarkLineComponent, SVGRenderer]);
 
@@ -39,7 +40,10 @@ function evaluateStatus(value: number, t?: PlotTileProps['thresholds']): TileSta
 // draw time. Notes to self: ECharts writes the family into each SVG text node
 // as an inline style, so CSS cannot restyle it afterwards and a literal family
 // name here would go stale the day the token changes (it named the retired
-// readout face once already). Tick labels use the display face at the 11px
+// readout face once already). No redraw when a web font arrives late: the SVG
+// renderer's labels are real text nodes, so the browser repaints them itself,
+// and the grid's margins are fixed px. (A second setOption would not re-measure
+// anyway: zrender caches text widths per font string.) Tick labels use the display face at the 11px
 // floor, because the mono is never set below 12px; the tooltip value is a live
 // numeral, so it takes the mono.
 // Double quotes become single quotes: the build minifier rewrites the family
@@ -48,33 +52,6 @@ function evaluateStatus(value: number, t?: PlotTileProps['thresholds']): TileSta
 function readToken(el: Element, name: string, fallback: string): string {
   const value = getComputedStyle(el).getPropertyValue(name).trim().replace(/"/g, "'");
   return value || fallback;
-}
-
-// Re-render counter for web fonts. Notes to self: ECharts lays text out from
-// widths it measured at draw time and never looks again, and a canvas renderer
-// would also keep the fallback glyphs. document.fonts.ready alone is not
-// enough: it is already resolved before the font stylesheet has even arrived,
-// and a weight is only fetched when something first uses it. 'loadingdone'
-// fires each time a batch of faces finishes, so the chart redraws once the
-// real faces are in. jsdom has no document.fonts, hence the guard.
-function useFontEpoch(): number {
-  const [epoch, setEpoch] = useState(0);
-  useEffect(() => {
-    const fonts = document.fonts;
-    if (!fonts?.addEventListener) return;
-    let mounted = true;
-    const bump = () => {
-      if (mounted) setEpoch((n) => n + 1);
-    };
-    fonts.addEventListener('loadingdone', bump);
-    // Covers faces that were already mid-flight when this chart mounted.
-    if (fonts.status === 'loading') void fonts.ready.then(bump);
-    return () => {
-      mounted = false;
-      fonts.removeEventListener('loadingdone', bump);
-    };
-  }, []);
-  return epoch;
 }
 
 const COLOR_BY_STATUS: Record<TileStatus, string> = {
@@ -100,7 +77,6 @@ export const PlotTile: FC<PlotTileProps> = ({
   const chartRef = useRef<echarts.ECharts | null>(null);
   const entity = useEntity(entityId);
   const history = useHistory(entityId, points);
-  const fontEpoch = useFontEpoch();
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
   // Init once on mount. Resize observer keeps the chart aligned to its container.
@@ -192,8 +168,7 @@ export const PlotTile: FC<PlotTileProps> = ({
         },
       ],
     });
-    // fontEpoch is here only to redraw when web fonts arrive (see useFontEpoch).
-  }, [history, entity, precision, thresholds, fontEpoch]);
+  }, [history, entity, precision, thresholds]);
 
   if (!entity) {
     return (
@@ -213,7 +188,7 @@ export const PlotTile: FC<PlotTileProps> = ({
       <div className="plot-tile">
         <div className="plot-tile__head">
           <span className="plot-tile__num">{display}</span>
-          {unit && <span className="plot-tile__unit">{unit}</span>}
+          {unit && <span className={unitClass('plot-tile__unit', unit)}>{unit}</span>}
           <span className="plot-tile__range">{timeRange}</span>
         </div>
         <div ref={ref} className="plot-tile__chart" />

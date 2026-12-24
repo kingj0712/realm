@@ -33,7 +33,7 @@ const PresenceRow: FC<{ entityId: string }> = ({ entityId }) => {
   );
 };
 
-export const PresenceListTile: FC<PresenceListTileProps> = ({ label = 'PRESENCE', icon, personIds }) => {
+export const PresenceListTile: FC<PresenceListTileProps> = ({ label = 'Presence', icon, personIds }) => {
   return (
     <BaseTile label={label} icon={icon}>
       <div className="presence-list">

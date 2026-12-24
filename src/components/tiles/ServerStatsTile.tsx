@@ -35,7 +35,7 @@ const StatRow: FC<{ label: string; entityId: string }> = ({ label, entityId }) =
 };
 
 export const ServerStatsTile: FC<ServerStatsTileProps> = ({
-  label = 'HA SERVER',
+  label = 'HA server',
   icon,
   cpuEntityId,
   memoryEntityId,

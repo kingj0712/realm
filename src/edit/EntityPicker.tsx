@@ -50,6 +50,7 @@ export const EntityPicker: FC<EntityPickerProps> = ({ value, onChange, domains }
       if (sourceFilter === 'all') return true;
       return store.getEntitySource(id) === sourceFilter;
     };
+    const nameOf = (id: string) => String(store.getEntity(id)?.attributes?.friendly_name ?? id);
     const queryMatches = (id: string) => {
       if (!q) return true;
       const friendly = String(store.getEntity(id)?.attributes?.friendly_name ?? '').toLowerCase();
@@ -58,11 +59,11 @@ export const EntityPicker: FC<EntityPickerProps> = ({ value, onChange, domains }
     return allIds
       .filter((id) => allowedDomain(id) && sourceMatches(id) && queryMatches(id))
       .sort((a, b) => {
-        // LIVE entities first, then alpha by id.
+        // LIVE entities first, then alpha by the name that leads the row.
         const sa = store.getEntitySource(a);
         const sb = store.getEntitySource(b);
         if (sa !== sb) return sa === 'live' ? -1 : 1;
-        return a.localeCompare(b);
+        return nameOf(a).localeCompare(nameOf(b)) || a.localeCompare(b);
       });
   }, [allIds, store, query, domains, domainFilter, sourceFilter]);
 
@@ -125,9 +126,12 @@ export const EntityPicker: FC<EntityPickerProps> = ({ value, onChange, domains }
           const entity = store.getEntity(id);
           const friendly = entity?.attributes?.friendly_name;
           const source = store.getEntitySource(id).toUpperCase();
-          const label = friendly ? `[${source}] ${id} - ${friendly}` : `[${source}] ${id}`;
+          // Name first: a list box cuts long rows at the right edge without an
+          // ellipsis, and the name is the part you search for. The tooltip has
+          // the whole row.
+          const label = friendly ? `[${source}] ${friendly} - ${id}` : `[${source}] ${id}`;
           return (
-            <option key={id} value={id}>
+            <option key={id} value={id} title={label}>
               {label}
             </option>
           );

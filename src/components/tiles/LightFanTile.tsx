@@ -14,7 +14,7 @@ interface LightFanTileProps {
 // Simple two-button tile: light on/off + fan on/off.
 // The slider/speed picker was too much for the common case.
 export const LightFanTile: FC<LightFanTileProps> = ({
-  label = 'LIGHT + FAN',
+  label = 'Light + fan',
   icon,
   lightEntityId,
   fanEntityId,

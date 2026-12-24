@@ -28,6 +28,13 @@ export function joinUnitText(num: string, unit?: string | null): string {
   return TIGHT.has(unit) ? `${num}${unit}` : `${num}${NNBSP}${unit}`;
 }
 
+// The same rule for panes, where the number and the unit are separate spans:
+// the tile's own unit class carries the 4px gap (--unit-gap), and .unit--tight
+// closes it for a percent or a bare degree.
+export function unitClass(base: string, unit: string): string {
+  return TIGHT.has(unit) ? `${base} unit--tight` : base;
+}
+
 // What a number looks like as text: plain decimal notation with an optional
 // sign and exponent ("54.3", "-0.5", ".5", "1e-05", which Python does print).
 // Number() on its own also reads '0x1A', '0b101' and '0o17' as 26, 5 and 15,

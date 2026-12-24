@@ -805,7 +805,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: {
-      label: 'BEDROOMS',
+      label: 'Bedrooms',
       icon: 'mdiBed',
       rows: [
         {
@@ -841,7 +841,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.W.w,
     defaultRowSpan: SIZE.W.h,
     defaultProps: {
-      label: 'BOILER',
+      label: 'Boiler',
       icon: 'mdiFire',
       columns: 4,
       metrics: [
@@ -876,7 +876,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: {
-      label: 'DOORS',
+      label: 'Doors',
       icon: 'mdiDoor',
       entries: [
         {
@@ -910,7 +910,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: {
-      label: 'PRESENCE',
+      label: 'Presence',
       icon: 'mdiAccountGroup',
       personIds: ['person.user_1', 'person.user_2'],
     },
@@ -931,7 +931,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: {
-      label: 'IRRIGATION',
+      label: 'Irrigation',
       icon: 'mdiSprinkler',
       zones: [
         { entityId: 'switch.irrigation_zone_1', label: 'LAWN' },
@@ -1095,7 +1095,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: {
-      label: 'HIVE',
+      label: 'Hive',
       icon: 'mdiBeehiveOutline',
       weightEntityId: 'sensor.beehive_weight',
       tempEntityId: 'sensor.beehive_temp',
@@ -1279,7 +1279,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
-      label: 'AIR PURIFIER',
+      label: 'Air purifier',
       icon: 'mdiFan',
       fanEntityId: 'fan.living_room_purifier',
       pm1EntityId: 'sensor.air_pm1',
@@ -1316,7 +1316,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
-      label: 'CEILING',
+      label: 'Ceiling',
       icon: 'mdiFan',
       lightEntityId: 'light.living_room_dimmer',
       fanEntityId: 'fan.ceiling_fan',
@@ -1496,7 +1496,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
-      label: 'LAUNDRY',
+      label: 'Laundry',
       icon: 'mdiWrench',
       washerEntityId: 'sensor.washing_machine',
       dryerEntityId: 'sensor.dryer',
@@ -1540,7 +1540,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: {
-      label: 'POWER FLOW',
+      label: 'Power flow',
       icon: 'mdiTransmissionTower',
       // These balance in the demo: 1.8 + 3.2 in, 4.5 to the home and 0.5 into
       // the battery, the same story the Energy Flow pane tells. BATTERY is
@@ -1618,7 +1618,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
-      label: 'RADAR',
+      label: 'Radar',
       icon: 'mdiWeatherPouring',
       iframeUrl: '',
     },
@@ -1679,7 +1679,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
-      label: 'HOMELAB',
+      label: 'Homelab',
       icon: 'mdiServerNetwork',
       hosts: [
         { name: 'HA', cpuEntityId: 'sensor.ha_cpu', memoryEntityId: 'sensor.ha_memory' },
@@ -1735,7 +1735,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: {
-      label: 'WEEKLY DIGEST',
+      label: 'Weekly digest',
       icon: 'mdiViewDashboard',
       url: '',
       refreshMinutes: 60,
@@ -1771,15 +1771,11 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultColSpan: SIZE.HEADER.w,
     defaultRowSpan: SIZE.HEADER.h,
     defaultProps: { text: 'SECTION HEADER', accent: 'default' },
+    // No field for `accent`: section rules are neutral now, so it does nothing
+    // you can see. The prop stays because saved layouts carry it.
     schema: {
       text: { kind: 'string', label: 'Text' },
       subtitle: { kind: 'string', label: 'Subtitle', optional: true },
-      accent: {
-        kind: 'select',
-        label: 'Accent color',
-        optional: true,
-        options: ['default', 'ok', 'warn', 'alarm', 'info'],
-      },
     },
     render: (p) => (
       <HeaderTile

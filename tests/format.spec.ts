@@ -257,6 +257,40 @@ test.describe('Realm dashboard, formats and missing states', () => {
     }
   });
 
+  test('a two-line message in the shortest pane still leaves room for a whole ghost block', async ({
+    page,
+  }) => {
+    // Short panes are 4 rows (a 64px body); the ones above are 5. The id is long
+    // enough to wrap, which leaves the ghost exactly --ghost-value-height.
+    await page.clock.setFixedTime(FIXED_NOW);
+    await page.addInitScript(() => {
+      window.localStorage.clear();
+      const entityId = 'sensor.greenhouse_outdoor_humidity_probe';
+      const items = [
+        {
+          id: 'short-gone',
+          type: 'ValueTile',
+          x: 0,
+          y: 0,
+          w: 3,
+          h: 4,
+          props: { entityId, label: 'Greenhouse' },
+        },
+      ];
+      window.localStorage.setItem(
+        'realm:layout:overview',
+        JSON.stringify({ version: 5, activeTabId: 't1', tabs: [{ id: 't1', name: 'Short', items }] }),
+      );
+    });
+    await page.goto('/#/');
+    const pane = tile(page, 'short-gone');
+    const line = (await pane.locator('.missing-state__line').boundingBox())!;
+    expect(line.height, 'the message wraps').toBeGreaterThan(30);
+    const slot = (await pane.locator('.missing-state__ghost').boundingBox())!;
+    const block = (await pane.locator('.missing-state__ghost-block').boundingBox())!;
+    expect(block.y + block.height, 'ghost block is not cut').toBeLessThanOrEqual(slot.y + slot.height + 0.5);
+  });
+
   test('the action shows in edit mode only, and the pane opens the Inspector', async ({ page }) => {
     await openSeeded(page);
     const gone = tile(page, 'value-gone');
