@@ -120,7 +120,8 @@ as the dashboard. An older `version` is fine in a snapshot.
   an update changes the file before the restart, and the old address must never give the new
   content, because a browser keeps that for a month. Any other `v` gets the bundle with `no-store`.
 - Registers the `/realm` panel, unless `configuration.yaml` already does. Then it leaves that one
-  alone, still stores the dashboard, and raises a repair that says which lines can go. Should
+  alone, still stores the dashboard, and raises a repair that says which lines can go, and how the
+  dashboard of one browser becomes everyone's. Should
   something that is not Realm be at `/realm`, the repair says that instead.
 - Reloading the integration leaves the panel in the sidebar, and swaps its URL in one go when the
   bundle is another one. The moment a panel is gone, the frontend sends every screen that shows it

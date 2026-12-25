@@ -30,7 +30,10 @@ from .const import (
 )
 
 BUNDLE = Path(__file__).parent / "frontend" / "realm.js"
-INSTALL_DOCS = "https://github.com/kingj0712/realm#install"
+README = "https://github.com/kingj0712/realm"
+INSTALL_DOCS = f"{README}#install"
+# How to go over from the YAML panel, and which browser's dashboard comes along.
+MOVE_DOCS = f"{README}#if-realm-is-in-your-configurationyaml-now"
 
 
 @dataclass(frozen=True)
@@ -164,7 +167,7 @@ def _raise_issue(hass: HomeAssistant, *, is_realm: bool) -> None:
         DOMAIN,
         ISSUE_PANEL,
         is_fixable=False,
-        learn_more_url=INSTALL_DOCS,
+        learn_more_url=MOVE_DOCS if is_realm else INSTALL_DOCS,
         severity=ir.IssueSeverity.WARNING,
         translation_key="panel_in_yaml" if is_realm else "panel_address_taken",
     )

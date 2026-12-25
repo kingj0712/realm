@@ -3,11 +3,13 @@
 from collections.abc import Callable
 import json
 from pathlib import Path
+import re
 from typing import Any
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
+from custom_components.realm import panel as panel_module
 from custom_components.realm.const import DOMAIN, ISSUE_PANEL
 from homeassistant.components import frontend, panel_custom
 from homeassistant.config_entries import (
@@ -219,6 +221,7 @@ async def test_panel_in_yaml(
     assert raised is not None
     assert raised.translation_key == "panel_in_yaml"
     assert raised.severity is ir.IssueSeverity.WARNING
+    assert raised.learn_more_url == panel_module.MOVE_DOCS
     # A restart forgets it, and only raises it again if the lines are still there.
     assert not raised.is_persistent
 
@@ -331,6 +334,19 @@ async def test_remove_and_add_again(
     assert await hass.config_entries.async_setup(again.entry_id)
     state, _ = await device.subscribe()
     assert state["dashboard"] == dashboard("Kept")
+
+
+def test_links_into_the_readme() -> None:
+    """A heading that is reworded leaves a link that goes nowhere."""
+    lines = (REPO / "README.md").read_text(encoding="utf-8").splitlines()
+    # What GitHub makes of a heading.
+    anchors = {
+        re.sub(r"[^\w -]", "", line.lstrip("# ").lower()).replace(" ", "-")
+        for line in lines
+        if line.startswith("#")
+    }
+    for url in (panel_module.INSTALL_DOCS, panel_module.MOVE_DOCS):
+        assert url.partition("#")[2] in anchors
 
 
 def test_files_that_have_to_agree() -> None:
