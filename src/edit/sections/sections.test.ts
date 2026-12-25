@@ -453,12 +453,33 @@ describe('a template in a real house', () => {
     for (const pane of mine) expect(out).toContainEqual(pane);
     expect(out.some((item) => item.id.startsWith('gone'))).toBe(false);
     expect(total).toBe(samples.filter((i) => !isSectionHeader(i)).length + gone.length);
-    // Rows that got empty close, and what somebody has is not used a second time.
+    // Rows that got empty close.
     const next = Math.min(...out.filter((item) => item.y > 2).map((item) => item.y));
     expect(next).toBe(7);
+  });
+
+  it('does not use what somebody has a second time', () => {
+    const samples = SAMPLE_LAYOUTS.find((t) => t.id === 'showcase')!.build();
+    // A line in a list may be about it as well, a pane of its own may not.
+    const about = (items: readonly LayoutItem[], id: string) =>
+      items.filter((item) => item.props.entityId === id).map((item) => item.id);
+    // Whatever the template would take by itself, somebody has a pane about it already.
+    const { items: alone } = fitTemplate(samples, large);
+    const taken = alone.flatMap((item) => (item.props.entityId ? [item.props.entityId as string] : []));
+    expect(taken.length).toBeGreaterThan(12);
+    const mine = taken.slice(0, 12).map((entityId, i): LayoutItem => ({
+      id: `mine ${i}`,
+      type: 'ValueTile',
+      x: (i % 4) * 3,
+      y: Math.floor(i / 4) * 4,
+      w: 3,
+      h: 4,
+      props: { entityId },
+    }));
+    const items = [...mine, ...samples.map((item) => ({ ...item, y: item.y + 12 }))];
     const { items: filled } = fitTemplate(items, large, { isMine: (item) => item.id.startsWith('mine') });
-    const lamps = filled.filter((item) => findEntityIds(item.props).includes('light.floor_lamp'));
-    expect(lamps.map((item) => item.id)).toEqual(['mine 3']);
+    for (const [i, id] of taken.slice(0, 12).entries())
+      expect([id, about(filled, id)]).toEqual([id, [`mine ${i}`]]);
   });
 
   it('gives the demo its template back', () => {
