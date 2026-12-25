@@ -137,6 +137,14 @@ describe('a list to choose from', () => {
     const rows = choiceRows(house, { fits }, 'basement');
     for (const row of rows) if (row.kind === 'thing') expect(fits(row.thing)).toBe(true);
   });
+
+  it('also finds what stands on the same device', () => {
+    const pit = house.things.get('sensor.sump_pit_level')!;
+    const alarms = (thing: Thing) => thing.deviceClass === 'moisture';
+    const isNear = (thing: Thing) => thing.deviceId === pit.deviceId;
+    expect(drawn(choiceRows(house, { fits: alarms }, 'pit'))).toEqual(['Nothing found for "pit"']);
+    expect(drawn(choiceRows(house, { fits: alarms, isNear }, 'pit'))).toEqual([pit.name]);
+  });
 });
 
 it('is quick in a large house', () => {

@@ -3,6 +3,7 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { useEntityDisplay } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { describeMissing } from '../../format/missing';
 import { DETECTED } from '../../format/stateText';
 import { Icon } from '../Icon';
 import {
@@ -28,6 +29,11 @@ interface AlarmTileProps {
 }
 
 const REST = 'Clear';
+
+// A number is never "on". Without this a pane about the level of a pit said CLEAR whatever
+// the pit did, which is the worst thing a pane can say.
+const NO_ALARM = describeMissing('needs-setup', { line: 'Not an alarm', action: 'Choose device' });
+const isOnOff = (state: string): boolean => state === 'on' || state === 'off';
 
 export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen = 'on', activeText }) => {
   const display = useEntityDisplay(entityId);
@@ -58,6 +64,8 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
   // green CLEAR. Now it is an Offline pane, and a warning for safety sensors.
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
   const entity = display.entity;
+  if (!isOnOff(entity.state) && isOnOff(alarmWhen))
+    return <MissingTile label={friendly} icon={icon} state={NO_ALARM} />;
 
   return (
     <>

@@ -134,7 +134,7 @@ function settings({ takes = [] }: Look, { limits, precision, scale }: Kept, own:
 }
 
 // The class it has when the new look has that as well, else the one that changes least.
-function sizeFor(look: Look, props: Props, { w, h }: Pick<LayoutItem, 'w' | 'h'>): { w: number; h: number } {
+export function nearestSize(look: Look, props: Props, { w, h }: Pick<LayoutItem, 'w' | 'h'>) {
   const sizes = sizesOf(look, props).map((size: SizeClass) => SIZE[size]);
   const far = (size: { w: number; h: number }) => Math.abs(size.w - w) * 4 + Math.abs(size.h - h);
   return sizes.reduce((best, size) => (far(size) < far(best) ? size : best));
@@ -174,7 +174,7 @@ export function carry(
   const done = (props: Props): Carried => ({
     type: to.type,
     props,
-    ...sizeFor(to, props, item),
+    ...nearestSize(to, props, item),
     kept: { ...kept, made: props },
   });
   if (was && kept.fresh.includes(to.type)) return done(was);

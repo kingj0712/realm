@@ -279,14 +279,21 @@ export interface Choice {
   // What could stand here, best first, with a word for where it is from.
   best?: ReadonlyArray<{ thing: Thing; from: string }>;
   fits?: (thing: Thing) => boolean;
+  // It does not fit, and is found all the same: what stands on the same device.
+  isNear?: (thing: Thing) => boolean;
+  // What the pane becomes with one that does not fit: "Number".
+  becomes?: (thing: Thing) => string | undefined;
 }
 
 // For one place of a pane: first what suits it best, then everything that fits, room by
 // room. With a query only what it finds.
-export function choiceRows(house: House, { best = [], fits }: Choice, query: string): Row[] {
+export function choiceRows(house: House, { best = [], fits, isNear }: Choice, query: string): Row[] {
   const where = whereOf(house);
   if (query.trim() !== '') {
-    const things = left(searchHouse(house, query).things, fits ?? null);
+    const things = left(
+      searchHouse(house, query).things,
+      fits ? (thing) => fits(thing) || isNear?.(thing) === true : null,
+    );
     return things.length > 0
       ? things.map((thing) => foundThing(thing, where.ofThing(thing)))
       : [{ kind: 'empty', key: 'nothing', level: 1, text: nothing(query) }];

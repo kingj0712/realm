@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon';
 import { useHouse, type House, type Thing } from '../../house';
 import { isSectionHeader } from '../../layout/sections';
 import { getDashboardStore, useActiveTab } from '../../state';
+import { say, setCanvas } from '../canvas/canvasStore';
 import { resizeSelected } from '../canvas/commands';
 import { classOf, sizeName, sizesFor } from '../canvas/sizes';
 import { SpanPicture } from '../canvas/SpanPicture';
@@ -13,6 +14,7 @@ import { findEntityIds } from '../entityRemap';
 import {
   alsoOnDevice,
   dropOn,
+  firstLook,
   iconFor,
   lookOfType,
   mainOf,
@@ -24,7 +26,9 @@ import {
 } from '../looks';
 import { TILE_BY_TYPE } from '../tileRegistry';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
+import { interestOf } from '../looks/about';
 import { bringOf, bringOffer, fromOf, putBeside, type Subject } from './bring';
+import { dressFor, withLook } from './dress';
 import { FieldSet } from './fields/Field';
 import { IconField } from './fields/IconField';
 import { LimitsField } from './fields/LimitsField';
@@ -41,6 +45,8 @@ import type { Row } from './tree';
 
 const FIRST_LOOKS = 8;
 const FIRST_LEFT = 5;
+// Of the device a pane is about, what its look cannot show.
+const MOST_OTHERS = 4;
 
 const Group: FC<{ title?: string; aside?: ReactNode; children: ReactNode }> = ({
   title,
@@ -84,11 +90,26 @@ const About: FC<{ item: LayoutItem; prop: string; look: Look | undefined; house:
   const best = useMemo(() => {
     const device = main && house.devices.find((d) => d.id === main.deviceId);
     if (!device || !fits) return undefined;
-    const own = device.things.filter((thing) => !thing.category && fits(thing));
-    return own.length > 1 ? own.map((thing) => ({ thing, from: device.name })) : undefined;
-  }, [main, fits, house]);
+    const own = device.things.filter((thing) => !thing.category);
+    // Of a pump somebody wants its alarm now and the level of the pit in a minute. What this
+    // look cannot show is there too, with the look it would become. A machine has enough of
+    // its own.
+    const others = look?.slots.length === 0 ? own.filter((thing) => !fits(thing) && thing.reported) : [];
+    others.sort((a, b) => interestOf(b) - interestOf(a));
+    const all = [...own.filter(fits), ...others.slice(0, MOST_OTHERS)];
+    return all.length > 1 ? all.map((thing) => ({ thing, from: device.name })) : undefined;
+  }, [main, fits, look, house]);
   const pick = (next: string) => {
     const thing = house.things.get(next);
+    const dress = thing && fits && !fits(thing) ? dressFor(item, thing, house) : null;
+    if (dress) {
+      getDashboardStore()
+        .getState()
+        .actions.changeItems((items) => withLook(items, item, dress), `tile:${item.id}:prop:${prop}`);
+      setCanvas({ goTo: { id: item.id, stay: true } });
+      say(`${lookOfType(dress.type)!.name}, ${thing!.name}`);
+      return;
+    }
     // The same as dropping it there: the places beside it follow, and so do the limits.
     const props = thing && dropOn(item, thing, house);
     update(item, props ?? pointAt(item, prop, next), prop);
@@ -100,6 +121,8 @@ const About: FC<{ item: LayoutItem; prop: string; look: Look | undefined; house:
         value={id}
         fits={fits}
         best={best}
+        isNear={(thing) => main?.deviceId !== undefined && thing.deviceId === main.deviceId}
+        becomes={(thing) => firstLook(thing, house)?.look.name}
         empty="Choose what it shows"
         onChange={pick}
         onClear={

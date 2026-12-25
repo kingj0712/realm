@@ -32,6 +32,8 @@ export const EntityPicker: FC<EntityPickerProps> = ({
   domains,
   fits,
   best,
+  isNear,
+  becomes,
   label = 'Choose a device',
   note,
   empty = 'Choose',
@@ -89,6 +91,8 @@ export const EntityPicker: FC<EntityPickerProps> = ({
           chosen={chosen}
           best={best}
           fits={fits ?? byDomain}
+          isNear={isNear}
+          becomes={becomes}
           onPick={onChange}
           onClose={() => setAnchor(null)}
         />

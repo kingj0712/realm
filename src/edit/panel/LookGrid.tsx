@@ -1,12 +1,9 @@
 import { useMemo, type FC } from 'react';
 import type { House } from '../../house';
-import { CANONICAL_COLS, collides, repairLayout } from '../../layout/grid';
 import { getDashboardStore } from '../../state';
 import { say, setCanvas } from '../canvas/canvasStore';
-import { resizeAlone } from '../canvas/moves';
-import { classOf, sizesFor } from '../canvas/sizes';
-import type { Carried } from '../looks';
-import { SIZE, type LayoutItem } from '../types';
+import type { LayoutItem } from '../types';
+import { withLook } from './dress';
 import { holdOn, keptOf, lookChoices, type LookChoice } from './lookChoices';
 import { LookPicture } from './LookPicture';
 import { usePictures } from './usePictures';
@@ -14,27 +11,6 @@ import { usePictures } from './usePictures';
 export const useLookChoices = (item: LayoutItem, house: House): LookChoice[] =>
   // `kept` is read when the pane changes, which is also when it is another one.
   useMemo(() => lookChoices(item, house, keptOf(item.id)), [item, house]);
-
-// The tab with the pane in its new look. A pane nobody has given a size gets the one that
-// look is made for, if there is room: a dial in the strip an alarm stood in is a
-// disappointment. One that somebody has sized keeps it.
-function withLook(items: LayoutItem[], item: LayoutItem, { type, props, w, h }: Carried): LayoutItem[] {
-  const dressed = items.map((it) => (it.id === item.id ? { ...it, type, props } : it));
-  const best = SIZE[sizesFor({ type, props })[0]];
-  if (classOf(item) === sizesFor(item)[0]) {
-    const alone = resizeAlone(dressed, item.id, best);
-    if (alone) return alone;
-    const isFree = !items.some((it) => it.id !== item.id && collides(it, { ...item, ...best }));
-    if (isFree && item.x + best.w <= CANONICAL_COLS) {
-      return dressed.map((it) => (it.id === item.id ? { ...it, ...best } : it));
-    }
-  }
-  return repairLayout(
-    dressed.map((it) => (it.id === item.id ? { ...it, w, h } : it)),
-    CANONICAL_COLS,
-    [item.id],
-  ).items;
-}
 
 function choose(item: LayoutItem, { look, to }: LookChoice): void {
   if (!to) return;

@@ -343,8 +343,9 @@ test('another device for a pane, also one Home Assistant hides', async ({ page }
   const chooser = page.getByRole('dialog', { name: 'What it shows' });
   // Only what a number can show.
   await chooser.getByRole('searchbox').fill('porch light');
-  await expect(chooser).toContainText('Nothing found');
+  await expect(chooser).toContainText('Nothing called "porch light" fits here. Show everything');
   await chooser.getByRole('button', { name: 'Show everything' }).click();
+  await expect(chooser.getByRole('searchbox')).toBeFocused();
   await expect(chooser.locator('.hrow').first()).toContainText(/porch/i);
   // The raw level of the oil tank is hidden in the sample house, and somebody knows its id.
   await chooser.getByRole('searchbox').fill('sensor.fuel_oil_tank');
@@ -352,6 +353,31 @@ test('another device for a pane, also one Home Assistant hides', async ({ page }
   await expect(chooser).toHaveCount(0);
   await expect(about).toBeFocused();
   expect((await saved(page)).find((it) => it.id === 'two')!.props.entityId).toBe('sensor.fuel_oil_tank');
+});
+
+test('an alarm that is given a number becomes a number, in one step', async ({ page }) => {
+  const pump = pane('pump', 0, 0, 3, 4, {
+    type: 'AlarmTile',
+    props: { entityId: 'binary_sensor.sump_high_water', label: 'Sump pump', activeText: 'High water' },
+  });
+  await open(page, [pump]);
+  await tile(page, 'pump').click();
+  await settings(page)
+    .getByRole('button', { name: /^What it shows/ })
+    .click();
+  const chooser = page.getByRole('dialog', { name: 'What it shows' });
+  // What stands on the same pump is there at once, and says what the pane would be.
+  const pit = chooser.locator('.hrow').filter({ hasText: 'pit level' });
+  await expect(pit).toContainText('Number');
+  await chooser.getByRole('searchbox').fill('pit');
+  await expect(pit).toHaveCount(1);
+  await pit.locator('[data-row-main]').click();
+  const [made] = await saved(page);
+  expect(made).toMatchObject({ id: 'pump', type: 'ValueTile', w: 3, h: 4 });
+  expect(made.props).toEqual({ entityId: 'sensor.sump_pit_level', icon: 'mdiGauge' });
+  await expect(tile(page, 'pump')).not.toContainText(/clear/i);
+  await undo(page);
+  expect(await saved(page)).toEqual([pump]);
 });
 
 test('on a wide screen the panel stands beside the page, and stays there while something is dragged', async ({

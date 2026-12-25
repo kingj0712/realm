@@ -30,6 +30,8 @@ interface HouseRowProps {
   used?: ReadonlySet<string>;
   // In a list to choose from: the one that is chosen now.
   isChosen?: boolean;
+  // In place of what it says now.
+  aside?: string;
   onPress: () => void;
   // Without one there is no plus.
   onAdd?: () => void;
@@ -44,6 +46,7 @@ export const HouseRow: FC<HouseRowProps> = ({
   isStop,
   used,
   isChosen,
+  aside,
   onPress,
   onAdd,
   onHold,
@@ -110,7 +113,7 @@ export const HouseRow: FC<HouseRowProps> = ({
             </span>
             {where && <span className="hrow__where">{where}</span>}
           </span>
-          {now}
+          {aside ? <span className="now">{aside}</span> : now}
         </button>
       </span>
       {onAdd && (

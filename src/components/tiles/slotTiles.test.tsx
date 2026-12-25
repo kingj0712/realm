@@ -546,6 +546,20 @@ describe('StatusTile and AlarmTile history', () => {
     expect(q('.state-strip__run--gap')).not.toBeNull();
   });
 
+  it('never says Clear about something that is not an alarm', () => {
+    const pit = entity('sensor.pit', '8.2', { device_class: 'distance', unit_of_measurement: 'in' });
+    const { container, q } = mount(<AlarmTile entityId="sensor.pit" label="Sump pump" />, [pit]);
+    expect(container.textContent).not.toMatch(/clear/i);
+    expect(q('[data-missing="needs-setup"]')?.textContent).toContain('Not an alarm');
+    cleanup();
+    // One that was saved with a word of its own goes by that.
+    const guard = entity('alarm_control_panel.home', 'triggered');
+    const own = mount(<AlarmTile entityId="alarm_control_panel.home" alarmWhen={'triggered' as 'on'} />, [
+      guard,
+    ]);
+    expect(own.q('[data-missing]')).toBeNull();
+  });
+
   it('lists the changes beside the week only when there are a few', () => {
     const leak = entity('binary_sensor.leak', 'on', { device_class: 'moisture' }, 2 * HOUR_MS);
     const once = mount(<AlarmTile entityId="binary_sensor.leak" />, [leak], {
