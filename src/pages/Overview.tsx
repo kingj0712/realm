@@ -17,7 +17,7 @@ import {
 } from '../edit';
 import { useActiveTab, useDashboard, useDashboardActions } from '../state';
 import { TileErrorBoundary } from '../components/TileErrorBoundary';
-import { DashboardGrid } from '../layout/DashboardGrid';
+import { DashboardGrid, type GridTile } from '../layout/DashboardGrid';
 
 export const Overview: FC = () => {
   const activeTab = useActiveTab();
@@ -35,6 +35,26 @@ export const Overview: FC = () => {
   useEditorShortcuts({ onOpenPalette: useCallback(() => setPaletteOpen(true), []) });
 
   const items = activeTab.items;
+
+  // Stable between renders: the grid memoizes each pane on this function, so
+  // an inline one would re-render every tile on every frame of a resize.
+  const renderTile = useCallback(
+    (item: GridTile) => {
+      const meta = TILE_BY_TYPE[item.type];
+      if (!meta) return <div className="grid-tile__missing">Unknown tile type: {item.type}</div>;
+      return (
+        <TileErrorBoundary
+          tileType={item.type}
+          isEditing={isEditing}
+          onSelect={() => selectTile(item.id)}
+          onDelete={() => removeTileWithUndo(item.id)}
+        >
+          {meta.render((item as LayoutItem).props)}
+        </TileErrorBoundary>
+      );
+    },
+    [isEditing, selectTile],
+  );
 
   const selected = selectedTileId ? (items.find((i) => i.id === selectedTileId) ?? null) : null;
 
@@ -75,21 +95,7 @@ export const Overview: FC = () => {
         onDuplicate={duplicateTile}
         onRemove={removeTileWithUndo}
         tileName={(type) => TILE_BY_TYPE[type]?.name}
-        renderTile={(item) => {
-          const meta = TILE_BY_TYPE[item.type];
-          return meta ? (
-            <TileErrorBoundary
-              tileType={item.type}
-              isEditing={isEditing}
-              onSelect={() => selectTile(item.id)}
-              onDelete={() => removeTileWithUndo(item.id)}
-            >
-              {meta.render((item as LayoutItem).props)}
-            </TileErrorBoundary>
-          ) : (
-            <div className="grid-tile__missing">Unknown tile type: {item.type}</div>
-          );
-        }}
+        renderTile={renderTile}
       />
 
       {isEditing && selected && <Inspector item={selected} />}

@@ -233,7 +233,9 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
   const content = sampleMode ? SAMPLE_DIGEST : data?.content;
   const blocks = useMemo(() => (content ? parseDigest(content) : []), [content]);
 
-  const status: TileStatus = sampleMode ? 'info' : error ? 'alarm' : loading && !data ? 'idle' : 'info';
+  // A digest that could not be fetched is old news, not an emergency.
+  const failed = !sampleMode && error != null;
+  const status: TileStatus = failed ? 'stale' : 'idle';
   const pillText = sampleMode ? 'SAMPLE' : error ? 'OFFLINE' : (data?.date ?? (loading ? 'LOADING' : 'OK'));
   const tileLabel = (!sampleMode && data?.title) || label;
   const hasText = blocks.length > 0;
@@ -253,7 +255,9 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
         label={tileLabel}
         icon={icon}
         status={status}
-        pill={pillText}
+        quality={failed ? 'offline' : undefined}
+        tag={sampleMode ? 'Sample' : undefined}
+        word={sampleMode ? undefined : pillText}
         onClick={hasText ? () => setOpen(true) : undefined}
       >
         {hasText ? (

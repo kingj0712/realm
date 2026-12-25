@@ -64,13 +64,13 @@ describe('ValueTile', () => {
 
   it('shows the precision set on the pane when it has one', () => {
     const { q } = mount(<ValueTile entityId="sensor.outdoor_temperature" precision={0} />, [temp('54.36')]);
-    expect(q('.value-tile__num')?.textContent).toBe('54');
-    expect(q('.value-tile__unit')?.textContent).toBe('°F');
+    expect(q('.hero__num')?.textContent).toBe('54');
+    expect(q('.unit')?.textContent).toBe('°F');
   });
 
   it('lets the shared resolver decide when it has none', () => {
     const { q } = mount(<ValueTile entityId="sensor.outdoor_temperature" />, [temp('54.36')]);
-    expect(q('.value-tile__num')?.textContent).toBe('54.4');
+    expect(q('.hero__num')?.textContent).toBe('54.4');
   });
 
   it('uses the HA display precision from the entity registry', () => {
@@ -81,7 +81,7 @@ describe('ValueTile', () => {
       },
     };
     const { q } = mount(<ValueTile entityId="sensor.outdoor_temperature" />, [temp('54.36')], env);
-    expect(q('.value-tile__num')?.textContent).toBe('54.36');
+    expect(q('.hero__num')?.textContent).toBe('54.36');
   });
 
   it('keeps the pane precision above the registry precision', () => {
@@ -96,42 +96,44 @@ describe('ValueTile', () => {
       [temp('54.36')],
       env,
     );
-    expect(q('.value-tile__num')?.textContent).toBe('54');
+    expect(q('.hero__num')?.textContent).toBe('54');
   });
 
   it('holds its decimals when a reading crosses 100', () => {
     const flow = (state: string) => entity('sensor.flow', state, { unit_of_measurement: 'gpm' });
     const { q, store } = mount(<ValueTile entityId="sensor.flow" />, [flow('99.8')]);
-    expect(q('.value-tile__num')?.textContent).toBe('99.8');
+    expect(q('.hero__num')?.textContent).toBe('99.8');
     act(() => store.setEntity('sensor.flow', { state: '100.2' }));
-    expect(q('.value-tile__num')?.textContent).toBe('100.2');
+    expect(q('.hero__num')?.textContent).toBe('100.2');
   });
 
   it('writes numbers in the number format of the HA profile', () => {
     const power = entity('sensor.house_power', '12345.6', { unit_of_measurement: 'W' });
     const german: HassEnv = { locale: { language: 'en', number_format: 'decimal_comma' } };
-    expect(
-      mount(<ValueTile entityId="sensor.house_power" />, [power]).q('.value-tile__num')?.textContent,
-    ).toBe('12,346');
+    expect(mount(<ValueTile entityId="sensor.house_power" />, [power]).q('.hero__num')?.textContent).toBe(
+      '12,346',
+    );
     cleanup();
     expect(
-      mount(<ValueTile entityId="sensor.house_power" />, [power], german).q('.value-tile__num')?.textContent,
+      mount(<ValueTile entityId="sensor.house_power" />, [power], german).q('.hero__num')?.textContent,
     ).toBe('12.346');
   });
 
   it('re-renders when the locale changes', () => {
     const power = entity('sensor.house_power', '1234.5', { unit_of_measurement: 'kW' });
     const { q, store } = mount(<ValueTile entityId="sensor.house_power" />, [power]);
-    expect(q('.value-tile__num')?.textContent).toBe('1,234.5');
+    expect(q('.hero__num')?.textContent).toBe('1,234.5');
     act(() => store.setEnv({ locale: { language: 'de', number_format: 'language' } }));
-    expect(q('.value-tile__num')?.textContent).toBe('1.234,5');
+    expect(q('.hero__num')?.textContent).toBe('1.234,5');
   });
 
   it('humanizes a state that is a word', () => {
     const washer = entity('sensor.washer', 'spin_cycle');
     const { q } = mount(<ValueTile entityId="sensor.washer" />, [washer]);
-    expect(q('.value-tile__num')?.textContent).toBe('Spin cycle');
-    expect(q('.value-tile__unit')).toBeNull();
+    // A word is set in the label face, never as a numeral.
+    expect(q('.hero-word')?.textContent).toBe('Spin cycle');
+    expect(q('.hero__num')).toBeNull();
+    expect(q('.unit')).toBeNull();
   });
 
   it('does not show a date as a number', () => {
@@ -139,23 +141,23 @@ describe('ValueTile', () => {
     const { q } = mount(<ValueTile entityId="sensor.next_pickup" />, [
       entity('sensor.next_pickup', '2026-05-14'),
     ]);
-    expect(q('.value-tile__num')?.textContent).toBe('2026-05-14');
+    expect(q('.hero__num')?.textContent).toBe('2026-05-14');
   });
 
   it('does not show hex-looking text as a number', () => {
     // Number('0x1A') is 26, which came out as "26.0".
     const { q } = mount(<ValueTile entityId="sensor.last_tag" />, [entity('sensor.last_tag', '0x1A')]);
-    expect(q('.value-tile__num')?.textContent).toBe('0x1A');
+    expect(q('.hero__num')?.textContent).toBe('0x1A');
     expect(q('.tile')?.classList.contains('tile--idle')).toBe(true);
   });
 
   it('gives a rain gauge its decimals from the first reading that is not zero', () => {
     const rain = (state: string) => entity('sensor.rain_today', state, { unit_of_measurement: 'in' });
     const { q, store } = mount(<ValueTile entityId="sensor.rain_today" />, [rain('0')]);
-    expect(q('.value-tile__num')?.textContent).toBe('0.0');
+    expect(q('.hero__num')?.textContent).toBe('0.0');
     // The 0 at first paint used to pin the pane at one decimal: "0.0".
     act(() => store.setEntity('sensor.rain_today', { state: '0.04' }));
-    expect(q('.value-tile__num')?.textContent).toBe('0.04');
+    expect(q('.hero__num')?.textContent).toBe('0.04');
   });
 
   it('shows a not-found pane, with the id, when the entity does not exist', () => {
@@ -164,7 +166,7 @@ describe('ValueTile', () => {
     expect(q('.tile__pill')?.textContent).toBe('Not found');
     expect(q('.missing-state__line')?.textContent).toBe('sensor.outdoor_humidity is missing');
     expect(q('.missing-state__action')?.textContent).toBe('Remap');
-    expect(q('.value-tile__num')).toBeNull();
+    expect(q('.hero__num')).toBeNull();
     // Not clickable: there is no reading to open.
     expect(q('.tile')?.getAttribute('role')).toBeNull();
   });
@@ -195,7 +197,7 @@ describe('ValueTile', () => {
     expect(q('.missing-state')).not.toBeNull();
     act(() => store.setEntity('sensor.outdoor_temperature', { state: '54.3' }));
     expect(q('.missing-state')).toBeNull();
-    expect(q('.value-tile__num')?.textContent).toBe('54.3');
+    expect(q('.hero__num')?.textContent).toBe('54.3');
   });
 });
 
@@ -205,24 +207,24 @@ describe('StatusTile', () => {
 
   it('takes its words from the device class', () => {
     const closed = mount(<StatusTile entityId="binary_sensor.garage_door" />, [door('off')]);
-    expect(closed.q('.status-tile__state')?.textContent).toBe('Closed');
+    expect(closed.q('.hero-word')?.textContent).toBe('Closed');
     expect(closed.q('.tile')?.classList.contains('tile--ok')).toBe(true);
     cleanup();
     const open = mount(<StatusTile entityId="binary_sensor.garage_door" />, [door('on')]);
-    expect(open.q('.status-tile__state')?.textContent).toBe('Open');
+    expect(open.q('.hero-word')?.textContent).toBe('Open');
     expect(open.q('.tile')?.classList.contains('tile--warn')).toBe(true);
   });
 
   it('says Leak in red for a wet moisture sensor', () => {
     const leak = entity('binary_sensor.water_leak', 'on', { device_class: 'moisture' });
     const { q } = mount(<StatusTile entityId="binary_sensor.water_leak" />, [leak]);
-    expect(q('.status-tile__state')?.textContent).toBe('Leak');
+    expect(q('.hero-word')?.textContent).toBe('Leak');
     expect(q('.tile')?.classList.contains('tile--alarm')).toBe(true);
   });
 
   it('says On and Off when there is no device class', () => {
     const { q } = mount(<StatusTile entityId="switch.porch_light" />, [entity('switch.porch_light', 'off')]);
-    expect(q('.status-tile__state')?.textContent).toBe('Off');
+    expect(q('.hero-word')?.textContent).toBe('Off');
     // A calm Off is a reading. It must not get the missing-state markup.
     expect(q('.missing-state')).toBeNull();
     expect(q('.tile')?.classList.contains('tile--idle')).toBe(true);
@@ -234,14 +236,14 @@ describe('StatusTile', () => {
       off: { text: 'STOPPED', status: 'alarm' as const },
     };
     const { q } = mount(<StatusTile entityId="binary_sensor.garage_door" states={states} />, [door('off')]);
-    expect(q('.status-tile__state')?.textContent).toBe('STOPPED');
+    expect(q('.hero-word')?.textContent).toBe('STOPPED');
     expect(q('.tile')?.classList.contains('tile--alarm')).toBe(true);
   });
 
   it('falls back to the device class for the half of a state map that is not set', () => {
     const states = { on: { text: 'AJAR', status: 'alarm' as const } };
     const { q } = mount(<StatusTile entityId="binary_sensor.garage_door" states={states} />, [door('off')]);
-    expect(q('.status-tile__state')?.textContent).toBe('Closed');
+    expect(q('.hero-word')?.textContent).toBe('Closed');
   });
 
   it('never shows an offline sensor as a calm Closed, state map or not', () => {
@@ -252,7 +254,7 @@ describe('StatusTile', () => {
     const { q } = mount(<StatusTile entityId="binary_sensor.garage_door" states={states} />, [
       door('unavailable'),
     ]);
-    expect(q('.status-tile__state')).toBeNull();
+    expect(q('.hero-word')).toBeNull();
     expect(q('.tile__pill')?.textContent).toBe('Offline');
     // A garage door guards the house, so losing it is a warning.
     expect(q('.tile')?.classList.contains('tile--warn')).toBe(true);
@@ -264,7 +266,7 @@ describe('StatusTile', () => {
       formatEntityState: (e) => (e.state === 'on' ? 'Offen' : 'Geschlossen'),
     };
     const { q } = mount(<StatusTile entityId="binary_sensor.garage_door" />, [door('on')], env);
-    expect(q('.status-tile__state')?.textContent).toBe('Offen');
+    expect(q('.hero-word')?.textContent).toBe('Offen');
     expect(q('.tile')?.classList.contains('tile--warn')).toBe(true);
   });
 });
@@ -273,21 +275,22 @@ describe('AlarmTile', () => {
   const smoke = (state: string) =>
     entity('binary_sensor.smoke_basement', state, { device_class: 'smoke', friendly_name: 'Basement Smoke' });
 
-  it('is unchanged for a sensor that reports', () => {
+  it('says Clear at rest and names the alarm when it is active', () => {
     const clear = mount(<AlarmTile entityId="binary_sensor.smoke_basement" />, [smoke('off')]);
     expect(clear.q('.tile')?.classList.contains('tile--ok')).toBe(true);
-    expect(clear.q('.alarm-tile__state')?.textContent).toBe('CLEAR');
+    expect(clear.q('.hero-word')?.textContent).toBe('Clear');
     cleanup();
     const active = mount(<AlarmTile entityId="binary_sensor.smoke_basement" />, [smoke('on')]);
     expect(active.q('.tile')?.classList.contains('tile--alarm')).toBe(true);
-    expect(active.q('.alarm-tile__state')?.textContent).toBe('ALARM');
+    // What is wrong, not just that something is.
+    expect(active.q('.hero-word')?.textContent).toBe('Smoke detected');
   });
 
   it('shows an offline smoke detector as a warning, never as a green CLEAR', () => {
     const offline = smoke('unavailable');
     offline.last_changed = new Date(2026, 11, 24, 14, 2).toISOString();
     const { q } = mount(<AlarmTile entityId="binary_sensor.smoke_basement" />, [offline]);
-    expect(q('.alarm-tile__state')).toBeNull();
+    expect(q('.hero-word')).toBeNull();
     expect(q('.tile')?.classList.contains('tile--warn')).toBe(true);
     expect(q('.tile')?.classList.contains('tile--ok')).toBe(false);
     expect(q('.tile__pill')?.textContent).toBe('Offline');
@@ -299,7 +302,7 @@ describe('AlarmTile', () => {
       smoke('unavailable'),
     ]);
     expect(q('.tile')?.classList.contains('tile--alarm')).toBe(false);
-    expect(q('.alarm-tile__pulse')).toBeNull();
+    expect(q('.is-blinking')).toBeNull();
   });
 
   it('rewrites the offline time when the dashboard clock format changes', () => {

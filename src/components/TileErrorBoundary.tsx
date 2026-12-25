@@ -34,12 +34,14 @@ export class TileErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
 
     return (
-      <div className={`tile tile--alarm tile-error${this.props.isEditing ? ' tile-error--editing' : ''}`}>
+      // Dashed like every pane that waits for its owner. Not tile--alarm: red
+      // means "act now" about the house, and this is about the dashboard.
+      <div className={`tile tile--setup tile-error${this.props.isEditing ? ' tile-error--editing' : ''}`}>
         <div className="tile__header">
           <span className="tile__label-group">
             <span className="tile__label">RENDER ERROR</span>
           </span>
-          <span className="tile__pill">{this.props.tileType}</span>
+          <span className="tile__meta">{this.props.tileType}</span>
         </div>
         <div className="tile__body">
           <div className="tile-error__msg">{error.message || 'Unknown error.'}</div>

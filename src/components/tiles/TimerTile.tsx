@@ -58,8 +58,7 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
   }
 
   const pct = duration > 0 ? Math.max(0, Math.min(1, remaining / duration)) : 0;
-  const status: TileStatus =
-    state === 'active' ? (remaining < 60 ? 'warn' : 'info') : state === 'paused' ? 'warn' : 'idle';
+  const status: TileStatus = state === 'active' ? 'info' : 'idle';
 
   const call = (service: string) => (e: MouseEvent) => {
     e.stopPropagation();

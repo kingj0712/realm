@@ -1,0 +1,1076 @@
+/* Pane primitives: the slots inside a pane and everything in
+   src/components/pane/. Loaded after components.css (see main.tsx).
+   The look is docs/design/visual-language.md; section numbers point there.
+
+   Notes to self:
+   - A size comes from the attributes on the .pane wrapper, set by
+     src/layout/PaneContext.tsx from the measured px: data-pane (S M T W L XL),
+     data-pane-h (short regular tall), data-pane-w (narrow regular wide). Do not
+     write a media or container query for something these already say.
+   - The base rules are the short pane. Regular and tall step up from it.
+   - The four gaps are 0, 4, 8 and 16 (--stack-*). If something needs 10, it is
+     in the wrong group. */
+
+/* ---- the pane wrapper ---------------------------------------------------- */
+
+.pane {
+  min-width: 0;
+}
+/* Text for a screen reader only: the name of a mark, or of one number of two.
+   In the flow and one px big, so it is read in its place. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A pane with a height of its own, outside the grid. */
+.pane--sized > .tile {
+  height: 100%;
+  min-height: 0;
+}
+.pane > .tile {
+  /* The class steps of the frame and the hero (4.2). */
+  --hero-step: var(--hero-short);
+  --lamp-size: var(--lamp-short);
+}
+.pane[data-pane-h='regular'] > .tile {
+  --hero-step: var(--hero-regular);
+  --lamp-size: var(--lamp-regular);
+  --unit-size: var(--unit-regular);
+  --pane-inset-bottom: var(--pane-inset-bottom-regular);
+  --pane-head-gap: var(--pane-head-gap-regular);
+}
+.pane[data-pane-h='tall'] > .tile {
+  --hero-step: var(--hero-tall);
+  --lamp-size: var(--lamp-regular);
+  --unit-size: var(--unit-tall);
+  --graphic-w: var(--graphic-w-tall);
+  --pane-inset-bottom: var(--pane-inset-bottom-regular);
+  --pane-head-gap: var(--pane-head-gap-regular);
+}
+
+/* Compact mode, under 200px wide: a phone half pane is about 175px. The label
+   needs the room, so the icon and the meta go, and the tracking tightens. The
+   indicator always stays.
+   The blank tracking after the last letter may be clipped: it is half a px, and
+   half a px was the difference between MAIN THERMOSTAT and an ellipsis. */
+.pane[data-pane-w='narrow'] .tile__icon,
+.pane[data-pane-w='narrow'] .tile__meta {
+  display: none;
+}
+.pane[data-pane-w='narrow'] .tile__label {
+  letter-spacing: var(--track-caps-narrow);
+  margin-right: calc(-1 * var(--track-caps-narrow));
+}
+.pane[data-pane-w='narrow'] .tile__header {
+  gap: var(--space-1);
+}
+.pane[data-pane-w='narrow'] .tile__pill {
+  letter-spacing: var(--track-caps-narrow);
+  margin-right: calc(-1 * var(--track-caps-narrow));
+}
+/* An abnormal pane keeps the mark and drops the word: the body says it. */
+.pane[data-pane-w='narrow'] .tile--warn .tile__pill,
+.pane[data-pane-w='narrow'] .tile--alarm .tile__pill {
+  display: none;
+}
+
+/* ---- slots (4.3 to 4.6) --------------------------------------------------- */
+
+/* Notes to self: one grid, six arrangements. BaseTile decides which slots a
+   size shows; these areas only say where they go. Top-left always: height that
+   nobody claims collects at the bottom, in the 1fr row. */
+.tile__body--slots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'lead' 'flex' 'attrs' 'foot';
+}
+/* Out-ranks the centering margins of the legacy body. */
+.tile__body--slots > :first-child,
+.tile__body--slots > :last-child {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.tile__lead {
+  grid-area: lead;
+  min-width: 0;
+}
+.tile__context {
+  margin-top: var(--stack-tight);
+  min-height: var(--lh-16);
+}
+.tile__flex {
+  grid-area: flex;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tile__attrs {
+  grid-area: attrs;
+  min-width: 0;
+}
+.tile__graphic {
+  grid-area: graphic;
+}
+.tile__micro {
+  grid-area: micro;
+}
+.tile__footer {
+  grid-area: foot;
+  display: flex;
+  gap: var(--space-2);
+}
+/* Group gaps. Written with the class the slot follows, so they out-rank the
+   margin reset above. */
+.tile__body--slots > .tile__flex,
+.tile__body--slots > .tile__attrs,
+.tile__body--slots > .tile__footer {
+  margin-top: var(--stack-group);
+}
+
+/* Nothing to grow: the figures come right under the hero, a group gap away, and
+   the spare height collects at the bottom like everywhere else. With the areas
+   above they sat on the bottom inset, with a hole in the middle of the pane. */
+.tile__body--slots:not(.has-flex) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead' 'attrs' '.' 'foot';
+}
+
+/* S: the hero, and a trend beside it when there is room for one. */
+.pane[data-pane='S'] .tile__body--slots.has-micro {
+  grid-template-columns: minmax(0, 1fr) var(--micro-w);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead micro' '. micro' 'foot foot';
+  column-gap: var(--col-gap);
+}
+/* The trend runs from the top of the hero to the bottom of the context line,
+   so both columns end together. */
+.pane[data-pane='S'] .tile__micro {
+  height: calc(var(--hero-short) + var(--stack-tight) + var(--lh-16));
+}
+
+/* W and L: the hero in a column of its own, the chart takes the rest. */
+.pane[data-pane='W'] .tile__body--slots.has-flex,
+.pane[data-pane='L'] .tile__body--slots.has-flex {
+  grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead flex' 'attrs flex' 'foot foot';
+  column-gap: var(--col-gap);
+}
+.pane[data-pane='W'] .tile__body--slots > .tile__flex,
+.pane[data-pane='L'] .tile__body--slots > .tile__flex {
+  margin-top: 0;
+}
+/* The lead column never takes more than its share from the chart. */
+.pane[data-pane='W'] .has-flex > .tile__lead,
+.pane[data-pane='L'] .has-flex > .tile__lead {
+  max-width: 300px;
+}
+/* A 12 column strip: the chart stops at 7:1 and the figures get the rest. */
+.pane[data-pane='W'] .tile__body--slots.has-flex.has-attrs {
+  grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 448px) minmax(0, 1fr);
+  grid-template-areas: 'lead flex attrs' '. flex attrs' 'foot foot foot';
+}
+.pane[data-pane='W'] .tile__body--slots > .tile__attrs {
+  margin-top: 0;
+}
+.pane[data-pane='W'] .tile__body--slots.has-attrs:not(.has-flex) {
+  grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead attrs' '. .' 'foot foot';
+  column-gap: var(--col-gap);
+}
+/* With no chart to take the width, the figures would. A label and its value stay
+   within one glance (4.8). */
+.pane[data-pane='W'] .tile__body--slots:not(.has-flex) > .tile__attrs,
+.pane[data-pane='L'] .tile__body--slots:not(.has-flex) > .tile__attrs {
+  max-width: 300px;
+}
+
+/* With a graphic (the tank): graphic left, everything else to its right. */
+.tile__body--slots.has-graphic {
+  grid-template-columns: var(--graphic-w) minmax(0, 1fr);
+  grid-template-areas: 'graphic lead' 'graphic flex' 'graphic attrs' 'foot foot';
+  column-gap: var(--col-gap);
+}
+.tile__body--slots.has-graphic:not(.has-flex) {
+  grid-template-areas: 'graphic lead' 'graphic attrs' 'graphic .' 'foot foot';
+}
+.pane[data-pane='L'] .tile__body--slots.has-graphic.has-flex {
+  grid-template-columns: var(--graphic-w) minmax(var(--lead-min), auto) minmax(0, 1fr);
+  grid-template-areas: 'graphic lead flex' 'graphic attrs flex' 'foot foot foot';
+}
+.pane[data-pane-w='narrow'] .tile__body--slots.has-graphic {
+  grid-template-columns: var(--graphic-w-narrow) minmax(0, 1fr);
+  column-gap: var(--space-2);
+}
+/* 87px is too narrow for a label and its value side by side. */
+.pane[data-pane-w='narrow'] .has-graphic .stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--stack-row);
+}
+
+/* A round instrument in place of the lead: centered, in its own slot only. */
+.tile__visual {
+  grid-area: lead;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+.tile__body--slots.has-visual:not(.has-flex) {
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+}
+.pane[data-pane='L'] .tile__body--slots.has-visual.has-flex {
+  grid-template-columns: var(--lead-min) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'lead flex' 'lead attrs' 'foot foot';
+  column-gap: var(--col-gap);
+}
+/* XL: the dial starts on the line its chart starts on, its figures are the rows
+   under it, and the chart takes the whole height. Centered in 280px the dial
+   floated with a blank area above and below. */
+.pane[data-pane='XL'] .tile__body--slots.has-visual.has-flex {
+  grid-template-columns: var(--lead-min) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead flex' 'attrs flex' 'foot foot';
+  column-gap: var(--col-gap);
+}
+.pane[data-pane='XL'] .tile__body--slots.has-visual > .tile__flex {
+  margin-top: 0;
+}
+
+/* ---- primary row (4.7) ---------------------------------------------------- */
+
+/* Shared baseline. Notes to self: the strut is an empty flex item set in the
+   mono at the class's hero step. Baseline alignment pins every item (a 32px
+   number, a state word, a unit) to it, whatever its own size or face, so the
+   numbers of a whole band sit on one line. The strut IS a flex item, so never
+   put `gap` on this row: space items with margins. */
+.tile__primary {
+  display: flex;
+  align-items: baseline;
+  height: var(--hero-step);
+  min-width: 0;
+}
+.tile__primary::before {
+  content: '\200b';
+  width: 0;
+  font: var(--hero-weight-lg) var(--hero-step) / 1 var(--font-mono);
+}
+/* The square sits on the bottom of the row, not on its middle: the word's
+   baseline is low in the row, and this puts the center of the square on the
+   center of the capitals. Only the biggest word sits higher. */
+.tile__primary > .lamp,
+.tile__primary > .annunciator {
+  align-self: flex-end;
+  margin-right: var(--space-2);
+}
+.pane[data-pane-h='tall'] .tile__primary:has(> .hero-word--tall) > :is(.lamp, .annunciator) {
+  margin-bottom: 4px;
+}
+
+.hero {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  --hero-size: var(--hero-short);
+}
+.hero--tall {
+  --hero-size: var(--hero-tall);
+}
+.hero--regular {
+  --hero-size: var(--hero-regular);
+}
+.hero--min {
+  --hero-size: var(--fs-hero-min);
+}
+.hero__num {
+  font: var(--hero-weight-lg) var(--hero-size) / 1 var(--font-hero);
+  letter-spacing: var(--track-tight);
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The point of a monospaced number stands in a digit's width of its own. Pulled
+   in, 14.2 is one number at 44px and not three. */
+.digits__sep {
+  margin: 0 -0.14em;
+}
+/* Weight goes down as size goes up. */
+.hero--short .hero__num,
+.hero--min .hero__num {
+  font-weight: var(--hero-weight);
+}
+.hero--muted .hero__num {
+  color: var(--on-surface-muted);
+}
+/* Degree units hang from the number's cap line, the way a thermostat prints
+   them. The offset is the distance between the two cap lines. */
+.unit--deg {
+  align-self: flex-start;
+  margin-top: calc(var(--hero-size, 1em) * 0.12);
+  margin-left: 0.1em;
+  color: var(--on-surface-variant);
+}
+
+.hero-word {
+  font: var(--weight-meta) var(--hero-word-short) / 1 var(--font-display);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hero-word--tall {
+  font-size: var(--hero-word-tall);
+}
+.hero-word--regular {
+  font-size: var(--hero-word-regular);
+}
+.hero-word--min {
+  font-size: var(--fs-hero-min);
+}
+/* The state worth noticing: brighter and heavier, so ON and OFF differ by more
+   than a letter. */
+.hero-word.is-active {
+  color: var(--on-surface);
+  font-weight: var(--weight-label);
+}
+
+/* Two numbers read as one: down and up. */
+.hero-parts {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  --hero-size: var(--hero-short);
+}
+.hero-parts.hero--regular {
+  --hero-size: var(--hero-regular);
+}
+.hero-parts.hero--min {
+  --hero-size: var(--fs-hero-min);
+}
+/* Two long numbers can end up a step or two under the row they stand in, and then
+   the baseline leaves a hole between them and the header (40px in a tall phone
+   pane). The row comes down with them, to one step above the numbers. */
+.pane[data-pane-h='tall'] .tile__primary:has(> .hero-parts.hero--short) {
+  --hero-step: var(--hero-regular);
+}
+.tile__primary:has(> .hero-parts.hero--min) {
+  --hero-step: var(--hero-short);
+}
+/* Never the 20px unit of a tall hero: these numbers are a step smaller. */
+.pane[data-pane-h='tall'] .hero-parts .unit {
+  --unit-size: var(--unit-regular);
+}
+.pane .hero-parts.hero--min .unit {
+  --unit-size: var(--fs-caption);
+}
+.hero-parts__part {
+  display: flex;
+  align-items: baseline;
+}
+.hero-parts__part + .hero-parts__part {
+  margin-left: var(--col-gap);
+}
+/* The mark stands on the number's baseline and is centered on its capitals. */
+.hero-parts__mark {
+  display: inline-flex;
+  align-items: center;
+  margin-right: var(--space-1);
+  color: var(--on-surface-muted);
+}
+
+/* ---- context line (7.1) ---------------------------------------------------- */
+
+.context-line {
+  font: var(--type-context);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.context-line b {
+  font-weight: var(--weight-label);
+  color: var(--on-surface);
+}
+
+/* ---- range strip (7.2) ----------------------------------------------------- */
+
+/* 16px: the pointer lane is 0 to 7, 1px of air, then the 8px track. Every tick
+   hangs from the track's bottom edge, so nothing sticks out of the box. */
+.range-strip__lane {
+  position: relative;
+  height: var(--strip-h);
+}
+.range-strip__track {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--strip-track-h);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+  overflow: hidden;
+}
+.range-strip__band,
+.range-strip__zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.range-strip__band {
+  background: var(--ink-band);
+}
+.range-strip__zone--warn {
+  background: var(--status-warn);
+}
+.range-strip__zone--alarm {
+  background: var(--status-alarm);
+}
+.range-strip__limit,
+.range-strip__setpoint {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+}
+.range-strip__limit {
+  height: 12px;
+  background: var(--ink-limit);
+}
+.range-strip__setpoint {
+  height: 14px;
+  background: var(--ink-setpoint);
+}
+.range-strip__pointer {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 10px;
+  margin-left: -5px;
+  transition: left var(--motion-data) var(--ease-standard);
+}
+.range-strip__pointer svg {
+  display: block;
+  height: 100%;
+}
+/* The keyline keeps the pointer readable on the band and on a lit zone. */
+.range-strip__pointer path {
+  fill: var(--ink-pointer);
+  stroke: var(--bg-pane);
+  stroke-width: 1;
+  paint-order: stroke;
+}
+.range-strip--untrusted .range-strip__pointer .range-strip__head {
+  fill: var(--bg-pane);
+  stroke: var(--on-surface-muted);
+}
+.range-strip--untrusted .range-strip__pointer .range-strip__stem {
+  fill: var(--on-surface-muted);
+}
+.range-strip__labels {
+  position: relative;
+  height: var(--lh-16);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.range-strip__labels span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.range-strip__labels .is-start {
+  left: 0 !important;
+  transform: none;
+}
+.range-strip__labels .is-end {
+  left: auto !important;
+  right: 0;
+  transform: none;
+}
+
+/* ---- trend (7.3) ----------------------------------------------------------- */
+
+.trend {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  /* The color behind the trace, for the dot's halo. */
+  --trend-ground: var(--bg-pane);
+}
+.trend--micro {
+  height: 100%;
+}
+/* From regular height up the plot is a well: the recorder's window. */
+.trend--well {
+  --trend-ground: var(--bg-well);
+  background: var(--bg-well);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-2) var(--space-half);
+}
+.trend__plot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  /* Half the dot, so it is never cut at the right edge. */
+  margin-right: 3px;
+}
+.trend__plot > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* The line is 1.5px wide and may sit on the very edge of the box. */
+  overflow: visible;
+}
+.trend__band {
+  fill: var(--ink-band-area);
+}
+.trend__limit {
+  stroke: var(--line-required);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.trend__area {
+  fill: var(--status-active-bg);
+}
+.trend__line {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.trend__line--warn {
+  stroke: var(--status-warn);
+}
+.trend__line--alarm {
+  stroke: var(--status-alarm);
+}
+.trend__dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  background: var(--on-surface);
+  /* 1px of ground between the dot and the line. With 2 the dot looked cut off
+     from the trace it ends. */
+  box-shadow: 0 0 0 1px var(--trend-ground);
+}
+.trend__scale {
+  position: relative;
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+  padding-left: var(--space-1h);
+}
+.trend__scale > span:not(.trend__scale-width) {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+.trend__scale-width {
+  visibility: hidden;
+}
+.trend__foot {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+
+/* Two flows about a zero line. */
+.trend--mirror {
+  display: flex;
+  flex-direction: column;
+}
+/* Room for the dot of a line that is at its peak right now. */
+.trend--mirror:not(.trend--well) {
+  padding-top: 2px;
+}
+.trend__half {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+}
+.trend__half--up {
+  flex-grow: 1.4;
+  border-bottom: 1px solid var(--line-required);
+}
+.trend__half > .trend__plot {
+  flex: 1;
+}
+.trend__half--down > .trend__plot {
+  transform: scaleY(-1);
+}
+.trend__peak {
+  align-self: flex-start;
+  min-width: 34px;
+  text-align: right;
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.trend__half--down > .trend__peak {
+  align-self: flex-end;
+}
+
+/* ---- dial (7.4) ------------------------------------------------------------- */
+
+.dial {
+  position: relative;
+  flex: none;
+}
+.dial__svg {
+  display: block;
+  overflow: visible;
+}
+.dial__track,
+.dial__fill {
+  fill: none;
+}
+.dial__track {
+  stroke: var(--ink-track);
+}
+.dial__fill {
+  stroke: var(--fill-normal);
+  transition: stroke-dasharray var(--motion-data) var(--ease-standard);
+}
+.dial__fill--ok {
+  stroke: var(--fill-in-band);
+}
+.dial__fill--warn {
+  stroke: var(--status-warn);
+}
+.dial__fill--alarm {
+  stroke: var(--status-alarm);
+}
+.dial__limit {
+  stroke: var(--ink-limit);
+  stroke-width: 2px;
+}
+.dial__pointer {
+  stroke: var(--ink-pointer);
+  stroke-width: 2px;
+}
+.dial__num {
+  font: var(--type-micro);
+  fill: var(--on-surface-variant);
+}
+/* The number's own middle on the center of the arc, the unit under it. */
+.dial__center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(calc(var(--hero-regular) * -0.5));
+}
+.dial__center .unit {
+  margin-left: 0;
+  --unit-size: var(--unit-regular);
+}
+.dial__end,
+.dial__foot {
+  position: absolute;
+  bottom: 0;
+  white-space: nowrap;
+}
+.dial__end {
+  transform: translateX(-50%);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.dial__foot {
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.tile__micro > .dial {
+  margin-left: auto;
+}
+
+/* ---- vessel (7.4.1) ----------------------------------------------------------- */
+
+.vessel {
+  display: block;
+  /* The limit numbers reach into the column gap. */
+  overflow: visible;
+}
+.vessel__wall {
+  fill: var(--bg-well);
+  stroke: var(--line-required);
+  stroke-width: 2px;
+}
+.vessel__liquid {
+  fill: var(--fill-normal);
+  transition:
+    y var(--motion-data) var(--ease-standard),
+    height var(--motion-data) var(--ease-standard);
+}
+.vessel__liquid--warn {
+  fill: var(--status-warn);
+}
+.vessel__liquid--alarm {
+  fill: var(--status-alarm);
+}
+.vessel__meniscus {
+  fill: var(--on-surface);
+  opacity: 0.6;
+}
+.vessel__hatch {
+  stroke: var(--bg-well);
+  stroke-width: 1px;
+}
+.vessel__tick {
+  fill: var(--stroke-faint);
+}
+.vessel__limit {
+  fill: var(--ink-limit);
+}
+.vessel__num {
+  font: var(--type-micro);
+  fill: var(--on-surface-variant);
+}
+
+/* ---- state history strip ----------------------------------------------------- */
+
+.state-strip {
+  flex: none;
+}
+.state-strip__track {
+  position: relative;
+  height: var(--state-strip-h);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+  overflow: hidden;
+}
+.state-strip__run {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* A two minute spell in a day is a tenth of a px. It still happened. */
+  min-width: 2px;
+}
+.state-strip__run--active {
+  background: var(--series-1);
+}
+.state-strip__run--warn {
+  background: var(--status-warn);
+}
+.state-strip__run--alarm {
+  background: var(--status-alarm);
+}
+.state-strip__run--gap {
+  background: repeating-linear-gradient(135deg, var(--stroke-faint) 0 1px, transparent 1px 6px);
+  opacity: 0.6;
+}
+.state-strip__foot {
+  display: flex;
+  justify-content: space-between;
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+/* Beside a short pane's hero: its labels share the line of the context text. */
+.tile__micro > .state-strip {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* Strip, then its figures or its list. */
+.state-history {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-row);
+}
+
+/* One line of the list: when, what, for how long. */
+.state-log__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--row-h);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.state-log__row.is-active .state-log__word {
+  color: var(--on-surface);
+  font-weight: var(--weight-strong);
+}
+.state-log__when {
+  font: var(--type-stamp);
+  color: var(--on-surface-muted);
+  flex: none;
+  /* "Wed 10:47 PM", the longest one, so the words line up. */
+  min-width: 12ch;
+}
+.state-log__word {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.state-log__for {
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+
+/* A week, a row per day. The rows share the slot's height up to one list row
+   each, so seven of them and the hours fill a tall pane exactly. */
+.state-days {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.state-days__row {
+  flex: 0 1 var(--row-h);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--day-name-w) minmax(0, 1fr);
+  align-items: center;
+}
+.state-days__name {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.state-days__row.is-today .state-days__name {
+  color: var(--on-surface);
+}
+.state-days__foot {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-left: var(--day-name-w);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.pane[data-pane-w='narrow'] .state-days__foot > :nth-child(even) {
+  visibility: hidden;
+}
+/* The week and the list side by side (XL): one cell each, a hairline on the
+   center line of the gap, like two panes would sit. */
+.pane-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+  background: linear-gradient(var(--line-divider), var(--line-divider)) center / 1px 100% no-repeat;
+}
+.pane-split > * {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- stats (4.8) -------------------------------------------------------------- */
+
+.stats--cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: var(--stack-row) var(--col-gap);
+}
+.stat-cell {
+  min-width: 0;
+}
+.stat-cell__label,
+.tag-row__label {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat-cell__value {
+  display: block;
+  font: var(--type-value);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.tag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: var(--row-h-compact);
+}
+.tag-row__value {
+  font: var(--type-value-sm);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+/* A date or a word (None) is not a readout. */
+.stat-cell__value.is-text,
+.tag-row__value.is-text {
+  font-family: var(--font-display);
+}
+.stat-cell__value.is-word,
+.tag-row__value.is-word {
+  color: var(--on-surface-variant);
+}
+.stat-cell .unit,
+.tag-row .unit {
+  --unit-size: var(--fs-caption);
+}
+
+/* ---- list slot (4.8) ------------------------------------------------------------ */
+
+.list-slot {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.list-slot > * {
+  height: var(--list-row);
+  min-width: 0;
+}
+.list-slot__more {
+  display: flex;
+  align-items: center;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+
+/* ---- lamp and annunciator window (7.6, 7.7) ---------------------------------------- */
+
+.lamp,
+.annunciator {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lamp-size, var(--lamp-short));
+  height: var(--lamp-size, var(--lamp-short));
+  border-radius: var(--radius-sm);
+}
+.lamp {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--line-required);
+  background: transparent;
+  color: var(--on-surface-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+.lamp--on {
+  background-color: var(--status-active);
+  border-color: transparent;
+  color: var(--on-status);
+}
+.lamp--pending {
+  border: 1px dashed var(--accent);
+}
+.lamp--unavailable {
+  border: 1px dashed var(--status-stale);
+  cursor: default;
+}
+/* The hit area: out to the pane's left edge, 8px past the lamp, and down to the
+   bottom of the pane (the context line and the spare under it). */
+.lamp::after {
+  content: '';
+  position: absolute;
+  inset: -6px -8px -34px calc(-1 * var(--pane-inset-x));
+}
+@media (hover: hover) {
+  .lamp--off:hover {
+    background-color: var(--bg-control-hover);
+    color: var(--on-surface);
+  }
+}
+/* A window, not a control: no stroke, no pointer. */
+.annunciator {
+  background: var(--ink-track);
+  color: var(--on-surface-muted);
+}
+.annunciator > svg {
+  width: calc(var(--lamp-size) - 12px);
+  height: calc(var(--lamp-size) - 12px);
+}
+.annunciator--active {
+  color: var(--on-surface);
+}
+.annunciator--warn {
+  background: var(--status-warn);
+  color: var(--on-status);
+}
+.annunciator--alarm {
+  background: var(--status-alarm);
+  color: var(--on-status);
+}
+.is-blinking .annunciator--alarm {
+  animation: alarm-blink var(--blink-period) ease-in-out infinite;
+}
+
+/* ---- status glyph (7.7, 7.8) -------------------------------------------------------- */
+
+.status-glyph {
+  display: inline-flex;
+  flex: none;
+}
+.status-glyph--alarm {
+  color: var(--status-alarm);
+}
+.status-glyph--warn {
+  color: var(--status-warn);
+}
+.status-glyph--advisory {
+  color: var(--on-surface-variant);
+}
+.status-glyph--stale,
+.status-glyph--offline {
+  color: var(--on-surface-muted);
+}
+.status-glyph.is-blinking {
+  animation: alarm-blink var(--blink-period) ease-in-out infinite;
+}
+
+/* ---- reduced motion ------------------------------------------------------------------- */
+
+/* Stays last. The alarm keeps its meaning without the blink: a steady 2px ring
+   for the same minute. */
+@media (prefers-reduced-motion: reduce) {
+  .status-glyph.is-blinking,
+  .is-blinking .annunciator--alarm,
+  .tile--alarm.is-blinking {
+    animation: none;
+  }
+  .tile--alarm.is-blinking {
+    outline: 2px solid var(--status-alarm);
+    outline-offset: -2px;
+  }
+  .range-strip__pointer,
+  .dial__fill,
+  .vessel__liquid {
+    transition: none;
+  }
+}

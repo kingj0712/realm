@@ -1,12 +1,16 @@
 import {
   DEFAULT_HISTORY_WINDOW_MS,
+  HOUR_MS,
   MINUTE_MS,
   insertPoint,
   mergeSeries,
   resample,
+  startOfLocalDay,
+  summarize,
   toSegments,
   trimSeries,
   type HistoryPoint,
+  type HistorySummary,
   type RawPoint,
   type StateSegment,
 } from './historySeries';
@@ -91,6 +95,7 @@ interface Subscriber {
 
 const NO_POINTS: readonly HistoryPoint[] = Object.freeze([]);
 const NO_SEGMENTS: readonly StateSegment[] = Object.freeze([]);
+const NO_SUMMARY: readonly HistorySummary[] = Object.freeze([]);
 // Typed mutable because existing tiles take number[]; frozen so a caller
 // that tries to change the shared empty list fails loudly.
 const NO_VALUES = Object.freeze([]) as unknown as number[];
@@ -113,6 +118,19 @@ function retryDelay(failures: number): number {
 const samePoint = (a: HistoryPoint, b: HistoryPoint) => a.t === b.t && a.v === b.v;
 const sameSegment = (a: StateSegment, b: StateSegment) =>
   a.state === b.state && a.start === b.start && a.end === b.end;
+// Notes to self: the times move with the clock, and a summary whose numbers did
+// not change should not re-render a pane every minute. But the panes decide
+// from the length of the stretch whether there is enough of it to print (see
+// components/pane/context.ts), so it does count, in whole hours. Without that a
+// flat sensor kept its first summary, and still "knew one hour" a day later.
+const hours = (ms: number) => Math.floor(ms / HOUR_MS);
+const sameSummary = (a: HistorySummary, b: HistorySummary) =>
+  a.lo === b.lo &&
+  a.hi === b.hi &&
+  a.mean === b.mean &&
+  a.first === b.first &&
+  hours(a.to - a.from) === hours(b.to - b.from) &&
+  hours(a.knownMs) === hours(b.knownMs);
 
 // History cache behind HassStore. The rules it exists to enforce:
 //  - Reads are cache reads. A read never starts a fetch (the old getHistory
@@ -129,6 +147,8 @@ export class HistoryCache {
   private snapshots = new Map<string, Map<string, Snapshot>>();
   private valueLists = new WeakMap<readonly HistoryPoint[], number[]>();
   private subscribers = new Map<string, Set<Subscriber>>();
+  // Entities whose first load waits for the end of the current commit.
+  private queued = new Set<string>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private versions = 0;
 
@@ -219,6 +239,28 @@ export class HistoryCache {
       (series, now) => toSegments(series, now - windowMs, now),
       sameSegment,
     );
+  }
+
+  // High, low, average and first reading of the last `windowMs`, or of the
+  // calendar day so far for 'today'. Null when there is nothing numeric in it.
+  // Kept as a list of nought or one so it can use the shared read path below.
+  summary(entityId: string, span: number | 'today'): HistorySummary | null {
+    const windowMs = span === 'today' ? DEFAULT_HISTORY_WINDOW_MS : span;
+    const found = this.read(
+      entityId,
+      windowMs,
+      `h:${span}`,
+      NO_SUMMARY,
+      (series, now) => {
+        // `now` is the snapshot clock, up to a minute ahead. Taking the day
+        // from it would start a new day a minute early.
+        const start = span === 'today' ? startOfLocalDay(now - HISTORY_TICK_MS) : now - windowMs;
+        const result = summarize(series, start, now);
+        return result ? [result] : [];
+      },
+      sameSummary,
+    );
+    return found[0] ?? null;
   }
 
   // Shared read path. The result is memoised on (series version, minute
@@ -499,10 +541,16 @@ export class HistoryCache {
     }
     set.add(subscriber);
     if (this.timer == null) this.timer = setInterval(() => this.tick(), HISTORY_TICK_MS);
-    void this.load(entityId, windowMs);
-    // A tile is showing this entity again: stop the idle clock.
+    // Generated history is there at once, and seeding it has to raise the
+    // retention before the next state change (see seedDemo).
+    if (this.usesLive(entityId)) this.loadSoon(entityId);
+    else void this.load(entityId, windowMs);
     const held = this.series.get(entityId);
-    if (held) held.idleSince = 0;
+    if (held) {
+      // A tile is showing this entity again: stop the idle clock.
+      held.idleSince = 0;
+      held.windowMs = Math.max(held.windowMs, windowMs);
+    }
 
     return () => {
       const current = this.subscribers.get(entityId);
@@ -521,6 +569,20 @@ export class HistoryCache {
         this.timer = null;
       }
     };
+  }
+
+  // Live only: load once everything that mounts together has subscribed. A pane and the
+  // line under its hero often want different windows of one sensor (a tank: 30
+  // days for its trend, 24 hours for its context), and the inner one subscribes
+  // first. Loading straight away asked Home Assistant for the day, and then for
+  // the month as well.
+  private loadSoon(entityId: string): void {
+    if (this.queued.has(entityId)) return;
+    this.queued.add(entityId);
+    void Promise.resolve().then(() => {
+      this.queued.delete(entityId);
+      if (this.subscribers.has(entityId)) void this.load(entityId, this.wantedWindow(entityId));
+    });
   }
 
   // Largest window any mounted tile wants for this entity (the default when

@@ -240,11 +240,11 @@ function layOut(sections: SectionSpec[]): LayoutItem[] {
 // through CSS, and the same string is the title of the pane's modal and part of
 // the "Deleted ..." toast, where capitals would shout.
 
-function alarm(entityId: string, label: string, icon: string): PaneSpec {
-  return pane('AlarmTile', 'S', { entityId, label, icon });
+function alarm(entityId: string, label: string, icon: string, activeText?: string): PaneSpec {
+  return pane('AlarmTile', 'S', { entityId, label, icon, ...(activeText ? { activeText } : {}) });
 }
 const waterLeakAlarm = () => alarm('binary_sensor.water_leak_basement', 'Water leak', 'mdiWaterAlert');
-const sumpHighAlarm = () => alarm('binary_sensor.sump_high_water', 'Sump high', 'mdiWaterAlert');
+const sumpHighAlarm = () => alarm('binary_sensor.sump_high_water', 'Sump pit', 'mdiWaterAlert', 'High water');
 const smokeAlarm = () => alarm('binary_sensor.smoke_basement', 'Smoke', 'mdiSmokeDetectorVariant');
 
 // Four doors keep the list at M honest: three rows or fewer would fit S.
@@ -321,6 +321,29 @@ function outdoorTempTrend(): PaneSpec {
 const propaneTank = () =>
   pane('TankTile', 'M', { entityId: 'sensor.propane_level', icon: 'mdiBarrel', capacity: '500 GAL' });
 
+// The demo connection with its speed sensors. Only here for the same reason as
+// the boiler's band below: a new pane must not show the demo's speeds for
+// somebody's real router.
+const internet = () =>
+  pane('NetworkTile', 'M', {
+    downloadEntityId: 'sensor.wan_download',
+    uploadEntityId: 'sensor.wan_upload',
+    pingEntityId: 'sensor.wan_ping',
+  });
+
+// The demo boiler with its normal band. Only here and not in the registry
+// defaults: a new gauge pointed at another sensor must not inherit 12 to 18.
+const boilerGauge = () =>
+  pane('GaugeTile', 'M', {
+    entityId: 'sensor.boiler_pressure',
+    label: 'Boiler pressure',
+    icon: 'mdiGauge',
+    min: 0,
+    max: 30,
+    precision: 1,
+    thresholds: { warn: { lt: 12, gt: 18 }, alarm: { lt: 8, gt: 25 } },
+  });
+
 // All four demo zones. Two zones would fit S; four need M.
 function irrigation(): PaneSpec {
   return pane('IrrigationTile', 'M', {
@@ -336,12 +359,7 @@ function irrigation(): PaneSpec {
 // Network, SpeedTest and NAS stay at M until they get compact modes (their
 // content is a few px too tall for S). Same row in Showcase and Homestead Ops.
 function systemsBand(): ColumnSpec[] {
-  return [
-    pane('NetworkTile', 'M'),
-    pane('SpeedTestTile', 'M'),
-    pane('NASTile', 'M'),
-    pane('HomelabTile', 'M'),
-  ];
+  return [internet(), pane('SpeedTestTile', 'M'), pane('NASTile', 'M'), pane('HomelabTile', 'M')];
 }
 
 // ---- Curated templates --------------------------------------------------------
@@ -375,13 +393,13 @@ export function smartHomeStarterLayout(): LayoutItem[] {
       pane('ClimateThermostatTile', 'M'),
       pane('LightFanTile', 'M'),
       pane('BlindsTile', 'M'),
-      pane('GaugeTile', 'M'),
+      boilerGauge(),
     ]),
 
     // The UPS ring is the fourth column: three quarter-width panes would leave
     // a hole, and none of the other three can fill a half-width pane yet.
     section('SYSTEMS', [
-      pane('NetworkTile', 'M'),
+      internet(),
       pane('SpeedTestTile', 'M'),
       pane('NASTile', 'M'),
       pane('DonutTile', 'M'),
@@ -514,7 +532,7 @@ export function showcaseLayout(): LayoutItem[] {
     section(
       'ENERGY',
       [pane('EnergyFlowTile', 'XL'), pane('SankeyTile', 'XL')],
-      [pane('TankTile', 'M'), propaneTank(), pane('GaugeTile', 'M'), pane('DonutTile', 'M')],
+      [pane('TankTile', 'M'), propaneTank(), boilerGauge(), pane('DonutTile', 'M')],
     ),
 
     // demo: true skips the fetch and renders the sample digest (no CORS noise

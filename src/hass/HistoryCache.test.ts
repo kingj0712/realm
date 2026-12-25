@@ -95,6 +95,26 @@ describe('live history: loading', () => {
     offs.forEach((off) => off());
   });
 
+  it('asks once, for the longest window, when panes mount together', async () => {
+    const { store, provider } = liveStore(DAY_ROWS);
+    const offs = [
+      store.subscribeHistory(ID, () => {}, DAY_MS),
+      store.subscribeHistory(ID, () => {}, 30 * DAY_MS),
+      store.subscribeHistory(ID, () => {}, 7 * DAY_MS),
+    ];
+    await Promise.resolve();
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(provider).toHaveBeenCalledWith(ID, T0 - 30 * DAY_MS, T0);
+    offs.forEach((off) => off());
+  });
+
+  it('asks for nothing when the pane is gone before the commit ends', async () => {
+    const { store, provider } = liveStore(DAY_ROWS);
+    store.subscribeHistory(ID, () => {})();
+    await Promise.resolve();
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   it('does not ask again once the window is cached', async () => {
     const { store, provider } = liveStore(DAY_ROWS);
     await store.loadHistory(ID);
@@ -543,6 +563,48 @@ describe('live history: state changes', () => {
     const next = store.getStateHistory(door);
     expect(next[next.length - 1]).toMatchObject({ state: 'off', start: T0 + 10_000 });
     expect(provider).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('live history: summary', () => {
+  it("keeps yesterday's extreme out of today", async () => {
+    // 07:00:30 in the test zone (America/Detroit). 5 was yesterday evening:
+    // inside the last 24 hours, outside today.
+    const { store } = liveStore(
+      [
+        { t: T0 - DAY_MS, s: '10' },
+        { t: T0 - 12 * HOUR_MS, s: '5' },
+        { t: T0 - 11 * HOUR_MS, s: '10' },
+        { t: T0 - 2 * HOUR_MS, s: '20' },
+      ],
+      ['20', T0 - 2 * HOUR_MS],
+    );
+    await store.loadHistory(ID);
+    expect(store.getHistorySummary(ID, DAY_MS)).toMatchObject({ lo: 5, hi: 20, first: 10 });
+    expect(store.getHistorySummary(ID, 'today')).toMatchObject({ lo: 10, hi: 20, first: 10 });
+  });
+
+  it('notices that a sensor which never moves has been known for longer', async () => {
+    const { store } = liveStore([{ t: T0 - HOUR_MS, s: '80' }], ['80', T0 - HOUR_MS]);
+    await store.loadHistory(ID);
+    const early = store.getHistorySummary(ID, DAY_MS)!;
+    expect(Math.round(early.knownMs / HOUR_MS)).toBe(1);
+    // The same numbers a minute later are the same object, or every pane on it
+    // would render once a minute.
+    vi.setSystemTime(T0 + 2 * MINUTE_MS);
+    expect(store.getHistorySummary(ID, DAY_MS)).toBe(early);
+    vi.setSystemTime(T0 + 22 * HOUR_MS);
+    const late = store.getHistorySummary(ID, DAY_MS)!;
+    expect(late.to - late.from).toBeGreaterThanOrEqual(22 * HOUR_MS);
+    expect(late.knownMs).toBeGreaterThanOrEqual(22 * HOUR_MS);
+  });
+
+  it('keeps the same summary for an idle sensor with a full day behind it', async () => {
+    const { store } = liveStore([{ t: T0 - 3 * DAY_MS, s: '20' }], ['20', T0 - 3 * DAY_MS]);
+    await store.loadHistory(ID);
+    const first = store.getHistorySummary(ID, DAY_MS);
+    vi.setSystemTime(T0 + 7 * MINUTE_MS);
+    expect(store.getHistorySummary(ID, DAY_MS)).toBe(first);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
+import { BaseTile } from './BaseTile';
 import { useEntity } from '../../hass';
 import { parseHaDate } from '../../format/time';
 
@@ -36,10 +36,12 @@ export const TrashScheduleTile: FC<TrashScheduleTileProps> = ({ entityId, label,
   const daysUntil = (entity.attributes.days_until as number | undefined) ?? parseInt(entity.state, 10);
   const nextDate = entity.attributes.next_date as string | undefined;
   const nextType = ((entity.attributes.next_type as string | undefined) ?? 'TRASH').toUpperCase();
-  const status: TileStatus = daysUntil === 0 ? 'alarm' : daysUntil === 1 ? 'warn' : 'idle';
+  // Worth a mark the evening before and on the day, and never more than that:
+  // nothing in the house is wrong because the truck is coming.
+  const soon = daysUntil === 0 || daysUntil === 1;
 
   return (
-    <BaseTile label={friendly} status={status} icon={icon} pill={nextType}>
+    <BaseTile label={friendly} advisory={soon} icon={icon} pill={nextType}>
       <div className="trash-tile">
         <div className="trash-tile__count">
           <span className="trash-tile__num">{daysUntil}</span>

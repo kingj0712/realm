@@ -4,6 +4,8 @@ import {
   NNBSP,
   axisDecimals,
   decimalsFor,
+  formatCompact,
+  formatDelta,
   formatNumber,
   joinUnitText,
   parseNumber,
@@ -363,5 +365,28 @@ describe('formatNumber', () => {
   it('keeps the decimals inside a sane range', () => {
     expect(formatNumber(1.23456789, 40, us)).toBe('1.234568');
     expect(formatNumber(1.5, -2, us)).toBe('2');
+  });
+});
+
+describe('formatDelta', () => {
+  it('signs a change and leaves no change unsigned', () => {
+    expect(formatDelta(0.34, 1)).toBe('+0.3');
+    expect(formatDelta(-2.1, 1)).toBe('\u22122.1');
+    expect(formatDelta(0, 1)).toBe('0.0');
+  });
+
+  it('judges the sign on the number it prints', () => {
+    expect(formatDelta(-0.04, 1)).toBe('0.0');
+    expect(formatDelta(NaN, 1)).toBe('');
+  });
+});
+
+describe('formatCompact', () => {
+  it('keeps three digits of a number that has no room', () => {
+    expect(formatCompact(1_234_567.9, { language: 'en', number_format: 'comma_decimal' } as never)).toBe(
+      '1.23M',
+    );
+    expect(formatCompact(12_345, { language: 'en', number_format: 'comma_decimal' } as never)).toBe('12.3K');
+    expect(formatCompact(NaN)).toBe('');
   });
 });

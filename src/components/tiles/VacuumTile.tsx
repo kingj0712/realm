@@ -24,8 +24,14 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon }) => {
   const state = entity.state;
   const battery = entity.attributes.battery_level as number | undefined;
   const isActive = state === 'cleaning' || state === 'returning';
-  const status: TileStatus =
-    state === 'cleaning' ? 'info' : state === 'returning' ? 'warn' : state === 'docked' ? 'ok' : 'idle';
+  // Driving home is activity. A vacuum stuck under the sofa reports an error.
+  const status: TileStatus = isActive
+    ? 'info'
+    : state === 'error'
+      ? 'warn'
+      : state === 'docked'
+        ? 'ok'
+        : 'idle';
 
   const call = (service: string) => (e: MouseEvent) => {
     e.stopPropagation();

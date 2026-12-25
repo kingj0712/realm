@@ -10,11 +10,14 @@ interface SceneButtonTileProps {
   status?: TileStatus;
 }
 
-export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, icon, status = 'info' }) => {
+export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, icon, status = 'idle' }) => {
   const entity = useEntity(entityId);
   const store = useHass();
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
   const [flash, setFlash] = useState(false);
+  // `status` was a color for the pane. A scene is never abnormal, so an amber
+  // or red one in a saved layout is shown neutral now.
+  const chrome: TileStatus = flash ? 'info' : status === 'warn' || status === 'alarm' ? 'idle' : status;
 
   const activate = () => {
     store.callService('scene', 'turn_on', undefined, { entity_id: entityId });
@@ -25,7 +28,7 @@ export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, ico
   return (
     <BaseTile
       label="SCENE"
-      status={status}
+      status={chrome}
       icon={icon}
       pill={flash ? 'ACTIVATED' : 'READY'}
       onClick={activate}

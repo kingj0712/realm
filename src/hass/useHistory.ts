@@ -1,9 +1,14 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useHass } from './HassProvider';
 import type { HassStore } from './HassStore';
-import { DEFAULT_HISTORY_WINDOW_MS, type HistoryPoint, type StateSegment } from './historySeries';
+import {
+  DEFAULT_HISTORY_WINDOW_MS,
+  type HistoryPoint,
+  type HistorySummary,
+  type StateSegment,
+} from './historySeries';
 
-// All three hooks work the same way: subscribe to the store's history cache
+// All four hooks work the same way: subscribe to the store's history cache
 // for one entity and read a snapshot from it. Subscribing is what starts the
 // load and keeps the series fresh, so there is no effect and no local state
 // here. Several tiles on one sensor share one cached series and one fetch,
@@ -72,5 +77,21 @@ export function useStateHistory(
   const store = useHass();
   return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
     store.getStateHistory(entityId, windowMs),
+  );
+}
+
+// The true high and low of a numeric entity, its average and its first
+// reading, over the last `span` ms or over 'today' (since local midnight).
+// Null until there is a numeric reading in that stretch.
+// Look at `knownMs` before printing any of it: on a sensor added an hour ago "H
+// 61 L 60" is true and says nothing (components/pane/dayStats.ts does this).
+export function useHistorySummary(
+  entityId: string,
+  span: number | 'today' = DEFAULT_HISTORY_WINDOW_MS,
+): HistorySummary | null {
+  const store = useHass();
+  const windowMs = span === 'today' ? DEFAULT_HISTORY_WINDOW_MS : span;
+  return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
+    store.getHistorySummary(entityId, span),
   );
 }

@@ -78,7 +78,7 @@ export const CountdownTile: FC<CountdownTileProps> = ({
   const minutes = Math.floor((diffMs % 3_600_000) / 60_000);
   const seconds = Math.floor((diffMs % 60_000) / 1000);
   const expired = diffMs === 0;
-  const status: TileStatus = expired ? 'alarm' : days < 1 ? 'warn' : days < 7 ? 'info' : 'idle';
+  const status: TileStatus = expired || days < 7 ? 'info' : 'idle';
 
   return (
     <BaseTile label={friendly} status={status} icon={icon} pill={expired ? 'EXPIRED' : `${days}D`}>

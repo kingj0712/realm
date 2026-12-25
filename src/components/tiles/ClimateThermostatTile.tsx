@@ -60,7 +60,9 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
   const maxTemp = (entity.attributes.max_temp as number | undefined) ?? 90;
   const step = (entity.attributes.target_temp_step as number | undefined) ?? 1;
 
-  const status: TileStatus =
+  // The setpoint keeps its mode color inside the pane (amber heat, sky cool).
+  // The pane itself is neutral: a furnace that is heating is doing its job.
+  const tone: TileStatus =
     action === 'heating'
       ? 'warn'
       : action === 'cooling'
@@ -70,6 +72,7 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
           : mode === 'off'
             ? 'idle'
             : 'ok';
+  const status: TileStatus = tone === 'warn' ? 'info' : tone;
 
   const call = (service: string, data?: Record<string, unknown>) => (e: MouseEvent) => {
     e.stopPropagation();
@@ -104,7 +107,7 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
               <button type="button" className="thermo-tile__adj" onClick={adjustTarget(-step)}>
                 −
               </button>
-              <span className={`thermo-tile__target thermo-tile__target--${status}`}>
+              <span className={`thermo-tile__target thermo-tile__target--${tone}`}>
                 {target ?? 'n/a'}
                 {unit}
               </span>

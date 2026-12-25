@@ -56,8 +56,8 @@ export const CameraTile: FC<CameraTileProps> = ({
     );
   }
 
-  const status: TileStatus =
-    entity.state === 'recording' ? 'alarm' : entity.state === 'streaming' ? 'info' : 'idle';
+  // Recording is what a camera is for. It is activity, not an alarm.
+  const status: TileStatus = entity.state === 'recording' || entity.state === 'streaming' ? 'info' : 'idle';
   const pill = entity.state.toUpperCase();
   const timeStr = time.toLocaleTimeString('en-US', { hour12: false });
   const baseUrl = snapshotUrl ?? (entity.attributes.entity_picture as string | undefined);

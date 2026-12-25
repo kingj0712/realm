@@ -348,6 +348,19 @@ export function formatDuration(ms: number, opts: { locale?: FormatLocale } = {})
     : amount(days, 'day', locale);
 }
 
+// How long something has been the case, as one unit: "under 1 min", "12 min",
+// "3 h", "2 d". Always rounded down, so "3 h" never means "nearly three". For
+// the time in state in a pane header, where formatDuration's "3 h 12 min" is
+// more than the reader needs and would change every minute.
+export function formatElapsed(ms: number, opts: { locale?: FormatLocale } = {}): string {
+  const { locale } = opts;
+  const total = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / MINUTE)) : 0;
+  if (total < 1) return isEnglish(locale) ? 'under 1 min' : `< ${amount(1, 'minute', locale)}`;
+  if (total < 60) return amount(total, 'minute', locale);
+  if (total < 24 * 60) return amount(Math.floor(total / 60), 'hour', locale);
+  return amount(Math.floor(total / (24 * 60)), 'day', locale);
+}
+
 // "48 min left". In another language the word is dropped and the duration
 // stands alone, which is better than an English word in a translated pane.
 export function formatRemaining(ms: number, opts: { locale?: FormatLocale } = {}): string {

@@ -247,3 +247,63 @@ export function toSegments(series: readonly RawPoint[], startMs: number, endMs: 
   }
   return out;
 }
+
+// What a reading did over a stretch of time, for the line under a hero ("H 61
+// L 42 in 24 h") and the stat cells of a tall pane.
+export interface HistorySummary {
+  lo: number;
+  hi: number;
+  // Time-weighted, like the buckets of resample().
+  mean: number;
+  // The reading in effect at `from`, for "+0.3 vs 24 h".
+  first: number;
+  // Where the numbers really start. Later than the window's start when the
+  // recorder does not go back that far, so a caller can tell a full day from
+  // twenty minutes and say nothing about the latter.
+  from: number;
+  to: number;
+  // How much of that stretch had a reading in it. A sensor that was offline
+  // most of the day spans 24 h and knows two of them.
+  knownMs: number;
+}
+
+// Notes to self: this reads the raw points, not the buckets. A bucket is an
+// average, so the high of a bucketed series is lower than the real one (a
+// kettle that drew 3 kW for two minutes is a 0.4 kW bucket), and a number
+// labeled H has to be the high.
+export function summarize(
+  series: readonly RawPoint[],
+  startMs: number,
+  endMs: number,
+): HistorySummary | null {
+  let out: HistorySummary | null = null;
+  let weighted = 0;
+  let held = 0;
+  for (let i = Math.max(0, lastIndexAtOrBefore(series, startMs)); i < series.length; i += 1) {
+    const point = series[i];
+    if (point.t >= endMs) break;
+    const value = parseNumericState(point.s);
+    if (value == null) continue;
+    const from = Math.max(point.t, startMs);
+    const to = Math.min(i + 1 < series.length ? series[i + 1].t : endMs, endMs);
+    if (to <= from) continue;
+    if (!out) out = { lo: value, hi: value, mean: value, first: value, from, to, knownMs: 0 };
+    out.lo = Math.min(out.lo, value);
+    out.hi = Math.max(out.hi, value);
+    out.to = to;
+    weighted += value * (to - from);
+    held += to - from;
+  }
+  // Clamped because the division can land a hair outside a flat series.
+  if (out) {
+    out.mean = Math.min(out.hi, Math.max(out.lo, weighted / held));
+    out.knownMs = held;
+  }
+  return out;
+}
+
+// Local midnight at or before `ms`.
+export function startOfLocalDay(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}

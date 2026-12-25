@@ -189,7 +189,12 @@
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: var(--space-2);
 }
-.demo-grid > .tile {
+.demo-pane {
+  display: flex;
+  flex-direction: column;
+}
+.demo-pane > .tile {
+  flex: 1;
   min-height: 104px;
 }
 
@@ -201,16 +206,14 @@
      a band, and the header icon, the label of an icon-less pane and the first
      thing in the body all start at x = 12.
    - Only the head gap (4 or 8) and the bottom inset (8 or 12) step with the
-     height class; see the data-pane-h rule next to .grid-tile. Outside a grid
-     (modals, /components) a pane gets the short values.
-   - The border is 1px all round. The status color is NOT a wider left border
-     any more: it is the left border's color plus a ::before strip on the first
-     px of padding, so a state change never moves the content. */
+     height class; see the data-pane-h rules in pane.css. An unmeasured
+     pane gets the short values.
+   - The border is 1px all round and changes color, never width, so a state
+     change never moves the content. */
 .tile {
   position: relative;
-  background: var(--bg-pane);
+  background-color: var(--bg-pane);
   border: var(--pane-border-w) solid var(--line-edge);
-  border-left-color: var(--tile-stripe, var(--line-edge));
   border-radius: var(--radius-md);
   padding: calc(var(--pane-inset-top) - var(--pane-border-w)) calc(var(--pane-inset-x) - var(--pane-border-w))
     calc(var(--pane-inset-bottom) - var(--pane-border-w));
@@ -218,65 +221,97 @@
   flex-direction: column;
   gap: var(--pane-head-gap);
   min-height: 64px;
-  transition: background var(--motion-fast) var(--ease-standard);
-}
-/* Status stripe. Same colors and the same 2px as the old left border; only how
-   it is drawn changed. A status class sets --tile-stripe; the pane's left
-   border takes it (1px) and this strip adds the rest inside the padding box.
-   It cannot sit on top of the border: panes in the grid clip at the padding
-   edge. The 1px top and bottom offsets keep it inside the rounded corners.
-   No --tile-stripe (an idle pane) means a plain edge and no strip. */
-.tile::before {
-  content: '';
-  position: absolute;
-  top: var(--pane-border-w);
-  bottom: var(--pane-border-w);
-  left: 0;
-  width: calc(var(--pane-stripe-w) - var(--pane-border-w));
-  background: var(--tile-stripe, transparent);
-  pointer-events: none;
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
 .tile--clickable {
   cursor: pointer;
   user-select: none;
 }
+/* background-color, never the background shorthand: an alarmed pane carries its
+   tint as a background image, and the shorthand would wipe it on hover. */
 @media (hover: hover) {
   .tile--clickable:hover {
-    background: var(--surface-container);
+    background-color: var(--surface-container);
   }
 }
 /* Pressed: two tones up, on the pane only. No 1px nudge: moving the pane
    re-rasterizes all of its small text. */
 .tile--clickable:active {
-  background: var(--bg-control-hover);
+  background-color: var(--bg-control-hover);
 }
 
-.tile--ok {
-  --tile-stripe: var(--status-ok);
+/* Status (spec 6.2). Notes to self:
+   - Normal is quiet. ok, info and idle draw NOTHING on the pane: no tab, no
+     tinted icon, no colored word. If a tile "lost its green", that is this rule
+     working; the place for color is inside its instrument.
+   - A tab on the left edge means the process is abnormal, and only that. It is
+     a pseudo-element placed from the padding box, so it subtracts the border to
+     reach the pane's outer edge, and stops 4px short of the corners. That needs
+     .tile to stay overflow: visible; .tile__body does the clipping.
+   - Priority 2 (warn) is the tab, the triangle and an amber icon. Priority 1
+     (alarm) adds the red edge and a red tint over the whole pane, so it can be
+     found from across the kitchen. The tint is a flat image layer over the
+     pane's own color and is never animated.
+   - Text never takes a status color. */
+.tile--warn::before,
+.tile--alarm::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--pane-border-w));
+  top: calc(var(--tab-inset) - var(--pane-border-w));
+  bottom: calc(var(--tab-inset) - var(--pane-border-w));
+  width: var(--tab-w);
+  background: var(--status-warn);
+  pointer-events: none;
 }
-.tile--warn {
-  --tile-stripe: var(--status-warn);
+.tile--alarm::before {
+  background: var(--status-alarm);
 }
 .tile--alarm {
-  --tile-stripe: var(--status-alarm);
-  animation: tile-alarm-pulse 1.8s ease-in-out infinite;
+  border-color: var(--status-alarm-border);
+  background-image: linear-gradient(var(--status-alarm-bg), var(--status-alarm-bg));
 }
-.tile--info {
-  --tile-stripe: var(--status-info);
+.tile--alarm.is-unacked {
+  border-color: var(--status-alarm);
+  background-image: linear-gradient(var(--status-alarm-bg-strong), var(--status-alarm-bg-strong));
 }
-.tile--stale {
-  --tile-stripe: var(--status-stale);
+/* Muted is only 4.10:1 on the strong tint. */
+.tile--alarm.is-unacked :is(.tile__label, .tile__meta) {
+  color: var(--on-surface-variant);
+}
+/* Untrusted data is not a process state: a dashed edge and no tab. An offline
+   safety sensor is both, and shows both. */
+.tile--stale,
+.tile--offline,
+.tile--setup {
+  border-style: dashed;
+  border-color: var(--status-stale);
 }
 
-@keyframes tile-alarm-pulse {
+/* The alarm blink (spec 8.3): new and unseen, one minute at most. The mark and
+   the pane edge blink together, the value and the tint never do. The class
+   comes from BaseTile (alarmBlink.ts). */
+@keyframes alarm-blink {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0);
+    opacity: 1;
   }
   50% {
-    box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.35);
+    opacity: 0.35;
   }
+}
+@keyframes alarm-edge {
+  0%,
+  100% {
+    border-color: var(--status-alarm);
+  }
+  50% {
+    border-color: var(--status-alarm-border);
+  }
+}
+.tile--alarm.is-blinking {
+  animation: alarm-edge var(--blink-period) ease-in-out infinite;
 }
 
 /* Header row: 20px, fixed, never wraps. The label gives way first (ellipsis),
@@ -301,23 +336,14 @@
 .tile__icon {
   display: inline-flex;
   align-items: center;
-  color: var(--on-surface-variant);
+  color: var(--on-surface-muted);
   flex-shrink: 0;
-}
-.tile--ok .tile__icon {
-  color: var(--status-ok);
 }
 .tile--warn .tile__icon {
   color: var(--status-warn);
 }
 .tile--alarm .tile__icon {
   color: var(--status-alarm);
-}
-.tile--info .tile__icon {
-  color: var(--status-info);
-}
-.tile--stale .tile__icon {
-  color: var(--status-stale);
 }
 
 .tile__label {
@@ -330,67 +356,65 @@
   text-overflow: ellipsis;
 }
 
-/* Pill chip: status badge in the header right slot. */
-.tile__pill {
-  font: var(--type-pill);
-  letter-spacing: var(--track-caps-sm);
-  text-transform: uppercase;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--status-idle-border);
-  background: var(--status-idle-bg);
-  color: var(--on-surface-muted);
+/* Right side of the header: meta, then one indicator (spec 6.3). It never
+   shrinks, the label gives way instead. */
+.tile__aside {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--inline-icon);
   flex-shrink: 0;
 }
-.tile--ok .tile__pill {
-  background: var(--status-ok-bg);
-  border-color: var(--status-ok-border);
-  color: var(--status-ok);
-}
-.tile--warn .tile__pill {
-  background: var(--status-warn-bg);
-  border-color: var(--status-warn-border);
-  color: var(--status-warn);
-}
-.tile--alarm .tile__pill {
-  background: var(--status-alarm-bg);
-  border-color: var(--status-alarm-border);
-  color: var(--status-alarm);
-}
-.tile--info .tile__pill {
-  background: var(--status-info-bg);
-  border-color: var(--status-info-border);
-  color: var(--status-info);
-}
-.tile--stale .tile__pill {
-  color: var(--status-stale);
-}
-.tile--idle .tile__pill {
+.tile__meta {
+  font: var(--type-meta);
   color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+/* The state word. Plain capitals, no box: a box with a word in it is a tag or a
+   button. Bright when something is on, one tone down at rest, muted when the
+   data is not live. It keeps its old class name because every unmigrated tile
+   and half the tests know it as the pill. */
+.tile__pill {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  /* The tracking after the last letter would leave the word 1px short of the
+     right inset that every number below it hangs on. */
+  margin-right: calc(-1 * var(--track-caps));
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+}
+.tile--info .tile__pill,
+.tile--warn .tile__pill,
+.tile--alarm .tile__pill {
+  color: var(--on-surface);
+}
+.tile--stale .tile__pill,
+.tile--offline .tile__pill,
+.tile--setup .tile__pill {
+  color: var(--on-surface-muted);
+}
+/* Tag: operator and setup states only (DEMO, SETUP, SAMPLE). 16px tall, no
+   border, so it cannot be taken for a button. */
+.tile__tag {
+  font: var(--type-tag);
+  letter-spacing: var(--track-caps-sm);
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 0 calc(var(--space-1h) - var(--track-caps-sm)) 0 var(--space-1h);
+  border-radius: var(--radius-sm);
+  background: var(--tag-bg);
+  color: var(--on-surface);
 }
 
 /* Legacy body (every tile until it moves to slots). Notes to self:
-   - Centering is done with auto margins on the first and last child, NOT with
-     justify-content: center. Auto margins share the spare height when the
-     content fits (same centered look as before) and resolve to 0 when it does
-     not, so an overflowing pane is cut at the bottom and the top (hero, first
-     row) always stays visible. justify-content: center spills out of both ends.
-   - `safe center` would do the same in one line but needs Safari 17.6; auto
-     margins work on the old iPads.
-   - Do not start-align every body: that merges the two empty bands into one
-     big band under the content (about 280px under ValueTile at 6x12).
-   - One child is both :first-child and :last-child, so it centers. With several
-     children the group centers as a block. A flex: 1 or height: 100% child
-     takes the spare height before the margins do, so it still fills the body.
-   - These two rules out-rank a plain one-class rule, so `margin-top` on a first
-     child or `margin-bottom` on a last child is ignored. No tile sets either
-     today (Setpoint's controls row has a margin-top, but it is the last child,
-     so it keeps it). A body child that needs its own outer margin has to use
-     `.tile__body > .its-class` placed after these rules, as the list rule does.
-   - Do not add justify-content: center to a tile's body: once content
-     overflows, the auto margins are 0 and the centering takes over again,
-     clipping the top. The one exception is the render-error placeholder
-     (`.tile-error .tile__body`, see the note there). */
+   - It starts right under the header, like the slotted panes (spec V7), and
+     spare height collects at the bottom. It used to center, and then a speed
+     test floated in the middle of its pane beside a network pane that did not.
+     A pane with a lot of room left is the wrong size, not one to center.
+   - Three round instruments still center, in the rule below.
+   - Do not add justify-content: center to a tile's body: once content overflows
+     it spills out of both ends and cuts off the hero. The one exception is the
+     render-error placeholder (`.tile-error .tile__body`, see the note there). */
 /* Notes to self: a tile's root element must not add its own padding-top. The
    pane's head gap (--pane-head-gap: 4px short, 8px regular and tall) is the
    one space between the header row and the body. */
@@ -405,32 +429,15 @@
   min-height: 0;
   overflow: hidden;
 }
-.tile__body > :first-child {
+/* The round instruments: ring, compass, sun arc. Auto margins and not
+   justify-content, because they resolve to 0 when the content does not fit: the
+   pane is then cut at the bottom and not at both ends. (`safe center` needs
+   Safari 17.6.) */
+.tile__body > .donut-tile,
+.tile__body > .wind-tile,
+.tile__body > .sunmoon-tile {
   margin-top: auto;
-}
-.tile__body > :last-child {
   margin-bottom: auto;
-}
-/* List panes start right under the header instead of floating mid-pane, so the
-   first row (next event, first todo, newest notification) is the one that is
-   always visible and spare height collects below the rows. Must stay after the
-   auto-margin rules above: same specificity, so order decides. Add a list
-   tile's root class here when a new list type is built.
-   Irrigation (same rows as StatusList) and Homelab (one block per host) are in
-   because their length follows the config. MultiMetric is left centered on
-   purpose: it is a strip of values that sits next to Value panes, not rows.
-   The "n/a" placeholder of a list tile is a bare div, so it still centers. */
-.tile__body > .area-list-tile,
-.tile__body > .status-list-tile,
-.tile__body > .presence-list,
-.tile__body > .calendar-tile,
-.tile__body > .todo-tile,
-.tile__body > .notif-feed,
-.tile__body > .digest-tile,
-.tile__body > .irrigation-tile,
-.tile__body > .homelab-tile {
-  margin-top: 0;
-  margin-bottom: 0;
 }
 /* Whole rows only: a list that is taller than its pane drops the rows that do
    not fit instead of cutting one in half. How it works: the list may shrink to
@@ -443,7 +450,8 @@
    - overflow: clip (where supported) rather than hidden alone: a hidden box
      still scrolls sideways when a keyboard user tabs to an out-of-view row
      button, which would swap the visible rows for the hidden ones.
-   - Not for .digest-tile (running text, it has its own excerpt and fade). */
+   - Not for .digest-tile (running text, it has its own excerpt and fade).
+   - Add a list tile's root class here when a new list type is built. */
 .tile__body > .area-list-tile,
 .tile__body > .status-list-tile,
 .tile__body > .presence-list,
@@ -467,53 +475,6 @@
 .tile__body > .irrigation-tile > *,
 .tile__body > .homelab-tile > * {
   width: 100%;
-}
-
-/* StatusTile. The state word arrives in natural case ("Open", "Leak") from
-   format/stateText.ts and is uppercased here, so the case is a style choice
-   and not something baked into the strings. */
-.status-tile__state {
-  font: var(--type-state-word);
-  color: var(--on-surface);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-}
-.status-tile__state--warn {
-  color: var(--status-warn);
-}
-.status-tile__state--alarm {
-  color: var(--status-alarm);
-}
-.status-tile__state--info {
-  color: var(--status-info);
-}
-.status-tile__state--ok {
-  color: var(--on-surface);
-}
-.status-tile__state--idle {
-  color: var(--on-surface-variant);
-  font-weight: var(--weight-meta);
-}
-
-/* ValueTile */
-.value-tile__row {
-  display: flex;
-  align-items: baseline;
-}
-.value-tile__num {
-  font: var(--type-value);
-  color: var(--on-surface);
-}
-/* Notes to self, for every *__unit class in this file: units print exactly
-   as Home Assistant reports them (kW, kWh, Mbps). Do not add text-transform
-   here. Uppercase turned kWh into KWH and makes mW and MW the same thing.
-   The gap to the number is the unit's own margin (--unit-gap), so .unit--tight
-   can close it for % (see the rule near the end of the file). */
-.value-tile__unit {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  letter-spacing: var(--track-none);
-  margin-left: var(--unit-gap);
 }
 
 /* ToggleTile */
@@ -615,122 +576,6 @@
   background: var(--surface-container-highest);
 }
 
-/* AlarmTile */
-.alarm-tile__state {
-  font: var(--type-state-word);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  letter-spacing: var(--track-caps);
-}
-.alarm-tile__state--alarm {
-  color: var(--status-alarm);
-}
-.alarm-tile__state--ok {
-  color: var(--on-surface-variant);
-  font-weight: var(--weight-meta);
-}
-
-.alarm-tile__pulse {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--status-alarm);
-  animation: alarm-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes alarm-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.4;
-    transform: scale(0.8);
-  }
-}
-
-/* TankTile (visual tank with liquid fill) */
-.demo-grid--tank {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-}
-
-.tank-tile {
-  flex: 1;
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-3);
-  min-height: 0;
-}
-
-.tank-tile__svg {
-  height: 100%;
-  max-height: 200px;
-  width: auto;
-  flex-shrink: 0;
-}
-
-.tank-tile__meta {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-}
-
-.tank-tile__pct {
-  font: var(--type-value-lg);
-  color: var(--on-surface);
-  line-height: 1;
-}
-
-.tank-tile__pct-unit {
-  font: var(--type-label);
-  color: var(--on-surface-muted);
-  margin-left: 0; /* always %, which attaches to the number */
-}
-
-.tank-tile__capacity {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-  margin-top: 4px;
-}
-
-/* Liquid level animation — SVG y/height transitions are supported in modern
-   Chromium/Firefox/Safari for rect elements. */
-.tank-tile__fill {
-  opacity: 0.85;
-  transition:
-    y 0.5s ease-out,
-    height 0.5s ease-out,
-    fill 0.3s ease;
-}
-.tank-tile__fill--ok {
-  fill: var(--status-info);
-}
-.tank-tile__fill--warn {
-  fill: var(--status-warn);
-}
-.tank-tile__fill--alarm {
-  fill: var(--status-alarm);
-}
-.tank-tile__fill--info {
-  fill: var(--status-info);
-}
-.tank-tile__fill--idle {
-  fill: var(--on-surface-muted);
-}
-
-.tank-tile__shine {
-  fill: rgba(255, 255, 255, 0.18);
-  transition:
-    y 0.5s ease-out,
-    height 0.5s ease-out;
-}
-
 /* BarTile (horizontal level meter) */
 .bar-tile {
   display: flex;
@@ -827,78 +672,6 @@
   opacity: 0.5;
 }
 
-/* GaugeTile (270° arc) */
-.demo-grid--gauge {
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-}
-
-.gauge-tile {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.gauge-tile__svg {
-  width: 100%;
-  height: 100%;
-  max-height: 200px;
-}
-.gauge-tile__bg {
-  fill: none;
-  stroke: var(--surface-container-highest);
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-.gauge-tile__fg {
-  fill: none;
-  stroke: var(--status-info);
-  stroke-width: 6;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.4s ease;
-}
-.gauge-tile__fg--ok {
-  stroke: var(--status-ok);
-}
-.gauge-tile__fg--warn {
-  stroke: var(--status-warn);
-}
-.gauge-tile__fg--alarm {
-  stroke: var(--status-alarm);
-}
-.gauge-tile__fg--info {
-  stroke: var(--status-info);
-}
-.gauge-tile__fg--idle {
-  stroke: var(--on-surface-muted);
-}
-.gauge-tile__tick {
-  font-family: var(--font-display);
-  font-size: 7px;
-  fill: var(--on-surface-muted);
-  font-weight: var(--weight-meta);
-}
-.gauge-tile__center {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -40%);
-  text-align: center;
-  pointer-events: none;
-}
-.gauge-tile__value {
-  font: var(--type-value-lg);
-  color: var(--on-surface);
-  line-height: 1;
-}
-.gauge-tile__unit {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  letter-spacing: var(--track-none);
-  margin-top: 2px;
-}
-
 /* DonutTile (full radial) */
 .donut-tile {
   position: relative;
@@ -990,9 +763,11 @@
      for the stroke, which overhangs the box by half its width. */
   animation: spark-reveal 0.7s ease-out 0.05s backwards;
 }
+/* A plain trace is the series color, checked or not: green would say "fine", and
+   the same sensor is sky on the pane beside it. Amber and red stay. */
 .sparkline-tile__line {
   fill: none;
-  stroke: var(--status-info);
+  stroke: var(--series-1);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1008,15 +783,9 @@
   }
 }
 .sparkline-tile__area {
-  fill: var(--status-info);
+  fill: var(--series-1);
   opacity: 0.1;
   stroke: none;
-}
-.sparkline-tile__svg--ok .sparkline-tile__line {
-  stroke: var(--status-ok);
-}
-.sparkline-tile__svg--ok .sparkline-tile__area {
-  fill: var(--status-ok);
 }
 .sparkline-tile__svg--warn .sparkline-tile__line {
   stroke: var(--status-warn);
@@ -1122,23 +891,15 @@
 .status-list-tile__row--active .status-list-tile__label {
   color: var(--on-surface);
 }
+/* The word never takes a status color (spec 6.2), the dot in front of it does. */
 .status-list-tile__state {
   font: var(--type-label-sm);
-  color: var(--on-surface-muted);
+  color: var(--on-surface-variant);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
-.status-list-tile__row--info.status-list-tile__row--active .status-list-tile__state {
-  color: var(--status-info);
-}
-.status-list-tile__row--warn.status-list-tile__row--active .status-list-tile__state {
-  color: var(--status-warn);
-}
-.status-list-tile__row--alarm.status-list-tile__row--active .status-list-tile__state {
-  color: var(--status-alarm);
-}
-.status-list-tile__row--ok.status-list-tile__row--active .status-list-tile__state {
-  color: var(--status-ok);
+.status-list-tile__row--active .status-list-tile__state {
+  color: var(--on-surface);
 }
 
 /* AreaListTile (multi-entity rows: values, binary indicators, controls) */
@@ -1377,7 +1138,6 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
   gap: 2px;
   min-height: 0;
   container-type: size;
@@ -1618,7 +1378,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--status-alarm);
+  /* Not red: recording is activity (spec 6.1). */
+  color: var(--on-surface);
   text-transform: uppercase;
   letter-spacing: var(--track-caps-sm);
 }
@@ -1626,7 +1387,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--status-alarm);
+  background: var(--status-active);
   animation: camera-rec-pulse 1.4s ease-in-out infinite;
 }
 .camera-tile__time {
@@ -2256,14 +2017,12 @@
   font: var(--type-label-sm);
   letter-spacing: var(--track-caps-sm);
 }
-.presence-list__state--ok {
-  color: var(--status-ok);
-}
+.presence-list__state--ok,
 .presence-list__state--info {
-  color: var(--status-info);
+  color: var(--on-surface);
 }
 .presence-list__state--idle {
-  color: var(--on-surface-muted);
+  color: var(--on-surface-variant);
 }
 
 /* SceneButtonTile */
@@ -2341,9 +2100,6 @@
 }
 .notif-feed__text {
   color: var(--on-surface);
-}
-.notif-feed__row--alarm .notif-feed__text {
-  color: var(--status-alarm);
 }
 
 /* WindCompassTile */
@@ -2481,55 +2237,6 @@
   height: 4px;
   background: linear-gradient(to right, rgba(34, 211, 238, 0.15), rgba(34, 211, 238, 1));
   border-radius: var(--radius-sm);
-}
-
-/* NetworkTile */
-.network-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.network-tile__row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-}
-.network-tile__arrow {
-  font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: var(--weight-value);
-  width: 16px;
-}
-.network-tile__arrow--down {
-  color: var(--status-info);
-}
-.network-tile__arrow--up {
-  color: var(--status-warn);
-}
-.network-tile__num {
-  font: var(--type-value);
-  color: var(--on-surface);
-}
-.network-tile__unit {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  letter-spacing: var(--track-none);
-}
-.network-tile__ping {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-top: 2px;
-}
-.network-tile__ping-label {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-.network-tile__ping-value {
-  font: var(--type-stamp);
-  color: var(--on-surface-variant);
 }
 
 /* ServerStatsTile */
@@ -2705,7 +2412,7 @@
   }
 }
 .irrigation-tile__row--running {
-  color: var(--status-info);
+  color: var(--on-surface);
 }
 .irrigation-tile__dot {
   font-family: var(--font-mono);
@@ -2723,9 +2430,6 @@
 .irrigation-tile__state {
   font: var(--type-label-sm);
   letter-spacing: var(--track-caps-sm);
-}
-.irrigation-tile__row--running .irrigation-tile__state {
-  color: var(--status-info);
 }
 
 /* TrashScheduleTile */
@@ -4698,16 +4402,13 @@
   letter-spacing: var(--track-caps-sm);
 }
 .air-tile__pm-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font-family: var(--font-mono);
   font-size: 14px;
   font-weight: var(--weight-value);
   color: var(--on-surface);
-}
-.air-tile__pm-value--warn {
-  color: var(--status-warn);
-}
-.air-tile__pm-value--alarm {
-  color: var(--status-alarm);
 }
 .air-tile__filter {
   display: grid;
@@ -4885,13 +4586,8 @@
   align-items: baseline;
   gap: 4px;
 }
-.speedtest-tile__row--down .speedtest-tile__arrow {
-  color: var(--status-info);
-}
-.speedtest-tile__row--up .speedtest-tile__arrow {
-  color: var(--status-warn);
-}
 .speedtest-tile__arrow {
+  color: var(--on-surface-muted);
   font-family: var(--font-mono);
   font-size: 14px;
   font-weight: var(--weight-value);
@@ -5186,7 +4882,7 @@
   color: var(--on-surface-variant);
 }
 .laundry-tile__state--active {
-  color: var(--status-info);
+  color: var(--on-surface);
 }
 .laundry-tile__svg {
   width: 60px;
@@ -6805,13 +6501,8 @@
   }
 }
 
-/* Old missing-entity text, for the tiles that have not moved to MissingState
-   yet (Tank, Gauge, Bar). Notes to self: .status-tile__state--idle used to be
-   in this list, which painted a healthy Off or Closed in the missing style.
-   A normal reading must never share a rule with a missing one. Delete this
-   block when the last of the three has moved. */
-.tank-tile--missing,
-.gauge-tile--missing,
+/* Old missing-entity text, for the one tile that has not moved to MissingTile
+   yet (Bar). Delete it with that move. */
 .bar-tile--missing {
   color: var(--on-surface-muted);
   display: flex;
@@ -7300,48 +6991,21 @@
 .grid-tile {
   position: relative;
   min-width: 0;
-  /* Lets pane CSS ask how wide the pane is (see "Narrow panes" below). Named,
-     and inline-size only: the grid sets the width, so the containment costs
-     nothing, and a closer container added later (the planned .pane wrapper)
-     simply takes over for cq units. The /components page has no .grid-tile,
-     so nothing there is affected. */
+  /* Only for the tile rules in the two @container blocks below. New CSS reads
+     the data attributes of the .pane wrapper instead (pane.css). */
   container: grid-tile / inline-size;
 }
 
 /* Narrow panes: under 200px wide, which is a phone half pane (about 175px).
-   Notes to self:
-   - Semi Condensed labels are about 13% wider than the old Condensed ones. At
-     0.06em a 20-character label is about 132px and a 175px pane has 109px next
-     to an icon and an indicator. Hiding the header icon and dropping to the
-     narrow tracking gets it to about 127px in 131px. The label still
-     truncates before the indicator does.
-   - Old browsers without container queries just keep the desktop rules and
-     the ellipsis.
-   - The three tile fixes below are here because their content was wider than
-     the pane before the wider faces arrived, and only got worse with them. */
+   What the frame does there (no header icon, tighter label) is in pane.css.
+   These are single tiles whose content was wider than the pane; each one goes
+   when its tile is migrated. */
 @container grid-tile (max-width: 199px) {
   /* Weather: "30.1 inHg" does not fit beside humidity and wind at 151px, and a
      second stat row pushed the forecast out of the pane. Pressure is the one to
      drop here; the detail modal still lists it. */
   .weather-tile__stat:nth-child(3) {
     display: none;
-  }
-  .tile__icon {
-    display: none;
-  }
-  .tile__label {
-    letter-spacing: var(--track-caps-narrow);
-    /* The blank tracking after the last letter may be clipped. It is half a px,
-       and half a px was the difference between MAIN THERMOSTAT and an ellipsis
-       at 390. Same reason for the uneven tag padding below. */
-    margin-right: calc(-1 * var(--track-caps-narrow));
-  }
-  .tile__header {
-    gap: var(--space-1);
-  }
-  .tile__pill {
-    padding-inline: var(--space-1) calc(var(--space-1) - var(--track-caps-narrow));
-    letter-spacing: var(--track-caps-narrow);
   }
   /* The condition ("PARTLY CLOUDY") took half the header from the pane's name.
      The big icon in the body says the same thing and the modal prints it. */
@@ -7350,13 +7014,6 @@
   }
   .notif-feed__row {
     gap: var(--space-1h);
-  }
-  /* Tank: the number steps down so "47.0 %" fits beside the vessel. */
-  .tank-tile {
-    gap: var(--space-2);
-  }
-  .tank-tile__pct {
-    font-size: var(--fs-value);
   }
   /* NAS: smaller ring, and each metric stacks label over value so
      "12.4 MB/s" stays whole. */
@@ -7386,20 +7043,14 @@
     padding-inline: var(--space-1);
   }
 }
-.grid-tile > .tile {
+/* A dashboard pane fills its grid cell. overflow stays visible: the status tab
+   is drawn over the pane's border and would be cut off. .tile__body clips. */
+.grid-tile > .pane,
+.grid-tile > .pane > .tile {
   height: 100%;
-  min-height: 0;
-  overflow: hidden;
 }
-/* Height class steps (spec 4.2). data-pane-h comes from the pane's grid height
-   (paneHeightClass in src/layout/grid.ts): short under 150px, regular from
-   150, tall from 280. Regular and tall panes get a little more air through
-   the head gap and the bottom inset, never through the top or side insets.
-   Bodies are 64, 168 and 280px at the 4, 8 and 12 row sizes. */
-.grid-tile[data-pane-h='regular'] .tile,
-.grid-tile[data-pane-h='tall'] .tile {
-  --pane-inset-bottom: var(--pane-inset-bottom-regular);
-  --pane-head-gap: var(--pane-head-gap-regular);
+.grid-tile > .pane > .tile {
+  min-height: 0;
 }
 .grid-tile__missing {
   height: 100%;
@@ -7424,11 +7075,11 @@
    everywhere else (spec 9.2). Hover previews the selection with a 1px accent
    line; selected is the 2px inset outline. */
 @media (hover: hover) {
-  .grid-tile--editing > .tile:hover {
-    background: var(--surface-container-low);
+  .grid-tile--editing > .pane > .tile:hover {
+    background-color: var(--surface-container-low);
   }
 }
-.grid-tile--selected > .tile {
+.grid-tile--selected > .pane > .tile {
   outline: 2px solid var(--edit);
   outline-offset: -2px;
 }
@@ -7520,7 +7171,7 @@
     box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.65);
   }
 }
-.grid-tile--flash > .tile {
+.grid-tile--flash > .pane > .tile {
   animation: grid-tile-flash 1.4s ease-out;
 }
 
@@ -7576,7 +7227,11 @@
   }
 }
 
-/* Units that attach to the number: 78% and 247 degrees, but 54.3 °F. The class
+/* Notes to self, for every *__unit class in this file: units print exactly as
+   Home Assistant reports them (kW, kWh, Mbps). No text-transform: uppercase
+   turned kWh into KWH and makes mW and MW the same thing. The gap to the number
+   is the unit's own margin (--unit-gap).
+   Units that attach to the number: 78% and 247 degrees, but 54.3 °F. The class
    comes from unitClass() in format/value.ts. Down here so it wins over the
    *__unit rules above by source order. */
 .unit--tight {
@@ -7588,8 +7243,8 @@
    order, using the same selectors as the animated rules above, so a rule
    added below it would switch its animation back on.
 
-   Only the loops stop. Each one keeps a still version of its cue: an alarm is
-   a steady ring plus its left bar, REC is a steady dot, the equalizer is four
+   Only the loops stop. Each one keeps a still version of its cue: an alarm chip is
+   a steady ring, REC is a steady dot, the equalizer is four
    bars that do not move. One cue has no still version yet, see the energy
    flow note below.
 
@@ -7597,18 +7252,14 @@
    left alone on purpose. They are short and run once, on a tap or as a chart
    first paints. PlotTile's ECharts draw-in is set in JS, not here. */
 @media (prefers-reduced-motion: reduce) {
-  /* Alarm pane and alarm chip: hold the ring at the top of the pulse. */
-  .tile--alarm {
-    animation: none;
-    box-shadow: 0 0 0 1px var(--status-alarm-border);
-  }
+  /* Alarm chip: hold the ring at the top of the pulse. (The alarm pane's still
+     version is in pane.css.) */
   .alarm-chip {
     animation: none;
     box-shadow: 0 0 0 2px var(--status-alarm-border);
   }
 
-  /* Alarm dot and camera REC dot: lit, not blinking. */
-  .alarm-tile__pulse,
+  /* Camera REC dot: lit, not blinking. */
   .camera-tile__rec-dot {
     animation: none;
   }

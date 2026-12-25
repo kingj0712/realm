@@ -19,8 +19,7 @@ export const StarlinkTile: FC<StarlinkTileProps> = ({ entityId, label, icon }) =
     );
 
   const online = entity.state === 'online';
-  const obstructed = entity.state === 'obstructed';
-  const status: TileStatus = online ? 'ok' : obstructed ? 'warn' : 'alarm';
+  const status: TileStatus = online ? 'ok' : 'warn';
 
   const down = entity.attributes.download_mbps as number | undefined;
   const up = entity.attributes.upload_mbps as number | undefined;

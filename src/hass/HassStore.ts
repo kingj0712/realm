@@ -6,7 +6,12 @@ import type {
   ServiceTarget,
 } from '../types';
 import { HistoryCache, type DemoHistoryProvider, type LiveHistoryProvider } from './HistoryCache';
-import { DEFAULT_HISTORY_WINDOW_MS, type HistoryPoint, type StateSegment } from './historySeries';
+import {
+  DEFAULT_HISTORY_WINDOW_MS,
+  type HistoryPoint,
+  type HistorySummary,
+  type StateSegment,
+} from './historySeries';
 import { uid } from './uid';
 
 type EntityListener = (entity: HassEntity | null) => void;
@@ -284,6 +289,11 @@ export class HassStore {
   // Runs of one state (on/off, home/away, zone names), oldest first.
   getStateHistory(entityId: string, windowMs: number = DEFAULT_HISTORY_WINDOW_MS): readonly StateSegment[] {
     return this.history.segments(entityId, windowMs);
+  }
+
+  // High, low, average and first reading, see useHistorySummary.
+  getHistorySummary(entityId: string, span: number | 'today'): HistorySummary | null {
+    return this.history.summary(entityId, span);
   }
 
   // Fill the cache for the last `windowMs`. Concurrent callers share one

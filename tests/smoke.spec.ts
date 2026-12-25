@@ -206,7 +206,7 @@ test.describe('pane behavior', () => {
 
   test('units keep the case Home Assistant reports them in', async ({ page }) => {
     await gotoFresh(page, '#/components');
-    await expect(page.locator('.value-tile__unit').first()).toBeVisible();
+    await expect(page.locator('.hero .unit').first()).toBeVisible();
     // Every unit element on the page, by its class and computed transform.
     // Uppercase turned kWh into KWH and made mW and MW the same thing.
     const units = await page.evaluate(() => {
@@ -216,7 +216,7 @@ test.describe('pane behavior', () => {
         transform: getComputedStyle(el).textTransform,
       }));
     });
-    expect(units.map((u) => u.cls)).toContain('value-tile__unit');
+    expect(units.map((u) => u.cls)).toContain('unit');
     expect(units.length).toBeGreaterThan(20);
     expect(units.filter((u) => u.transform !== 'none')).toEqual([]);
   });

@@ -2,6 +2,7 @@ import type { FC, ReactNode } from 'react';
 import { TileModal } from './tiles/TileModal';
 import { PlotTile } from './tiles/PlotTile';
 import { useEntity } from '../hass';
+import { Pane } from '../layout/PaneContext';
 
 interface EntityDetailModalProps {
   entityId: string;
@@ -30,9 +31,9 @@ export const EntityDetailModal: FC<EntityDetailModalProps> = ({
       <div className="entity-detail">
         {children ?? (
           <>
-            <div className="entity-detail__chart">
+            <Pane className="entity-detail__chart" nominalHeight={240}>
               <PlotTile entityId={entityId} points={60} timeRange="60m" />
-            </div>
+            </Pane>
             {entity && (
               <div className="entity-detail__attrs">
                 <div className="entity-detail__attrs-head">ATTRIBUTES</div>

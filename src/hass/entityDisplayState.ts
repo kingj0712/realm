@@ -12,8 +12,8 @@ export type EntityDisplayKind =
   | 'no-id'; // tile has no entityId configured at all
 
 // Notes to self: `kind`, `pill` and `text` are the OLD vocabulary (UNMAPPED,
-// UNAVAILABLE, a dash). Tiles that have not moved to MissingState yet (Tank,
-// Gauge, Bar) still read them, so they keep their old values. New code reads
+// UNAVAILABLE, a dash). The one tile that has not moved to MissingState yet
+// (Bar) still reads them, so they keep their old values. New code reads
 // `missing` and `entity` and ignores the three. Delete them when the last
 // old caller is gone.
 interface LegacyFields {
