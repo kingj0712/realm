@@ -185,7 +185,6 @@
   --fs-value-sm: calc(14px * var(--canvas-scale)); /* numerals in list rows */
   --fs-title: calc(16px * var(--canvas-scale)); /* section headers */
   --fs-value: calc(20px * var(--canvas-scale)); /* secondary values */
-  --fs-value-lg: calc(32px * var(--canvas-scale)); /* primary number in multi-part panes */
   --hero-short: calc(32px * var(--canvas-scale)); /* S and W */
   --hero-regular: calc(44px * var(--canvas-scale)); /* M and L */
   --hero-tall: calc(56px * var(--canvas-scale)); /* T and XL */
@@ -244,26 +243,10 @@
   --type-value-sm: var(--weight-value) var(--fs-value-sm) / var(--lh-20) var(--font-mono);
   --type-stamp: var(--weight-value) var(--fs-caption) / var(--lh-16) var(--font-mono);
 
-  /* Legacy type roles. The spec retires the first four names. They stay as
-     aliases so the tiles that still use them pick up the new faces and the 11px
-     floor without being edited one by one. When a tile is migrated, move each
-     rule to the role that matches its job and drop the alias once it has no
-     users.
-     - headline (was 18px): section headers and sheet titles. Now --type-title.
-     - label-sm (was 10px): stat labels, units, small state words. Now 11px in
-       its old 12px line box, so the rows of an unmigrated tile do not move.
-       A migrated rule takes --type-label, --type-micro or the unit role.
-     - pill (was 10px mono at a faked 700): the display face at 11px, the same
-       letters as --type-tag. It keeps a 12px line box because the old pill
-       still has 1px of padding and a 1px border: 12 + 2 + 2 is the 16px tag
-       height of the spec. A migrated tag (no border, no vertical padding)
-       takes --type-tag and its 16px line box.
-     - value-lg (was 24px at a faked 700): the primary number of a multi-part
-       pane. Still 24px until those panes take the hero steps (32, 44, 56). */
-  --type-headline: var(--type-title);
+  /* Two older names, still used by the editor and the windows, never by a pane: 11px in
+     a 12px line box. New rules take --type-label, --type-tag or --type-micro. */
   --type-label-sm: var(--weight-label) var(--fs-micro) / calc(12px * var(--canvas-scale)) var(--font-display);
   --type-pill: var(--type-label-sm);
-  --type-value-lg: var(--hero-weight) calc(24px * var(--canvas-scale)) / var(--lh-24) var(--font-mono);
 
   /* Spacing scale. Every vertical metric is a multiple of 4. */
   --space-half: 2px; /* inline nudges only */

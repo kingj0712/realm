@@ -1,9 +1,10 @@
-import type { FC, ReactNode } from 'react';
+import { useState, type FC, type ReactNode } from 'react';
 import { mdiEmailOutline, mdiPackageVariantClosed } from '@mdi/js';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { MINUTE_MS, useEntityDisplay, useHassEnv, useStateHistory, DAY_MS } from '../../hass';
-import { formatClock, formatSince, formatWhen } from '../../format/time';
+import { EntityDetailModal } from '../EntityDetailModal';
+import { formatClock, formatDate, formatSince, formatWhen } from '../../format/time';
 import { parseNumber } from '../../format/value';
 import {
   ContextLine,
@@ -62,7 +63,8 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
   const now = useMinute() - MINUTE_MS;
   const roomForLog = useRoomFor(40);
   const listed = cls !== 'S';
-  const segments = useStateHistory(display.missing || !listed ? '' : entityId, WEEK_MS);
+  const [open, setOpen] = useState(false);
+  const segments = useStateHistory(display.missing || !(listed || open) ? '' : entityId, WEEK_MS);
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
@@ -124,19 +126,46 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
     );
 
   // The line under the hero is the latest one already.
-  const earlier = deliveries(segments).filter(
-    (d) => !when || (both && narrow) || Math.abs(d.at - came) > 30 * MINUTE_MS,
-  );
+  const all = deliveries(segments);
+  const earlier = all.filter((d) => !when || (both && narrow) || Math.abs(d.at - came) > 30 * MINUTE_MS);
 
   return (
-    <BaseTile
-      label={friendly}
-      entityId={entityId}
-      status={status}
-      icon={icon}
-      primary={primary}
-      context={line ? <ContextLine>{line}</ContextLine> : undefined}
-      flex={listed && roomForLog && earlier.length > 0 ? <DeliveryLog rows={earlier} now={now} /> : undefined}
-    />
+    <>
+      <BaseTile
+        label={friendly}
+        entityId={entityId}
+        status={status}
+        icon={icon}
+        onClick={() => setOpen(true)}
+        primary={primary}
+        context={line ? <ContextLine>{line}</ContextLine> : undefined}
+        flex={
+          listed && roomForLog && earlier.length > 0 ? <DeliveryLog rows={earlier} now={now} /> : undefined
+        }
+      />
+      {open && (
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={total === 0 ? 'Empty' : `${total} ${noun(total, 'item', 'items')}`}
+          onClose={() => setOpen(false)}
+        >
+          {/* No post all week, or nothing recorded: the attributes then. */}
+          {all.length > 0 ? (
+            <div className="agenda-detail">
+              {all.map((d) => (
+                <div key={d.at} className="agenda-detail__row">
+                  <span className="agenda-detail__day">{formatDate(d.at, { locale, weekday: true })}</span>
+                  <span className="agenda-detail__time">{formatClock(d.at, { locale })}</span>
+                  <span className="agenda-detail__what">
+                    {d.count} {noun(d.count, 'item', 'items')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : undefined}
+        </EntityDetailModal>
+      )}
+    </>
   );
 };

@@ -7,7 +7,7 @@ import { lists } from './panes/lists';
 import { findCutOrOverprinted } from './panes/measure';
 import { systems } from './panes/systems';
 
-// Every migrated pane at every size a pane can be dragged to. The six reference
+// Every pane at every size a pane can be dragged to. The six reference
 // panes, and what is special about them, are in pane.spec.ts.
 // PANE_GROUP=charts runs one group while you work on it.
 const GROUPS: Record<string, PaneCase[]> = { controls, charts, environment, lists, systems };
@@ -16,8 +16,8 @@ const CASES = Object.entries(GROUPS)
   .filter(([name]) => !only || name === only)
   .flatMap(([, panes]) => panes);
 
-test.describe('migrated panes', () => {
-  test.skip(CASES.length === 0, 'nothing migrated yet');
+test.describe('panes', () => {
+  test.skip(CASES.length === 0, 'no group of that name');
 
   for (const [name, w, h, screen, cls] of SIZES) {
     test(`${name}: nothing is cut off or overprinted`, async ({ page }) => {

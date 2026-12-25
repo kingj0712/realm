@@ -78,7 +78,7 @@ interface PaneProps {
   // chart in a modal): the height to classify it by. Measuring it would let
   // the content pick the class that picks the content.
   nominalHeight?: number;
-  // A fixed height in px, for a pane outside the grid. A migrated tile needs
+  // A fixed height in px, for a pane outside the grid. A slotted tile needs
   // one: its slots fill a pane, they do not give it a height.
   height?: number;
   className?: string;

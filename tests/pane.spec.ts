@@ -86,7 +86,7 @@ const pane = (page: Page, id: string) => page.locator(`[data-tile-id="${id}"] .p
 
 test.describe('pane size', () => {
   for (const [name, w, h, screen, cls] of SIZES) {
-    test(`${name}: every migrated pane knows its size, nothing is cut off or overprinted`, async ({
+    test(`${name}: every reference pane knows its size, nothing is cut off or overprinted`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: screen, height: 900 });

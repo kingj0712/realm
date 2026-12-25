@@ -1683,7 +1683,7 @@
   }
 }
 .sample-browser__name {
-  font: var(--type-headline);
+  font: var(--type-title);
   color: var(--on-surface);
 }
 .sample-browser__desc {
