@@ -2,6 +2,7 @@ import type {
   HassEntity,
   HassEntityRegistryEntry,
   HassFormatEntityState,
+  HassLike,
   HassLocale,
   ServiceTarget,
 } from '../types';
@@ -12,6 +13,8 @@ import {
   type HistorySummary,
   type StateSegment,
 } from './historySeries';
+import { LiveLink } from './live/link';
+import { SharedLive } from './live/shared';
 import { uid } from './uid';
 
 type EntityListener = (entity: HassEntity | null) => void;
@@ -110,6 +113,11 @@ export class HassStore {
     },
   );
   private serviceListeners = new Set<ServiceListener>();
+  // The way to Home Assistant for what is not in a state. Private: a pane gets answers,
+  // never the connection.
+  private link = new LiveLink();
+  // Forecasts, calendars, to-do items. Components use the hooks in live/.
+  readonly liveData = new SharedLive(this.link, this);
   private env: HassEnv = EMPTY_ENV;
   private envListeners = new Set<() => void>();
 
@@ -282,6 +290,11 @@ export class HassStore {
       });
       console.warn('[realm] callService failed:', domain, service, e);
     }
+  }
+
+  // main.tsx calls this with every new `hass`.
+  setLiveLink(hass: HassLike): void {
+    this.link.update(hass);
   }
 
   // ---- history -----------------------------------------------------------

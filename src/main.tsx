@@ -53,9 +53,10 @@ class RealmPanel extends HTMLElement {
   set hass(value: HassLike | null | undefined) {
     this._hass = value ?? null;
     if (!value) return;
-    // Installed before the first state sync on purpose: entities that turn
-    // live in that sync then fetch recorded history straight away instead
-    // of briefly getting generated demo history.
+    // Both before the first state sync on purpose: entities that turn live in that
+    // sync then ask Home Assistant straight away, instead of briefly getting generated
+    // demo history. The link looks for itself what this version of HA can do.
+    this.store.setLiveLink(value);
     if (!this.liveHistoryInstalled && typeof value.callApi === 'function') {
       // The provider reads `this._hass` per request, so it always uses the
       // freshest callApi. Request format and parsing live in liveHistory.ts.

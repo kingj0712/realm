@@ -86,6 +86,8 @@ The pane becomes useful without a template sensor. Its feed is made of two thing
 src/hass/live/
   link.ts            What we need from hass: connection, callApi, callWS. Set by main.tsx.
   shared.ts          One subscription per key: counted, kept 30 s, retried. No React.
+  useLive.ts         The one hook on top of it. For the hooks below, not for tiles.
+  fakeHass.ts        A connection that is answered by hand, for the unit tests.
   forecast.ts        Pure: messages in, ForecastDay[] and hours out
   calendar.ts        Pure: both shapes of an event in, AgendaEvent[] out
   todo.ts            Pure
@@ -94,7 +96,28 @@ src/hass/live/
   use*.ts            One hook each: useForecast, useAgenda, useTodoItems, useHouseEvents, useDays
 ```
 
-- A hook returns `{ data, phase }` with `phase: 'waiting' | 'ready' | 'none' | 'error'`. `none` is "this entity does not have it".
+- A hook returns `{ data, phase }` with `phase: 'waiting' | 'ready' | 'none' | 'error'`. `none` is "this entity does not have it". `data` is there exactly when the phase is `ready`: as long as there is something to show, older or not, there is no error to speak of.
+- A source is a **query**: a key, whose data it is, how to ask Home Assistant and how to read the answer, and how to read a sample.
+
+```ts
+const todoQuery = (entityId: string): LiveQuery<TodoItem[]> => ({
+  key: `todo:${entityId}`,
+  entityId,
+  live: {
+    kind: 'subscription',
+    message: () => ({ type: 'todo/item/subscribe', entity_id: entityId }),
+    read: (message) => ({ data: readItems(message) }), // todo.ts
+  },
+  sample: { kind: 'entity', read: ([entity]) => ({ data: sampleItems(entity) }) },
+});
+export const useTodoItems = (entityId: string) => useLive(useMemo(() => todoQuery(entityId), [entityId]));
+```
+
+- Three kinds of source: `subscription`, `request` (again at a time of its choosing, and when the entity changes if it says so) and `entity` (what is in the store already: every sample, and an attribute of a real entity). `older` is the fallback for `unknown_command`.
+- `read` answers `{ data }`, `'none'` or `'failed'` (a `null` that means trouble at the other end: what was there stays). A source that sends changes gets what it has so far as the second argument, and says `more: true` for a part that is not to be shown yet.
+- The key says everything about the question. A window of days is in it, and `family` (the key without the window) lets a new day show the answer of the day before until it has its own.
+- Without an `entityId` it is about the house: live on a real install, a sample in the demo and in the catalog.
+- The store has them all in `HassStore.liveData`, and the link is private to the store. The command layer can use `liveData.watch` and `read` without React.
 - The pure part is tested with messages recorded from a real Home Assistant, kept as fixtures.
 - `HistoryCache` stays the only owner of series over time. Statistics are a second provider inside it, not a second cache.
 
