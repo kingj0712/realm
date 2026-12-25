@@ -194,6 +194,38 @@ test('snapshots are kept, renamed and deleted for everyone', async ({ open }) =>
   await expect.poll(async () => (await shared()).snapshots.length).toBe(count);
 });
 
+test('a day of edits keeps the last five snapshots, and going back keeps what was there', async ({
+  open,
+}) => {
+  await forgetDashboard();
+  await store(dashboard(['Home']));
+  const desk = await open();
+  const names = async () => (await shared()).snapshots.map(({ name }) => name);
+  for (let i = 1; i <= 7; i++) {
+    await desk.edit();
+    await desk.renameOpenTab(`Day ${i}`);
+    await expect(desk.status).toHaveText('Saved');
+    await desk.done();
+  }
+  // The oldest makes room before the new one comes, and nothing is said about either.
+  await expect.poll(names).toEqual(Array(5).fill('Before edit'));
+  await expect(desk.page.locator('.toast')).toHaveCount(0);
+
+  await desk.edit();
+  await desk.more('snapshots');
+  await desk.page.getByRole('button', { name: 'Restore Before edit' }).last().click();
+  await desk.page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect.poll(sharedTabs).toEqual(['Day 2']);
+  const [before] = (await shared()).snapshots;
+  expect(before.name).toBe('Before restore');
+  expect(JSON.stringify(before)).toContain('"name":"Day 7"');
+  await desk.page
+    .locator('.toast', { hasText: 'Snapshot restored' })
+    .getByRole('button', { name: 'Undo' })
+    .click();
+  await expect.poll(sharedTabs).toEqual(['Day 7']);
+});
+
 test('a snapshot with tiles on top of each other is restored once, not saved for ever', async ({ open }) => {
   await store(dashboard(['Home']));
   const stacked = dashboard(['Home']);
