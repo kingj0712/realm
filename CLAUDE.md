@@ -198,7 +198,7 @@ In `src/components/tiles/`, not in `pane/`, because only one family uses each. F
   1. Tile navigates to `/entity/:entityId` deep-dive instead of (or in addition to) opening a modal.
   2. Tab drag-reorder.
   3. Floorplans, `/realm#/floorplan/:floor` route with SVG exports from SweetHome3D + entity hotspots.
-  4. Theme picker (density/accent/palette/reduced-motion) — plan in WIKI section 10.6.
+  4. Theme picker (density/accent/palette/reduced-motion), plan in WIKI section 10.6.
   5. Tile flash on service-call success/error (round-14 toast covers the primary case; tile-level flash is the polish slice).
   6. Statistics and the other data HA keeps out of a state: done, `docs/design/live-data.md`. Left: date-range controls.
 

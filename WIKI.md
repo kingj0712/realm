@@ -502,7 +502,7 @@ Lightweight manual sanity check. Targeted at "is anything visibly broken before 
 - [ ] 1440 desktop — Showcase reads as intentional, no overflow at any section, no horizontal scrollbar.
 - [ ] 2560 desktop — tiles scale up cleanly, large tiles (Weather, Camera, Sankey, EnergyFlow) don't develop dead space.
 - [ ] Tablet (~1024px) — RGL crosses the 12→8 col breakpoint, sections still align.
-- [ ] Phone (~480px) — 6→4 col breakpoint, no clipping in windows; in edit mode the settings come from below with the pane above them.
+- [ ] Phone (~480px): 6→4 col breakpoint, no clipping in windows; in edit mode the settings come from below with the pane above them.
 
 **View-mode interaction:**
 - [ ] Click an info tile (Tank/Gauge/Value/Weather/Camera) in Showcase — detail modal opens above the page, Esc closes it, no shadow-DOM clipping.
@@ -563,7 +563,7 @@ Dependabot opens PRs whenever a watched package publishes. Don't blind-merge any
 - **Optional entities.** Pass `entityId ?? ''` to `useEntity` when an entity prop is optional. The store handles unknown IDs by returning null. Never wrap `useEntity` in `if`/`?:`.
 - **Tile composition.** Every tile renders inside `<BaseTile>` which owns the chrome (label, status, pill, icon, status accent border). Tile bodies are the differentiation.
 - **No `hass` in props.** Tiles receive entityIds and ask the store via the hook. Avoids prop drilling and excessive re-renders.
-- **Serializable props.** Any new prop of a pane that the panel should edit must be JSON-serializable, and needs a label in words in the schema (`tileRegistry.tsx`). The `icon` exception (ReactNode in tile API, string in config) is handled by the registry's render function — follow that pattern.
+- **Serializable props.** Any new prop of a pane that the panel should edit must be JSON-serializable, and needs a label in words in the schema (`tileRegistry.tsx`). The `icon` exception (ReactNode in tile API, string in config) is handled by the registry's render function, follow that pattern.
 - **No em dashes in copy.** Project-wide preference. Use commas, parens, or sentence breaks.
 - **No `crypto.randomUUID()`** unless we're sure we're in a secure context. Use `uid()` from `hass/uid.ts`.
 
