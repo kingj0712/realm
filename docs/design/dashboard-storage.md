@@ -1,0 +1,91 @@
+# Dashboard storage in Home Assistant
+
+Today a dashboard lives in one browser's localStorage. Every device has its own copy, and
+clearing the browser loses it. This is the contract for moving it into Home Assistant, so
+the desktop, the wall tablet, the phone and the TV all show one dashboard, and Home
+Assistant's own backups include it.
+
+Two halves, built against this file:
+
+- `custom_components/realm/` (Python): stores the document, announces changes, serves the panel.
+- `src/state/` (TypeScript): keeps the store in step with it.
+
+## Rules
+
+1. **Never lose a dashboard.** Nothing overwrites a document without either the revision it was
+   based on, or a snapshot of what it replaces. An old local dashboard is never deleted.
+2. **Realm works without the integration.** No integration, an old one, or `npm run dev`: it saves
+   in the browser, exactly as it does now, and says nothing about it.
+3. **Which tab is open belongs to the device.** The wall tablet stays on its tab when someone
+   switches tabs at a desk. The open tab is never sent to Home Assistant.
+4. **Only administrators change the dashboard.** Same rule as Home Assistant's own dashboards. The
+   server enforces it. The panel does not offer editing to anyone else.
+5. **No flash.** A reload never shows the Welcome tab, or a stale dashboard, for a moment first.
+
+## Websocket commands
+
+All under `realm/`. Errors use Home Assistant's normal error shape, `{ code, message }`.
+
+### `realm/subscribe`
+
+Any signed-in user. Sends the current state at once, then again after every change. The
+frontend's connection resubscribes by itself after a dropped link, so a device that was
+offline is brought up to date by the same message. That is why there is no separate "get".
+
+```jsonc
+{ "type": "dashboard", "revision": 12, "dashboard": { ... } | null, "can_edit": true, "origin": "k3f9..." | null }
+{ "type": "snapshots", "snapshots": [{ "id": "...", "name": "...", "createdAt": "...", "state": { ... } }] }
+```
+
+`revision` is 0 and `dashboard` is null until something is saved. `can_edit` is about the user on
+this connection. `origin` is the `client_id` of the save that caused the event, null on the
+first message, so a device can tell its own echo from someone else's edit.
+
+### `realm/dashboard/save`
+
+Administrators. `{ dashboard, base_revision, client_id }`, answers `{ revision }`.
+
+The answer comes after the document is on disk. Error codes:
+
+| code             | when                                                                              |
+| ---------------- | --------------------------------------------------------------------------------- |
+| `conflict`       | `base_revision` is not the current revision. Nothing is written.                  |
+| `outdated`       | The document's `version` is older than the stored one (a stale bundle on a tablet) |
+| `invalid_format` | Not a dashboard: no tabs, a tab without an id, a name or an item list             |
+| `too_large`      | Over 2 MB as JSON                                                                 |
+| `unauthorized`   | Not an administrator                                                              |
+
+The server checks the envelope only. Tiles are the panel's business: a tile type the server
+has never heard of is not an error.
+
+### `realm/snapshots/save`, `realm/snapshots/rename`, `realm/snapshots/delete`
+
+Administrators. `{ snapshot }`, `{ id, name }`, `{ id }`. One snapshot at a time, so two devices
+adding one each both keep theirs. At most 50; the 51st is refused with `too_many`, never by
+dropping an old one. Saving an id that exists replaces it.
+
+## In the panel
+
+- **Edits** are sent about a second after the last one, and at once when edit mode ends or the page
+  is hidden. One save is in flight at a time; edits made meanwhile go in the next.
+- **Someone else's change** appears by itself when this device has nothing unsaved and is not being
+  edited. While editing, a quiet notice offers it instead.
+- **A conflict** asks: use theirs, or keep mine. Whichever loses is kept as a snapshot.
+- **Offline** edits stay on the device, survive a reload, and are sent when the link is back.
+- **The first save.** With nothing stored yet and a dashboard already in this browser, the panel
+  offers to move it (one button). Until then the browser copy stays in use. A new install with
+  only the default dashboard is not asked: its first edit is simply saved.
+- **An older dashboard in another browser** is not touched. The Snapshots window lists it under
+  "Only in this browser", where it can be restored.
+- **The last known document** is cached per device, so a reload paints it straight away and the
+  first `realm/subscribe` message corrects it.
+
+## The integration
+
+- Set up from the UI (Settings, Devices & services), one entry, no options.
+- Serves the bundle itself from a URL that carries a hash of the file, so an update reaches
+  every browser without clearing a cache.
+- Registers the `/realm` panel, unless `configuration.yaml` already does. Then it leaves that one
+  alone, still stores the dashboard, and raises a repair that says which lines can go.
+- Removing the integration leaves the stored dashboard on disk. Adding it again finds it.
+- Storage goes through Home Assistant's `Store`, in `.storage/realm`, so it is in every backup.
