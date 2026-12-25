@@ -150,6 +150,10 @@ two windows on one device can both have some), `realm:ha:tab`, `realm:ha:copies`
 before, `realm:layout:overview` and `realm:layout:snapshots`, are only read once Home Assistant has
 the dashboard.
 
+A page that opens takes over the newest unsent edits by moving them to its own key. It never writes
+to the key of another page, whose window may still be open, and removes it only while it still holds
+exactly what was moved. Edits that window makes later get a slot of their own again.
+
 ## The integration
 
 - Set up from the UI (Settings, Devices & services), one entry, no options.

@@ -245,12 +245,15 @@ class World {
     return page;
   }
   reload(page: Page): Page {
-    page.close();
-    this.pages.splice(this.pages.indexOf(page), 1);
+    this.close(page);
     return this.open(page.area, page.admin);
   }
+  close(page: Page) {
+    page.close();
+    this.pages.splice(this.pages.indexOf(page), 1);
+  }
   closeAll() {
-    this.pages.splice(0).forEach((page) => page.close());
+    [...this.pages].forEach((page) => this.close(page));
   }
   // For what may never be quiet: pass() waits for the last message.
   async passAtMost(ms: number, steps = 400) {
@@ -420,6 +423,50 @@ describe('two windows on one device', () => {
     await world.deliver();
     return { world, area, first, second };
   }
+
+  it('loses nothing when a reload finds the edits of a window that is still open', async () => {
+    const { world, area, first, second } = await windows();
+    // Home Assistant restarts: the web server is up, Realm is not yet.
+    world.server.installed = false;
+    const one = second.actions.addTile(extra);
+    await world.pass(3000);
+    const reloaded = world.reload(first);
+    await world.pass(500);
+    expect(JSON.stringify(reloaded.doc)).toContain(one);
+    const two = second.actions.addTile(extra);
+    await world.pass(500);
+    world.close(second);
+
+    world.server.installed = true;
+    await world.pass(70_000);
+    expect(reloaded.state.phase).toBe('saved');
+    const kept = JSON.stringify([world.server.dashboard, reloaded.sync.browserCopies([])]);
+    expect(kept).toContain(one);
+    expect(kept).toContain(two);
+    // And after the next reload it is asked about, not forgotten.
+    const again = world.open(area);
+    await world.deliver();
+    expect(JSON.stringify([again.doc, again.sync.browserCopies([])])).toContain(two);
+  });
+
+  it('gives each window its own slot when a second one opens on unsent edits', async () => {
+    const { world, area, first, second } = await windows();
+    world.close(second);
+    first.wire.drop();
+    const before = first.actions.addTile(extra);
+    const slots = () => [...area.data.keys()].filter((key) => key.includes('unsent'));
+    const one = world.reload(first);
+    one.wire.drop();
+    // Moved along with the page, not copied on every reload.
+    expect(slots()).toHaveLength(1);
+    const two = world.open(area);
+    two.wire.drop();
+    const mine = one.actions.addTile(extra);
+    const other = two.actions.addTile(extra);
+    expect(slots()).toHaveLength(2);
+    const stored = [...area.data.values()].join();
+    for (const id of [before, mine, other]) expect(stored).toContain(id);
+  });
 
   it('asks when the other window saved after the edits that were left behind', async () => {
     const { world, area, first, second } = await windows();
@@ -609,7 +656,8 @@ describe('the element comes and goes', () => {
 // Three devices edit, drop off, reload and answer conflicts in a random order.
 // Tiles are only ever added, each with its own id, so "never lose a dashboard"
 // becomes something to count: in the end every tile ever added is in the shared
-// dashboard or in a version that was kept.
+// dashboard or in a version that was kept. In half of the runs two of the
+// "devices" are windows of one browser, on one localStorage.
 function random(seed: number) {
   let a = seed;
   return () => {
@@ -629,7 +677,8 @@ describe('any order of events', () => {
       const world = new World();
       world.server.storeFromElsewhere(doc(['Home', 'Garage']));
       const added: string[] = [];
-      const slots = [world.open(), world.open(), world.open()];
+      const area = memoryArea();
+      const slots = [world.open(area), world.open(seed % 2 ? area : undefined), world.open()];
 
       for (let step = 0; step < 250; step++) {
         const i = Math.floor(next() * slots.length);
