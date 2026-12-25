@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { StateSegment } from '../../hass';
 import { ownEntries, toAgenda } from '../../hass/live/calendar';
-import { dayOf, daysOn, inPaneOrder, timeOf, whenLine } from './agenda';
+import { dayOf, daysOn, inPaneOrder, moreToday, overText, timeOf, whenLine } from './agenda';
 import { cameraFit } from './cameraFit';
 import { clockFit } from './clockFit';
 import { clockText, nextTarget, timeLeft } from './countdown';
 import { deliveries } from './deliveries';
 import { parseDigest, readPayload } from './digest';
 import { fitLine } from '../pane/fitLine';
-import { forecastScale } from './forecastDays';
+import { forecastScale, hoursAhead } from './forecastDays';
 import { fitSheet } from './weekRoom';
 import { firstWeekday, monthWeeks, weeksAround } from './weeks';
 import { compassPoint, windName } from './windMath';
@@ -173,8 +173,23 @@ describe('agenda', () => {
       { start: '2026-12-23T17:00:00', end: '2026-12-27T16:00:00' },
       { start: '2026-12-24T20:00:00', end: '2026-12-24T22:00:00' },
     );
-    expect([dayOf(trip, NOW, EN), timeOf(trip, NOW, EN)]).toEqual(['Today', 'Now']);
+    // Of a long one the end is what somebody wants to know.
+    expect([dayOf(trip, NOW, EN), timeOf(trip, NOW, EN)]).toEqual(['Today', 'to Sun']);
     expect([dayOf(late, NOW, EN), timeOf(late, NOW, EN)]).toEqual(['Today', '20:00']);
+    const last = new Date(2026, 11, 27, 9).getTime();
+    expect(timeOf(trip, last, EN)).toBe('Now');
+  });
+
+  it('says of every long one until when, whether it has an hour or not', () => {
+    const [holiday, single, trip] = events(
+      { start: '2026-12-19', end: '2027-01-02' },
+      { start: '2026-12-26', end: '2026-12-27' },
+      { start: '2026-12-29T08:00:00', end: '2026-12-31T20:00:00' },
+    );
+    const all = [holiday, single, trip];
+    // "Now" for the one and "All day" for the other, and neither said until when.
+    expect(all.map((e) => timeOf(e, NOW, EN))).toEqual(['to Jan 1', 'All day', 'to Dec 31']);
+    expect(all.map((e) => overText(e, NOW, EN))).toEqual(['Until Jan 1', 'Sat All day', 'Tue to Dec 31']);
   });
 
   it('leads with what is next and not with what has been on for days', () => {
@@ -188,10 +203,43 @@ describe('agenda', () => {
     );
     const order = (all: typeof list, now = NOW) => inPaneOrder(all, now, EN).map((e) => e.title);
     // The shift is not over yet and began a day ago, but it is no trip.
-    expect(order(list)).toEqual(['Shift', 'Christmas Eve', 'Dinner', 'Trip', 'Holiday', 'Christmas']);
-    // On its first day it is what is next.
-    expect(order(list.slice(0, 1), new Date(2026, 11, 19, 9).getTime())).toEqual(['Holiday']);
-    expect(order(list.filter((e) => /Trip|Christmas$/.test(e.title)))).toEqual(['Trip', 'Christmas']);
+    expect(order(list)).toEqual(['Shift', 'Dinner', 'Christmas Eve', 'Trip', 'Holiday', 'Christmas']);
+    // What has an hour comes before what takes all day.
+    expect(order(list.filter((e) => /Eve|Dinner/.test(e.title)))).toEqual(['Dinner', 'Christmas Eve']);
+    // On its first day a holiday is one already, and on an evening with nothing else the
+    // dentist of tomorrow is what is next.
+    const first = new Date(2026, 11, 19, 9).getTime();
+    const vet = events(
+      { summary: 'Holiday', start: '2026-12-24', end: '2027-01-03' },
+      {
+        summary: 'Vet',
+        start: '2026-12-24T22:00:00',
+      },
+    );
+    expect(order(vet)).toEqual(['Vet', 'Holiday']);
+    expect(order(list.filter((e) => /Trip|Christmas$/.test(e.title)))).toEqual(['Christmas', 'Trip']);
+    // Only without anything until the end of tomorrow it leads.
+    expect(order(list.slice(0, 1), first)).toEqual(['Holiday']);
+    const later = events(
+      { summary: 'Holiday', start: '2026-12-19', end: '2027-01-03' },
+      { summary: 'Dentist', start: '2026-12-26T09:00:00' },
+    );
+    expect(order(later)).toEqual(['Holiday', 'Dentist']);
+  });
+
+  it('counts what is left of today, and a holiday is none of that', () => {
+    const list = inPaneOrder(
+      events(
+        { summary: 'Holiday', start: '2026-12-19', end: '2027-01-03' },
+        { summary: 'Dinner', start: '2026-12-24T21:00:00' },
+        { summary: 'Christmas Eve', start: '2026-12-24', end: '2026-12-25' },
+        { summary: 'Christmas', start: '2026-12-25', end: '2026-12-26' },
+      ),
+      NOW,
+      EN,
+    );
+    expect(moreToday(list.slice(1), NOW, EN)).toBe(1);
+    expect(moreToday(list.slice(2), NOW, EN)).toBe(0);
   });
 
   it('marks every day it still has', () => {
@@ -204,6 +252,31 @@ describe('agenda', () => {
     expect(days(holiday)).toEqual([24, 25, 26]);
     expect(days(one)).toEqual([25]);
     expect(days(late)).toEqual([26, 27]);
+  });
+});
+
+describe('the hours in place of the days', () => {
+  const HOUR = 3_600_000;
+  const at = (hour: number, day = 24) => new Date(2026, 11, day, hour).getTime();
+  const hours = Array.from({ length: 25 }, (_, i) => ({
+    ...{ t: at(16) + i * HOUR, ms: HOUR, condition: 'sunny', temp: i, rain: null },
+  }));
+
+  it('are every third one from the next on, with the moon in the sky of a night', () => {
+    const sun = { rises: at(8, 25), sets: at(17) };
+    const items = hoursAhead(hours, at(16) + HOUR / 2, sun, EN);
+    expect(items.map((h) => h.name)).toEqual(['17', '20', '23', '02', '05', '08', '11', '14']);
+    expect(items.map((h) => h.hi)).toEqual([1, 4, 7, 10, 13, 16, 19, 22]);
+    expect(items.map((h) => h.night)).toEqual([true, true, true, true, true, false, false, false]);
+    // By night it rises first, and sets in the evening after that.
+    const night = hoursAhead(hours, at(18), { rises: at(8, 25), sets: at(17, 25) }, EN);
+    expect(night.map((h) => h.night)).toEqual([true, true, true, true, true, false, false, false]);
+  });
+
+  it('are those of a service that has one every three hours, all of them', () => {
+    const every = Array.from({ length: 8 }, (_, i) => ({ ...hours[0], t: at(17) + i * 3 * HOUR }));
+    expect(hoursAhead(every, at(16), null, EN)).toHaveLength(8);
+    expect(hoursAhead([], at(16), null, EN)).toEqual([]);
   });
 });
 

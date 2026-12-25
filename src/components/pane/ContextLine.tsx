@@ -23,12 +23,18 @@ export const NumberText: FC<{ children: string }> = ({ children }) =>
 // same tomorrow, it does not belong here.
 // - `or` is the same said shorter, for a pane the line does not fit in: "User 1 came
 //   home 14 h ago" for "User 1 came home Thu 10:46 PM".
-export const ContextLine: FC<{ children: string; or?: string }> = ({ children, or }) =>
-  or == null ? <Line>{children}</Line> : <EitherLine or={or}>{children}</EitherLine>;
+// - `words` go behind it as they are: in an address the house number was the brightest
+//   thing on the pane.
+export const ContextLine: FC<{ children: string; or?: string; words?: string }> = ({
+  children,
+  or,
+  words,
+}) => (or == null ? <Line words={words}>{children}</Line> : <EitherLine or={or}>{children}</EitherLine>);
 
-const Line: FC<{ children: string }> = ({ children }) => (
+const Line: FC<{ children: string; words?: string }> = ({ children, words }) => (
   <div className="context-line">
     <NumberText>{children}</NumberText>
+    {words && `, ${words}`}
   </div>
 );
 

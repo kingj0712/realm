@@ -8,13 +8,14 @@ import { Unit } from './Unit';
 
 // Only what starts with a number is set in the readout face. "~Feb 13" is text
 // with a number in it, "None" is a word and also steps back a tone.
-function valueClass(base: string, value: ReactNode): string {
+function valueClass(base: string, value: ReactNode, isWord = false): string {
+  if (isWord) return `${base} is-text is-word`;
   if (typeof value !== 'string' || /^[~+\u2212-]?\d/.test(value)) return base;
   return /\d/.test(value) ? `${base} is-text` : `${base} is-text is-word`;
 }
 
-const Value: FC<{ base: string } & Omit<Stat, 'label'>> = ({ base, value, unit }) => {
-  const className = valueClass(base, value);
+const Value: FC<{ base: string } & Omit<Stat, 'label'>> = ({ base, value, unit, isWord }) => {
+  const className = valueClass(base, value, isWord);
   return (
     <span className={className}>
       {typeof value === 'string' && className === base ? <Digits>{value}</Digits> : value}
@@ -24,18 +25,18 @@ const Value: FC<{ base: string } & Omit<Stat, 'label'>> = ({ base, value, unit }
 };
 
 // Label over value. For a row of two to four under a chart.
-const StatCell: FC<Stat> = ({ label, value, unit }) => (
+const StatCell: FC<Stat> = ({ label, ...value }) => (
   <div className="stat-cell">
     <div className="stat-cell__label">{label}</div>
-    <Value base="stat-cell__value" value={value} unit={unit} />
+    <Value base="stat-cell__value" {...value} />
   </div>
 );
 
 // Label left, value right, one 20px line. For a column.
-export const TagRow: FC<Stat> = ({ label, value, unit }) => (
+export const TagRow: FC<Stat> = ({ label, ...value }) => (
   <div className="tag-row">
     <span className="tag-row__label">{label}</span>
-    <Value base="tag-row__value" value={value} unit={unit} />
+    <Value base="tag-row__value" {...value} />
   </div>
 );
 

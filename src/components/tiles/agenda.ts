@@ -14,32 +14,57 @@ function lastMoment({ start, end }: AgendaEvent): number {
   return end && end > start ? end.getTime() - 1 : start.getTime();
 }
 
-// A school holiday, a trip: on since before today, and for a day or more. A night shift is
-// none.
-export function isLong(e: AgendaEvent, now: number, locale: FormatLocale | undefined): boolean {
-  return e.start.getTime() < dayStart(now, 0, locale) && lastMoment(e) + 1 - e.start.getTime() >= DAY_MS;
-}
+// How many midnights it goes through.
+export const nightsOf = (e: AgendaEvent, locale: FormatLocale | undefined): number =>
+  calendarDaysBetween(e.start, lastMoment(e), locale);
 
-// The order of the pane. It leads with what is next, and by the time they began that was
+// A school holiday, a trip: through at least one midnight, and for a day or more. A night
+// shift is none.
+export const isLong = (e: AgendaEvent, locale: FormatLocale | undefined): boolean =>
+  nightsOf(e, locale) > 0 && lastMoment(e) + 1 - e.start.getTime() >= DAY_MS;
+
+// The order of the pane, which leads with what is next. By the time they began that was
 // the school holiday, for two weeks, with the dentist of this afternoon under "+9 more".
-// So the long ones come after everything else of today, the first to end first.
+// So today comes first, what has an hour before what takes all day, then the long ones, the
+// first to end first, then what is later.
+// Notes to self: and the big one is never a long one when there is something else until
+// the end of tomorrow. On the first day of the holiday, and on every evening of it, the
+// headline was the thing everybody knew.
 export function inPaneOrder(
   events: readonly AgendaEvent[],
   now: number,
   locale: FormatLocale | undefined,
 ): AgendaEvent[] {
   const tomorrow = dayStart(now, 1, locale);
-  const rest = events.filter((e) => !isLong(e, now, locale));
-  return [
-    ...rest.filter((e) => e.start.getTime() < tomorrow),
-    ...events.filter((e) => isLong(e, now, locale)).sort((a, b) => lastMoment(a) - lastMoment(b)),
-    ...rest.filter((e) => e.start.getTime() >= tomorrow),
+  const begun = events.filter((e) => e.start.getTime() < tomorrow);
+  const today = begun.filter((e) => !isLong(e, locale));
+  const ordered = [
+    ...today.filter((e) => !e.allDay),
+    ...today.filter((e) => e.allDay),
+    ...begun.filter((e) => isLong(e, locale)).sort((a, b) => lastMoment(a) - lastMoment(b)),
+    ...events.filter((e) => e.start.getTime() >= tomorrow),
   ];
+  const lead = ordered.find((e) => mayLead(e, now, locale)) ?? ordered[0];
+  return lead ? [lead, ...ordered.filter((e) => e !== lead)] : [];
 }
 
-// How many midnights it goes through.
-export const nightsOf = (e: AgendaEvent, locale: FormatLocale | undefined): number =>
-  calendarDaysBetween(e.start, lastMoment(e), locale);
+// Today or tomorrow, or on already.
+export const isSoon = (e: AgendaEvent, now: number, locale: FormatLocale | undefined): boolean =>
+  e.start.getTime() < dayStart(now, 2, locale);
+const mayLead = (e: AgendaEvent, now: number, locale: FormatLocale | undefined): boolean =>
+  isSoon(e, now, locale) && !isLong(e, locale);
+
+// A long one, while the rest of the calendar is not there yet: something else may come
+// before it, and nobody knows whether there is anything.
+export const isUnsure = (e: AgendaEvent, now: number, locale: FormatLocale | undefined): boolean =>
+  isLong(e, locale) && isSoon(e, now, locale);
+
+// How many more there are today, besides the one that is big. A holiday is none of them.
+export const moreToday = (
+  rest: readonly AgendaEvent[],
+  now: number,
+  locale: FormatLocale | undefined,
+): number => rest.filter((e) => e.start.getTime() < dayStart(now, 1, locale) && !isLong(e, locale)).length;
 
 // "Today", "Tomorrow", "Sat", "Jan 4", of a moment that is still ahead.
 function dayName(ms: number, now: number, locale: FormatLocale | undefined): string {
@@ -53,11 +78,24 @@ export const dayOf = (e: AgendaEvent, now: number, locale: FormatLocale | undefi
   dayName(Math.max(now, e.start.getTime()), now, locale);
 
 // Beside the day in a list. The hour an event began at says nothing under "Today" when
-// that was yesterday.
+// that was yesterday, and of a long one it is the end somebody wants to know.
 export function timeOf(e: AgendaEvent, now: number, locale: FormatLocale | undefined): string {
+  if (isLong(e, locale) && calendarDaysBetween(now, lastMoment(e), locale) > 0) {
+    return `to ${within(dayName(lastMoment(e), now, locale))}`;
+  }
   if (e.allDay) return 'All day';
   if (e.start.getTime() < dayStart(now, 0, locale)) return 'Now';
   return formatClock(e.start, { locale });
+}
+
+// The two of them over the title, where a pane is narrow: "Tomorrow 9:00 AM", "Until Jan 1".
+export function overText(e: AgendaEvent, now: number, locale: FormatLocale | undefined): string {
+  const time = timeOf(e, now, locale);
+  if (time === 'Now') return time;
+  const isGoing = isOn(e, now) && isLong(e, locale) && calendarDaysBetween(now, lastMoment(e), locale) > 0;
+  return isGoing
+    ? `Until ${within(dayName(lastMoment(e), now, locale))}`
+    : `${dayOf(e, now, locale)} ${time}`;
 }
 
 // In the middle of a line "Tomorrow" is a word like any other. "Sat" and "Jan 4" are not.

@@ -80,6 +80,7 @@ describe('WeatherTile on a real Home Assistant', () => {
       templow: 42 - d,
     })),
   };
+  const sunday = { ...daily.forecast[2], datetime: new Date(2026, 11, 27, 12).toISOString() };
   const hourly = {
     type: 'hourly',
     forecast: Array.from({ length: 30 }, (_, i) => ({
@@ -130,7 +131,7 @@ describe('WeatherTile on a real Home Assistant', () => {
 
   it('asks for the hours when somebody opens the window', async () => {
     const pane = mount(tile, weather(3));
-    await pane.answer(daily);
+    await pane.answer({ type: 'daily', forecast: [...daily.forecast, sunday] });
     expect(pane.connection.asked.map((a) => a.message.forecast_type)).toEqual(['daily']);
     pane.open();
     expect(pane.connection.asked.map((a) => a.message.forecast_type)).toEqual(['daily', 'hourly']);
@@ -144,6 +145,42 @@ describe('WeatherTile on a real Home Assistant', () => {
     );
     // Midnight is the name of a day.
     expect(pane.all('.hourly__axis span')).toContain('Fri');
+  });
+
+  it('has hours in the columns when it knows only a day or two', async () => {
+    const pane = mount(tile, weather(2), L);
+    const before = pane.shape();
+    await pane.answer(hourly);
+    // One question: the days are made of the same hours.
+    expect(pane.connection.asked).toHaveLength(1);
+    expect(pane.all('.forecast__day').slice(0, 3)).toEqual(['21', '00', '03']);
+    expect(pane.all('.forecast__hi').slice(0, 3)).toEqual(['41\u00b0', '44\u00b0', '47\u00b0']);
+    expect(pane.shape()).toBe(before);
+    cleanup();
+    // Two days and nothing else to show are still two days.
+    const two = mount(tile, weather(1), L);
+    await two.answer(daily);
+    expect(two.all('.forecast__day')).toEqual(['Fri', 'Sat']);
+  });
+
+  it('says first that it will rain today, when that is likely', async () => {
+    const line = async (chance: number, condition = 'rainy', size = M) => {
+      const pane = mount(tile, weather(1), size);
+      const [today, ...rest] = daily.forecast;
+      await pane.answer({
+        type: 'daily',
+        forecast: [{ ...today, condition, precipitation_probability: chance }, ...rest],
+      });
+      const found = pane.text('.context-line');
+      cleanup();
+      return found;
+    };
+    expect(await line(80)).toBe('Rain 80%, H 58 L 42');
+    expect(await line(60, 'snowy')).toBe('Snow 60%, H 58 L 42');
+    // Nobody takes a coat for that.
+    expect(await line(20)).toBe('H 58 L 42');
+    // On half a phone the word for the sky gives way to it, and not the other way around.
+    expect(await line(80, 'rainy', { w: 175, h: 104 })).toBe('Rain 80%, H 58 L 42');
   });
 
   it('leaves the hours out for an entity that has none', async () => {
@@ -285,10 +322,55 @@ describe('CalendarTile on a real Home Assistant', () => {
     const pane = mount(tile, calendar());
     const holiday = { summary: 'Holiday', start: '2026-12-22', end: '2027-01-03', all_day: true };
     await pane.answer({ events: [holiday, ...events] });
-    expect(pane.text('.headline')).toBe('Holiday');
-    expect(pane.text('.context-line')).toBe('Now, until Jan 2');
+    // Tomorrow, and what is next all the same.
+    expect(pane.text('.headline')).toBe('Dentist');
     pane.open();
-    expect(pane.all('.agenda-detail__day')[0]).toBe('Tue, Dec 22 to Sat, Jan 2');
+    // The order of the pane, and the days by the names they have there.
+    expect(pane.all('.agenda-detail__day').slice(0, 2)).toEqual(['Tomorrow', 'Tue, Dec 22 to Sat, Jan 2']);
     expect(pane.text('.tile-modal__pill')).toBe('4 events');
+  });
+
+  it('does not lead with a holiday on its first day, and says until when it is', async () => {
+    const holiday = { summary: 'Winter break', start: '2026-12-24', end: '2027-01-03', all_day: true };
+    const vet = event(24, 21, 'Vet');
+    const own = calendar(
+      {
+        message: 'Winter break',
+        start_time: '2026-12-24 00:00:00',
+        all_day: true,
+        end_time: '2027-01-03 00:00:00',
+      },
+      'on',
+    );
+    const pane = mount(tile, own);
+    // Something may come before it, and nobody knows yet.
+    expect(pane.text('.headline')).toBe('');
+    await pane.answer({ events: [holiday, vet] });
+    expect(pane.text('.headline')).toBe('Vet');
+    expect(pane.all('.agenda__time')).toEqual(['to Jan 2']);
+  });
+
+  it('says in a short pane whether that was it for today', async () => {
+    const S = { w: 336, h: 104 };
+    const pane = mount(tile, calendar(), S);
+    const today = [event(24, 21, 'Vet'), event(24, 22, 'Call')];
+    await pane.answer({ events: [...today, ...events] });
+    expect(pane.text('.tile__meta')).toBe('1 more today');
+    await pane.answer({ events: [today[0], ...events] });
+    expect(pane.q('.tile__meta')).toBeNull();
+  });
+
+  it('says of an event that is on when it ends, and prints an address in one tone', async () => {
+    vi.setSystemTime(new Date(2026, 11, 24, 20, 32));
+    const pane = mount(tile, calendar({}), { w: 680, h: 328 });
+    const lesson = { ...event(24, 20, 'Swimming'), location: 'Main Street 12' };
+    await pane.answer({ events: [lesson, ...events] });
+    expect(pane.text('.stats')).toBe('Ends in28min WhereMain Street 12');
+    expect(pane.q('.stats .is-word')?.textContent).toBe('Main Street 12');
+    cleanup();
+    const low = mount(tile, calendar({}), M);
+    await low.answer({ events: [lesson, ...events] });
+    expect(low.text('.context-line')).toBe('Now, until 21:00, Main Street 12');
+    expect([...document.querySelectorAll('.context-line b')].map((b) => b.textContent)).toEqual(['21:00']);
   });
 });
