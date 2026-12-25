@@ -215,15 +215,24 @@ test.describe('on a touch screen', () => {
       ['short', 'SliderTile', 3, 4, { entityId: 'light.living_room_dimmer', label: 'Counter lights' }],
     ]);
     const light = pane(page, 'short');
+    const says = light.locator('.tile__word');
+    await expect(says).toHaveText('50%');
     const cap = light.getByRole('slider', { name: 'Counter lights brightness' });
-    await expect(light.locator('.tile__word')).toHaveText('50%');
-    const b = (await cap.boundingBox())!;
-    await swipe(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, 40, 2);
-    await expect(light.locator('.tile__word')).not.toHaveText('50%');
-    // And the lamp is still a press of its own.
+    const at = async () => (await cap.boundingBox())!;
+    const b = await at();
+    // The lamp is a press of its own, also a little beside it. Before the swipe: a finger of
+    // the test ends in a fling, and Chromium takes the next tap for stopping that.
     const lamp = (await light.locator('.lamp').boundingBox())!;
-    await page.touchscreen.tap(lamp.x - 4, lamp.y + lamp.height + 6);
-    await expect(light.locator('.tile__word')).toHaveText('Off');
+    const tap = () => page.touchscreen.tap(lamp.x - 4, lamp.y + lamp.height + 6);
+    await tap();
+    await expect(says).toHaveText('Off');
+    await tap();
+    await expect(says).toHaveText('50%');
+
+    // The handle glides back to where it was, and a finger has to land on it.
+    await expect.poll(async () => Math.abs((await at()).x - b.x)).toBeLessThan(1);
+    await swipe(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, 40, 2);
+    await expect(says).toHaveText(/^(6|7)\d%$/);
     await expect(page.locator('.tile-modal')).toHaveCount(0);
   });
 
