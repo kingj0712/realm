@@ -201,6 +201,33 @@ describe('what happened, from the states', () => {
     expect(event.from).toBe(NOW - 200 * MINUTE_MS);
   });
 
+  it('knows whether something serious goes on, or since when it is over', () => {
+    const until = (entity: HassEntity, rows: Row[]) =>
+      stateEvents(fold([past({ [entity.entity_id]: rows })]), [entity]).map((e) =>
+        typeof e.until === 'number' ? Math.round((NOW - e.until) / MINUTE_MS) : e.until,
+      );
+    const wet: Row[] = [
+      [1440, 'off'],
+      [60, 'on'],
+    ];
+    expect(until(leak, wet)).toEqual([null]);
+    expect(until(leak, [...wet, [55, 'off']])).toEqual([55]);
+    // It is back: one line, and it goes on.
+    expect(until(leak, [...wet, [55, 'off'], [52, 'on']])).toEqual([null]);
+    expect(until(leak, [...wet, [55, 'off'], [52, 'on'], [50, 'off']])).toEqual([50]);
+    // The sensor is offline. Nobody knows, and nothing is said about it.
+    expect(until({ ...leak, state: 'unavailable' }, [...wet, [55, 'unavailable']])).toEqual([undefined]);
+    // A door that was opened is nothing serious.
+    expect(until(door, wet)).toEqual([undefined]);
+    // From one trouble into another, and out of it.
+    const lockRows: Row[] = [
+      [1440, 'locked'],
+      [90, 'jammed'],
+      [30, 'unlocked'],
+    ];
+    expect(until(lock, lockRows)).toEqual([undefined, 30]);
+  });
+
   it('stops counting at some point', () => {
     const rows = Array.from({ length: 3000 }, (_, i): Row => [1200 - i / 10, i % 2 ? 'off' : 'on']);
     const log = fold([past({ [door.entity_id]: [[1440, 'off'], ...rows] })]);
@@ -326,9 +353,11 @@ describe('notifications', () => {
 
   it('are a line of plain text, with a warning for what went wrong', () => {
     const [example, update, backup] = steps[1].map(notificationEvent);
-    expect(example.text).toBe('Example Notification: This is an example of a persistent notification.');
-    expect(update).toMatchObject({ level: 'info', text: 'Update available: Zigbee bridge release notes' });
-    expect(backup).toMatchObject({ level: 'warn', text: 'Backup failed: No space left on the disk' });
+    // The title, or both twice as long and without the end. The window has the message.
+    expect(example.text).toBe('Example Notification');
+    expect(update).toMatchObject({ level: 'info', text: 'Update available' });
+    expect(backup).toMatchObject({ level: 'warn', text: 'Backup failed' });
+    expect(backup.notification!.message).toBe('No space left on the disk');
     const say = (title: string, message = '') => notificationEvent({ id: 'x', title, message, at: 0 });
     for (const title of ['Invalid config', 'Login attempt failed', 'A problem', 'Failure', '3 errors']) {
       expect(say(title).level).toBe('warn');
@@ -338,6 +367,10 @@ describe('notifications', () => {
     expect(say('', 'Backup failed').level).toBe('warn');
     expect(say('Terrors of the deep').level).toBe('info');
     expect(say('').text).toBe('Notification');
+    // One word is who says it, and not what.
+    expect(say('Laundry', 'The dryer is done.').text).toBe('Laundry: The dryer is done.');
+    expect(say('Laundry').text).toBe('Laundry');
+    expect(say('', 'The dryer is done.').text).toBe('The dryer is done.');
   });
 
   it('are cut to what a pane can hold, and whole in the window', () => {

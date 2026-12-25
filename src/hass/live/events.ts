@@ -24,6 +24,9 @@ export interface FeedEvent {
   text: string;
   // The first time, when this line stands for several.
   from?: number;
+  // Of something serious: null while it goes on, or when it was over. Left out where nobody
+  // knows, and then it is told as before.
+  until?: number | null;
   // A notification: what it says in full, for the window, and by what name to dismiss it.
   notification?: { id: string; title: string; message: string };
 }
@@ -72,7 +75,14 @@ export function readNotifications(
 const TROUBLE = /\b(fail(ed|ure|s)?|errors?|invalid|problems?)\b/i;
 
 export function notificationEvent({ id, title, message, at }: HouseNotification): FeedEvent {
-  const line = [title, message].filter(Boolean).join(': ').replace(/\s+/g, ' ');
+  // The title says it, and a pane has room for that. "Login attempt failed: Login attempt or
+  // request with..." said it twice and lost the end. One word is a name and says nothing:
+  // "Laundry: The dryer is done". The window has all of it.
+  const isName = /^\S+$/.test(title);
+  const line = (title && !(isName && message) ? title : [title, message].filter(Boolean).join(': ')).replace(
+    /\s+/g,
+    ' ',
+  );
   return {
     key: `notification ${id}`,
     at,
@@ -212,6 +222,9 @@ interface Line extends FeedEvent {
 // - The end is no line of its own when it follows soon. A door that was opened at 8:01 is
 //   closed again a minute later, and its pane says how it is now. After ten minutes the
 //   end is news: the garage was open for the whole afternoon.
+// - Something serious knows its end, because nobody asks "was there a leak" but "is there
+//   one". A smoke detector that had cleared stood over a leak that was still running, and
+//   the two looked the same.
 function linesOf(entity: HassEntity, { was, changes }: StateTrack, opts: StateTextOptions): Line[] {
   const name = String(entity.attributes.friendly_name || entity.entity_id);
   const said = new Map<string, StateText>();
@@ -227,9 +240,15 @@ function linesOf(entity: HassEntity, { was, changes }: StateTrack, opts: StateTe
   let current: Line | null = null;
   let base = was;
   let before = was;
+  // The serious line that says how it is now. Not of something that is offline: what it
+  // does there, nobody knows.
+  let going: Line | null = null;
+  const isThere = entity.state !== 'unavailable' && entity.state !== 'unknown';
   for (const [at, state] of changes) {
     const from = before;
     before = state;
+    if (going) going.until = at;
+    going = null;
     if (from && isRest(from)) base = from;
     const { text, status } = say(state);
     // It is back after a day, or new here. Nobody knows that the door was opened, only
@@ -243,6 +262,7 @@ function linesOf(entity: HassEntity, { was, changes }: StateTrack, opts: StateTe
     let line = lines.get(text);
     if (line && at - line.last <= SPELL_MS) {
       Object.assign(line, { at, last: at, times: line.times + 1, from: line.from ?? line.at });
+      delete line.until;
     } else {
       const level = status === 'alarm' || status === 'warn' ? status : 'info';
       line = { key: `${entity.entity_id} ${at}`, at, last: at, times: 1, level, text };
@@ -250,7 +270,9 @@ function linesOf(entity: HassEntity, { was, changes }: StateTrack, opts: StateTe
       all.push(line);
     }
     current = isRest(state) ? null : line;
+    going = line.level === 'info' ? null : line;
   }
+  if (going && isThere) going.until = null;
   return all;
 }
 
@@ -277,13 +299,14 @@ export function stateEvents(
   const count = (times: number) => (times > MANY ? `${MANY}+` : String(times));
   return lines
     .filter((line, i) => !isEcho(line, i))
-    .map(({ key, at, level, text, from, times }) => ({
+    .map(({ key, at, level, text, from, until, times }) => ({
       key,
       at,
       level,
       text: times < 2 ? text : isEnglish ? `${text} ${count(times)} times` : `${text} (${count(times)})`,
       // Of more than that the first is not known.
       ...(from !== undefined && times <= MANY && { from }),
+      ...(until !== undefined && { until }),
     }));
 }
 
@@ -335,7 +358,8 @@ export function watchedIds(
 // ---- a sensor that has its log in an attribute -----------------------------
 
 // `items` of { time, level, text }: how a template sensor feeds the pane, and how the
-// sample does. Newest first, whatever order they come in.
+// sample does. `until` is optional: null while it goes on, or when it was over. Newest
+// first, whatever order they come in.
 export function readItems(entity: HassEntity | null, isWanted: (entityId: unknown) => boolean = () => true) {
   const items = entity?.attributes.items;
   if (!Array.isArray(items)) return [];
@@ -345,6 +369,7 @@ export function readItems(entity: HassEntity | null, isWanted: (entityId: unknow
         time,
         level,
         text,
+        until,
         notification_id: id,
         entity_id: about,
       } = (raw ?? {}) as Record<string, unknown>;
@@ -355,6 +380,7 @@ export function readItems(entity: HassEntity | null, isWanted: (entityId: unknow
           at: timeOf(time),
           level: level === 'alarm' || level === 'warn' ? level : 'info',
           text,
+          ...(until !== undefined && { until: until === null ? null : (timeOf(until) ?? undefined) }),
           ...(typeof id === 'string' && { notification: { id, title: '', message: text } }),
         },
       ];

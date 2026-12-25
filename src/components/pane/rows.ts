@@ -9,12 +9,16 @@ export function rowsThatFit(count: number, room: number | null): { shown: number
   return { shown: room - 1, more: count - (room - 1) };
 }
 
+// How much a row matters: yes or no, or a number where there is more to tell apart.
+export type Matters<T> = (row: T) => boolean | number;
+
 // Which rows those are: the ones that matter first, in the order they came in.
 // Rows never trade places when a door opens (spec V16), but the open one is not
 // the one that is left out.
-export function pickRows<T>(rows: readonly T[], shown: number, first?: (row: T) => boolean): readonly T[] {
+export function pickRows<T>(rows: readonly T[], shown: number, first?: Matters<T>): readonly T[] {
   if (shown >= rows.length || !first) return rows.slice(0, shown);
-  const wanted = new Set([...rows.filter(first), ...rows.filter((row) => !first(row))].slice(0, shown));
+  const byWeight = [...rows].sort((a, b) => Number(first(b)) - Number(first(a)));
+  const wanted = new Set(byWeight.slice(0, shown));
   return rows.filter((row) => wanted.has(row));
 }
 
@@ -24,7 +28,7 @@ export function pickWithHeadings<T>(
   rows: readonly T[],
   room: number,
   heading: (row: T) => boolean,
-  first?: (row: T) => boolean,
+  first?: Matters<T>,
 ): { shown: readonly T[]; more: number } {
   const real = rows.filter((row) => !heading(row));
   for (let n = real.length; n > 0; n -= 1) {

@@ -334,10 +334,48 @@ describe('NotificationFeedTile in a real house', () => {
       }),
     );
     expect(text('.headline')).toBe('Basement water leak detected');
-    expect(text('.context-line')).toBe('2 h ago');
-    expect(all('.feed__text')).toEqual(['Front door opened', 'Backup failed: No space left']);
+    expect(text('.context-line')).toBe('Ongoing since 18:47');
+    expect(all('.feed__text')).toEqual(['Front door opened', 'Backup failed']);
     // A log is not an alarm.
     expect(q('.tile')!.className).toContain('tile--idle');
+  });
+
+  it('leads with the leak that goes on, and not with the smoke that has cleared since', async () => {
+    const smoke = fakeEntity('binary_sensor.smoke', 'off', {
+      friendly_name: 'Kitchen',
+      device_class: 'smoke',
+    });
+    const view = house(feed, [smoke, leak('on')]);
+    const { text, q, all, notified, happened, inWindow, getByRole } = view;
+    await settle();
+    notified('current');
+    const day = {
+      'binary_sensor.leak': [
+        [24 * HOUR_MS, 'off'],
+        [3 * HOUR_MS, 'on'],
+      ] as Row[],
+      'binary_sensor.smoke': [
+        [24 * HOUR_MS, 'off'],
+        [2 * HOUR_MS, 'on'],
+        [2 * HOUR_MS - 3 * MINUTE_MS, 'off'],
+      ] as Row[],
+    };
+    happened(past(day));
+    expect(text('.headline')).toBe('Basement water leak detected');
+    expect(text('.context-line')).toBe('Ongoing since 17:47');
+    expect(q('.headline__glyph [aria-label="Alarm"]')).not.toBeNull();
+    // One alarm, and it is the headline.
+    expect(text('.tile__word')).toBe('');
+    expect(all('.is-over .feed__text')).toEqual(['Kitchen: Smoke detected']);
+    expect(q('.is-over [aria-label="Alarm, cleared"]')).not.toBeNull();
+    act(() => fireEvent.click(getByRole('button')));
+    expect(inWindow('.feed__more')).toEqual(['Cleared 18:50, after 3 min', 'Ongoing since 17:47']);
+    // And then that is over as well.
+    happened({ states: states({ 'binary_sensor.leak': [[0, 'off']] }) });
+    expect(text('.headline')).toBe('Kitchen: Smoke detected');
+    expect(text('.context-line')).toBe('Cleared 18:50, after 3 min');
+    expect(text('.tile__word')).toBe('');
+    expect(text('.tile__meta')).toBe('2 cleared');
   });
 
   it('follows what happens', async () => {
@@ -588,7 +626,7 @@ describe('NotificationFeedTile in the demo', () => {
   it('has the same events with and without the sensor they are in', () => {
     const { said } = demo(<NotificationFeedTile />);
     const all = said();
-    expect(all).toHaveLength(7);
+    expect(all).toHaveLength(8);
     cleanup();
     expect(demo(<NotificationFeedTile entityId="sensor.notifications" />).said()).toEqual(all);
   });
@@ -602,7 +640,7 @@ describe('NotificationFeedTile in the demo', () => {
     const { getByRole, said } = demo(<NotificationFeedTile />);
     act(() => fireEvent.click(getByRole('button')));
     act(() => fireEvent.click(getByRole('button', { name: 'Dismiss, Dryer finished' })));
-    expect(said()).toHaveLength(6);
+    expect(said()).toHaveLength(7);
     expect(said()).not.toContain('Dryer finished');
   });
 
@@ -619,7 +657,7 @@ describe('NotificationFeedTile in the demo', () => {
     const { getByRole, said } = demo(catalog, store);
     act(() => fireEvent.click(getByRole('button')));
     act(() => fireEvent.click(getByRole('button', { name: 'Dismiss, Dryer finished' })));
-    expect(said()).toHaveLength(6);
+    expect(said()).toHaveLength(7);
     expect(live).not.toHaveBeenCalled();
   });
 });

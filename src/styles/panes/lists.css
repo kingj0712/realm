@@ -319,6 +319,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* What is over steps back behind what goes on. */
+.is-over > .feed__text,
+.is-over > .feed__both > .feed__text {
+  color: var(--on-surface-variant);
+}
 .feed__day {
   display: flex;
   align-items: center;

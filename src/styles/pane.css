@@ -2123,10 +2123,12 @@
   display: inline-flex;
   flex: none;
 }
-.status-glyph--alarm {
+.status-glyph--alarm,
+.status-glyph--alarm-over {
   color: var(--status-alarm);
 }
-.status-glyph--warn {
+.status-glyph--warn,
+.status-glyph--warn-over {
   color: var(--status-warn);
 }
 .status-glyph--advisory {

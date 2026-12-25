@@ -1,5 +1,13 @@
 import type { FC } from 'react';
-import { mdiAlert, mdiAlertBox, mdiAlertRhombusOutline, mdiCancel, mdiClockOutline } from '@mdi/js';
+import {
+  mdiAlert,
+  mdiAlertBox,
+  mdiAlertBoxOutline,
+  mdiAlertOutline,
+  mdiAlertRhombusOutline,
+  mdiCancel,
+  mdiClockOutline,
+} from '@mdi/js';
 import { Icon } from '../Icon';
 
 // The one indicator of the pane system (spec 7.7, 7.8). Three priorities and
@@ -8,6 +16,8 @@ import { Icon } from '../Icon';
 export type GlyphKind =
   | 'alarm' // Priority 1: filled red square
   | 'warn' // Priority 2: filled amber triangle
+  | 'alarm-over' // the same two when it is over (6.2): the shape stays, hollow
+  | 'warn-over'
   | 'advisory' // Priority 3: outlined diamond, neutral
   | 'stale' // an old value: clock
   | 'offline'; // no value: slashed circle
@@ -15,6 +25,8 @@ export type GlyphKind =
 const PATHS: Record<GlyphKind, string> = {
   alarm: mdiAlertBox,
   warn: mdiAlert,
+  'alarm-over': mdiAlertBoxOutline,
+  'warn-over': mdiAlertOutline,
   advisory: mdiAlertRhombusOutline,
   stale: mdiClockOutline,
   offline: mdiCancel,
@@ -24,6 +36,8 @@ const PATHS: Record<GlyphKind, string> = {
 const NAMES: Record<GlyphKind, string> = {
   alarm: 'Alarm',
   warn: 'Warning',
+  'alarm-over': 'Alarm, cleared',
+  'warn-over': 'Warning, cleared',
   advisory: 'Notice',
   stale: 'Old value',
   offline: 'Offline',

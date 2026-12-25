@@ -310,6 +310,7 @@ describe('demo pool at a pinned time of day', () => {
       'Front door unlocked',
       'Good Morning scene activated',
       'Basement water leak',
+      'Dishwasher leak detected',
       // Yesterday evening.
       'Bedtime scene activated',
       'Dryer finished',

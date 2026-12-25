@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { observeSize } from '../../layout/observeSize';
 import { MoreContext } from './moreContext';
-import { columnsThatFit, pickRows, pickWithHeadings, rowsThatFit } from './rows';
+import { columnsThatFit, pickRows, pickWithHeadings, rowsThatFit, type Matters } from './rows';
 
 interface ListSlotProps<T> {
   rows: readonly T[];
@@ -10,9 +10,9 @@ interface ListSlotProps<T> {
   // 20 compact, 24 one line, 32 with an avatar or a control, 40 two lines
   // (spec 4.8).
   rowPx?: number;
-  // The rows that must not be the ones left out: open doors, late trains. The
-  // order on screen stays the one you gave.
-  first?: (row: T) => boolean;
+  // The rows that must not be the ones left out: open doors, late trains. A number where
+  // some of them matter more than others. The order on screen stays the one you gave.
+  first?: Matters<T>;
   // Lay the rows out in columns at least this wide, for a list in a wide pane: a
   // name and its state 600px apart are not read as one line. About 200.
   columnPx?: number;
@@ -33,7 +33,7 @@ const FOOT_PX = 16;
 // the focus ring of a row or a switch has room.
 const RING = 4;
 
-function pickPlain<T>(rows: readonly T[], room: number | null, first?: (row: T) => boolean) {
+function pickPlain<T>(rows: readonly T[], room: number | null, first?: Matters<T>) {
   const { shown } = rowsThatFit(rows.length, room);
   return { shown: pickRows(rows, shown, first), more: rows.length - shown };
 }
