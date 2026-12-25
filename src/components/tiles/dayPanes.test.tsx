@@ -188,6 +188,18 @@ describe('a meter', () => {
     expect(figures()[0]).toBe('Yesterday30.0');
   });
 
+  it('writes a long number shorter, and never the one of the meter in its place', () => {
+    // Millions of Wh on the meter, and a day of 1,237,057 mL in 96px.
+    const thousand = (t: number) => usedBy(t) * 74_822;
+    const sensor = entity('sensor.ml', String(Math.round(thousand(NOW) + 9e8)), {
+      ...{ unit_of_measurement: 'mL', device_class: 'water', state_class: 'total_increasing' },
+    });
+    const past = every(30, 20, (t) => Math.round(thousand(t) + 9e8));
+    expect(mount(bars('sensor.ml'), sensor, past).text('.hero__num')).toBe('1,237,057');
+    cleanup();
+    expect(mount(bars('sensor.ml'), sensor, past, [120, 104]).text('.hero__num')).toBe('1.24M');
+  });
+
   it('says on half a phone, where the header has no room, that it is today', () => {
     const { text, q } = mount(bars('sensor.total'), total(), every(30, 20, lifetime), PHONE_S);
     expect(text('.hero')).toBe('16.5kWh today');

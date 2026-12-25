@@ -32,17 +32,8 @@ import type { FormatLocale } from '../../format/locale';
 import { stateText } from '../../format/stateText';
 import { formatDate } from '../../format/time';
 import { dayStart, floating, houseZone, partsAt } from '../../format/zone';
-import { formatNumber, joinUnitText, withMinus } from '../../format/value';
-import {
-  Hero,
-  StateWord,
-  readingOf,
-  useMinute,
-  usePaneSize,
-  usePaneValue,
-  type Reading,
-  type Stat,
-} from '../pane';
+import { formatCompact, formatNumber, joinUnitText, withMinus } from '../../format/value';
+import { Hero, StateWord, readingOf, useMinute, usePaneSize, usePaneValue, type Stat } from '../pane';
 import { capsWidth, lineWidth } from '../pane/fit';
 import { useLate } from './useLate';
 
@@ -122,7 +113,7 @@ export function useDayPane(props: DayPaneProps): DayPane {
   const late = useLate(phase === 'waiting');
   const value = !adds ? own : (counted ?? (phase === 'waiting' && !isToday && !late ? null : own));
   const printed =
-    value == null ? null : heroForms(value, adds && counted == null ? null : formats, props, reading, locale);
+    value == null ? null : heroForms(value, adds && counted == null ? null : formats, precision, locale);
   const unit = reading?.unit ?? '';
   // Half a phone has no room for a word in the header, and a low pane none for the line.
   const heroUnit = isToday && w === 'narrow' && (cls === 'S' || !line) ? `${unit} today`.trim() : unit;
@@ -187,14 +178,14 @@ function startedToday({ attributes }: HassEntity, now: number, locale: FormatLoc
 function heroForms(
   value: number,
   formats: DayFormats | null,
-  { precision }: DayPaneProps,
-  reading: Reading | null,
+  precision: number | undefined,
   locale: FormatLocale | undefined,
 ): string[] {
   const size = Math.abs(value);
   const digits = precision ?? (Number.isInteger(value) || size >= 100 ? 0 : size >= 10 ? 1 : 2);
   const text = formats ? formats.figure(value) : formatNumber(value, digits, locale);
-  return [text, ...(reading?.shorter ?? [formatNumber(value, 0, locale)])].map(withMinus);
+  // Of this number, and not of what the meter shows.
+  return [text, formatNumber(value, 0, locale), formatCompact(value, locale)].map(withMinus);
 }
 
 const saysSomething = (text: string) => /[1-9]/.test(text);
