@@ -13,6 +13,9 @@ interface ButtonProps {
   icon?: string;
   // Its command is out and the device has not reported yet.
   pending?: boolean;
+  // What it started is still going on (a speed test): a line runs along its
+  // bottom edge and it takes no press.
+  busy?: boolean;
   disabled?: boolean;
   // More than the verb, for a screen reader: "Open Garage door".
   name?: string;
@@ -26,14 +29,16 @@ export const Button: FC<ButtonProps> = ({
   kind = 'plain',
   icon,
   pending = false,
+  busy = false,
   disabled = false,
   name,
 }) => (
   <button
     type="button"
-    className={`btn btn--${kind}${pending ? ' is-pending' : ''}`}
+    className={`btn btn--${kind}${pending ? ' is-pending' : ''}${busy ? ' is-busy' : ''}`}
     aria-label={name}
-    disabled={disabled}
+    aria-busy={busy || undefined}
+    disabled={disabled || busy}
     onClick={(e) => {
       e.stopPropagation();
       onPress();

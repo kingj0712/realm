@@ -332,6 +332,43 @@ const internet = () =>
     pingEntityId: 'sensor.wan_ping',
   });
 
+// The same for the speed test, whose sensors hold the results of the last week.
+const speedtest = () =>
+  pane('SpeedTestTile', 'M', {
+    downloadEntityId: 'sensor.speedtest_download',
+    uploadEntityId: 'sensor.speedtest_upload',
+    pingEntityId: 'sensor.speedtest_ping',
+  });
+
+// The demo homelab with everything its hosts report. The registry default has
+// processor and memory alone, for a host that has nothing else.
+const homelab = () =>
+  pane('HomelabTile', 'M', {
+    hosts: [
+      {
+        name: 'HA',
+        cpuEntityId: 'sensor.ha_cpu',
+        memoryEntityId: 'sensor.ha_memory',
+        diskEntityId: 'sensor.ha_disk',
+        uptimeEntityId: 'sensor.ha_uptime',
+      },
+      {
+        name: 'NAS',
+        cpuEntityId: 'sensor.nas_cpu',
+        memoryEntityId: 'sensor.nas_memory',
+        diskEntityId: 'sensor.nas_storage',
+        uptimeEntityId: 'sensor.nas_uptime',
+      },
+      {
+        name: 'Docker',
+        cpuEntityId: 'sensor.docker_host_cpu',
+        memoryEntityId: 'sensor.docker_host_memory',
+        diskEntityId: 'sensor.docker_host_disk',
+        uptimeEntityId: 'sensor.docker_host_uptime',
+      },
+    ],
+  });
+
 // The demo boiler with its normal band. Only here and not in the registry
 // defaults: a new gauge pointed at another sensor must not inherit 12 to 18.
 const boilerGauge = () =>
@@ -377,10 +414,9 @@ function irrigation(): PaneSpec {
   });
 }
 
-// Network, SpeedTest and NAS stay at M until they get compact modes (their
-// content is a few px too tall for S). Same row in Showcase and Homestead Ops.
+// Same row in Showcase and Homestead Ops.
 function systemsBand(): ColumnSpec[] {
-  return [internet(), pane('SpeedTestTile', 'M'), pane('NASTile', 'M'), pane('HomelabTile', 'M')];
+  return [internet(), speedtest(), pane('NASTile', 'M'), homelab()];
 }
 
 // ---- Curated templates --------------------------------------------------------
@@ -414,12 +450,7 @@ export function smartHomeStarterLayout(): LayoutItem[] {
 
     // The UPS ring is the fourth column: three quarter-width panes would leave
     // a hole, and none of the other three can fill a half-width pane yet.
-    section('SYSTEMS', [
-      internet(),
-      pane('SpeedTestTile', 'M'),
-      pane('NASTile', 'M'),
-      pane('DonutTile', 'M'),
-    ]),
+    section('SYSTEMS', [internet(), speedtest(), pane('NASTile', 'M'), pane('DonutTile', 'M')]),
   ]);
 }
 

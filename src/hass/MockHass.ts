@@ -125,6 +125,9 @@ const STORY = {
   // done, the garden has this long behind it and this long to go.
   gardenWatered: 18,
   gardenLeft: 11.6,
+  // Minutes until the two machines are done. The same as their time_remaining.
+  washerLeft: 48,
+  dishwasherLeft: 32,
   // The oven timer: a 1:30 run with this many minutes still on the clock.
   ovenTimerLeft: 24.3,
 } as const;
@@ -176,6 +179,9 @@ export const CHANGED_MINS_AGO: Record<string, number> = {
   // Emptied before dinner on the day of its last delivery.
   'sensor.mailbox_barn': minsSinceClock(17, 20) + DAY_MIN,
   'sensor.speedtest': STORY.speedtestRan,
+  'sensor.speedtest_download': STORY.speedtestRan,
+  'sensor.speedtest_upload': STORY.speedtestRan,
+  'sensor.speedtest_ping': STORY.speedtestRan,
   'sensor.generator': STORY.generatorRan,
   'timer.oven': 90 - STORY.ovenTimerLeft,
   'sun.sun': SUN.changedMinsAgo,
@@ -1022,6 +1028,22 @@ const initialStates: Record<string, HassEntity> = {
     ping: 16,
     last_run: rel(-STORY.speedtestRan),
   }),
+  // The same three as sensors of their own, one result every three hours. Change
+  // them together with the attributes above.
+  'sensor.speedtest_download': ent('sensor.speedtest_download', '942.1', {
+    friendly_name: 'Speedtest Download',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.speedtest_upload': ent('sensor.speedtest_upload', '35.8', {
+    friendly_name: 'Speedtest Upload',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.speedtest_ping': ent('sensor.speedtest_ping', '16', {
+    friendly_name: 'Speedtest Ping',
+    unit_of_measurement: 'ms',
+  }),
 
   // StarlinkTile
   'sensor.starlink': ent('sensor.starlink', 'online', {
@@ -1032,6 +1054,20 @@ const initialStates: Record<string, HassEntity> = {
     obstruction_pct: 1.2,
     uptime_pct: 99.4,
   }),
+  'sensor.starlink_downlink': ent('sensor.starlink_downlink', '187', {
+    friendly_name: 'Starlink Downlink',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.starlink_uplink': ent('sensor.starlink_uplink', '18', {
+    friendly_name: 'Starlink Uplink',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.starlink_ping': ent('sensor.starlink_ping', '38', {
+    friendly_name: 'Starlink Ping',
+    unit_of_measurement: 'ms',
+  }),
 
   // UDMTile
   'sensor.udm': ent('sensor.udm', 'online', {
@@ -1041,6 +1077,21 @@ const initialStates: Record<string, HassEntity> = {
     download_mbps: 124,
     upload_mbps: 8,
     uptime_days: 42,
+  }),
+  'sensor.udm_wan_download': ent('sensor.udm_wan_download', '124', {
+    friendly_name: 'UDM WAN Download',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.udm_wan_upload': ent('sensor.udm_wan_upload', '8', {
+    friendly_name: 'UDM WAN Upload',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.udm_cpu': ent('sensor.udm_cpu', '14', { friendly_name: 'UDM CPU', unit_of_measurement: '%' }),
+  'sensor.udm_memory': ent('sensor.udm_memory', '61', {
+    friendly_name: 'UDM Memory',
+    unit_of_measurement: '%',
   }),
 
   // VehicleTile
@@ -1084,6 +1135,7 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Washer',
     cycle: 'Heavy Duty',
     time_remaining: '0:48',
+    completion_time: rel(STORY.washerLeft),
   }),
   'sensor.dryer': ent('sensor.dryer', 'idle', { friendly_name: 'Dryer', cycle: '—', time_remaining: '0:00' }),
 
@@ -1099,6 +1151,7 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Dishwasher',
     cycle: 'Normal',
     time_remaining: '0:32',
+    completion_time: rel(STORY.dishwasherLeft),
     power_w: 1400,
   }),
   'sensor.oven': ent('sensor.oven', 'preheating', {
@@ -1137,6 +1190,36 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Docker RAM',
     unit_of_measurement: '%',
   }),
+  'sensor.docker_host_disk': ent('sensor.docker_host_disk', '71.5', {
+    friendly_name: 'Docker Disk',
+    unit_of_measurement: '%',
+  }),
+  // When each one booted, the way HA's own uptime sensors say it.
+  'sensor.ha_uptime': ent('sensor.ha_uptime', rel(-12 * DAY_MIN), {
+    friendly_name: 'HA Uptime',
+    device_class: 'timestamp',
+  }),
+  'sensor.nas_uptime': ent('sensor.nas_uptime', rel(-96 * DAY_MIN), {
+    friendly_name: 'NAS Uptime',
+    device_class: 'timestamp',
+  }),
+  'sensor.docker_host_uptime': ent('sensor.docker_host_uptime', rel(-26 * DAY_MIN), {
+    friendly_name: 'Docker Uptime',
+    device_class: 'timestamp',
+  }),
+  // A box that is switched off, so there is one down host to look at.
+  'binary_sensor.media_box_up': ent('binary_sensor.media_box_up', 'off', {
+    friendly_name: 'Media Box',
+    device_class: 'connectivity',
+  }),
+  'sensor.media_box_cpu': ent('sensor.media_box_cpu', 'unavailable', {
+    friendly_name: 'Media Box CPU',
+    unit_of_measurement: '%',
+  }),
+  'sensor.media_box_memory': ent('sensor.media_box_memory', 'unavailable', {
+    friendly_name: 'Media Box RAM',
+    unit_of_measurement: '%',
+  }),
 };
 
 function toArray(v: string | string[] | undefined): string[] {
@@ -1159,6 +1242,26 @@ function restartWaterTimer(store: HassStore, zoneId: string): void {
       finishes_at: on ? new Date(Date.now() + 30 * MIN).toISOString() : undefined,
     },
   });
+}
+
+// A speed test takes a while. The demo's takes six seconds, and comes back with
+// a result a little off the last one.
+function runDemoSpeedtest(store: HassStore): void {
+  store.setEntity('sensor.speedtest', { state: 'running' });
+  setTimeout(() => {
+    const last = store.getEntity('sensor.speedtest');
+    if (!last) return;
+    const near = (value: number, share: number) =>
+      Math.round(value * (1 + (Math.random() - 0.5) * share) * 10) / 10;
+    const [download, upload, ping] = [near(925, 0.06), near(36, 0.06), Math.round(near(16, 0.3))];
+    store.setEntity('sensor.speedtest', {
+      state: 'idle',
+      attributes: { ...last.attributes, download, upload, ping, last_run: new Date().toISOString() },
+    });
+    store.setEntity('sensor.speedtest_download', { state: String(download) });
+    store.setEntity('sensor.speedtest_upload', { state: String(upload) });
+    store.setEntity('sensor.speedtest_ping', { state: String(ping) });
+  }, 6000);
 }
 
 export function createMockStore(): HassStore {
@@ -1302,6 +1405,10 @@ export function createMockStore(): HassStore {
           break;
         }
         case 'button.press':
+          if (id === 'sensor.speedtest') {
+            runDemoSpeedtest(store);
+            break;
+          }
           // As in HA, the state of a button is the time of its last press.
           store.setEntity(id, { state: new Date().toISOString() });
           break;

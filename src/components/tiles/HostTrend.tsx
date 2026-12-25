@@ -15,19 +15,25 @@ interface HostTrendProps {
   traces: readonly Trace[];
   buckets: number;
   windowMs: number;
+  // The height it gets, when that is not what a pane of this size gives a trend
+  // (one of several in a pane).
+  heightPx?: number;
 }
 
 // Px between two names at the right edge.
 const NAME_PITCH = 13;
+// The well's padding and the line under the plot.
+const AROUND_PLOT = 26;
 
 // Processor and memory of a day on one axis (spec 6.5): the first bright with
 // its area, the second a thin neutral line, each with its name at its end. No
 // legend and no scale: the figures and the bars above say how much, this says
 // when.
-export const HostTrend: FC<HostTrendProps> = ({ traces, buckets, windowMs }) => {
+export const HostTrend: FC<HostTrendProps> = ({ traces, buckets, windowMs, heightPx }) => {
   const { h } = usePaneSize();
   const now = useMinute();
-  const px = usePaneValue(plotHeight);
+  const usual = usePaneValue(plotHeight);
+  const px = heightPx == null ? usual : heightPx - AROUND_PLOT;
   const shown = traces.filter((t) => hasTrend(t.points));
   if (shown.length === 0) return null;
   const full = trendWindow(now, windowMs, buckets);

@@ -1121,9 +1121,9 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'BeehiveTile',
     name: 'Beehive',
     category: 'Homestead',
-    description: 'Beehive weight + temperature + humidity.',
-    defaultColSpan: SIZE.S.w,
-    defaultRowSpan: SIZE.S.h,
+    description: 'A hive on a scale: weight, what it gained in a week, brood temperature, humidity.',
+    defaultColSpan: SIZE.M.w,
+    defaultRowSpan: SIZE.M.h,
     defaultProps: {
       label: 'Hive',
       icon: 'mdiBeehiveOutline',
@@ -1137,6 +1137,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       weightEntityId: { kind: 'entity', label: 'Weight entity' },
       tempEntityId: { kind: 'entity', label: 'Temp entity', optional: true },
       humidityEntityId: { kind: 'entity', label: 'Humidity entity', optional: true },
+      brood: {
+        kind: 'json',
+        label: 'Brood temperature',
+        optional: true,
+        hint: '{ "idealMin":90, "idealMax":96 }, or {} to check nothing (winter)',
+      },
     },
     render: (p) => (
       <BeehiveTile
@@ -1145,6 +1151,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         weightEntityId={p.weightEntityId as string}
         tempEntityId={p.tempEntityId as string | undefined}
         humidityEntityId={p.humidityEntityId as string | undefined}
+        brood={p.brood as never}
       />
     ),
   },
@@ -1173,7 +1180,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'GeneratorTile',
     name: 'Generator',
     category: 'Homestead',
-    description: 'Generator state, fuel level, last run, runtime.',
+    description: 'Generator state, fuel level, last run, engine hours and its weekly test.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.generator', icon: 'mdiEngine' },
@@ -1391,10 +1398,10 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'NASTile',
     name: 'NAS',
     category: 'Info',
-    description: 'NAS storage donut + read/write throughput + active users.',
+    description: 'How full the NAS is, what is free, throughput and users.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
-    defaultProps: { entityId: 'sensor.nas_storage', icon: 'mdiServerNetwork' },
+    defaultProps: { entityId: 'sensor.nas_storage', icon: 'mdiNas' },
     schema: {
       entityId: { kind: 'entity', label: 'Storage entity' },
       label: { kind: 'string', label: 'Label', optional: true },
@@ -1408,10 +1415,10 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'SpeedTestTile',
     name: 'Speed Test',
     category: 'Info',
-    description: 'Down/up/ping with manual RUN TEST trigger.',
+    description: 'The last speed test, the results of a week, and a button to run one.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
-    defaultProps: { entityId: 'sensor.speedtest', icon: 'mdiTrendingUp' },
+    defaultProps: { entityId: 'sensor.speedtest', icon: 'mdiSpeedometer' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
@@ -1422,6 +1429,9 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         optional: true,
         hint: '{ "domain":"button", "service":"press" }',
       },
+      downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
+      uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
+      pingEntityId: { kind: 'entity', label: 'Ping sensor', optional: true },
     },
     render: (p) => (
       <SpeedTestTile
@@ -1429,6 +1439,9 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
         runService={p.runService as never}
+        downloadEntityId={p.downloadEntityId as string | undefined}
+        uploadEntityId={p.uploadEntityId as string | undefined}
+        pingEntityId={p.pingEntityId as string | undefined}
       />
     ),
   },
@@ -1436,20 +1449,26 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'StarlinkTile',
     name: 'Starlink',
     category: 'Info',
-    description: 'Throughput + ping + uptime + obstruction bar.',
+    description: 'Starlink throughput, ping, uptime and how much of the sky is blocked.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
-    defaultProps: { entityId: 'sensor.starlink', icon: 'mdiWifi' },
+    defaultProps: { entityId: 'sensor.starlink', icon: 'mdiSatelliteUplink' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
+      downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
+      uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
+      pingEntityId: { kind: 'entity', label: 'Ping sensor', optional: true },
     },
     render: (p) => (
       <StarlinkTile
         entityId={p.entityId as string}
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
+        downloadEntityId={p.downloadEntityId as string | undefined}
+        uploadEntityId={p.uploadEntityId as string | undefined}
+        pingEntityId={p.pingEntityId as string | undefined}
       />
     ),
   },
@@ -1457,17 +1476,29 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'UDMTile',
     name: 'UDM',
     category: 'Info',
-    description: 'UniFi Dream Machine: WAN status, client count, throughput, uptime.',
+    description: 'UniFi gateway: throughput, WAN state, clients, uptime and load.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
-    defaultProps: { entityId: 'sensor.udm', icon: 'mdiServerNetwork' },
+    defaultProps: { entityId: 'sensor.udm', icon: 'mdiRouterNetwork' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
+      downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
+      uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
+      cpuEntityId: { kind: 'entity', label: 'CPU sensor', optional: true },
+      memoryEntityId: { kind: 'entity', label: 'Memory sensor', optional: true },
     },
     render: (p) => (
-      <UDMTile entityId={p.entityId as string} label={p.label as string | undefined} icon={iconEl(p.icon)} />
+      <UDMTile
+        entityId={p.entityId as string}
+        label={p.label as string | undefined}
+        icon={iconEl(p.icon)}
+        downloadEntityId={p.downloadEntityId as string | undefined}
+        uploadEntityId={p.uploadEntityId as string | undefined}
+        cpuEntityId={p.cpuEntityId as string | undefined}
+        memoryEntityId={p.memoryEntityId as string | undefined}
+      />
     ),
   },
   {
@@ -1521,13 +1552,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'LaundryTile',
     name: 'Laundry',
     category: 'Info',
-    description:
-      'Washer + dryer side-by-side with spinning-drum animation when active. Add optional extra entity rows per appliance.',
+    description: 'Washer and dryer: the time left, and a drum that turns while they run.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
       label: 'Laundry',
-      icon: 'mdiWrench',
+      icon: 'mdiWashingMachine',
       washerEntityId: 'sensor.washing_machine',
       dryerEntityId: 'sensor.dryer',
       washerExtras: [],
@@ -1538,17 +1568,19 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       icon: { kind: 'icon', label: 'Icon', optional: true },
       washerEntityId: { kind: 'entity', label: 'Washer entity' },
       dryerEntityId: { kind: 'entity', label: 'Dryer entity' },
+      washerFinishEntityId: { kind: 'entity', label: 'Washer done-at sensor', optional: true },
+      dryerFinishEntityId: { kind: 'entity', label: 'Dryer done-at sensor', optional: true },
       washerExtras: {
         kind: 'json',
         label: 'Washer extras',
         optional: true,
-        hint: '[{ "label":"DOOR", "entityId":"binary_sensor.washer_door" }]',
+        hint: '[{ "label":"Door", "entityId":"binary_sensor.washer_door" }]',
       },
       dryerExtras: {
         kind: 'json',
         label: 'Dryer extras',
         optional: true,
-        hint: '[{ "label":"DOOR", "entityId":"binary_sensor.dryer_door" }]',
+        hint: '[{ "label":"Door", "entityId":"binary_sensor.dryer_door" }]',
       },
     },
     render: (p) => (
@@ -1557,6 +1589,8 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         icon={iconEl(p.icon)}
         washerEntityId={p.washerEntityId as string}
         dryerEntityId={p.dryerEntityId as string}
+        washerFinishEntityId={p.washerFinishEntityId as string | undefined}
+        dryerFinishEntityId={p.dryerFinishEntityId as string | undefined}
         washerExtras={p.washerExtras as never}
         dryerExtras={p.dryerExtras as never}
       />
@@ -1679,10 +1713,11 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'ApplianceTile',
     name: 'Appliance',
     category: 'Info',
-    description: 'Generic appliance (Samsung/SmartThings) showing cycle, time remaining, temps, door, power.',
+    description:
+      'One machine: the time left with its progress, temperatures, or since when it has been idle.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
-    defaultProps: { entityId: 'sensor.dishwasher', icon: 'mdiWrench' },
+    defaultProps: { entityId: 'sensor.dishwasher', icon: 'mdiDishwasher' },
     schema: {
       entityId: { kind: 'entity', label: 'Appliance entity' },
       label: { kind: 'string', label: 'Label', optional: true },
@@ -1692,6 +1727,8 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       showPower: { kind: 'boolean', label: 'Show power', optional: true },
       showTemps: { kind: 'boolean', label: 'Show temps', optional: true },
       showDoor: { kind: 'boolean', label: 'Show door', optional: true },
+      finishEntityId: { kind: 'entity', label: 'Done-at sensor', optional: true },
+      powerEntityId: { kind: 'entity', label: 'Power sensor', optional: true },
     },
     render: (p) => (
       <ApplianceTile
@@ -1703,6 +1740,8 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         showPower={p.showPower as boolean | undefined}
         showTemps={p.showTemps as boolean | undefined}
         showDoor={p.showDoor as boolean | undefined}
+        finishEntityId={p.finishEntityId as string | undefined}
+        powerEntityId={p.powerEntityId as string | undefined}
       />
     ),
   },
@@ -1710,7 +1749,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'HomelabTile',
     name: 'Homelab',
     category: 'Info',
-    description: 'Multiple homelab hosts in one tile, each with CPU + RAM bars.',
+    description: 'The computers of the house: load of each one, its day, and which one is down.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
@@ -1720,7 +1759,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         { name: 'HA', cpuEntityId: 'sensor.ha_cpu', memoryEntityId: 'sensor.ha_memory' },
         { name: 'NAS', cpuEntityId: 'sensor.nas_cpu', memoryEntityId: 'sensor.nas_memory' },
         {
-          name: 'DOCKER',
+          name: 'Docker',
           cpuEntityId: 'sensor.docker_host_cpu',
           memoryEntityId: 'sensor.docker_host_memory',
         },

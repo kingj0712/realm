@@ -54,3 +54,442 @@
   stroke: var(--on-surface-muted);
   stroke-width: 1px;
 }
+
+/* ---- ring ------------------------------------------------------------------- */
+
+/* The ring of the donut pane (Ring.tsx, charts.css). Notes to self: the same block is
+   on the charts branch. When both are merged, one copy is enough. */
+.ring {
+  position: relative;
+  flex: none;
+}
+.ring__svg {
+  display: block;
+  overflow: visible;
+}
+.ring__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ring__center .unit {
+  --unit-size: var(--unit-regular);
+}
+.ring__center > .unit {
+  margin-left: 0;
+}
+/* The line hangs under the number and does not push it off the center. */
+.ring__center > .context-line {
+  height: 0;
+  overflow: visible;
+}
+/* Beside a short pane's number it needs its own width and no more. */
+.pane[data-pane='S'] .tile__body--slots:has(> .tile__micro > .ring) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* A ring and what goes with it, side by side: the ring is as tall as the pane, and
+   its figures start on its left edge's line, not centered in what is left. */
+.ring-side {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--col-gap);
+  align-items: center;
+}
+.ring-side > .stats--cells {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A number with no progress to it: the track, and no pointer at zero. */
+.appliance-ring {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+}
+/* A unit under the number and a line under that: a little air between the two. */
+.appliance-ring .unit + .context-line {
+  margin-top: var(--space-1);
+}
+.is-unmeasured .dial__pointer {
+  display: none;
+}
+
+/* ---- homelab ---------------------------------------------------------------- */
+
+/* Which form the hosts take is worked out in homelab.ts. The px in there and the
+   rows in here are the same: 20 for a name, 20 for a meter, 16 between hosts. */
+.hosts {
+  display: grid;
+  grid-template-columns: repeat(var(--host-cols, 1), minmax(0, 1fr));
+  gap: var(--stack-group) var(--col-gap-split);
+  align-content: start;
+}
+.host {
+  min-width: 0;
+}
+.host__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--row-h-compact);
+  min-width: 0;
+}
+/* A name somebody gave a machine. As written, in the face of the labels. */
+.host__name {
+  flex: 1 1 0;
+  min-width: 0;
+  font: var(--type-nav);
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.host__meta {
+  flex: none;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+.host__state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  height: var(--row-h-compact);
+}
+.host__word {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface);
+}
+.host__day {
+  display: flex;
+  margin-top: var(--space-3);
+}
+
+/* A pane with room for more than a cell per host: its day to the right of the
+   meters, from the name down. */
+.host--card.is-beside {
+  display: grid;
+  grid-template-columns: minmax(0, var(--cell-w)) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+}
+.host.is-beside > .host__day {
+  grid-area: 1 / 2 / -1 / 3;
+  margin-top: 0;
+}
+
+/* The name beside the meters, on the line of the first one. It has the height of
+   the second one too. */
+.host--block {
+  display: grid;
+  grid-template-columns: var(--host-name-w) minmax(0, 1fr);
+  column-gap: var(--space-2);
+}
+.host--block .host__head {
+  height: auto;
+  align-items: start;
+}
+.host--block .host__name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A phone half pane: two figures, each over its own bar. */
+.hosts--duo {
+  row-gap: 10px;
+}
+.host--duo .host__state {
+  height: 26px;
+}
+.host__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-3);
+}
+.host__pair-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  height: 20px;
+}
+.host__pair-name {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  color: var(--on-surface-muted);
+}
+.host__pair-value {
+  font: var(--type-value-sm);
+  color: var(--on-surface);
+}
+.host__pair .unit {
+  --unit-size: var(--fs-caption);
+}
+
+/* One line for everything. */
+.host--line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.host--line > .host__head {
+  flex: 0 0 var(--host-name-w);
+}
+.host--line > .meter {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: var(--space-1h);
+}
+.host--line .meter__value {
+  min-width: 4ch;
+}
+/* 30px of bar has no room for a limit as well. Past it, it is amber. */
+.host--line .meter__limit {
+  display: none;
+}
+.pane[data-pane-w='narrow'] .host--line {
+  gap: var(--space-2);
+}
+.pane[data-pane-w='narrow'] .host--line .meter__bar {
+  display: none;
+}
+.pane[data-pane-w='narrow'] .host--line .meter {
+  justify-content: flex-end;
+}
+
+.hosts--window {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  row-gap: var(--space-5);
+}
+
+/* ---- generator --------------------------------------------------------------- */
+
+/* A strip has the fuel over the two figures: 20, 4 and 40 is its whole body. */
+.gen-strip {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-tight);
+}
+
+/* Its figures under each other, beside the tank of a tall pane. */
+.gen-column > .stats--cells {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---- beehive ------------------------------------------------------------------- */
+
+/* Under the trend of a regular pane: two label and value pairs on one line. */
+.hive-figures {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  column-gap: var(--col-gap);
+  margin-top: var(--stack-row);
+}
+.hive-line {
+  margin-top: var(--stack-row);
+}
+/* The name of a chart, where a pane has two of them. */
+.recorder__name {
+  margin-bottom: var(--space-1);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+
+/* ---- drum --------------------------------------------------------------------- */
+
+.drum {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+.drum__glass {
+  fill: var(--bg-well);
+  stroke: var(--line-required);
+  stroke-width: 2px;
+}
+.drum__hole {
+  fill: var(--on-surface-dim);
+}
+.drum__lifter {
+  fill: var(--ink-track);
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+  stroke-linejoin: round;
+}
+.drum__vent > circle {
+  fill: var(--bg-well);
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+}
+.drum__vent > line {
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+}
+.drum.is-running .drum__hole {
+  fill: var(--stroke-faint);
+}
+.drum.is-running .drum__lifter {
+  fill: var(--stroke-faint);
+}
+.drum.is-unknown .drum__glass {
+  stroke: var(--status-stale);
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+}
+.drum__water {
+  fill: var(--status-active-bg-strong);
+}
+.drum__surface {
+  stroke: var(--series-1);
+  stroke-width: 1px;
+}
+.drum.is-running .drum__turns {
+  animation: drum-turn var(--loop-drum) linear infinite;
+}
+@keyframes drum-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- laundry -------------------------------------------------------------------- */
+
+/* Which form the machines take, and how big their drums are, is worked out in
+   laundry.ts. */
+.machines {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--machine-cols), minmax(0, 1fr));
+  column-gap: var(--col-gap-split);
+  row-gap: var(--stack-group);
+  align-content: start;
+}
+.machines--line {
+  row-gap: var(--stack-tight);
+}
+.machine {
+  min-width: 0;
+}
+.machine--side {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: center;
+}
+.machine--stack > .machine__text {
+  margin-top: var(--stack-row);
+}
+.machine--line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--row-h-compact);
+}
+.machine__text {
+  min-width: 0;
+}
+.machine__name {
+  display: block;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.machine__left {
+  display: block;
+  font: var(--type-value);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.machine__word {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  height: var(--lh-24);
+  font: var(--type-label);
+  font-size: var(--fs-title);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+.machine__word.is-active {
+  color: var(--on-surface);
+}
+.machine.is-big .machine__left {
+  font: var(--hero-weight) var(--hero-short) / var(--hero-short) var(--font-hero);
+  letter-spacing: var(--track-tight);
+}
+.machine.is-big .machine__left > .unit {
+  --unit-size: var(--unit-regular);
+}
+.machine.is-big .machine__word:not(.is-unknown) {
+  height: var(--hero-short);
+  font-size: var(--hero-word-short);
+}
+/* No reading: a quiet word, not a state. */
+.machine .machine__word.is-unknown {
+  display: block;
+  font: var(--type-label);
+  line-height: var(--lh-24);
+  color: var(--on-surface-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A row too low for a line of its own: when it is done stands behind the time. */
+.machine.has-tail .machine__text {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: baseline;
+}
+.machine.has-tail .machine__name {
+  grid-column: 1 / -1;
+}
+.machine--line .machine__left,
+.machine--line .machine__word {
+  height: auto;
+  font: var(--type-value-sm);
+}
+.machine--line .machine__word {
+  font: var(--type-label);
+}
+.machine__extras {
+  margin-top: var(--stack-row);
+}
+.machine__days {
+  grid-column: 1 / -1;
+  display: flex;
+  margin-top: var(--stack-group);
+}
+.machine.has-days-beside {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: stretch;
+  column-gap: var(--col-gap-split);
+}
+.machine.has-days-beside > .machine__text {
+  align-self: center;
+  margin-left: calc(var(--space-3) - var(--col-gap-split));
+}
+.machine.has-days-beside > .machine__days {
+  grid-column: auto;
+  margin-top: 0;
+}
+
+/* Stays last: what stops when the system asks for less motion. A drum at rest with
+   water in it still says that it runs. */
+@media (prefers-reduced-motion: reduce) {
+  .drum.is-running .drum__turns {
+    animation: none;
+  }
+}

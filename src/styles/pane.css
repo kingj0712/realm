@@ -1426,6 +1426,37 @@
   opacity: 0.5;
   cursor: default;
 }
+/* What it started is still running. A line fills along the bottom edge and runs
+   out again: scaled, not moved, so there is nothing to clip. */
+.btn.is-busy {
+  opacity: 1;
+  color: var(--on-surface-muted);
+}
+.btn.is-busy::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--status-active);
+  animation: busy-line var(--loop-busy) var(--ease-standard) infinite;
+}
+@keyframes busy-line {
+  0% {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  50% {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+  50.1% {
+    transform-origin: right;
+  }
+  100% {
+    transform: scaleX(0);
+    transform-origin: right;
+  }
+}
 .btn--square {
   flex: none;
   width: var(--control-h);
@@ -1966,7 +1997,8 @@
     transition: none;
   }
   .tile.is-confirmed .tile__primary :is(.hero__num, .hero-word)::after,
-  .lamp.is-turning > svg {
+  .lamp.is-turning > svg,
+  .btn.is-busy::before {
     animation: none;
   }
 }

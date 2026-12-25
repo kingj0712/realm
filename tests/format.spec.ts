@@ -154,13 +154,13 @@ test.describe('Realm dashboard, formats and missing states', () => {
   test('the speed test shows matching decimals and does not call an old result healthy', async ({ page }) => {
     await openSeeded(page);
     const speed = tile(page, 'speed');
-    await expect(speed.locator('.speedtest-tile__num')).toHaveText(['942', '36']);
-    await expect(speed.locator('.speedtest-tile__ping-val')).toHaveText('16 ms');
+    await expect(speed.locator('.hero__num')).toHaveText(['942', '36']);
+    await expect(speed.locator('.context-line')).toHaveText('Ping 16 ms');
     // The demo result is dated two hours before page load (rel() in
     // MockHass.ts), so the demo pane never ages into the stale look.
     // Notes to self: it used to be a fixed date in May, and this test relied
     // on that to see the stale pane. The old result now comes in below.
-    await expect(speed.locator('.tile__pill')).toHaveText('2 h ago');
+    await expect(speed.locator('.tile__meta')).toHaveText('2 h ago');
     await expect(speed.locator('.tile')).toHaveClass(/tile--ok/);
     await expect(speed.locator('.tile')).not.toHaveClass(/tile--stale/);
 
@@ -188,10 +188,10 @@ test.describe('Realm dashboard, formats and missing states', () => {
         },
       };
     });
-    await expect(speed.locator('.tile__pill')).toHaveText('7 mo ago');
+    await expect(speed.locator('.tile__meta')).toHaveText('7 mo ago');
     await expect(speed.locator('.tile')).toHaveClass(/tile--stale/);
     await expect(speed.locator('.tile')).not.toHaveClass(/tile--ok/);
-    await expect(speed.locator('.speedtest-tile__num')).toHaveText(['942', '36']);
+    await expect(speed.locator('.hero__num')).toHaveText(['942', '36']);
   });
 
   test('a pane with nothing to show says why, top-left, in words', async ({ page }) => {

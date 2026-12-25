@@ -21,33 +21,40 @@ import {
   mdiClock,
   mdiCompass,
   mdiCurtains,
+  mdiDishwasher,
   mdiDoor,
   mdiEngine,
   mdiFire,
   mdiFlash,
+  mdiFridge,
   mdiGarage,
   mdiGarageOpen,
   mdiGauge,
-  mdiHome,
   mdiHomeLightningBolt,
   mdiHomeThermometer,
   mdiLightbulbOn,
   mdiLockOutline,
   mdiMailbox,
+  mdiMicrowave,
   mdiMotionSensor,
   mdiMusic,
+  mdiNas,
   mdiPalette,
   mdiPowerPlug,
   mdiRobotVacuum,
+  mdiRouterNetwork,
+  mdiSatelliteUplink,
   mdiServerNetwork,
   mdiShakerOutline,
   mdiSmokeDetectorVariant,
+  mdiSpeedometer,
   mdiSprinkler,
+  mdiStove,
   mdiThermometer,
   mdiTimerOutline,
   mdiTransmissionTower,
   mdiTrashCan,
-  mdiTrendingUp,
+  mdiWashingMachine,
   mdiWater,
   mdiWaterAlert,
   mdiWaterPercent,
@@ -58,7 +65,6 @@ import {
   mdiWeatherSunny,
   mdiWifi,
   mdiWindowOpen,
-  mdiWrench,
 } from '@mdi/js';
 import {
   StatusTile,
@@ -255,20 +261,46 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">NASTile (NEW)</h2>
-      <p className="demo-section__note">Storage donut + read/write throughput + connected users.</p>
-      <DemoGrid>
-        <NASTile entityId="sensor.nas_storage" icon={<Icon path={mdiServerNetwork} />} />
+      <h2 className="demo-section__title">NASTile</h2>
+      <p className="demo-section__note">
+        How full it is, with what is free inside the ring. Wider panes draw the last month and say when it
+        will be full.
+      </p>
+      <DemoGrid size="M">
+        <NASTile entityId="sensor.nas_storage" icon={<Icon path={mdiNas} />} />
       </DemoGrid>
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">SpeedTestTile / StarlinkTile / UDMTile (NEW)</h2>
-      <p className="demo-section__note">Network family. Run-test button, obstruction bar, client count.</p>
-      <DemoGrid>
-        <SpeedTestTile entityId="sensor.speedtest" icon={<Icon path={mdiTrendingUp} />} />
-        <StarlinkTile entityId="sensor.starlink" icon={<Icon path={mdiWifi} />} />
-        <UDMTile entityId="sensor.udm" icon={<Icon path={mdiServerNetwork} />} />
+      <h2 className="demo-section__title">SpeedTestTile / StarlinkTile / UDMTile</h2>
+      <p className="demo-section__note">
+        The connection panes, one look with NetworkTile. With a sensor per figure they draw a trend; the
+        second speed test has only the attributes of the test itself.
+      </p>
+      <DemoGrid size="M">
+        <SpeedTestTile
+          entityId="sensor.speedtest"
+          icon={<Icon path={mdiSpeedometer} />}
+          downloadEntityId="sensor.speedtest_download"
+          uploadEntityId="sensor.speedtest_upload"
+          pingEntityId="sensor.speedtest_ping"
+        />
+        <SpeedTestTile entityId="sensor.speedtest" icon={<Icon path={mdiSpeedometer} />} />
+        <StarlinkTile
+          entityId="sensor.starlink"
+          icon={<Icon path={mdiSatelliteUplink} />}
+          downloadEntityId="sensor.starlink_downlink"
+          uploadEntityId="sensor.starlink_uplink"
+          pingEntityId="sensor.starlink_ping"
+        />
+        <UDMTile
+          entityId="sensor.udm"
+          icon={<Icon path={mdiRouterNetwork} />}
+          downloadEntityId="sensor.udm_wan_download"
+          uploadEntityId="sensor.udm_wan_upload"
+          cpuEntityId="sensor.udm_cpu"
+          memoryEntityId="sensor.udm_memory"
+        />
       </DemoGrid>
     </section>
 
@@ -300,15 +332,28 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">LaundryTile (NEW)</h2>
+      <h2 className="demo-section__title">LaundryTile</h2>
       <p className="demo-section__note">
-        Washer + dryer side-by-side. Drum spins (CSS rotation) when state = running.
+        The rim is the program, the drum behind the glass turns while the machine runs. The third pane is a
+        house with one machine.
       </p>
-      <DemoGrid className="--multi">
+      <DemoGrid size="M">
         <LaundryTile
           washerEntityId="sensor.washing_machine"
           dryerEntityId="sensor.dryer"
-          icon={<Icon path={mdiWrench} />}
+          icon={<Icon path={mdiWashingMachine} />}
+        />
+        <LaundryTile
+          label="Both running"
+          washerEntityId="sensor.washing_machine"
+          dryerEntityId="sensor.dishwasher"
+          icon={<Icon path={mdiWashingMachine} />}
+        />
+        <LaundryTile
+          label="Washer"
+          washerEntityId="sensor.washing_machine"
+          dryerEntityId=""
+          icon={<Icon path={mdiWashingMachine} />}
         />
       </DemoGrid>
     </section>
@@ -363,32 +408,67 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">ApplianceTile (NEW)</h2>
+      <h2 className="demo-section__title">ApplianceTile</h2>
       <p className="demo-section__note">
-        Generic appliance — wires to Samsung/SmartThings shaped sensors (cycle, time remaining, temps, door,
-        power).
+        One machine. What it shows follows from what the machine reports: a program with an end, heat on its
+        way to a target, two temperatures, or only whether it is on.
       </p>
-      <DemoGrid>
-        <ApplianceTile entityId="sensor.dishwasher" icon={<Icon path={mdiWrench} />} />
-        <ApplianceTile entityId="sensor.oven" icon={<Icon path={mdiFire} />} />
-        <ApplianceTile entityId="sensor.refrigerator" icon={<Icon path={mdiHome} />} />
-        <ApplianceTile entityId="sensor.microwave" icon={<Icon path={mdiWrench} />} />
+      <DemoGrid size="M">
+        <ApplianceTile entityId="sensor.dishwasher" icon={<Icon path={mdiDishwasher} />} />
+        <ApplianceTile entityId="sensor.oven" icon={<Icon path={mdiStove} />} />
+        <ApplianceTile entityId="sensor.refrigerator" icon={<Icon path={mdiFridge} />} />
+        <ApplianceTile entityId="sensor.microwave" icon={<Icon path={mdiMicrowave} />} />
       </DemoGrid>
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">HomelabTile (NEW)</h2>
-      <p className="demo-section__note">Multiple homelab hosts in one tile, each with CPU + RAM bars.</p>
-      <DemoGrid className="--multi">
+      <h2 className="demo-section__title">HomelabTile</h2>
+      <p className="demo-section__note">
+        A block per host, in the richest form in which all of them fit. A host with a status sensor that is
+        down goes first.
+      </p>
+      <DemoGrid size="M">
         <HomelabTile
           icon={<Icon path={mdiServerNetwork} />}
           hosts={[
-            { name: 'HA', cpuEntityId: 'sensor.ha_cpu', memoryEntityId: 'sensor.ha_memory' },
-            { name: 'NAS', cpuEntityId: 'sensor.nas_cpu', memoryEntityId: 'sensor.nas_memory' },
             {
-              name: 'DOCKER',
+              name: 'Home Assistant',
+              cpuEntityId: 'sensor.ha_cpu',
+              memoryEntityId: 'sensor.ha_memory',
+              diskEntityId: 'sensor.ha_disk',
+              uptimeEntityId: 'sensor.ha_uptime',
+            },
+            {
+              name: 'NAS',
+              cpuEntityId: 'sensor.nas_cpu',
+              memoryEntityId: 'sensor.nas_memory',
+              diskEntityId: 'sensor.nas_storage',
+              uptimeEntityId: 'sensor.nas_uptime',
+            },
+            {
+              name: 'Docker',
               cpuEntityId: 'sensor.docker_host_cpu',
               memoryEntityId: 'sensor.docker_host_memory',
+              diskEntityId: 'sensor.docker_host_disk',
+              uptimeEntityId: 'sensor.docker_host_uptime',
+            },
+          ]}
+        />
+        <HomelabTile
+          label="One is down"
+          icon={<Icon path={mdiServerNetwork} />}
+          hosts={[
+            {
+              name: 'NAS',
+              cpuEntityId: 'sensor.nas_cpu',
+              memoryEntityId: 'sensor.nas_memory',
+              diskEntityId: 'sensor.nas_storage',
+            },
+            {
+              name: 'Media box',
+              cpuEntityId: 'sensor.media_box_cpu',
+              memoryEntityId: 'sensor.media_box_memory',
+              statusEntityId: 'binary_sensor.media_box_up',
             },
           ]}
         />
@@ -503,7 +583,10 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">BeehiveTile · GeneratorTile</h2>
-      <DemoGrid>
+      <p className="demo-section__note">
+        A hive on a scale with a week of it, and a standby generator with its fuel and its weekly test.
+      </p>
+      <DemoGrid size="M">
         <BeehiveTile
           weightEntityId="sensor.beehive_weight"
           tempEntityId="sensor.beehive_temp"

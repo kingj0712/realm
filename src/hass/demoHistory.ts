@@ -37,9 +37,21 @@ const DEMO_BURN_PER_DAY: Record<string, number> = {
   'sensor.softener_salt': 1.1,
   // Below zero it fills up: a disk only ever does.
   'sensor.ha_disk': -0.3,
+  'sensor.nas_storage': -0.2,
+  // Nectar coming in: the +2.8 lb a week the demo digest tells of.
+  'sensor.beehive_weight': -0.4,
 };
-// Rooms with a thermostat: they drift a degree or two, not ten.
-const DEMO_STEADY = new Set(['sensor.main_floor_temperature']);
+// How far a reading breathes in a day, on top of that. A hive is lightest in
+// the middle of the afternoon, with its foragers out.
+const DEMO_DAY_WAVE: Record<string, number> = { 'sensor.beehive_weight': 0.35 };
+// Something holds these where they are: ten thousand bees keep a brood nest within
+// a degree, and a room with a thermostat drifts a degree or two, not ten.
+const DEMO_STEADY: Record<string, number> = {
+  'sensor.beehive_temp': 0.2,
+  'sensor.main_floor_temperature': 0.2,
+};
+// A speed test runs every three hours and its result stands until the next one.
+const DEMO_SLOW_STEP: Array<[RegExp, number]> = [[/^sensor\.speedtest_/, 3 * HOUR_MS]];
 // Idle most of the day and busy for minutes at a time.
 const DEMO_BUSY = /_cpu$/;
 // Going back in time the level climbs to this, and before that the tank was
@@ -62,6 +74,60 @@ const DEMO_OPPOSITE: Record<string, string> = {
   not_home: 'home',
   docked: 'cleaning',
   cleaning: 'docked',
+};
+
+// Machines that run now and then: the state at work, and the least and most it
+// lasts at rest and at work.
+interface DemoCycle {
+  rest: string;
+  work: string;
+  restMs: [number, number];
+  workMs: [number, number];
+}
+const DEMO_CYCLES: Record<string, DemoCycle> = {
+  // The weekly self test.
+  'sensor.generator': {
+    rest: 'standby',
+    work: 'exercising',
+    restMs: [6.95 * DAY_MS, 7.05 * DAY_MS],
+    workMs: [18 * MINUTE_MS, 22 * MINUTE_MS],
+  },
+  'sensor.washing_machine': {
+    rest: 'idle',
+    work: 'running',
+    restMs: [9 * HOUR_MS, 50 * HOUR_MS],
+    workMs: [55 * MINUTE_MS, 75 * MINUTE_MS],
+  },
+  'sensor.dryer': {
+    rest: 'idle',
+    work: 'running',
+    restMs: [9 * HOUR_MS, 50 * HOUR_MS],
+    workMs: [50 * MINUTE_MS, 80 * MINUTE_MS],
+  },
+  'sensor.dishwasher': {
+    rest: 'idle',
+    work: 'running',
+    restMs: [18 * HOUR_MS, 29 * HOUR_MS],
+    workMs: [85 * MINUTE_MS, 95 * MINUTE_MS],
+  },
+  'sensor.oven': {
+    rest: 'off',
+    work: 'preheating',
+    restMs: [18 * HOUR_MS, 30 * HOUR_MS],
+    workMs: [35 * MINUTE_MS, 70 * MINUTE_MS],
+  },
+  'sensor.stovetop': {
+    rest: 'off',
+    work: 'on',
+    restMs: [5 * HOUR_MS, 19 * HOUR_MS],
+    workMs: [10 * MINUTE_MS, 40 * MINUTE_MS],
+  },
+  'sensor.microwave': {
+    rest: 'idle',
+    work: 'running',
+    restMs: [2 * HOUR_MS, 9 * HOUR_MS],
+    workMs: [2 * MINUTE_MS, 6 * MINUTE_MS],
+  },
 };
 
 // FNV-1a. Only needs to spread entity ids across the 32-bit seed space.
@@ -112,6 +178,8 @@ export function historyLimits(current: number, attrs: Record<string, unknown>): 
 }
 
 function oppositeState(entity: HassEntity): string | null {
+  const cycle = DEMO_CYCLES[entity.entity_id];
+  if (cycle) return entity.state === cycle.rest ? cycle.work : cycle.rest;
   const flip = DEMO_OPPOSITE[entity.state];
   if (flip) return flip;
   // People and trackers sitting in a named zone ("away", "Work") came from home.
@@ -130,6 +198,8 @@ const RESTING = new Set(['off', 'closed', 'locked']);
 // smoke detector had been going off for half of yesterday.
 function spellMs(entity: HassEntity, state: string, random: () => number): number {
   const between = (lo: number, hi: number) => Math.round(lo + random() * (hi - lo));
+  const cycle = DEMO_CYCLES[entity.entity_id];
+  if (cycle) return between(...(state === cycle.rest ? cycle.restMs : cycle.workMs));
   const cls = String(entity.attributes.device_class ?? '');
   const resting = RESTING.has(state);
   // A robot goes out once a day, for half an hour or so.
@@ -195,16 +265,21 @@ function startTrack(entity: HassEntity, now: number): Track {
     // Network traffic moves a lot more than a temperature does.
     const jumpy = entity.attributes.device_class === 'data_rate' ? 5 : 1;
     const busy = DEMO_BUSY.test(entity.entity_id) ? 8 : 1;
-    const steady = DEMO_STEADY.has(entity.entity_id) ? 0.2 : 1;
-    const swing = Math.max(Math.abs(current) * 0.05, 0.5) * jumpy * busy * steady;
+    const swing =
+      Math.max(Math.abs(current) * 0.05, 0.5) * jumpy * busy * (DEMO_STEADY[entity.entity_id] ?? 1);
     const limits = historyLimits(current, entity.attributes);
     const { lo } = limits;
     // A line reads about its best when nothing else is using it, so the past
     // dips under the present and hardly ever tops it.
     const hi = jumpy > 1 ? current * 1.02 : limits.hi;
     let value = current;
+    const stepMs = DEMO_SLOW_STEP.find(([id]) => id.test(entity.entity_id))?.[1] ?? DEMO_STEP_MS;
     const burn = DEMO_BURN_PER_DAY[entity.entity_id];
     if (burn) {
+      const swell = DEMO_DAY_WAVE[entity.entity_id] ?? 0;
+      // Highest at dawn. Relative to now, so the series still ends on the reading.
+      const wave = (at: number) => swell * Math.cos(((at - 5 * HOUR_MS) / DAY_MS) * 2 * Math.PI);
+      const ends = wave(t - new Date(t).getTimezoneOffset() * MINUTE_MS);
       const perStep = (burn * DEMO_STEP_MS) / DAY_MS;
       // Some days use half the average and some one and a half times: a mild
       // day, a cold one.
@@ -221,14 +296,17 @@ function startTrack(entity: HassEntity, now: number): Track {
           }
           value += perStep * weather;
           if (value > DEMO_FULL) value = DEMO_REFILL_AT;
-          return { t, s: value.toFixed(2) };
+          const local = t - new Date(t).getTimezoneOffset() * MINUTE_MS;
+          return { t, s: (value + wave(local) - ends).toFixed(2) };
         },
       };
     }
     return {
       points,
       older: () => {
-        t -= DEMO_STEP_MS;
+        t -= stepMs;
+        // Each test stands on its own: most near the best, now and then a bad one.
+        if (stepMs > DEMO_STEP_MS) return { t, s: (current * (1.02 - 0.18 * random() ** 6)).toFixed(2) };
         value += (current - value) * DEMO_PULL + (random() - 0.5) * swing;
         // Clamp the walk itself, not just the output, so it leaves a limit
         // as soon as the next step points away from it.

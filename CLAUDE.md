@@ -131,6 +131,15 @@ A row that is more than a dot and a word: `mark` puts a face or a checkbox in pl
 
 **Meter.** How full: fuel, filter, disk, CPU, battery. `as="row"` is one 20px line, `as="bar"` goes under a number that is already printed. Green only when limits were checked and met. A process value with a normal range takes the `RangeStrip`, a tank the `Vessel`. `<Meter label="Fuel" value={78} text="78" unit="%" thresholds={{ warn: { lt: 25 } }} />`
 
+### Pieces a few tiles share
+
+In `src/components/tiles/`, not in `pane/`, because only one family uses each:
+
+- `ConnectionPane` + `throughput.tsx`: Network, Starlink and UDM are the same pane with other `facts` and `figures`; SpeedTest uses `useThroughput` alone. Another router or modem pane is twenty lines.
+- `Ring` + `ringSide.tsx`: one part of a whole, as tall as the pane, with its figures beside it (`useRingRoom`). NAS, Appliance, Donut.
+- `cycle.ts`: what a machine with a program is doing and when it is done. `phaseOf(state)`, `readCycle(...)`, `leftParts(minutes)`. Laundry, Appliance.
+- `homelab.ts` and `laundry.ts`: which form a pane with several things in it takes. Pure, in px of the body, tested. Copy the idea when a list has more than one way to draw a row.
+
 ## Phases
 
 - **Phase 1 to 13 (done):** scaffold + 60 tile types + iOS-style RGL grid + multi-tab system + alarm chips + edit-mode inspector/palette/duplicate/resize + ECharts plot + homestead-hq digest fetch + **detail modals wired on 18 tile types** + **Welcome + sample dashboard library** + **inline tab rename + EntityPicker for alarms + keyboard shortcuts** + **live HA entity overlay/service routing/history** + **layout export/import snapshots**.

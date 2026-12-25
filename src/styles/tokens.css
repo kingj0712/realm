@@ -341,6 +341,7 @@
     28px * var(--canvas-scale)
   ); /* a forecast day lying down: a 20px sky and air above and below */
   --avatar-card: calc(48px * var(--canvas-scale)); /* a face beside two lines of text in a short wide pane */
+  --host-name-w: calc(72px * var(--canvas-scale)); /* the name of a computer beside its meters */
 
   /* Stacks inside the body. The ladder has four rungs and nothing in between:
      pair 0, tight 4, row 8, group 16. */
@@ -423,6 +424,8 @@
   --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
   --blink-period: 1s; /* alarm only. Ambient loops are never faster than 2s. */
+  --loop-busy: 2.4s; /* the line on a button whose job is still running */
+  --loop-drum: 6s; /* one turn of a washer or dryer drum */
 
   /* Defaults applied to the panel root */
   display: block;

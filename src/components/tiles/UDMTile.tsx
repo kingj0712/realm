@@ -1,50 +1,56 @@
 import type { FC, ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity } from '../../hass';
+import { ConnectionPane } from './ConnectionPane';
+import { useEntity, useHassEnv } from '../../hass';
+import { formatNumber, parseNumber } from '../../format/value';
+import { attrText, readingOf } from '../pane';
 
 interface UDMTileProps {
+  // The gateway. wan_status is the line, the state of the entity is the box
+  // itself. Its download_mbps, upload_mbps, clients_count and uptime_days
+  // attributes are used for whatever has no sensor below.
   entityId: string;
   label?: string;
   icon?: ReactNode;
+  // The UniFi integration has a sensor for each of these. With the first two
+  // there is a trend.
+  downloadEntityId?: string;
+  uploadEntityId?: string;
+  cpuEntityId?: string;
+  memoryEntityId?: string;
 }
 
-export const UDMTile: FC<UDMTileProps> = ({ entityId, label, icon }) => {
-  const entity = useEntity(entityId);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity)
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div>n/a</div>
-      </BaseTile>
-    );
-
-  const wan = (entity.attributes.wan_status as string | undefined) ?? entity.state;
-  const wanOk = wan === 'connected' || wan === 'online';
-  const status: TileStatus = wanOk ? 'ok' : 'warn';
-  const clients = entity.attributes.clients_count as number | undefined;
-  const down = entity.attributes.download_mbps as number | undefined;
-  const up = entity.attributes.upload_mbps as number | undefined;
-  const uptime = entity.attributes.uptime_days as number | undefined;
-
+export const UDMTile: FC<UDMTileProps> = ({ cpuEntityId, memoryEntityId, ...pane }) => {
+  const env = useHassEnv();
+  const cpu = useEntity(cpuEntityId ?? '');
+  const memory = useEntity(memoryEntityId ?? '');
+  const whole = (n: number) => formatNumber(n, 0, env.locale);
   return (
-    <BaseTile label={friendly} status={status} icon={icon} pill={wanOk ? 'WAN OK' : 'WAN DOWN'}>
-      <div className="udm-tile">
-        <div className="udm-tile__clients">
-          <span className="udm-tile__clients-num">{clients ?? '--'}</span>
-          <span className="udm-tile__clients-label">CLIENTS</span>
-        </div>
-        <div className="udm-tile__stats">
-          <div className="udm-tile__stat">
-            <span className="udm-tile__stat-arrow">↓</span>
-            {down ?? '--'} <span className="udm-tile__stat-unit">Mbps</span>
-          </div>
-          <div className="udm-tile__stat">
-            <span className="udm-tile__stat-arrow">↑</span>
-            {up ?? '--'} <span className="udm-tile__stat-unit">Mbps</span>
-          </div>
-          {uptime != null && <div className="udm-tile__uptime">UPTIME {uptime}D</div>}
-        </div>
-      </div>
-    </BaseTile>
+    <ConnectionPane
+      {...pane}
+      strict
+      downWord="WAN down"
+      lineState={(entity) => attrText(entity, 'wan_status')}
+      facts={({ entity, online, narrow, lists }) => {
+        const clients = parseNumber(entity.attributes.clients_count);
+        const days = parseNumber(entity.attributes.uptime_days);
+        return [
+          clients != null && `${whole(clients)} ${clients === 1 ? 'client' : 'clients'}`,
+          days != null && online && !lists && !(narrow && clients != null) && `up ${whole(days)} d`,
+        ];
+      }}
+      figures={({ entity, online, lists }) => {
+        const days = parseNumber(entity.attributes.uptime_days);
+        const load = (label: string, sensor: typeof cpu) => {
+          const reading = sensor && readingOf(sensor, env);
+          return reading ? { label, value: reading.text, unit: reading.unit } : null;
+        };
+        return [
+          // Up is the box, and beside WAN DOWN it reads as the opposite.
+          days == null || !lists || !online ? null : { label: 'Uptime', value: whole(days), unit: 'd' },
+          load('CPU', cpu),
+          load('RAM', memory),
+        ];
+      }}
+    />
   );
 };

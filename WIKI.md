@@ -157,13 +157,13 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **NotificationFeedTile** | Info | What happened, newest first. The newest is the headline, days are group labels, the serious ones carry the mark, and the last day is a strip with a tick per event. The pane itself never alarms: a log does not know whether the leak is still there. |
 | **WindCompassTile** | Visualization | Compass rose with a bearing marker on the rim + speed/unit center label. |
 | **SunMoonTile** | Visualization | Sunrise/sunset arc with the sun placed by time of day + sunrise/sunset times + moon phase glyph. |
-| **NetworkTile** | Info | Internet status with down/up Mbps and ping. Down arrow = info, up arrow = warn. |
+| **NetworkTile** | Info | Internet status with down/up speed and ping, a mirrored trend with download/upload sensors, or the outages without. |
 | **ServerStatsTile** | Info | CPU, RAM and disk of a host: three figures over three meters, and the day of CPU and RAM. |
 | **VacuumTile** | Control | What the robot is doing, a drawing with the battery as its ring, when it cleaned this week, and the buttons that make sense in its state. |
-| **BeehiveTile** | Homestead | Weight + temp + humidity with brood-temperature health check. |
+| **BeehiveTile** | Homestead | Weight with its gain over a week and the trend, brood temperature against its range (`brood`, or `{}` to check nothing in winter), humidity. |
 | **IrrigationTile** | Homestead | Sprinkler zones with a switch each: what runs, for how much longer (optional `timerEntityId`: a timer, an end time or minutes left), when the others last ran, and their week. |
 | **TrashScheduleTile** | Homestead | Countdown days + next pickup date + type pill. |
-| **GeneratorTile** | Homestead | State pill + fuel bar (color by level) + last run + total runtime. |
+| **GeneratorTile** | Homestead | State word, fuel as a tank or a meter (warns under 25%), when it last ran, engine hours, and whether it did its weekly test. |
 | **MailboxTile** | Homestead | Package count + mail count + last-delivery time. |
 | **TimerTile** | Info | A kitchen timer: the time left as the hero, a dial whose full turn is the whole time, start, pause, resume, cancel. |
 | **HVACScheduleTile** | Info | 24-hour stepped setpoint timeline with a current-hour cursor. |
@@ -171,17 +171,17 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **AirPurifierTile** | Control | PM2.5 and its word (US EPA breakpoints of 2024) as the hero, the lamp is the power, a slider the speed, then presets, the day's trend, PM1, PM10 and the filter. |
 | **LightFanTile** | Control | A ceiling fan with a light: two halves, each with a lamp, a level, a day (or week) of history and a slider. Presets and direction are in the details. |
 | **CurtainTile** | Control | A drawn window whose curtains stand where the real ones do, position slider, Open, Stop, Close. Shares `coverPane.tsx` with Blinds. |
-| **NASTile** | Info | Storage donut + read/write throughput + connected users. |
-| **SpeedTestTile** | Info | Down/up/ping with manual RUN TEST trigger (configurable service). |
-| **StarlinkTile** | Info | Throughput + ping + uptime + obstruction bar. |
-| **UDMTile** | Info | UniFi Dream Machine: WAN status, client count, throughput, uptime. |
+| **NASTile** | Info | How full the NAS is, as a ring with what is free inside it, plus throughput and users. Wider panes draw the last 30 days and say when it will be full. Warns from 85%. |
+| **SpeedTestTile** | Info | The last speed test and its age, with a Run test button (configurable service). With download/upload/ping sensors it draws the results of a week. |
+| **StarlinkTile** | Info | Throughput, ping, uptime and how much of the sky is blocked (a warning past 5%). A trend with download/upload sensors. |
+| **UDMTile** | Info | UniFi gateway: throughput, WAN state, clients, uptime, optional CPU and memory sensors. |
 | **VehicleTile** | Control | Charge or fuel as the hero, range, the car drawn with what is left in it, doors and climate in words. Buttons only for what is wired. Unlock and Start ask first. Start needs `startEntityId` (button, script or switch). |
-| **LaundryTile** | Info | Washer + dryer side-by-side with spinning-drum animation when running. Optional `washerExtras` / `dryerExtras` arrays add `{label, entityId}` rows below each appliance (door, mode, time remaining, etc.). |
+| **LaundryTile** | Info | Washer and dryer as the doors of two front loaders: the program on the rim, the time left, and a drum that turns while they run. Optional done-at sensors, and `washerExtras` / `dryerExtras` arrays of `{label, entityId}` for more rows. One machine is fine. |
 | **SankeyTile** | Visualization | Hand-rolled Sankey: sources → consumers on one shared scale, proportional ribbon widths, with an Unmetered node for whatever the two sides do not account for. A negative reading moves the node to the other column (grid export, battery charging), and W / kW / MW are converted to the first node's unit. |
 | **CountdownTile** | Info | D/H/M/S countdown to a target. Optional repeat (daily/weekly/monthly/yearly). |
 | **WeatherRadarTile** | Visualization | Iframe slot for windy/rainviewer; animated radar placeholder when no URL. |
-| **ApplianceTile** | Info | Generic Samsung/SmartThings appliance (cycle, time remaining, temps, door, power). |
-| **HomelabTile** | Info | Multi-host overview with CPU + RAM bars per host. |
+| **ApplianceTile** | Info | One machine. Time left on a progress ring, an oven on its way to a target, fridge and freezer temperatures, or idle with its last days. Optional done-at and power sensors. |
+| **HomelabTile** | Info | A block per host with CPU, RAM and disk meters and its day, in the richest form in which all of them fit. A host with a status sensor that is down goes first. |
 | **BlindsTile** | Control | A drawn window whose blind hangs where the real one does, slats tilted if it reports a tilt. Position slider, Open, Stop, Close; the tilt is in the details. |
 | **WeeklyDigestTile** | Info | Pulls weekly digest text from a configurable endpoint. Default URL is empty so the tile shows a SAMPLE digest until you point it at your own service. Server must allow CORS from the HA origin. |
 | **EntityDetailModal** | (infra) | Generic detail modal — shows a chart + attributes table for an entity. Wire from any tile's `onClick`. Pattern: `useState(false)` → modal element conditional → onClick on BaseTile. |
