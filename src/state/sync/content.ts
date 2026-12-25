@@ -45,6 +45,11 @@ export function sameContent(a: DashboardContent, b: DashboardContent): boolean {
   return sameJson(a.tabs, b.tabs);
 }
 
+// The size the server's limit is about: UTF-8 bytes, as JSON.stringify writes it.
+export function sizeInBytes(content: DashboardContent): number {
+  return new TextEncoder().encode(JSON.stringify(content)).length;
+}
+
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (typeof value === 'object' && value !== null) {

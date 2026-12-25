@@ -15,6 +15,7 @@ const REASONS: Record<SyncProblem, string> = {
   offline: 'no connection to Home Assistant',
   missing: 'Realm is not running in Home Assistant',
   'no-answer': 'Home Assistant did not answer, trying again',
+  'not-written': 'Home Assistant could not write it, trying again',
   outdated: 'this screen runs an older Realm, reload the page',
   'too-large': 'the dashboard is larger than 2 MB',
   invalid: 'Home Assistant did not accept it',
@@ -102,6 +103,8 @@ const CODE_REASONS: Partial<Record<string, string>> = {
   timeout: 'Home Assistant did not answer.',
   too_many: 'Home Assistant already holds 50 snapshots. Delete one to make room.',
   too_large: 'The snapshot is too large for Home Assistant.',
+  write_failed: 'Home Assistant could not write it.',
+  not_found: 'Someone else deleted it already.',
   unauthorized: 'Only administrators can change snapshots.',
   'no-room': 'Neither Home Assistant nor this browser could store it.',
 };

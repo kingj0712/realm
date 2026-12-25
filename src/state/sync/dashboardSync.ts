@@ -91,6 +91,8 @@ export function createDashboardSync(options: DashboardSyncOptions): DashboardSyn
   const mounted = new Set<object>();
   let hass: HassLike | null = null;
   let expected = false;
+  // The list object of hass.config.components that was last looked at.
+  let components: string[] | undefined;
   // What the engine is connected with. Undefined: not connected.
   let connection: HassConnection | null | undefined;
 
@@ -142,6 +144,13 @@ export function createDashboardSync(options: DashboardSyncOptions): DashboardSyn
       hass = next;
       if (mounted.size === 0) return;
       if (connectionOf(next) !== connection || (first && expected)) connect();
+      // Someone set Realm up while this page was open, or Home Assistant got to
+      // it after a restart. No need to wait for the next try or a reload.
+      if (next?.config?.components !== components) {
+        const had = components?.includes('realm');
+        components = next?.config?.components;
+        if (!had && components?.includes('realm')) engine.integrationLoaded();
+      }
     },
 
     browserCopies: (shared) => {

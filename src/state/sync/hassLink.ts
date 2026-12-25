@@ -55,7 +55,9 @@ export function createHassLink(connection: HassConnection, getHass: () => HassLi
     save: (dashboard, baseRevision, clientId) =>
       call('realm/dashboard/save', { dashboard, base_revision: baseRevision, client_id: clientId }),
     saveSnapshot: (snapshot) => call('realm/snapshots/save', { snapshot }),
-    renameSnapshot: (id, name) => call('realm/snapshots/rename', { id, name }),
-    deleteSnapshot: (id) => call('realm/snapshots/delete', { id }),
+    // Not `id`: every websocket message has one of its own, and the connection
+    // would write over ours.
+    renameSnapshot: (id, name) => call('realm/snapshots/rename', { snapshot_id: id, name }),
+    deleteSnapshot: (id) => call('realm/snapshots/delete', { snapshot_id: id }),
   };
 }

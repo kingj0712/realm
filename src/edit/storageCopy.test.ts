@@ -61,7 +61,15 @@ describe('the bar', () => {
 });
 
 it('keeps to short, plain words', () => {
-  const problems: SyncProblem[] = ['offline', 'missing', 'no-answer', 'outdated', 'too-large', 'invalid'];
+  const problems: SyncProblem[] = [
+    'offline',
+    'missing',
+    'no-answer',
+    'not-written',
+    'outdated',
+    'too-large',
+    'invalid',
+  ];
   const notices: SyncNotice[] = [
     { type: 'moved' },
     { type: 'snapshot-kept-here', code: 'too_many' },

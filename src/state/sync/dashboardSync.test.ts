@@ -356,6 +356,9 @@ describe('two devices', () => {
     expect(activeTabOf(wall.doc).id).toBe('garage');
     await world.pass(1500);
     expect(desk.tabNames).toEqual(['Home', 'Garage']);
+    wall.actions.renameSnapshot(wall.store.getState().snapshots[0].id, 'Before the move');
+    await world.deliver();
+    expect(desk.store.getState().snapshots.map((s) => s.name)).toEqual(['Before the move']);
     wall.actions.deleteSnapshot(wall.store.getState().snapshots[0].id);
     await world.deliver();
     expect(desk.store.getState().snapshots).toEqual([]);
@@ -517,6 +520,19 @@ describe('the element comes and goes', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await world.deliver();
     expect(world.server.dashboard).toMatchObject({ tabs: [{ name: 'Cabin' }] });
+  });
+
+  it('takes over without a reload when Realm is set up in Home Assistant', async () => {
+    const world = new World();
+    world.server.installed = false;
+    const page = world.open();
+    page.sync.setHass({ ...page.hass, config: { state: 'RUNNING', components: ['light'] } });
+    await world.deliver();
+    expect(page.state).toMatchObject({ phase: 'local', shared: false });
+    world.server.installed = true;
+    page.sync.setHass({ ...page.hass, config: { state: 'RUNNING', components: ['light', 'realm'] } });
+    await world.deliver();
+    expect(page.state).toMatchObject({ phase: 'saved', shared: true });
   });
 
   it('starts from the browser when hass cannot do websocket commands', () => {

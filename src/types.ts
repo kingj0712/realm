@@ -28,6 +28,8 @@ export interface HassConfig {
   // 'NOT_RUNNING' | 'STARTING' | 'RUNNING' | 'STOPPING' | 'FINAL_WRITE'. While
   // it is not RUNNING, integrations can still be missing that will be there.
   state?: string;
+  // Every integration that is loaded, by domain. HA adds to it while running.
+  components?: string[];
 }
 
 export interface HassThemes {
@@ -144,7 +146,7 @@ export interface HassLike {
   callWS?: <T = unknown>(msg: HassWsMessage) => Promise<T>;
   connection?: HassConnection;
   user?: Pick<HassUser, 'is_admin'>;
-  config?: Pick<HassConfig, 'state'>;
+  config?: Pick<HassConfig, 'state' | 'components'>;
 }
 
 export interface Route {

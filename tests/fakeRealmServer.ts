@@ -20,6 +20,16 @@ interface Subscriber {
   send: (message: ServerMessage) => void;
 }
 
+// Home Assistant refuses a command with a key it does not know, and `id` is
+// taken: the connection puts its own message number there.
+const KEYS: Record<string, string[]> = {
+  'realm/dashboard/save': ['dashboard', 'base_revision', 'client_id'],
+  'realm/snapshots/save': ['snapshot'],
+  'realm/snapshots/rename': ['snapshot_id', 'name'],
+  'realm/snapshots/delete': ['snapshot_id'],
+};
+const LIMIT = 2 * 1024 * 1024;
+
 const refuse = (code: string, message = code) => ({ code, message });
 // What a trip over the wire does to a value.
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -56,7 +66,14 @@ export class FakeRealmServer {
     const message = copy(raw);
     this.log.push(message);
     if (!this.installed) throw refuse('unknown_command', 'Unknown command.');
+    const { type, ...data } = message;
+    if (Object.keys(data).sort().join() !== [...(KEYS[type] ?? [])].sort().join()) {
+      throw refuse('invalid_format', `Unexpected keys: ${Object.keys(data).join()}`);
+    }
     if (!admin) throw refuse('unauthorized', 'Unauthorized');
+    if ('snapshot_id' in data && !this.snapshots.some((s) => s.id === data.snapshot_id)) {
+      throw refuse('not_found');
+    }
     switch (message.type) {
       case 'realm/dashboard/save':
         return this.save(message);
@@ -64,11 +81,11 @@ export class FakeRealmServer {
         return this.saveSnapshot(message.snapshot as ServerSnapshot);
       case 'realm/snapshots/rename':
         this.snapshots = this.snapshots.map((s) =>
-          s.id === message.id ? { ...s, name: message.name as string } : s,
+          s.id === data.snapshot_id ? { ...s, name: data.name as string } : s,
         );
         break;
       case 'realm/snapshots/delete':
-        this.snapshots = this.snapshots.filter((s) => s.id !== message.id);
+        this.snapshots = this.snapshots.filter((s) => s.id !== data.snapshot_id);
         break;
       default:
         throw refuse('unknown_command', 'Unknown command.');
@@ -88,9 +105,13 @@ export class FakeRealmServer {
     if (!dashboard || !Array.isArray(dashboard.tabs) || dashboard.tabs.length === 0) {
       throw refuse('invalid_format');
     }
-    if (JSON.stringify(dashboard).length > 2 * 1024 * 1024) throw refuse('too_large');
+    if (JSON.stringify(dashboard).length > LIMIT) throw refuse('too_large');
     if (this.dashboard && dashboard.version < this.dashboard.version) throw refuse('outdated');
-    if (message.base_revision !== this.revision) throw refuse('conflict');
+    if (message.base_revision !== this.revision) {
+      // Sent again because the answer got lost. Not a conflict with itself.
+      if (JSON.stringify(dashboard) === JSON.stringify(this.dashboard)) return { revision: this.revision };
+      throw refuse('conflict');
+    }
     this.store(dashboard, message.client_id as string);
     return { revision: this.revision };
   }
@@ -103,9 +124,12 @@ export class FakeRealmServer {
   }
 
   private saveSnapshot(snapshot: ServerSnapshot): null {
-    const others = this.snapshots.filter((s) => s.id !== snapshot.id);
-    if (others.length >= 50) throw refuse('too_many');
-    this.snapshots = [snapshot, ...others];
+    if (this.snapshots.some((s) => s.id === snapshot.id)) {
+      this.snapshots = this.snapshots.map((s) => (s.id === snapshot.id ? snapshot : s));
+    } else {
+      if (this.snapshots.length >= 50) throw refuse('too_many');
+      this.snapshots = [snapshot, ...this.snapshots];
+    }
     this.announce(() => this.snapshotsMessage());
     return null;
   }

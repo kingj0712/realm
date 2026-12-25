@@ -21,13 +21,24 @@
 import type { DashboardState, LayoutSnapshot } from '../model';
 import { parseSnapshots } from '../model';
 import { uid } from '../../hass/uid';
-import { contentOf, fingerprint, readDocument, sameContent, type DashboardContent } from './content';
+import {
+  contentOf,
+  fingerprint,
+  readDocument,
+  sameContent,
+  sizeInBytes,
+  type DashboardContent,
+} from './content';
 import type { DeviceCache } from './deviceCache';
 
 export const SAVE_DELAY_MS = 1000;
 // A dead link can swallow a request without an error. After this long the
 // answer is not coming.
 export const ANSWER_LIMIT_MS = 15_000;
+// Checked here as well as by the server, and not to be polite: Home Assistant
+// drops the connection on a message over 4 MB. The whole frontend would lose its
+// link, get it back, and Realm would send the same thing again.
+export const MAX_BYTES = 2 * 1024 * 1024;
 export const RETRY_MS: readonly number[] = [2000, 5000, 10_000, 30_000, 60_000];
 
 export interface SyncClock {
@@ -67,6 +78,7 @@ export type SyncProblem =
   | 'offline' // no connection
   | 'missing' // connected, but Realm is not set up there (any more, or yet)
   | 'no-answer' // the last save failed or was never answered, trying again
+  | 'not-written' // Home Assistant could not write the file, trying again
   | 'outdated' // a newer Realm wrote the stored dashboard
   | 'too-large'
   | 'invalid';
@@ -136,6 +148,8 @@ export interface SyncEngine {
   setEditing(editing: boolean): void;
   // Send now instead of after the pause.
   flush(): void;
+  // Realm has just been set up in Home Assistant.
+  integrationLoaded(): void;
 
   moveToHomeAssistant(): void;
   showNewer(): void;
@@ -199,7 +213,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   // Why the document as it is now will not be accepted. Trying again with the
   // same document is pointless.
   let refusal: SyncProblem | null = null;
-  let failed = false;
+  // What is said while it keeps trying.
+  let trouble: 'no-answer' | 'not-written' | null = null;
   let failures = 0;
   let resolving = false;
   let moving = false;
@@ -244,7 +259,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     if (refusal) return refusal;
     if (feed === 'down') return 'offline';
     if (feed === 'absent' && place === 'shared') return 'missing';
-    return failed ? 'no-answer' : null;
+    return trouble;
   }
 
   const snapshotState = (): SyncState => ({
@@ -311,7 +326,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     current = version.doc;
     theirs = null;
     refusal = null;
-    failed = false;
+    trouble = null;
     moving = false;
     remember();
     deps.show(version.doc);
@@ -352,6 +367,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   // ---- saving ----
   function send(): void {
     const doc = current!;
+    if (sizeInBytes(contentOf(doc)) > MAX_BYTES) {
+      refusal = 'too-large';
+      return;
+    }
     const mine: Flight = {
       doc,
       base: known.revision,
@@ -386,7 +405,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     if (!mine.confirmed) known = { revision: answer.revision, doc: mine.doc };
     if (theirs && theirs.revision <= known.revision) theirs = null;
     sent = [];
-    failed = false;
+    trouble = null;
     failures = 0;
     nothingStored = false;
     if (moving) deps.notify({ type: 'moved' });
@@ -413,7 +432,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     } else {
       // Either it did not get through, or the server knows something we do
       // not. Ask for the current state before trying again: it says which.
-      failed = code !== 'conflict';
+      trouble = code === 'conflict' ? null : code === 'write_failed' ? 'not-written' : 'no-answer';
       trusted = false;
       if (code === 'conflict' && failures === 0) {
         failures += 1;
@@ -574,7 +593,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       theirs = null;
       if (landed) flight!.confirmed = true;
       sent = flight && !flight.confirmed ? [flight.print] : [];
-      failed = false;
+      trouble = null;
       remember();
       return;
     }
@@ -639,7 +658,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   // Where the copy ended up. Null when it exists nowhere.
   async function keep(snapshot: LayoutSnapshot): Promise<'shared' | 'browser' | null> {
     try {
-      await request((to) => to.saveSnapshot(forServer(snapshot)));
+      const wire = forServer(snapshot);
+      if (sizeInBytes(wire.state) > MAX_BYTES) throw { code: 'too_large' };
+      await request((to) => to.saveSnapshot(wire));
       return 'shared';
     } catch (error) {
       if (!cache.keepCopy(snapshot)) return null;
@@ -755,6 +776,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     },
 
     flush: hurry,
+
+    integrationLoaded: () => {
+      if (feed !== 'absent' || !stopWatching) return;
+      failures = 0;
+      openFeed();
+      settle();
+    },
 
     moveToHomeAssistant: () => {
       if (!canMove()) return;

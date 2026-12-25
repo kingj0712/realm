@@ -532,6 +532,35 @@ describe('when a save does not get through', () => {
     expect(page.engine.getState()).toMatchObject({ phase: 'saved', problem: null });
   });
 
+  it('never sends a document that is over the limit, which would cost the whole connection', async () => {
+    const page = await openSaved();
+    const huge = doc('huge');
+    huge.tabs[0].items[0].props = { text: 'é'.repeat(1_100_000) };
+    page.engine.edit(huge);
+    await page.clock.pass(SAVE_DELAY_MS);
+    expect(page.link.saves).toHaveLength(0);
+    expect(page.engine.getState()).toMatchObject({ phase: 'dirty', problem: 'too-large', unsaved: true });
+    page.engine.editSnapshots([{ id: 's', name: 's', createdAt: '2026-12-24T10:00:00Z', state: huge }]);
+    await settled();
+    expect(page.link.snapshotCalls).toHaveLength(0);
+    expect(page.notices).toEqual([{ type: 'snapshot-kept-here', code: 'too_large' }]);
+    page.engine.edit(doc('small'));
+    await page.clock.pass(SAVE_DELAY_MS);
+    expect(page.link.saves).toHaveLength(1);
+  });
+
+  it('says that the file could not be written, and keeps trying', async () => {
+    const page = await openSaved();
+    page.engine.edit(doc('two'));
+    page.engine.flush();
+    await page.link.saves[0].fail('write_failed');
+    expect(page.engine.getState()).toMatchObject({ phase: 'dirty', problem: 'not-written' });
+    await page.clock.pass(RETRY_MS[0]);
+    await page.link.stored(1, doc('one'));
+    await page.link.saves[1].ok(2);
+    expect(page.engine.getState()).toMatchObject({ phase: 'saved', problem: null });
+  });
+
   it('stops for good when this build is older than the stored dashboard, and keeps the edits', async () => {
     const page = await openSaved();
     page.engine.edit(doc('two'));
@@ -633,6 +662,41 @@ describe('losing the connection', () => {
     await page.clock.pass(RETRY_MS[0]);
     await page.link.stored(1, doc('one'));
     expect(page.link.saves).toHaveLength(1);
+  });
+});
+
+describe('Realm being set up while the page is open', () => {
+  it('is noticed at once, in the browser and after a restart', async () => {
+    const page = open();
+    page.link.refuse = 'unknown_command';
+    await page.connect();
+    expect(page.phase()).toBe('local');
+    page.link.refuse = null;
+    page.engine.integrationLoaded();
+    await settled();
+    await page.link.stored(1, doc('one'));
+    expect(page.phase()).toBe('saved');
+
+    await page.link.drop();
+    page.link.refuse = 'unknown_command';
+    await page.link.comeBack();
+    expect(page.phase()).toBe('offline');
+    page.link.refuse = null;
+    page.engine.integrationLoaded();
+    await settled();
+    await page.link.stored(1, doc('one'));
+    expect(page.phase()).toBe('saved');
+    // The planned retry is off the table.
+    expect(page.clock.pending).toBe(0);
+  });
+
+  it('means nothing while connected or closed', async () => {
+    const page = await openSaved();
+    page.engine.integrationLoaded();
+    expect(page.link.subscriptions).toHaveLength(1);
+    page.engine.disconnect();
+    page.engine.integrationLoaded();
+    expect(page.link.subscriptions).toHaveLength(1);
   });
 });
 
