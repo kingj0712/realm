@@ -1,10 +1,10 @@
 # Editor: from a device to a pane
 
-Status: contract for the build. How edit mode looks and moves is in `visual-language.md` section 9 and is not repeated here. This page says what the editor knows, what it does by itself, and what it leaves to the person.
+Status: built, all of it, and kept true: this page says what is there. Section 12 has what turned out different from the plan. How edit mode looks and moves is in `visual-language.md` section 9 and is not repeated here. This page says what the editor knows, what it does by itself, and what it leaves to the person.
 
 ## 1. The idea
 
-Today somebody picks one of 60 pane types, gets it filled with sample data, and then types or searches an entity id for each of its fields. That is backwards. Nobody thinks "I need a donut". They think "the sump pump", "the bedroom", "is the garage closed".
+Before, somebody picked one of 60 pane types, got it filled with sample data, and then typed or searched an entity id for each of its fields. That was backwards. Nobody thinks "I need a donut". They think "the sump pump", "the bedroom", "is the garage closed".
 
 So the editor starts from the house. Home Assistant already knows it: floors, areas, the devices in them, and the entities each device has.
 
@@ -18,7 +18,7 @@ The person never sees an entity id unless they want to, never writes JSON, and n
 ## 2. Rules
 
 1. **Show first, ask later.** Every action makes something at once, with the best guess. Changing it is one step away, and Undo takes it back as one step.
-2. **A guess is explained.** The inspector says where a value came from ("From the same device") and offers the others.
+2. **A guess is explained.** The panel says where a value came from ("From the same device") and offers the others.
 3. **Home Assistant's words.** Names, areas, icons and units come from there and follow it. A pane stores a name of its own in three cases only. Somebody typed one. It stands in the section of its area and would repeat the area's name ("Basement temperature" in Basement is "Temperature"). Or a whole device was dropped and the entity in the middle of the pane is called something else: the pane of a car is "Model Y" and not "Model Y Battery level", that of a contact "Front door" and not "Front door Door".
 4. **Everything by drag also works by a press**, and by the keyboard.
 5. **Nothing is offered that will not work.** A look the entity cannot fill is not in the list. An entity that has never reported comes last and says so.
@@ -77,7 +77,7 @@ An area and a device carry their `things`, and an area its `devices`.
 
 ## 4. Looks
 
-A **look** is a pane type together with what it needs and what it can take. It is what the person chooses in the inspector, under a plain name: Number, Dial, Ring, Bar, Trend, Tank, Daily bars. `src/edit/looks/`, pure.
+A **look** is a pane type together with what it needs and what it can take. It is what the person chooses in the panel, under a plain name: Number, Dial, Ring, Bar, Trend, Tank, Daily bars. `src/edit/looks/`, pure.
 
 ```ts
 interface Look {
@@ -130,7 +130,7 @@ interface Slot {
 | A power strip, an aquarium: several switches | Table, a switch per row | Toggle for each |
 
 - **The other way round**, for the gallery: `offersOf(look, house)` lists what there is in the house for one look, best first. A pane about the whole house comes ready made.
-- **A dropped device** gives the one best pane over all its entities. The inspector then lists what is left ("Also on this device") with a plus on each.
+- **A dropped device** gives the one best pane over all its entities. The panel then lists what is left ("Also on this device") with a plus on each.
 - **Switching looks** (`carry`) takes everything over by role: the main entity, the slots both have, name, icon, limits, precision, minimum and maximum. A name or an icon that came with the look goes with it. What the new look has no place for is in the `kept` that comes back; the editor holds on to it until the pane is deselected and hands it in again, so switching back brings everything back, to the letter when nothing was changed in between.
 - **Limits** come along for kinds everybody agrees on: a battery warns at 20 and alarms at 10, a freezer above 15 °F (-9 °C). A battery is one that somebody has to change: a phone, a car and the battery of the house are empty now and then, and that is no news. A tank of something that has to be bought keeps the marks of its pane (25 and 10), a rain barrel has none. For everything else there are none. An invented limit is a false alarm.
 - **None has to be said** in a Ring and a Tank: left out, they draw the marks of a tank. `warnBelow: null` is no mark.
@@ -181,6 +181,7 @@ For a tab that came from another house, or a template somebody has already chang
 - **A row is a device and not an entity.** A pane is about one thing and takes the rest from the same device, so choosing another car brings its lock and its charger along, exactly as dropping it on the pane would (`dropOn`). Only in a list every line has its own row, and a pane that finds everything by itself (energy, servers, the readings of a boiler) is one row as a whole: filled with what this house has for it, or not.
 - For a sample it is known what it was. Of a thing from another house there is only the id, so its words have to do: `sensor.wine_cellar_humidity` finds the humidity in the wine cellar. Where that would be a guess (any of twenty windows) nothing is suggested, and the row stands under "Nothing like it here" with everything that would fit behind it.
 - Each thing is suggested once, and not when it is on the tab already.
+- What to take instead is chosen with the chooser of the panel (`EntityPicker`): what comes closest first, then everything that fits, room by room. The cross beside it means: leave it as it is.
 
 ### 6.3 What a new installation has
 
@@ -192,7 +193,7 @@ One panel at the right (visual-language.md 9.5 for its frame), with two faces. `
 
 **Add**
 
-- A search field over names, areas, devices and ids. Typing "bed light" finds the light in the bedroom. What it finds says where it stands.
+- A search field over names, areas, devices and ids. Typing "bed light" finds the light in the bedroom. What it finds says where it stands. Rooms with nothing in them are not found: Home Assistant comes with three.
 - Chips: Everything, Not on a page yet, Sensors, Controls. A page, because a dashboard has several: it asks all tabs, the tick in a row only this one.
 - The house as a tree: floor, area, device, entity. Areas start closed, except the only one. A row has a name, its value now, a tick when it is already on this tab, and a plus that shows on hover and always on touch. Settings and diagnostics are one row, "12 more".
 - A press opens a row that has something in it, and adds one that has not. The plus always adds.
@@ -214,6 +215,8 @@ One panel at the right (visual-language.md 9.5 for its frame), with two faces. `
 - **More**, closed: the remaining fields of the schema, each in words, with what the pane does by itself in the empty field. JSON is left only for the data of an action of one's own.
 
 Several panes selected (Shift, or a drag over the empty canvas): move, size, delete, to another tab. No fields.
+
+A pane that cannot be drawn, or of a kind Realm no longer has, says so in its place, in neutral tones, and is selected, changed and deleted like any other.
 
 How it is made:
 
@@ -259,17 +262,17 @@ onClick={() => placeNext(spec, true)} // the same without a pointer; true: the k
 
 `placePane(spec, place.landing)` and `placeSection(panes, place.before)` put it there. Without a pointer an area goes to `placeSection(panes, edgeAfterSelected())`. The element needs the class `drag-source` and has to stay in the page while it is held: hide a panel, do not take it down.
 
-## 9. What goes
+## 9. What is gone
 
-Gone: `EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `RemapEntitiesModal` (now `ReplaceDevices`, 6.2), the Welcome tab of instructions, the width and height buttons, and every JSON field. One prop lost its field, because it has done nothing for a long time: the color of a scene. A saved one keeps it.
+`EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `RemapEntitiesModal` (now `ReplaceDevices`, 6.2), the Welcome tab of instructions, the width and height buttons, and every JSON field. One prop lost its field, because it has done nothing for a long time: the color of a scene. A saved one keeps it.
 
 ## 10. Proof
 
 - The looks table is tested with every entity of a real Home Assistant (the `demo` integration, `local_todo`, `local_calendar`) and of a made-up large house: each gets a look, no look is offered that shows nothing, and the first one is what a person would choose. That list is written to a file and read by a human once: `src/edit/looks/fixtures/first-looks-*.txt`, and the same for the sections in `src/edit/sections/fixtures/home-*.txt`. A change of the table fails there and shows what it changes for whom.
 - `buildSection` and `packSection` over a few thousand random areas: no overlap, no hole, no size a look does not have.
 - Every template in an empty house, a small one and a large one.
-- In a browser: a pane from drop to finished without the keyboard, in under ten seconds. The same without a mouse. The same on a tablet.
-- In a real Home Assistant: a person with nothing gets a dashboard of their house in four presses. It takes two, three on a phone (`tests_ha/dashboard.spec.ts`).
+- In a browser: a pane from drop to finished without the keyboard, in under ten seconds. The same without a mouse. The same on a tablet. `tests/start`, `canvas` and `panel.spec.ts` have one part each, `editor.spec.ts` whole paths: from an empty page to a finished one, with every step undone and done again.
+- In a real Home Assistant: a person with nothing gets a dashboard of their house in four presses. It takes two, three on a phone (`tests_ha/dashboard.spec.ts`). And a room that somebody fills there while the panel is open can be added at once.
 
 ## 11. In this order
 
@@ -277,3 +280,18 @@ Gone: `EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a
 2. The canvas: dock, no jump, dragging, swapping, snapping.
 3. The panel: Add and Pane.
 4. Starting: from my home, from a template, the first tab.
+5. One hand over all of it: one frame for the windows, one chooser, one order of the floors, the paths from one part to the next.
+
+## 12. What turned out different
+
+Notes to self: worth knowing before somebody plans it again.
+
+- **The settings do not open after something was added.** Whoever fills a page adds one thing after the other. The new pane stands at the foot of the house with four looks and a Settings button (7).
+- **A pane also offers the looks of what else stands on its device.** Without that there was no way from the sump pump, which becomes its alarm first, to a dial of its level (7).
+- **"No room" was the wrong answer over a small gap.** People aim at the gap and do not think of the size first. So the pane takes the size that fits (7).
+- **Limits have no colors.** An amber and a red number field in the panel said that something was the matter. Warn and alarm are told apart by their signs.
+- **Rooms with a single thing share a section, and lamps that are alone in one get a pane each** (5). The first pages that were made from a real house were pages of headers.
+- **The house of a new Home Assistant has three rooms and nothing in them.** So "has rooms" says nothing; what counts is where the devices are (6).
+- **An empty tab is the first run.** The three ways are not a page of their own: Reset, and a tab somebody emptied, lead back to them (6).
+- **Floors come from the ground up and then down**, in the tabs and in every list. By level both began in the cellar (3).
+- **The panel is no window, and everything else behind More is one.** Only what somebody looks at the page for stays beside it.

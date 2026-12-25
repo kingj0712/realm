@@ -32,7 +32,7 @@ The single reference for how Realm looks and feels. Implementation work follows 
 8. Context: every number gets a range strip, limit ticks, a banded trend or a time (7.1 to 7.4).
 9. Controls: 32px (48 on touch), stroked, in the footer. A solid lit lamp, 32 or 36px, is state and control. The pane body opens the faceplate (7.6).
 10. Motion: five durations. Blinking means unacknowledged. Loops are bound to data. Full, Calm, Off (8).
-11. Edit mode: no layout shift, accent only, an overlay dock and inspector (9).
+11. Edit mode: no layout shift, accent only, a dock and a panel over the page (9).
 12. Devices: canvas scales snapped to whole device pixels. Wall heroes 44, 64, 80 and TV heroes 36, 56, 72, so a short pane keeps its context on every screen. TV at 1.75. A device menu on every profile (10).
 
 ---
@@ -726,13 +726,15 @@ All six surface hexes stay. They get fixed roles, and component CSS uses only th
 | Control | `--bg-control` | `--surface-container` | `#1a1d22` | buttons, segments, steppers on a pane |
 | Control, hover | `--bg-control-hover` | `--surface-container-high` | `#20242a` | |
 | Control, pressed or selected | `--bg-control-pressed` | `--surface-container-highest` | `#272b32` | |
-| Overlay | `--bg-overlay` | `--surface-container-high` | `#20242a` | faceplate, inspector, palette, menu, toast, tooltip, edit dock |
-| Control on an overlay | `--bg-overlay-control` | `--surface-container-highest` | `#272b32` | buttons and inputs inside overlays |
+| Overlay | `--bg-overlay` | `--surface-container-high` | `#20242a` | the panel and the windows of edit mode, menu, toast, tooltip, edit dock. The details of a pane stay on the tone of the pane: what is in them was made for it |
+| Control on an overlay | `--bg-overlay-control` | `--surface-container-highest` | `#272b32` | buttons inside overlays |
+| Control on an overlay, hover and pressed | `--bg-overlay-hover` | 6% `--on-surface` over it | `#32363d` | |
 | Track | `--ink-track` | `--surface-container-highest` | `#272b32` | gauge, bar, slider and strip tracks |
 
 - The top bar moves from `--surface-container` to the page tone, so panes are the lightest large areas on screen and chrome recedes.
 - A child is never darker than its parent unless it is a well. A well never sits directly on the page (1.02:1). Against the pane a well is only 1.09:1, a quiet recess and not a box; check that it survives on the wall tablet. At most two raised levels inside a pane: the pane, then a control.
 - One tone step is about 1.07:1. A control fill on a pane is 1.06:1, so the fill does not make anything look pressable; the stroke and the label do. Do not fix this later with shadows.
+- On an overlay `--bg-control` and its hover and pressed tones are set one step higher in one place (`editor/popover.css`), so the buttons of the panes can be used there as they are. The pictures of panes set them back.
 - An overlay is two steps above a pane (1.15:1) plus a `--line-control` edge. A scrim of 60% black behind modal overlays does the rest.
 
 ### 5.2 Lines
@@ -759,7 +761,7 @@ Three hairline strengths and one stroke replace about ten literal white-alpha le
 |---|---|---|---|
 | `--radius-sm` | 3px | **2px** | controls, tags, wells, lamps, instrument corners, strip tracks |
 | `--radius-md` | 6px | **4px** | panes |
-| `--radius-lg` | 10px | **8px** | modal, faceplate, inspector, palette, toast, menu, edit dock |
+| `--radius-lg` | 10px | **8px** | windows, faceplate, the panel on a phone, toast, menu, edit dock |
 
 An inner shape is always sharper than its container, and nothing inside a pane repeats the pane's radius ([Cloud Four][cloudfour-radius]). Today the thermostat well and the modal both use the pane's 6px, which is the soft card look. Circles are exempt. Replace the 39 literal 2px and 3px radii with the small token. The sharper set is the more instrument-like one; the nesting rule matters more than the numbers, so reverting to 3, 6, 10 is a three-line change if the owner prefers the softer corners. **OWNER** (look change, low risk).
 
@@ -830,6 +832,7 @@ One ring everywhere, drawn with `outline` so forced-colors modes keep it.
   --bg-control-pressed: var(--surface-container-highest);
   --bg-overlay: var(--surface-container-high);
   --bg-overlay-control: var(--surface-container-highest);
+  --bg-overlay-hover: color-mix(in srgb, var(--on-surface) 6%, var(--bg-overlay-control));
 
   /* Lines. Three hairlines and one stroke. A solid --line-required stroke means
      "you can press this"; never put it on something static. */
@@ -1465,7 +1468,7 @@ Before: the banner pushed the grid down about 68px, and opening the 440px inspec
 - **What happens on release rides on the pane** as a small accent label on its top-left corner: Medium, Swap with Presence, New row, No room (neutral). The placeholder lies under the pane that is held, and nobody can read it there. Words are in the label face and pixels in mono (3.6).
 - **Close is good enough.** A row is 28px. A free place counts when the pane is held within about a third of its size of it, and a place that lines up with the edges of other panes wins over one that does not. Nothing lands further down than right under the last pane, or it would leave a band of nothing.
 - **A header takes its whole section along.** The header lifts, its panes fade to 35%, and the line shows between which two sections it goes.
-- **Something from outside** (the panel, the palette) is a chip beside the pointer with its name and the same words, and its place is on the canvas at its true size. Over a pane that can take it that pane gets the accent frame and the words are "Use here". Outside the page: "Let go to cancel".
+- **Something from outside** (the panel) is a chip beside the pointer with its name and the same words, and its place is on the canvas at its true size. Over a pane that can take it that pane gets the accent frame and the words are "Use here". Over a gap that is too small for it, it takes a smaller size it is good at. Outside the page: "Let go to cancel".
 - Auto-scroll within 64px of the top or bottom edge, slow at first. Esc cancels a drag.
 - Touch: a pane lifts after a 300ms press (the page scrolls freely until then, `touch-action: pan-y`) or at once from the corner grip. Phones do not drag: below a 900px canvas, editing is a list with up and down buttons. List mode changes the order for that breakpoint only (`layouts.sm` and `layouts.xs` on the layout item) and pane properties. It never rewrites the 12-column layout, and the list header says so: "Phone order only". A header moves with its section. The row that is moved stays under the finger. An open row shows the pane as this screen shows it.
 - **That order lasts.** It is an order and not a layout: when a pane is added, resized or deleted on the desktop, the places on the phone are worked out again and the order stays.
@@ -1477,7 +1480,7 @@ Before: the banner pushed the grid down about 68px, and opening the 440px inspec
 - Detents: when a resize starts, faint 1px dashed accent outlines mark the sizes this pane type offers that are reachable from where it sits. The placeholder jumps to the nearest one and the pane settles in 120ms on release. The size the pane has is always one of them, also when it is none of the classes. Alt gives any size, but none that is too small for the type.
 - The pane follows the pointer in between and shows what fits, with a neutral edge. The accent is on the size it will get.
 - A badge at the handle reads, for example, "Medium, 336 x 216" in 12px mono, "No room for Large" when a neighbor is in the way, and with Alt "Too small for this pane" below the minimum. With a finger it stands above the corner.
-- Pixels appear only in that transient badge and on the place of something new. The inspector uses words (Small, Medium, Tall, Wide, Large, Extra large, plus Full width for 12-column panes) with small proportional thumbnails and a Recommended button. The Size menu of the action bar has the same words and pictures. A size chosen there is always given: what is in the way moves to the next free place.
+- Pixels appear only in that transient badge and on the place of something new. The panel uses words (Small, Medium, Tall, Wide, Large, Extra large, plus Full width for 12-column panes) with small proportional thumbnails and a Best fit button. The Size menu of the action bar has the same words and pictures. A size chosen there is always given: what is in the way moves to the next free place.
 
 ### 9.5 The panel
 
@@ -1490,6 +1493,7 @@ Before: the banner pushed the grid down about 68px, and opening the 440px inspec
 - **The accent and nothing else.** The switch of a setting is accent when it is on, not the sky of a lamp. The ruler of the limits is neutral, with the normal band in `--ink-band` and ticks in `--ink-limit`; warn and alarm are told apart by their glyphs in a muted tone. The pictures of panes keep their colors: they are panes.
 - Letters change the pane as they are typed, numbers after 450ms, at Enter or on blur. One field is one undo step. There is no Saved tick: the dock says what is saved.
 - Duplicate and Delete are in the action bar of the pane (9.2) and not here a second time.
+- **A message stands beside it** and over the dock, never on it: at its foot stands what was just added. A menu lies over a message.
 
 ### 9.6 The house and the gallery
 
@@ -1508,13 +1512,24 @@ Before: a Welcome tab of instruction blocks that looked like panes and buttons, 
 - **The page.** The question in 32px, under it in a sentence what Home Assistant knows ("3 floors, 9 rooms and 70 devices"), so that somebody sees at once that Realm sees their house. Then the cards, in the columns of the grid: a half and two quarters. Under 900px one below the other.
 - **A card is a picture and a button.** Build from my home (the only filled button) shows the top of the page it would make, live and with the devices of this house. From a template shows a template with those devices in it. Start empty shows the empty grid with the place of the first pane in the accent. The whole card can be pressed. No icons in circles, no illustrations: the panes are the most attractive thing Realm has.
 - **Somebody who may not edit** gets one quiet sentence in the muted tone, and no button.
-- **The window of the first two** is as large as the screen allows, on the overlay tone. At the left (304px) the choice, at the right on the page tone the page it makes. That difference in tone is the only frame. The head has the title and a cross, the foot what will be made ("5 tabs, 11 sections, 52 panes"), Cancel and Create. On a phone two steps and the whole screen, with Back in the place of Cancel. A press beside the window does not close it: somebody may have been ticking for a minute.
-- **Boxes are lines with an accent mark in them.** Twenty filled boxes would be the loudest thing in the window, and they all say that nothing has to be done. A floor with some of its rooms has a dash.
+- **The window of the first two** has the frame of every window (9.8) and is as large as the screen allows. At the left (304px) the choice, at the right on the page tone the page it makes. That difference in tone is the only frame. The foot says what will be made ("5 tabs, 11 sections, 52 panes") before Cancel and Create. On a phone two steps and the whole screen, with Back in the place of Cancel. A press beside the window does not close it: somebody may have been ticking for a minute.
+- A floor with some of its rooms has a dash in its box.
 - **The page in the picture is scaled to about 0.72,** where its smallest text can still be read. Titles of sections stand there at their true size, with "7 more" at the end of their line.
 - **A pane under the pointer** fades by half and gets a 1px accent edge and the words Leave out. Where nothing hovers, one line at the top says it: "Press a pane to leave it out". When one goes, the others glide to their new places in 200ms.
 - **Templates** are cards with a small picture each, the chosen one with a 2px accent edge.
 - **The offer on a page of samples** is one row in the pane tone over the first section: what this page is, and Fill with my devices. It is there in edit mode too, or the panes would move.
 - **Hints.** One, in the toast after something was made, where it is needed: "Press a pane for its details" (4.3). Notes to self: at most three were planned. The question in edit mode is answered by the line on the empty canvas, and the third had nothing to say. No modal tour.
+
+### 9.8 Windows, menus and the small things
+
+One of each, for the canvas, the panel and the windows alike. The classes begin with `ed-`, in `editor/popover.css` and `editor/windows.css`.
+
+- **A window** (`EditorWindow`) is on the overlay tone with 8px corners, 440, 600 or 800px wide, or as large as the screen. Title in the display face and a cross at 24px from the edge (16 on a phone), the content under it, the buttons at the bottom right with the one that does it last. The only line is the one over the buttons, and a question has none. Everything in its head and foot is 44px high, whatever the pointer says.
+- **The answers of a question name what happens:** Reset dashboard, Keep mine. The focus starts on the one that changes nothing.
+- **A row of a list** has one button and three dots. Restore, Rename, Export and Delete side by side in every row were twenty outlined boxes in a list of five.
+- **Boxes to tick are lines with an accent mark in them.** Twenty filled boxes would be the loudest thing in a window, and they all say that nothing has to be done. A setting that is on or off is a switch, in the accent.
+- **To choose a device** there is one field and one chooser everywhere: icon, name, where it stands, what it says now; a press opens the house with what suits best on top.
+- **Tabs** in the panel and in a window look like those of the page: nav type and the 2px accent bar.
 
 Sources for section 9: [NN/g, modes][nng-modes]; [NN/g, drag and drop][nng-drag]; [Apple HIG, drag and drop][apple-drag]; [Grafana panel editor][grafana-editor]; [Home Assistant dashboards][ha-dash-1]; [Apple widgets][apple-widgets]; [NN/g, onboarding][nng-onboard]; [NN/g, confirmation][nng-confirm].
 
