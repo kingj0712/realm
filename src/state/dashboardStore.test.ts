@@ -102,13 +102,14 @@ describe('tile edits', () => {
     expect(items().map((i) => i.id)).toEqual(['a', 'b']);
   });
 
-  it('duplicates without overlap and without copying per-breakpoint slots', () => {
+  it('duplicates without overlap, and gives the copy a place of its own on a phone', () => {
     const src = tile('a', 0, 0, 4, 4, { layouts: { xs: { x: 0, y: 0, w: 4, h: 4 } } });
     const { actions, items } = setup(doc([src, tile('b', 4, 0, 4, 4)]));
     actions.duplicateTile('a');
     const copy = items()[2];
     expect(copy.id).not.toBe('a');
-    expect(copy.layouts).toBeUndefined();
+    // On the desktop it stands right of b, so on the phone it comes after b.
+    expect(items().map((i) => i.layouts?.xs?.y)).toEqual([0, 4, 8]);
     expect(copy.props).toEqual(src.props);
     expect(copy.props).not.toBe(src.props);
     expect(hasOverlaps(items())).toBe(false);
@@ -318,5 +319,105 @@ describe('a document from outside', () => {
     actions.undo();
     expect(store.getState().history.present.tabs[0].items[0].id).toBe('a');
     expect(() => actions.restoreVersion({ version: 5 })).toThrow(/damaged/);
+  });
+});
+
+describe('several panes selected', () => {
+  it('names the one pane only when there is one', () => {
+    const { store, actions } = setup();
+    actions.selectTile('a');
+    expect(store.getState()).toMatchObject({ selectedIds: ['a'], selectedTileId: 'a' });
+    actions.toggleTile('b');
+    expect(store.getState()).toMatchObject({ selectedIds: ['a', 'b'], selectedTileId: null });
+    actions.removeTile('a');
+    expect(store.getState()).toMatchObject({ selectedIds: ['b'], selectedTileId: 'b' });
+    actions.toggleTile('b');
+    expect(store.getState()).toMatchObject({ selectedIds: [], selectedTileId: null });
+  });
+});
+
+describe('the canvas', () => {
+  it('changes any number of panes as one undo step', () => {
+    const { store, actions, items } = setup();
+    actions.changeItems((list) => list.map((it) => ({ ...it, x: it.x === 0 ? 4 : 0 })));
+    expect(items().map((i) => i.x)).toEqual([4, 0]);
+    actions.changeItems((list) => list);
+    expect(store.getState().history.past).toHaveLength(1);
+    actions.undo();
+    expect(items().map((i) => i.x)).toEqual([0, 4]);
+  });
+
+  it('sends panes to another tab as one undo step, without their places on a phone', () => {
+    const slot = { xs: { x: 0, y: 0, w: 4, h: 4 } };
+    const { store, actions, items } = setup(
+      doc(
+        [
+          tile('a', 0, 0, 4, 4, { layouts: slot }),
+          tile('b', 4, 0, 4, 4, { layouts: { xs: { ...slot.xs, y: 4 } } }),
+        ],
+        [{ id: 't2', name: 'Garage', items: [tile('c', 0, 0, 4, 4)], alarmEntities: [] }],
+      ),
+    );
+    actions.selectTiles(['a']);
+    actions.sendToTab(['a'], 't2', (there, panes) => [...there, ...panes.map((p) => ({ ...p, y: 4 }))]);
+    const { history, selectedIds } = store.getState();
+    expect(history.present.activeTabId).toBe('t1');
+    expect(items().map((i) => [i.id, i.layouts?.xs?.y])).toEqual([['b', 0]]);
+    expect(history.present.tabs[1].items.map((i) => [i.id, i.y, i.layouts])).toEqual([
+      ['c', 0, undefined],
+      ['a', 4, undefined],
+    ]);
+    expect(selectedIds).toEqual([]);
+    actions.undo();
+    expect(items().map((i) => i.id)).toEqual(['a', 'b']);
+    expect(hasOverlaps(items())).toBe(false);
+  });
+});
+
+describe('the snapshot before an edit', () => {
+  const names = (mem: ReturnType<typeof setup>['mem']) =>
+    ((mem.saved.snapshots as Array<{ name: string }> | null) ?? []).map((s) => s.name);
+
+  it('is the dashboard as it was, made with the first change and only then', async () => {
+    const { mem, actions, items } = setup();
+    actions.setEditing(true);
+    await Promise.resolve();
+    expect(names(mem)).toEqual([]);
+    actions.removeTile('a');
+    actions.removeTile('b');
+    await Promise.resolve();
+    expect(names(mem)).toEqual(['Before edit']);
+    const [kept] = mem.saved.snapshots as Array<{ state: DashboardState }>;
+    expect(kept.state.tabs[0].items.map((i) => i.id)).toEqual(['a', 'b']);
+    expect(items()).toEqual([]);
+  });
+
+  it('keeps the newest five, and one that got a name of its own', async () => {
+    const { store, mem, actions } = setup();
+    for (let i = 0; i < 7; i++) {
+      actions.setEditing(true);
+      actions.renameTab('t1', `Home ${i}`);
+      await Promise.resolve();
+      actions.setEditing(false);
+      if (i === 0) actions.renameSnapshot(store.getState().snapshots[0].id, 'The old one');
+    }
+    expect(names(mem)).toEqual([...Array(5).fill('Before edit'), 'The old one']);
+  });
+
+  it('is not made twice when Reset or Import keep the same dashboard', async () => {
+    const { store, mem, actions } = setup();
+    actions.setEditing(true);
+    const before = store.getState().history.present;
+    actions.resetLayout();
+    actions.saveSnapshot('Before reset', before);
+    await Promise.resolve();
+    expect(names(mem)).toEqual(['Before reset']);
+  });
+
+  it('is not made for a change outside edit mode', async () => {
+    const { mem, actions } = setup();
+    actions.renameTab('t1', 'Other');
+    await Promise.resolve();
+    expect(names(mem)).toEqual([]);
   });
 });

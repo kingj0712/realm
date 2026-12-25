@@ -29,6 +29,16 @@ export interface LayoutSnapshot {
   state: DashboardState;
 }
 
+// The snapshot Realm makes by itself when somebody starts to change things. The newest
+// few are kept, wherever snapshots are: they come without being asked for, so they have
+// to go without being asked for. One that got a name of its own stays.
+export const BEFORE_EDIT = 'Before edit';
+const BEFORE_EDIT_KEPT = 5;
+export function withoutOldEdits(snapshots: readonly LayoutSnapshot[]): LayoutSnapshot[] {
+  let left = BEFORE_EDIT_KEPT;
+  return snapshots.filter((s) => s.name !== BEFORE_EDIT || left-- > 0);
+}
+
 export function activeTabOf(state: DashboardState): Tab {
   return state.tabs.find((t) => t.id === state.activeTabId) ?? state.tabs[0];
 }

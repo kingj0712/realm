@@ -23,7 +23,7 @@
 //   wrote them is still open. So it moves them to a key of its own, and removes
 //   the other key only while that still says exactly what was moved.
 
-import { parseSnapshots, type DashboardState, type LayoutSnapshot } from '../model';
+import { parseSnapshots, withoutOldEdits, type DashboardState, type LayoutSnapshot } from '../model';
 import { contentOf, readDocument } from './content';
 
 export interface KnownDashboard {
@@ -239,7 +239,7 @@ export function createDeviceCache(area: () => StorageArea, pageId: string, now =
       write(TAB_KEY, id);
     },
 
-    keepCopy: (copy) => write(COPIES_KEY, [copy, ...parseSnapshots(read(COPIES_KEY))]),
+    keepCopy: (copy) => write(COPIES_KEY, withoutOldEdits([copy, ...parseSnapshots(read(COPIES_KEY))])),
     loadCopies: () => [
       ...slots()
         .filter((slot) => slot.key !== ownKey)
