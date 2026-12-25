@@ -197,7 +197,7 @@ How it is made:
 - **`bring.ts`** is the way onto the page, the same for a drag, a press and a key: `bringOf(subject, house)` says what it becomes, `putAt` and `putNext` put it there. A name that would repeat the room is shortened in the section of that room and nowhere else (rule 3).
 - **`lookChoices.ts`** has the looks with the pane each would be (`carry`), and holds on to what a switch could not take along.
 - **`EntityPicker`** is the field for one entity, here and in the windows. It opens `ThingPicker`.
-- Measured in a house with 2,400 entities (production build): a key in the search 10 ms to the next picture, 30 on a machine four times slower; a room opens in under 20; scrolling keeps every frame.
+- Measured in a house with 2,400 entities (production build): a key in the search 10 ms to the next picture, 45 on a machine four times slower; a room opens in under 20; scrolling keeps every frame.
 
 ## 8. The canvas
 

@@ -243,7 +243,8 @@ test.describe('dragging', () => {
     const trail = await page.evaluate(() => (window as unknown as { trail: number[] }).trail);
     const between = trail.filter((y) => y < trail[0] - 5 && y > home!.y + 5);
     expect(between.length).toBeGreaterThan(0);
-    expect(await tile(page, 'one').locator('.pane').boundingBox()).toEqual(home);
+    // The last step of the glide is still to come when nothing is held any more.
+    await expect.poll(() => tile(page, 'one').locator('.pane').boundingBox()).toEqual(home);
     expect(await saved(page)).toEqual(before);
   });
 

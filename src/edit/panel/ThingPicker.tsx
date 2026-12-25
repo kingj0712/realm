@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState, type FC } from 'react';
+import { useMemo, useRef, useState, type FC } from 'react';
 import { mdiPlus } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import { useTouchPx } from '../../components/pane';
@@ -43,7 +43,6 @@ export const ThingPicker: FC<ThingPickerProps> = ({
   const [query, setQuery] = useState('');
   const [isAll, setIsAll] = useState(false);
   const list = useRef<RowListHandle | null>(null);
-  const asked = useDeferredValue(query);
   const rows = useMemo(() => {
     // The one it is now stands on top: that is where somebody is, and where they go back to.
     const [now] = stay ? [] : [...chosen].flatMap((id) => house.things.get(id) ?? []);
@@ -51,14 +50,14 @@ export const ThingPicker: FC<ThingPickerProps> = ({
       ...(now ? [{ thing: now, from: 'Now' }] : []),
       ...(best ?? []).filter(({ thing }) => thing !== now),
     ];
-    return choiceRows(house, { best: first, fits: isAll ? undefined : fits }, asked);
-  }, [house, best, fits, isAll, asked, chosen, stay]);
+    return choiceRows(house, { best: first, fits: isAll ? undefined : fits }, query);
+  }, [house, best, fits, isAll, query, chosen, stay]);
   const px = isCoarse ? { head: 40, row: 48, found: 56 } : { head: 32, row: 36, found: 48 };
   const heightOf = (row: Row) =>
     row.kind === 'head' ? px.head : row.kind === 'thing' && row.where ? px.found : px.row;
   const total = rows.reduce((sum, row) => sum + heightOf(row), 0);
   // Hidden or switched off in Home Assistant, and somebody knows that it is there.
-  const typed = asked.trim();
+  const typed = query.trim();
   const isId = looksLikeEntityId(typed) && !house.things.has(typed);
   const isPartial = !isAll && fits !== undefined;
 

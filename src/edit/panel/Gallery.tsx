@@ -1,13 +1,4 @@
-import {
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FC,
-  type PointerEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useRef, useState, type FC, type PointerEvent, type ReactNode } from 'react';
 import { mdiChevronLeft, mdiPlus } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import { useTouchPx } from '../../components/pane';
@@ -114,7 +105,7 @@ const Stock: FC<{ look: Look; house: House; onBack: () => void }> = ({ look, hou
   const isCoarse = useTouchPx() > 32;
   const list = useRef<RowListHandle | null>(null);
   const { ready, offers } = useMemo(() => stockOf(look, house), [look, house]);
-  const asked = useDeferredValue(query).trim();
+  const asked = query.trim();
   const { rows, offerOf } = useMemo(
     () => (isOne(look) ? oneOf(look, house, asked) : machinesOf(offers, house, asked)),
     [look, house, offers, asked],

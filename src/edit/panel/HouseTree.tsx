@@ -1,13 +1,4 @@
-import {
-  useDeferredValue,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type FC,
-  type KeyboardEvent,
-  type Ref,
-} from 'react';
+import { useImperativeHandle, useMemo, useRef, useState, type FC, type KeyboardEvent, type Ref } from 'react';
 import { useTouchPx } from '../../components/pane';
 import { useHouse } from '../../house';
 import { useDashboard } from '../../state';
@@ -73,8 +64,9 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
     [doc, show, onPage],
   );
 
-  // Typing goes first, the list comes after it.
-  const asked = useDeferredValue(query).trim();
+  // Not deferred: the list would be a moment behind the field, and Enter right after the
+  // last letter would go to the first row of the list before.
+  const asked = query.trim();
   const rows = useMemo(() => {
     const keep = keepFor(show, everywhere);
     if (asked !== '') return foundRows(house, asked, keep);
