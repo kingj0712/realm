@@ -35,6 +35,9 @@ interface HouseRowProps {
   onPress: () => void;
   // Without one there is no plus.
   onAdd?: () => void;
+  // The rows around it have one, so what this one says ends where theirs does. Notes to self:
+  // an element and not :has(), which every opening of the panel had to pay for.
+  hasPlaceForPlus?: boolean;
   // It has just been added from here, and stays for a moment to say so.
   isAdded?: boolean;
   onHold?: (e: PointerEvent<HTMLElement>) => void;
@@ -51,6 +54,7 @@ export const HouseRow: FC<HouseRowProps> = ({
   aside,
   onPress,
   onAdd,
+  hasPlaceForPlus = false,
   isAdded = false,
   onHold,
 }) => {
@@ -129,6 +133,7 @@ export const HouseRow: FC<HouseRowProps> = ({
           <Icon path={mdiCheck} size={18} />
         </span>
       )}
+      {hasPlaceForPlus && !onAdd && !isAdded && <span className="hrow__none" aria-hidden />}
       {onAdd && !isAdded && (
         <span role="gridcell">
           <button

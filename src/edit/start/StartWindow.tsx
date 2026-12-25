@@ -32,6 +32,8 @@ interface StartWindowProps {
   page: ReactNode;
   // What will be made, in a line. Null: nothing is chosen.
   makes: string | null;
+  // It is not known yet what there is to choose.
+  waits?: string;
   action: string;
   step: Step;
   onStep: (step: Step) => void;
@@ -46,6 +48,7 @@ export const StartWindow: FC<StartWindowProps> = ({
   choose,
   page,
   makes,
+  waits,
   action,
   step,
   onStep,
@@ -66,7 +69,7 @@ export const StartWindow: FC<StartWindowProps> = ({
   const isAnother = useIsAnother();
   const says = isAnother
     ? `This dashboard was changed on another device.${makes ? ` This would add ${makes} to it.` : ''}`
-    : (makes ?? 'Nothing is chosen');
+    : (makes ?? waits ?? 'Nothing is chosen');
   return (
     <EditorWindow
       title={title}

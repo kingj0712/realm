@@ -134,7 +134,7 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
       </div>
       <RowList
         ref={list}
-        className={`house-tree${asked === '' ? '' : ' row-list--flat'}`}
+        className={asked === '' ? undefined : 'row-list--flat'}
         label="Your home"
         rows={rows}
         heightOf={heightOf}
@@ -154,6 +154,7 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
               used={show === 'new' ? undefined : onPage}
               onPress={() => (canOpen ? toggle(row.key) : add(row))}
               onAdd={subject || row.kind === 'new' ? () => add(row) : undefined}
+              hasPlaceForPlus
               onHold={
                 subject
                   ? (e) => holdSubject(e, subject, house)

@@ -4,10 +4,10 @@ import { Icon } from '../../components/Icon';
 import { uid } from '../../hass/uid';
 import { resolveIcon } from '../iconLookup';
 import {
-  buildHome,
   isUnsorted,
   layOutHome,
   layOutSection,
+  type HomePlan,
   type SectionPlan,
   type TabPlan,
 } from '../sections';
@@ -27,10 +27,14 @@ import {
   usualOf,
 } from './choice';
 import { createHere, useIsHere, type Here } from './here';
+import { hasPlan, planOfHome } from './homePlan';
 import { makeTabs, sayMade } from './made';
 import { PageView, fitPage, useWidth } from './PageView';
 import { StartWindow, useSteps, type Step } from './StartWindow';
 import { useCalmHouse } from './useCalmHouse';
+
+const LOOKING = 'Looking through your home';
+const NOT_YET: HomePlan = { tabs: [], empty: [] };
 
 type Tick = (sections: readonly SectionPlan[], on: boolean) => void;
 
@@ -38,7 +42,19 @@ type Tick = (sections: readonly SectionPlan[], on: boolean) => void;
 // Everything is ticked, so somebody in a hurry presses one button.
 export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
   const house = useCalmHouse();
-  const plan = useMemo(() => buildHome(house), [house]);
+  // The window first, and then what takes a while: a press that shows nothing for a second is
+  // pressed again.
+  const [isRead, setIsRead] = useState(() => hasPlan(house));
+  useEffect(() => {
+    if (isRead) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => (timer = window.setTimeout(() => setIsRead(true))));
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [isRead]);
+  const plan = useMemo(() => (isRead ? planOfHome(house) : NOT_YET), [house, isRead]);
   const [choice, setChoice] = useState(NO_CHOICE);
   const now = useMemo(() => chosen(plan, choice), [plan, choice]);
   const [step, setStep] = useState<Step>('choose');
@@ -128,11 +144,12 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
               onTick={(section, pane, on) => setChoice((was) => tickPane(was, section, pane, on))}
             />
           ) : (
-            <p className="start-nothing">Nothing is chosen.</p>
+            <p className="start-nothing">{isRead ? 'Nothing is chosen.' : LOOKING}</p>
           )}
         </>
       }
       makes={pages.length > 0 ? planWords(made) : null}
+      waits={isRead ? undefined : LOOKING}
       action="Create"
       step={step}
       onStep={setStep}

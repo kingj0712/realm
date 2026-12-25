@@ -16,11 +16,13 @@ interface LookPictureProps {
   props: Props;
   // How wide a medium pane is drawn.
   width: number;
+  // False while there is something more pressing. Its frame has its size already.
+  isDrawn?: boolean;
 }
 
 // A pane as a picture of itself: the real one, live, only smaller. Medium where the look
 // has that size, because then all of them fill the same frame.
-export const LookPicture: FC<LookPictureProps> = ({ type, props, width }) => {
+export const LookPicture: FC<LookPictureProps> = ({ type, props, width, isDrawn = true }) => {
   const look = lookOfType(type);
   const sizes = look ? sizesOf(look, props) : [];
   const size: SizeClass = sizes.includes('M') ? 'M' : (sizes[0] ?? 'M');
@@ -40,11 +42,13 @@ export const LookPicture: FC<LookPictureProps> = ({ type, props, width }) => {
         className="look-picture__pane"
         style={{ width: box.width, height: box.height, transform: `scale(${scale})` }}
       >
-        <TileErrorBoundary tileType={type} settings={props}>
-          <Pane initial={{ w: box.width, h: box.height }} height={box.height} inert>
-            <DrawnPane type={type} props={props} />
-          </Pane>
-        </TileErrorBoundary>
+        {isDrawn && (
+          <TileErrorBoundary tileType={type} settings={props}>
+            <Pane initial={{ w: box.width, h: box.height }} height={box.height} inert>
+              <DrawnPane type={type} props={props} />
+            </Pane>
+          </TileErrorBoundary>
+        )}
       </span>
     </span>
   );

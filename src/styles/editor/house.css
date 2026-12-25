@@ -232,10 +232,9 @@
 }
 /* The plus has a column of its own, also in a row that has none: people, weather. What they
    say ends at the same edge as what a room says. */
-.house-tree .hrow:not(:has(.hrow__add, .hrow__added))::after {
+.hrow__none {
   flex: none;
   width: 32px;
-  content: '';
 }
 .hrow__add:focus-visible {
   opacity: 1;
@@ -256,7 +255,7 @@
     opacity: 1;
   }
   .hrow__added,
-  .house-tree .hrow:not(:has(.hrow__add, .hrow__added))::after {
+  .hrow__none {
     width: 48px;
   }
 }

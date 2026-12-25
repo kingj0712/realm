@@ -2,9 +2,10 @@ import { useMemo, type FC, type ReactNode } from 'react';
 import { isSampled, useHouse, type House } from '../../house';
 import { useActiveTab, useCanEdit, useDashboard, useDashboardActions } from '../../state';
 import { setCanvas } from '../canvas/canvasStore';
-import { buildHome, layOutHome } from '../sections';
+import { layOutHome } from '../sections';
 import { useMedia } from '../ui/useMedia';
 import { templatesFor } from './fitted';
+import { planOfHome } from './homePlan';
 import { PageView, fitPage, useWidth } from './PageView';
 import { someOf } from './choice';
 import type { LayoutItem } from '../types';
@@ -49,7 +50,7 @@ const ThreeWays: FC<StartPageProps> = ({ onBuild, onTemplates }) => {
   const isDesk = useMedia('(min-width: 900px) and (pointer: fine)');
   const home = useMemo(() => {
     let n = 0;
-    return layOutHome(buildHome(house), () => `home ${n++}`)[0]?.items ?? [];
+    return layOutHome(planOfHome(house), () => `home ${n++}`)[0]?.items ?? [];
   }, [house]);
   // The longest one, it fills the picture.
   const template = templatesFor(house).at(-1)!;
