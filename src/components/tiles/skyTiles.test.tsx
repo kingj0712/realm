@@ -119,6 +119,21 @@ describe('WeatherTile', () => {
     expect(at(PHONE, 'Weather at home')).toBe('');
   });
 
+  it('has two figures in the header of a low pane, and one row where there is no header for them', () => {
+    const at = (size: Size) => {
+      const { text, all } = mount(<WeatherTile entityId="weather.home" label="Home" />, [weather()], {
+        size,
+      });
+      const found = [text('.tile__meta'), all('.tag-row').length];
+      cleanup();
+      return found;
+    };
+    expect(at([336, 160])).toEqual(['Wind 8 mph WSW, humidity 62%', 0]);
+    expect(at([336, 188])).toEqual(['', 2]);
+    // Half a phone hides what is in the header.
+    expect(at([175, 160])).toEqual(['', 1]);
+  });
+
   it('says each figure once, also where the pane lists them', () => {
     const { text } = mount(tile, [weather({ forecast })], { size: L });
     expect(text('.context-line')).toBe('H 58 L 42');
@@ -385,6 +400,17 @@ describe('CalendarTile', () => {
     ]);
     expect(text('.context-line')).toBe('Tomorrow 15:00');
     expect(all('.tag-row')).toEqual(['Starts in18h 13min', 'Lasts1h', 'WhereMain Street']);
+    // Six rows high there is no room for the three, and the place is not lost with them.
+    for (const w of [336, 680]) {
+      cleanup();
+      const low = mount(
+        <CalendarTile entityId="calendar.home" />,
+        [calendar({ ...one, location: 'Main Street' })],
+        { size: [w, 160] },
+      );
+      expect(low.text('.context-line')).toBe('Tomorrow 15:00, Main Street');
+      expect(low.all('.tag-row')).toEqual([]);
+    }
   });
 });
 

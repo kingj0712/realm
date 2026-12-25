@@ -199,6 +199,12 @@ describe('heroRoom', () => {
   it('keeps at least 200px beside a chart', () => {
     expect(heroRoom({ w: 492, h: 104 }, { ...PLAIN, split: true })).toBeGreaterThanOrEqual(200);
   });
+
+  it('has no more in a strip of 12 columns than the 300px of pane.css', () => {
+    expect(heroRoom({ w: 1152, h: 104 }, { ...PLAIN, split: true })).toBe(300);
+    expect(heroRoom({ w: 1376, h: 216 }, { ...PLAIN, split: true })).toBe(300);
+    expect(heroRoom({ w: 1152, h: 104 }, PLAIN)).toBe(1128);
+  });
 });
 
 describe('microFits', () => {

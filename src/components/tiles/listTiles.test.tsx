@@ -370,6 +370,26 @@ describe('NotificationFeedTile', () => {
     expect(text('.tile__word')).toBe('');
   });
 
+  it('says a headline whole where one step smaller does it', () => {
+    const at = (text: string, size: [number, number]) => {
+      const now = [{ time: iso(10_000), level: 'alarm', text }];
+      const { q, text: said } = mount(<NotificationFeedTile entityId="sensor.log" />, [log(now)], { size });
+      const headline = q('.headline') as HTMLElement;
+      const found = [headline.classList.contains('is-long'), /\d+/.exec(headline.style.fontSize)?.[0]];
+      // In the first minute it is a word, and a line begins with a capital.
+      expect(said('.context-line')).toBe('Now');
+      cleanup();
+      return found;
+    };
+    expect(at('Basement water leak detected', [336, 216])).toEqual([false, '20']);
+    expect(at('Basement water leak detected', [175, 216])).toEqual([true, '16']);
+    // This one is cut at any size, so it stays the bigger of the two.
+    expect(at('Backup failed: the backup of last night could not be stored', [175, 216])).toEqual([
+      true,
+      '20',
+    ]);
+  });
+
   it('keeps to the most it was asked for', () => {
     const { all } = mount(<NotificationFeedTile entityId="sensor.log" max={2} />, [log(items)], { size: L });
     expect(all('.feed__text')).toEqual(['Garage door opened']);

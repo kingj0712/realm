@@ -232,6 +232,9 @@ describe('to do', () => {
     expect(dueText(task('2026-12-25'), NOW, en)).toBe('Tomorrow');
     expect(dueText(task('2026-12-22'), NOW, en)).toBe('2 d late');
     expect(dueText(task('2026-12-24T17:00:00'), NOW, en)).toBe('Late');
+    // Nobody asks which January.
+    expect(dueText(task('2027-01-03'), NOW, en)).toBe('Jan 3');
+    expect(dueText(task('2027-12-24'), NOW, en)).toBe('Dec 24, 2027');
     expect(dueText(task(), NOW, en)).toBe('');
     expect(dueText(task('2026-12-20', 'completed'), NOW, en)).toBe('');
   });
@@ -244,6 +247,15 @@ describe('to do', () => {
     expect(plan(T, 3, 2)).toMatchObject({ hero: true, context: true, done: 'below' });
     expect(plan(XL, 3, 2).done).toBe('beside');
     expect(plan(XL, 9, 4).done).toBe('none');
+  });
+
+  it('counts the columns an XL pane really has', () => {
+    const plan = (w: number, open: number, done: number) =>
+      readTodoPlan(planTodo({ w, h: 328 }, open, done, 32));
+    // 1440 with the sidebar of Home Assistant: two columns of four.
+    expect(plan(572, 6, 2)).toMatchObject({ rowPx: 40, done: 'below' });
+    // A small laptop has one, and five low rows are better than four high ones.
+    expect(plan(490, 9, 0)).toMatchObject({ rowPx: 32, done: 'none' });
   });
 
   it('names as many as fit, whole', () => {

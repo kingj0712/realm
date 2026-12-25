@@ -74,7 +74,7 @@ function weatherStats(entity: HassEntity, format: (id: string, v: number, unit?:
 export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => {
   const display = useEntityDisplay(entityId);
   const { locale } = useHassEnv();
-  const { cls, h } = usePaneSize();
+  const { cls, h, w } = usePaneSize();
   // Only to know whether a partly cloudy sky has the sun or the moon in it.
   const night = useEntity('sun.sun')?.state === 'below_horizon';
   const [open, setOpen] = useState(false);
@@ -131,11 +131,11 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   ].filter((p): p is string => Boolean(p));
   const name = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   const extra = [inWords('Wind'), inWords('Humidity')].filter((p): p is string => Boolean(p));
-  // Behind the icon and the name of the pane.
+  // Behind the icon and the name of the pane. Half a phone shows none (pane.css).
   const inHeader = usePaneValue((box) => {
     const room = box.w - 24 - 22 - capsWidth(name) - 12;
     const said = fitLine(extra, room);
-    return lineWidth(said) <= room ? said : '';
+    return w !== 'narrow' && lineWidth(said) <= room ? said : '';
   });
   // One row of them under the number is a leftover, when the header has room for two.
   const figures = listed || (cls === 'M' && !(split && roomForDays) && (roomForRows || inHeader === ''));

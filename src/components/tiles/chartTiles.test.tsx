@@ -281,6 +281,18 @@ describe('HistoryBarsTile and HeatmapTile', () => {
     expect(text('.tile__meta')).toBe('3 d');
   });
 
+  it('writes every cell with as many decimals', () => {
+    const cells = (history_28d: number[]) => {
+      const sensor = entity('sensor.shed', '10.1', { unit_of_measurement: '\u00b0C', history_28d });
+      const { container } = mount(<HeatmapTile entityId="sensor.shed" />, [sensor], { size: XL });
+      const found = [...container.querySelectorAll('.heatmap-tile__cell b')].map((n) => n.textContent);
+      cleanup();
+      return found;
+    };
+    expect(cells([9.8, 10, 10.1])).toEqual(['9.8', '10.0', '10.1']);
+    expect(cells([9, 10, 12])).toEqual(['9', '10', '12']);
+  });
+
   it('says there are no days instead of drawing one bar of nothing', () => {
     const { q, text } = mount(<HistoryBarsTile entityId="sensor.meter" />, [meter]);
     expect(q('.day-bars')).toBeNull();
