@@ -30,9 +30,9 @@ describe('the tree', () => {
   it('starts with the floors and their rooms, all closed', () => {
     const rows = treeRows(house, openAtFirst(house));
     expect(drawn(rows).slice(0, 3)).toEqual([
-      '# Basement',
-      expect.stringMatching(/^Basement \(\d+\)$/),
-      expect.any(String),
+      '# Ground floor',
+      expect.stringMatching(/^Hallway \(\d+\)$/),
+      expect.stringMatching(/^Living room \(\d+\)$/),
     ]);
     expect(rows.every((row) => row.level === 1)).toBe(true);
     expect(drawn(rows)).toContain('# Not in a room');

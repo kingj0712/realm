@@ -337,10 +337,6 @@ Without a device: Other
     Demo Face                                          image_processing face                    Status S
     Mower can do all, Mower can dock and 5 more        lawn_mower                               Button S | Status
 
-Without a device: Cellar
-    Demo Water Heater Celsius                          water_heater                             Button S | Status
-    Basement humidity                                  sensor humidity %                        Number S | Trend, Bar, Ring, Dial, Chart
-
 Without a device: Living room
     Living Room Fan                                    fan                                      Toggle S | Status
 
@@ -350,3 +346,7 @@ Without a device: Entrance
 
 Without a device: Bedroom
     Ceiling Fan                                        fan                                      Toggle S | Status
+
+Without a device: Cellar
+    Demo Water Heater Celsius                          water_heater                             Button S | Status
+    Basement humidity                                  sensor humidity %                        Number S | Trend, Bar, Ring, Dial, Chart

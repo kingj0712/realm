@@ -1,6 +1,6 @@
 // A whole dashboard from the house: a first tab with what concerns everybody, then a tab
 // per floor with a section per room (docs/design/editor.md section 6). Pure.
-import type { Area, Floor, House, Thing } from '../../house';
+import type { Area, House, Thing } from '../../house';
 import { all, classIs, has, interestOf, isA, isHazard, isMeter, isOpening, isWayIn } from '../looks/about';
 import { fillList, fillLook, firstLook } from '../looks/fill';
 import { mainOf } from '../looks/pane';
@@ -273,12 +273,6 @@ function systems(house: House): SectionPlan {
 const OUTSIDE =
   /\b(garden|yard|terrace|patio|porch|drive ?way|balcony|pool|shed|barn|garage|outside|outdoors?|deck|field|orchard|apiary|greenhouse|garten|terrasse|balkon|hof|jardin)\b/i;
 
-// From the ground up, then down. By number a dashboard would open on the cellar.
-const byUse = (a: Floor, b: Floor): number => {
-  const place = ({ level }: Floor) => (level === null ? Infinity : level < 0 ? 1000 - level : level);
-  return place(a) - place(b) || 0;
-};
-
 const wanted = (section: SectionPlan): PlannedPane[] => section.panes.filter((pane) => pane.checked);
 
 // Rooms with a single thing to show stand together at the end of their floor. A header and
@@ -330,7 +324,7 @@ export function buildHome(house: House, areas: readonly Area[] = house.areas): H
   const outside = nowhere.length > 0 && nowhere.every((area) => OUTSIDE.test(area.name));
   const tabs: TabPlan[] = [
     { id: 'the house', name: 'Home', sections: first },
-    ...[...house.floors].sort(byUse).map((floor) => ({
+    ...house.floors.map((floor) => ({
       id: floor.id,
       name: floor.name,
       sections: together(

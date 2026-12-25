@@ -34,7 +34,7 @@ The person never sees an entity id unless they want to, never writes JSON, and n
 
 ```ts
 interface House {
-  floors: Floor[]; // by level, then name
+  floors: Floor[]; // from the ground up, then down, then by name
   areas: Area[]; // by floor, and in the order of Home Assistant. Each with its floor, or none
   devices: Device[]; // with something to show, by name
   things: Map<string, Thing>; // by entity id
@@ -145,7 +145,8 @@ A section is what stands between two headers. There is no section in the documen
 - **A machine is one pane.** The doors of a car are not doors of the garage, and what a radiator thinks of the window is not a window.
 - **No holes.** `packSection(panes)` places them in full-width bands, in the grammar of the templates. It may give a pane another size out of `sizes` to close a band, and takes the page that costs the least of that. Small panes between the others can make bands that do not close, so it also tries them at the end, all but the first few (alarms stay where they are). It never invents a size, and never leaves a gap: of three small panes one gets half the page, and a lone one all of it. (Three panes of a third each would be against R22: they do not survive a tablet.)
 - A pane that would only fill (somebody moved, a second speaker) is taken in when it closes a band, and left out when it would open one.
-Gone: `EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `RemapEntitiesModal` (now `ReplaceDevices`, 6.2), the Welcome tab of instructions, the width and height buttons, and every JSON field. One prop lost its field, because it has done nothing for a long time: the color of a scene. A saved one keeps it.
+- **Rooms with a single thing share a section** at the end of their floor ("Den and Sunroom", from three on "More rooms"), and there a pane says its room. A header and a pane across the whole page for the one lamp of the hallway, and again for the one of the landing, is a page of headers. A room alone in that has its own.
+- The order is Home Assistant's: rooms as somebody arranged them on its areas page. Floors come from the ground up and then down, so that a dashboard does not open on the cellar, and every list of rooms has them in that order.
 - A section goes in at the nearest edge between two sections, where the line shows: in a long section that is often the one above. What is below moves down, as one undo step.
 - A header moves its whole section: up, down, to another tab, duplicate, delete. All of it one undo step.
 

@@ -157,10 +157,14 @@ export function buildHouse({ states, registries, isLive }: Source): House {
   return { floors, areas, devices: filled, things, unplaced: filled.filter((d) => !d.areaId), kinds };
 }
 
+// From the ground up, then down: nobody lives in the cellar first. The tabs of a dashboard
+// and the rooms of every list come in this order.
+const heightOf = ({ level }: Floor): number => (level === null ? Infinity : level < 0 ? 1000 - level : level);
+
 function readFloors({ floors = {} }: HassRegistries): Floor[] {
   return Object.values(floors)
     .map(({ floor_id, name, level }): Floor => ({ id: floor_id, name: name.trim(), level: level ?? null }))
-    .sort((a, b) => (a.level ?? Infinity) - (b.level ?? Infinity) || byName(a, b));
+    .sort((a, b) => heightOf(a) - heightOf(b) || byName(a, b));
 }
 
 function readAreas({ areas = {} }: HassRegistries, floors: readonly Floor[]): Area[] {

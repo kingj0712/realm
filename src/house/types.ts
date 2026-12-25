@@ -83,7 +83,7 @@ export interface Kind {
 }
 
 export interface House {
-  // By level, then by name. Those without a level come last.
+  // From the ground up, then down, then by name. Those without a level come last.
   floors: Floor[];
   // In the order of their floors, and within one in the order of Home Assistant, which is
   // the one somebody gave them. Those without a floor come last.
