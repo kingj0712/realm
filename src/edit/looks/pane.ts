@@ -113,26 +113,29 @@ export function dropOn(pane: Pane, thing: Thing, house: House): Props | null {
   );
   if (look.main && look.main(thing, house) > 0) {
     const filled = fillLook(look, thing, house);
-    if (filled) return { ...withoutEntities(look, pane.props), ...filled.props };
+    if (filled) return { ...filled.props, ...withoutEntities(look, pane.props) };
   }
   return place ? { ...pane.props, [place.prop]: thing.id } : null;
 }
 
-// The settings of a pane without what they were made for: another entity has another
-// name, another scale and other limits.
-function withoutEntities(look: Look, props: Props): Props {
-  const gone = new Set(
-    [
-      'label',
-      'icon',
-      'min',
-      'max',
-      'thresholds',
-      'warnBelow',
-      'alarmBelow',
-      'capacity',
-      look.mainProp,
-    ].concat(look.slots.map((slot) => slot.prop)),
+// How a pane draws, whatever it is about: how many decimals and days, what is shown.
+//
+// Notes to self: everything else goes with the old entity, also a prop that comes later and
+// is forgotten here. A button kept the action of the lock it was made for once, and an
+// alarm the word that means danger: losing a setting is a nuisance, and that is not.
+const OF_THE_PANE = /^(show[A-Z]\w*|precision|points|hours|bars|cols|columns|max|refreshSeconds|slatCount)$/;
+
+// The settings of a pane without what they were made for.
+function withoutEntities(look: Look | undefined, props: Props): Props {
+  // The `max` of a calendar is how many lines it has, that of a dial the end of its scale.
+  const isScale = look?.takes?.includes('scale') ?? false;
+  return Object.fromEntries(
+    Object.entries(props).filter(([key]) => OF_THE_PANE.test(key) && !(isScale && key === 'max')),
   );
-  return Object.fromEntries(Object.entries(props).filter(([key]) => !gone.has(key)));
+}
+
+// The same pane about an id that is not in the house: hidden in Home Assistant, or not
+// there yet. Nothing can be guessed about it.
+export function pointAt({ type, props }: Pane, prop: string, id: string): Props {
+  return { ...withoutEntities(lookOfType(type), props), [prop]: id };
 }

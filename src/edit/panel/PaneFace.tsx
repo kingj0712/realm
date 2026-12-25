@@ -17,6 +17,7 @@ import {
   lookOfType,
   mainOf,
   placesOf,
+  pointAt,
   type Look,
   type Place,
   type Props,
@@ -90,7 +91,7 @@ const About: FC<{ item: LayoutItem; prop: string; look: Look | undefined; house:
     const thing = house.things.get(next);
     // The same as dropping it there: the places beside it follow, and so do the limits.
     const props = thing && dropOn(item, thing, house);
-    update(item, props ?? withField(item.props, prop, next), prop);
+    update(item, props ?? pointAt(item, prop, next), prop);
   };
   return (
     <>

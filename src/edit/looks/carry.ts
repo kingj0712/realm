@@ -140,15 +140,30 @@ function sizeFor(look: Look, props: Props, { w, h }: Pick<LayoutItem, 'w' | 'h'>
   return sizes.reduce((best, size) => (far(size) < far(best) ? size : best));
 }
 
+// What it is about, by its props alone.
+const aboutIn = (look: Look, props: Props): readonly string[] =>
+  look.mainProp ? [text(props[look.mainProp]) ?? ''] : membersOf(look, props).map((m) => m.entityId);
+
+// Is it still about what the last switch made? Somebody may have chosen another car in the
+// meantime, and then the lock, the name and the limits of the first one are not its own.
+function isAboutTheSame(look: Look, props: Props, { made }: Kept): boolean {
+  if (!made) return true;
+  const [now, then] = [aboutIn(look, props), aboutIn(look, made)];
+  return then.length === 0 || now.some((id) => then.includes(id));
+}
+
+const NOTHING_KEPT: Kept = { parts: {}, was: {}, fresh: [] };
+
 // The pane in another look, or null when that look cannot show what it is about.
 export function carry(
   item: Pick<LayoutItem, 'type' | 'props' | 'w' | 'h'>,
   to: Look,
   house: House,
-  before: Kept = { parts: {}, was: {}, fresh: [] },
+  held: Kept = NOTHING_KEPT,
 ): Carried | null {
   const from = lookOfType(item.type);
   if (!from) return null;
+  const before = isAboutTheSame(from, item.props, held) ? held : NOTHING_KEPT;
   if (from === to) return { type: item.type, props: item.props, w: item.w, h: item.h, kept: before };
   const kept = read(item, from, before, house);
   const was = kept.was[to.type];
