@@ -12,7 +12,7 @@ The four pillars guiding every change:
 
 1. **Easy to navigate** — every action discoverable in ≤2 clicks.
 2. **Intuitive** — gestures match expectations (iOS-home-screen drag, Notion-block config, click-to-activate / click-to-configure).
-3. **Extremely customizable** — rich per-tile Inspector, themes, per-breakpoint layouts, tile templates.
+3. **Extremely customizable**: settings in plain words for every pane, themes, per-breakpoint layouts, templates.
 4. **Fun** — animations serve the data; personality tiles invited; tiles that delight.
 
 > **Current state (v0.14.4):** Realm is actively evolving from "the author's personal dashboard" toward "fork-and-customize for anyone." Fresh installs land on a **Welcome tab** with zero entity dependencies, plus a curated **Showcase tab** demonstrating a polished dashboard across seven named sections (House Status / Environment / Household / Comfort / Energy / Homestead / Systems). The exhaustive tile catalog lives on the `/components` page. Edit mode bundles four flows to make a dashboard yours: **Templates** drops in a Smart Home / Homestead / Showcase layout as a new tab, **Build from my home** scans your live entities and proposes a starter, **Replace devices** bulk-swaps demo entity IDs to real HA entities across the active tab, and **Snapshots** keeps named rollbacks of any layout. Roadmap in [`WIKI.md`](./WIKI.md) section 1.5.

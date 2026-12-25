@@ -92,7 +92,7 @@ The same with `requirements-oldest.txt` (and without the two `ruff` commands) ru
   - `EditDock.tsx`: the commands at the bottom of the screen: Undo, Redo, Add pane, More, the saved state, `?`. Done is in the top bar (`Shell.tsx`), where Edit was
   - `tileRegistry.tsx`: every type with its default props, how it is drawn, and its schema. The schema is what the panel shows: plain labels, in `empty` what the pane does when nobody says anything, `place` when a prop does not stand where its kind would. Never JSON.
   - `TabBar.tsx` — top-of-page tabs with inline rename (round 10)
-  - `AlarmChips.tsx` — pulsing-red chip strip + per-tab alarm config; `EntityPicker` chooses a device
+  - `AlarmChips.tsx`: the chips over a page, and the window that chooses the devices of a tab (`ThingPicker`)
   - `EntityPicker.tsx`: the field for one entity, in the panel and in the windows. It opens `panel/ThingPicker.tsx`
   - `SampleBrowser.tsx` — TEMPLATES picker modal (round 10)
   - `sampleLayouts.ts` — Welcome, Smart Home Starter, Homestead Ops, Showcase (round 10, redesigned in 14.1)
@@ -112,7 +112,7 @@ The same with `requirements-oldest.txt` (and without the two `ruff` commands) ru
 - **Tokens-first:** any new color, type style, spacing, or radius goes into `tokens.css` first; components reference via `var(--name)`. No ad-hoc hex/px values in component styles.
 - **No `hass` in props.** Tiles take entity-id strings and subscribe via `useEntity` / `useHistory`. Never pass `hass` or its state through context (it mutates constantly).
 - **Optional-entity hooks:** when an entity prop is optional, pass `entityId ?? ''` to `useEntity` so the hook is always called the same number of times. Never wrap `useEntity` in a conditional.
-- **Serializable tile props:** any prop the panel should edit must be JSON-serializable. The `icon` prop is the only intentional exception — it's stored as a string mdi name and resolved to JSX by the registry render fn.
+- **Serializable tile props:** any prop the panel should edit must be JSON-serializable. The `icon` prop is the only intentional exception, it's stored as a string mdi name and resolved to JSX by the registry render fn.
 - **Tile composition:** Most tiles render inside `<BaseTile>` which owns label/status/pill/icon chrome. The exception is `HeaderTile`, which renders raw text + accent underline.
 - **Status is quiet** (visual-language.md 6.2): `ok`, `info` and `idle` draw nothing on a pane, only the brightness of the state word differs. `warn` = look soon (amber tab, triangle). `alarm` = act now: water, smoke, CO, freezer, intruder (red tab, edge, tint, square, one minute of blink). Recording, running, heating, trash day and an expired countdown are activity or a notice (`info`, or `advisory`), never warn or alarm. Text never takes a status color. Instruments keep theirs.
 - **Say nothing rather than something thin:** no high and low from an hour of history, no days left from an afternoon, no "0 times" or "100%" for hours the sensor was offline. Leave the slot out; do not print a dash or a zero. And nothing that is taken back a moment later: while `phase` is `'waiting'` show what the entity itself knows, keep the place of the rest, and do not say "Nothing planned" yet. `dayStats`, `stateStats`, `uptimeStats` and `quietText` check this, so use them and not the raw summary or segments.
