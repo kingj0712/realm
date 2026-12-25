@@ -573,7 +573,7 @@ const Catalog: FC = () => (
       <DemoSection
         title="HeatmapTile · HistoryBarsTile"
         cells={2}
-        note="What each day came to. A sensor with a state_class goes back as far as asked, any other as far as the recorder does (ten days)."
+        note="What each day came to, and today beside what is usual by now: from a list in an attribute, a meter that never starts over, one that counts back, and a reading, whose days run from their lowest to their highest. A sensor with a state_class goes back as far as asked, any other as far as the recorder does (ten days)."
       >
         <DemoGrid size="M">
           <HeatmapTile entityId="sensor.daily_energy" icon={<Icon path={mdiCalendarMonth} />} />
@@ -583,6 +583,10 @@ const Catalog: FC = () => (
             attributeKey="history_28d"
             bars={14}
           />
+          {['sensor.house_meter', 'sensor.grid_meter', 'sensor.outdoor_temperature'].flatMap((id) => [
+            <HeatmapTile key={`${id} map`} entityId={id} icon={<Icon path={mdiCalendarMonth} />} />,
+            <HistoryBarsTile key={`${id} bars`} entityId={id} icon={<Icon path={mdiChartBar} />} />,
+          ])}
         </DemoGrid>
       </DemoSection>
       <DemoSection title="HVACScheduleTile" cells={2}>

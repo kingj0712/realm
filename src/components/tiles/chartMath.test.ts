@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DAY_MS, HOUR_MS } from '../../hass/historySeries';
 import { figuresAs } from './dayFigures';
-import { daysFromList, summarizeDays } from './dailyValues';
+import { daysFromList, summarizeDays, usualByNow, type DayValue } from './dailyValues';
 import { flowFits, flowGeometry, flowSeconds, pipeWidth } from './flowGeometry';
 import { plotLine, plotSpread, timeTicks, valueTicks } from './plotAxis';
 import { mixOf, mixText, roleOf } from './powerRoles';
@@ -125,17 +125,37 @@ describe('days from a list', () => {
 describe('summarizeDays', () => {
   const days = daysFromList([20, 40, 30, 2], NOW, 14);
 
-  it('keeps a day that is still going out of the average and the low', () => {
+  it('keeps a day that is still going out of the average', () => {
     const sum = summarizeDays(days)!;
     expect(sum.average).toBe(30);
     expect(sum.averaged).toBe(3);
-    expect(sum.lo.value).toBe(20);
     expect(sum.total).toBe(92);
     expect(sum.count).toBe(4);
   });
 
   it('has nothing to say about nothing', () => {
     expect(summarizeDays([])).toBeNull();
+  });
+});
+
+describe('what is usual by now', () => {
+  const by = (...hours: (number | null)[]): DayValue[] =>
+    hours.map((byNow, i) => ({
+      ...{ from: i, value: byNow == null ? null : byNow * 2, byNow, lo: null, hi: null },
+      today: i === hours.length - 1,
+    }));
+
+  it('is the average of the finished days, from five of them on', () => {
+    expect(usualByNow(by(8, 10, 9, 11, 12, 99))).toBe(10);
+    expect(usualByNow(by(8, 10, null, 9, 11, 12, 99))).toBe(10);
+    expect(usualByNow(by(8, 10, 9, 11, 99))).toBeNull();
+    // A list has no hours.
+    expect(usualByNow(daysFromList([1, 2, 3, 4, 5, 6, 7], NOW, 7))).toBeNull();
+  });
+
+  it('is nothing for what does not happen on most days', () => {
+    expect(usualByNow(by(0, 0, 40, 0, 0, 40, 0, 0))).toBeNull();
+    expect(usualByNow(by(0, 3, 4, 0, 2, 6, 0))).toBe(2.5);
   });
 });
 

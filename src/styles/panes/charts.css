@@ -100,6 +100,14 @@
   flex: none;
   height: var(--detail-plot-h);
 }
+/* Refused: said in the middle of the empty plot. */
+.entity-history > .plot-chart > .slot-note {
+  margin: auto;
+}
+.entity-history__span {
+  align-self: flex-end;
+  width: min(100%, var(--window-column-w));
+}
 
 /* ---- a bar per day ------------------------------------------------------------ */
 
@@ -119,8 +127,17 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  /* The number on the highest bar, and the number of the average line. */
-  padding: var(--lh-16) var(--space-5) 0 0;
+  /* The number on the highest bar, and the number of the average line: as wide as that
+     is (DayBars.tsx). */
+  padding: var(--lh-16) max(var(--space-5), var(--day-bars-side, 0px)) 0 0;
+}
+/* The lowest has a number as well, under it. */
+.day-bars--footed .day-bars__plot {
+  padding-bottom: var(--lh-16);
+  padding-right: 0;
+}
+.day-bars--footed .day-bars__axis {
+  padding-right: 0;
 }
 .day-bars--plain .day-bars__plot {
   padding: 0;
@@ -168,6 +185,44 @@
     background: var(--status-active-border);
   }
 }
+/* Below zero the lit edge is the lower one: that is where the day ends. */
+.day-bars__bar.is-under {
+  border-top: 0;
+  border-bottom: 2px solid var(--series-1);
+}
+.day-bars__bar--warn.is-under {
+  border-color: var(--status-warn);
+}
+.day-bars__bar--alarm.is-under {
+  border-color: var(--status-alarm);
+}
+/* The stretch of a reading, from its lowest to its highest, and the average as a line in
+   it: the bar of a day in the forecast, standing up. */
+.day-bars__bar.is-span {
+  border-top: 0;
+  border-radius: var(--radius-sm);
+}
+.day-bars__mean {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-bottom: -1px;
+  background: var(--series-1);
+}
+.is-today > .day-bars__mean {
+  background: var(--on-surface);
+}
+.day-bars__zero {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line-control);
+}
+.day-bars__num.is-low {
+  bottom: auto;
+  top: calc(100% + 2px);
+}
 .day-bars__num {
   position: absolute;
   left: 50%;
@@ -205,7 +260,7 @@
 .day-bars__axis {
   display: flex;
   height: var(--lh-16);
-  padding-right: var(--space-5);
+  padding-right: max(var(--space-5), var(--day-bars-side, 0px));
   font: var(--type-micro);
   color: var(--on-surface-variant);
 }
@@ -229,6 +284,68 @@
 .heat-grid__names .is-today {
   color: var(--on-surface);
   font-weight: var(--weight-label);
+}
+
+/* The hour an axis names stands at the beginning of its bar. */
+.day-bars__axis .is-hour {
+  position: absolute;
+  left: 0;
+  white-space: nowrap;
+}
+
+/* ---- the window of the days ---------------------------------------------------- */
+
+.day-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-group);
+}
+.day-window__days {
+  display: flex;
+  height: var(--detail-plot-h);
+}
+.hour-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1h);
+}
+.hour-bars__title {
+  display: flex;
+  justify-content: space-between;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.hour-bars__key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+}
+.hour-bars > .day-bars {
+  flex: none;
+  height: calc(var(--detail-plot-h) / 2 + var(--lh-16) * 2);
+}
+.hour-bars .day-bars__plot,
+.hour-bars .day-bars__axis {
+  padding-right: 0;
+}
+/* What is usual in an hour: a line across its place, in front of the bar or over nothing. */
+.hour-bars__usual {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--on-surface-variant);
+}
+/* On a phone it is wider than its bar, and the line of the hour beside it ran through it. */
+.hour-bars .day-bars__num {
+  z-index: 1;
+  background: var(--bg-well);
+}
+.hour-bars__key > .hour-bars__usual {
+  position: static;
+  width: var(--space-3);
 }
 
 /* ---- calendar ------------------------------------------------------------------- */
@@ -323,23 +440,6 @@
 /* Today, by its edge: its color is taken. */
 .heatmap-tile__cell.is-today {
   box-shadow: inset 0 0 0 1px var(--on-surface);
-}
-.heatmap-tile__legend {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 312px;
-  font: var(--type-context);
-  color: var(--on-surface);
-  white-space: nowrap;
-}
-.heatmap-tile__legend-bar {
-  flex: 1;
-  height: 6px;
-  border-radius: var(--radius-sm);
-  /* The same 10 to 60% as the cells. */
-  background: linear-gradient(to right, transparent -20%, var(--series-1));
-  opacity: 0.6;
 }
 
 /* ---- schedule ------------------------------------------------------------------- */

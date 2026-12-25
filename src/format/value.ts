@@ -250,13 +250,13 @@ const compactFormatters = new Map<string, Intl.NumberFormat>();
 // The short form of a big number, three digits at most: "1.23M", "12.3K". Only
 // for a pane the whole number does not fit in; the caller keeps the full one
 // within reach (a title).
-export function formatCompact(value: number, locale?: FormatLocale): string {
+export function formatCompact(value: number, locale?: FormatLocale, digits: number = 3): string {
   if (!Number.isFinite(value)) return '';
   const languages = numberLanguages(locale);
-  const key = String(languages);
+  const key = `${String(languages)}|${digits}`;
   let formatter = compactFormatters.get(key);
   if (!formatter) {
-    const options: Intl.NumberFormatOptions = { notation: 'compact', maximumSignificantDigits: 3 };
+    const options: Intl.NumberFormatOptions = { notation: 'compact', maximumSignificantDigits: digits };
     try {
       formatter = new Intl.NumberFormat(languages, options);
     } catch {
@@ -270,6 +270,7 @@ export function formatCompact(value: number, locale?: FormatLocale): string {
 // The minus sign and the plus of a change. U+2212 is as wide as the plus and
 // sits on the same line; a hyphen does neither.
 const MINUS = '\u2212';
+export const withMinus = (text: string): string => text.replace(/^-/, MINUS);
 
 // A change with its sign: "+0.3", "\u22122.1", and a plain "0.0" for none.
 export function formatDelta(value: number, decimals: number, locale?: FormatLocale): string {

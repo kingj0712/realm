@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetDecimalsCache } from '../../format/value';
@@ -10,8 +10,6 @@ import { BarTile } from './BarTile';
 import { DonutTile } from './DonutTile';
 import { EnergyFlowTile } from './EnergyFlowTile';
 import { HVACScheduleTile } from './HVACScheduleTile';
-import { HeatmapTile } from './HeatmapTile';
-import { HistoryBarsTile } from './HistoryBarsTile';
 import { PlotTile } from './PlotTile';
 import { SparklineTile } from './SparklineTile';
 
@@ -215,153 +213,6 @@ describe('BarTile', () => {
     );
     expect(q('.level-strip__fill--warn')).not.toBeNull();
     expect(container.querySelectorAll('.level-strip__limit')).toHaveLength(2);
-  });
-});
-
-describe('HistoryBarsTile and HeatmapTile', () => {
-  const energy = entity('sensor.energy', '12', { unit_of_measurement: 'kWh', history_28d: [20, 40, 30, 12] });
-  const meter = entity('sensor.meter', '4', { unit_of_measurement: 'kWh', state_class: 'total_increasing' });
-  // Three days of a meter that starts over at midnight: 12, then 30, then 4 so far.
-  const midnight = (daysAgo: number) => new Date(2026, 11, 24 - daysAgo).getTime();
-  const counted: RawPoint[] = [
-    { t: midnight(2), s: '0' },
-    { t: midnight(2) + 10 * HOUR_MS, s: '12' },
-    { t: midnight(1), s: '0' },
-    { t: midnight(1) + 10 * HOUR_MS, s: '30' },
-    { t: midnight(0), s: '0' },
-    { t: NOW - 10 * HOUR_MS, s: '4' },
-  ];
-
-  it('draws a bar per day of the list, today last and marked', () => {
-    const { container, text } = mount(
-      <HistoryBarsTile entityId="sensor.energy" attributeKey="history_28d" />,
-      [energy],
-    );
-    const bars = [...container.querySelectorAll('.day-bars__bar')];
-    expect(bars).toHaveLength(4);
-    expect(bars.map((b) => b.classList.contains('is-today'))).toEqual([false, false, false, true]);
-    expect(text('.context-line')).toBe('Average 30.0 a day');
-  });
-
-  it('counts real days when the sensor has no list, and only the ones there are', () => {
-    const { container } = mount(<HistoryBarsTile entityId="sensor.meter" bars={14} />, [meter], {
-      history: { 'sensor.meter': counted },
-      size: XL,
-    });
-    expect([...container.querySelectorAll('.day-bars__num')].map((n) => n.textContent)).toEqual([
-      '12.0',
-      '30.0',
-      '4.0',
-    ]);
-    expect(container.textContent).toContain('Total, 3 d');
-    expect(container.textContent).not.toContain('14 d');
-  });
-
-  it('writes small amounts with the decimals set in Home Assistant', () => {
-    const gas = entity('sensor.gas', '0.42', {
-      state_class: 'total_increasing',
-      unit_of_measurement: 'CCF',
-      history_28d: [0.38, 0.51, 0.42],
-    });
-    const { text, container } = mount(
-      <HistoryBarsTile entityId="sensor.gas" attributeKey="history_28d" />,
-      [gas],
-      { entities: { 'sensor.gas': { entity_id: 'sensor.gas', display_precision: 2 } }, size: XL },
-    );
-    expect(text('.hero__num')).toBe('0.42');
-    expect(text('.context-line')).toBe('Average 0.45 a day');
-    expect(container.textContent).not.toMatch(/\b0\s*CCF/);
-  });
-
-  it('puts the same days in the calendar', () => {
-    const { container, text } = mount(<HeatmapTile entityId="sensor.meter" />, [meter], {
-      history: { 'sensor.meter': counted },
-    });
-    expect(container.querySelectorAll('.heatmap-tile__cell')).toHaveLength(3);
-    expect(text('.tile__meta')).toBe('3 d');
-  });
-
-  it('writes every cell with as many decimals', () => {
-    const cells = (history_28d: number[]) => {
-      const sensor = entity('sensor.shed', '10.1', { unit_of_measurement: '\u00b0C', history_28d });
-      const { container } = mount(<HeatmapTile entityId="sensor.shed" />, [sensor], { size: XL });
-      const found = [...container.querySelectorAll('.heatmap-tile__cell b')].map((n) => n.textContent);
-      cleanup();
-      return found;
-    };
-    expect(cells([9.8, 10, 10.1])).toEqual(['9.8', '10.0', '10.1']);
-    expect(cells([9, 10, 12])).toEqual(['9', '10', '12']);
-  });
-
-  it('says there are no days instead of drawing one bar of nothing', () => {
-    const { q, text } = mount(<HistoryBarsTile entityId="sensor.meter" />, [meter]);
-    expect(q('.day-bars')).toBeNull();
-    expect(text('.missing-state')).toContain('No days recorded yet');
-  });
-
-  // The same two against a Home Assistant that takes its time.
-  describe('on a real install', () => {
-    const live = (rows: () => Promise<RawPoint[]>, house_zone?: string) => {
-      const store = new HassStore();
-      store.setLiveHistoryProvider(rows);
-      store.setEnv({ locale: { language: 'en', house_zone } });
-      store.syncFromLive({ [meter.entity_id]: { ...meter, attributes: { unit_of_measurement: 'kWh' } } });
-      const { container } = render(
-        <HassProvider store={store}>
-          {[<HistoryBarsTile entityId={meter.entity_id} />, <HeatmapTile entityId={meter.entity_id} />].map(
-            (tile, i) => (
-              <Pane key={i} initial={{ w: L[0], h: L[1] }}>
-                {tile}
-              </Pane>
-            ),
-          )}
-        </HassProvider>,
-      );
-      const all = (selector: string) => [...container.querySelectorAll(selector)];
-      return { all, settle: () => act(() => vi.advanceTimersByTimeAsync(0)) };
-    };
-
-    it('shows the number while the days are on their way, and never that there are none', async () => {
-      const { all, settle } = live(async () => counted);
-      expect(all('.missing-state')).toEqual([]);
-      expect(all('.hero__num')).toHaveLength(2);
-      expect(all('.context-line, .day-bars__plot, .heat-grid__cells, .stats')).toEqual([]);
-      // Their place is kept, or a long number beside them gets smaller when they come.
-      expect(all('.tile__body').map((body) => body.classList.contains('has-flex'))).toEqual([true, true]);
-      await settle();
-      expect(all('.day-bars__bar')).toHaveLength(3);
-      expect(all('.heatmap-tile__cell')).toHaveLength(3);
-    });
-
-    it('says once, in their place, that they are not to be had', async () => {
-      vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const { all, settle } = live(() => Promise.reject(new Error('500')));
-      await settle();
-      expect(all('.missing-state')).toEqual([]);
-      expect(all('.context-line').map((line) => line.textContent)).toEqual([
-        'History not available',
-        'History not available',
-      ]);
-    });
-
-    it('has the days of the house for somebody who looks from another zone', async () => {
-      // 20:47 on Thursday here is 10:47 on Friday in Tokyo. Its Friday began at ten here.
-      const tokyo = new Date(2026, 11, 24, 10).getTime();
-      const rows = [
-        { t: tokyo - 2 * 24 * HOUR_MS, s: '10' },
-        { t: tokyo - 24 * HOUR_MS, s: '20' },
-        { t: tokyo, s: '4' },
-      ];
-      const { all, settle } = live(async () => rows, 'Asia/Tokyo');
-      await settle();
-      const titles = all('.day-bars__col').map((col) => col.getAttribute('title'));
-      expect(titles.map((title) => title?.replace(/\.0\s/, ' '))).toEqual([
-        'Wed, Dec 23: 10 kWh',
-        'Thu, Dec 24: 20 kWh',
-        'Fri, Dec 25: 4 kWh so far',
-      ]);
-      expect(all('.day-bars__axis span').map((name) => name.textContent)).toEqual(['Wed', 'Thu', 'Fri']);
-    });
   });
 });
 

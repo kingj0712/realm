@@ -1,30 +1,31 @@
-// Pure scale math for HeatmapTile.
+// Pure scale math for the calendar map (HeatGrid).
 //
-// Notes to self: the color floor used to be forced to 0 (Math.min(...series,
-// 0)), so data running 22 to 45 only used the top half of the ramp and every
-// cell looked the same cyan. The ramp now spans the data's own min to max, and
-// the legend prints those same two numbers, so the ends of the bar mean what
-// they say.
+// Notes to self: the color floor used to be forced to 0, so data running 22 to 45 only
+// used the top half of the ramp and every cell looked the same cyan. The ramp now spans
+// the data's own min to max, and the header prints those same two numbers.
+import type { DayValue } from './dailyValues';
 
 export interface HeatmapRange {
   min: number;
   max: number;
 }
 
-// Min and max of the usable values. Gaps (null, NaN, text) are skipped, not
-// read as zero. Returns null when nothing is usable.
-export function heatmapRange(series: readonly unknown[]): HeatmapRange | null {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const v of series) {
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    if (v < min) min = v;
-    if (v > max) max = v;
-  }
-  return min <= max ? { min, max } : null;
+// From the lowest to the highest of the finished days. The first hours of today are no low:
+// at two in the morning the scale began at 16 litres, and every other day had one blue.
+// Today counts as soon as it is the highest. Null when no day is known.
+export function heatmapRange(days: readonly DayValue[]): HeatmapRange | null {
+  const known = days.filter((d): d is DayValue & { value: number } => d.value != null);
+  if (known.length === 0) return null;
+  const finished = known.filter((d) => !d.today);
+  const low = finished.length > 0 ? finished : known;
+  return {
+    min: Math.min(...low.map((d) => d.value)),
+    max: Math.max(...known.map((d) => d.value)),
+  };
 }
 
-// Where a value sits on the ramp: 0 at the range min, 1 at the range max.
+// Where a value sits on the ramp: 0 at the range min, 1 at the range max. Today can be
+// under it, and has the lowest tone then.
 // A flat series has no low or high, so every cell gets the middle of the ramp.
 export function heatmapLevel(value: number, range: HeatmapRange): number {
   const span = range.max - range.min;
