@@ -134,7 +134,7 @@ describe('demo pool', () => {
   it('keeps the notification feed and the entities it names on one timeline', () => {
     const items = get('sensor.notifications').attributes.items as Array<{ time: string; text: string }>;
     const leak = items.find((n) => n.text === 'Basement water leak');
-    const sump = items.find((n) => n.text === 'Sump high water alarm');
+    const sump = items.find((n) => n.text === 'Sump high water');
     expect(ms(leak?.time)).toBe(ms(get('binary_sensor.water_leak_basement').last_changed));
     expect(ms(sump?.time)).toBe(ms(get('binary_sensor.sump_high_water').last_changed));
     // Newest first, all in the past.
@@ -154,13 +154,11 @@ describe('demo pool', () => {
     for (const e of events) expect(ms(e.end)).toBeGreaterThan(ms(e.start));
   });
 
-  it('dates the forecast on the next three days', () => {
+  it('dates the forecast on a week from today', () => {
     const forecast = get('weather.home').attributes.forecast as Array<{ datetime: string }>;
-    expect(forecast.map((f) => localDate(new Date(f.datetime)))).toEqual([
-      relDate(1),
-      relDate(2),
-      relDate(3),
-    ]);
+    expect(forecast.map((f) => localDate(new Date(f.datetime)))).toEqual(
+      Array.from({ length: 8 }, (_, ahead) => relDate(ahead)),
+    );
   });
 
   it('keeps recent results recent', () => {
@@ -289,10 +287,17 @@ describe('demo pool at a pinned time of day', () => {
       'Dentist',
       'Yard work',
       'Dinner with User 2',
+      'School closed',
+      'Furnace service',
+      'Piano lesson',
+      'Car inspection',
     ]);
     soonestFirst(p.events);
     newestFirst(p.feed);
-    expect(p.feed[p.feed.length - 1].text).toBe('Good Morning scene activated');
+    // The first thing of the day. What is under it is yesterday evening.
+    const today = p.feed.filter((n) => new Date(n.time).getDate() === TODAY);
+    expect(today[today.length - 1].text).toBe('Good Morning scene activated');
+    expect(p.feed.length).toBeGreaterThan(today.length);
   });
 
   it('morning: Good Morning takes its place among the newer items', async () => {
@@ -301,10 +306,13 @@ describe('demo pool at a pinned time of day', () => {
     // 7:00 is after the 5:38 leak and before the 7:03 front door.
     expect(p.feed.map((n) => n.text)).toEqual([
       'Garage door opened',
-      'Sump high water alarm',
+      'Sump high water',
       'Front door unlocked',
       'Good Morning scene activated',
       'Basement water leak',
+      // Yesterday evening.
+      'Bedtime scene activated',
+      'Dryer finished',
     ]);
     newestFirst(p.feed);
     // Today's mail has not come yet, the dentist is this afternoon.

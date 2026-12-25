@@ -1,29 +1,9 @@
 import type { HassEntity } from '../types';
 import type { FormatLocale } from '../format/locale';
 import { describeMissing, type MissingDescriptor } from '../format/missing';
-import { isSafetyEntity } from '../format/stateText';
+import { isSafetyEntity, isSilentGuard } from '../format/stateText';
 import { formatSince } from '../format/time';
 import type { HassStore } from './HassStore';
-
-export type EntityDisplayKind =
-  | 'live-ok' // entity exists, state is a meaningful value
-  | 'live-unavailable' // real HA entity in `unavailable`/`unknown` state
-  | 'unmapped' // entity id refers to nothing (demo placeholder or typo)
-  | 'no-id'; // tile has no entityId configured at all
-
-// Notes to self: `kind`, `pill` and `text` are the OLD vocabulary (UNMAPPED,
-// UNAVAILABLE, a dash). The one tile that has not moved to MissingState yet
-// (Bar) still reads them, so they keep their old values. New code reads
-// `missing` and `entity` and ignores the three. Delete them when the last
-// old caller is gone.
-interface LegacyFields {
-  kind: EntityDisplayKind;
-  // Short uppercase pill text suitable for BaseTile's `pill` slot.
-  pill: string;
-  // Plain-text body fallback for tiles that just need "what to render".
-  text: string;
-  source: 'live' | 'demo' | 'none';
-}
 
 // Either there is something to show (`missing` is null and `entity` is the
 // entity), or there is not (`missing` says why, in words ready for
@@ -31,8 +11,9 @@ interface LegacyFields {
 //   const display = useEntityDisplay(entityId);
 //   if (display.missing) return <MissingTile label={label} icon={icon} state={display.missing} />;
 //   const entity = display.entity; // not null from here on
-export type EntityDisplayState = LegacyFields &
-  ({ missing: MissingDescriptor; entity: HassEntity | null } | { missing: null; entity: HassEntity });
+export type EntityDisplayState = { source: 'live' | 'demo' | 'none' } & (
+  { missing: MissingDescriptor; entity: HassEntity | null } | { missing: null; entity: HassEntity }
+);
 
 // Centralized "missing entity" classifier. Every tile sends its entity
 // through this BEFORE any on/off, threshold or label mapping, so an offline
@@ -42,14 +23,13 @@ export type EntityDisplayState = LegacyFields &
 // function directly only outside React, or for a list of entities.
 //
 // What it decides, and what it leaves alone:
-// - no-entity, not-found, offline and no-data come from here.
+// - no-entity, not-found, offline, no-data and demo come from here.
 // - empty-collection and needs-setup are about a pane's own content (a list
 //   with no rows, a missing URL), so the pane builds those with
 //   describeMissing().
-// - demo (sample data on an install with real devices) is NOT returned yet.
-//   `source` already says 'demo', but turning that into a missing state also
-//   blanks the Components catalog, which uses the samples on purpose. That
-//   decision belongs with the change that labels demo data everywhere.
+// - demo is a sample on an install with real devices. `hidesSamples` says whether
+//   this is a page where that matters (useHidesSamples): the Components catalog
+//   shows samples on purpose.
 export function getEntityDisplayState(
   entityId: string | null | undefined,
   entity: HassEntity | null,
@@ -57,37 +37,25 @@ export function getEntityDisplayState(
   // For the time in "Offline since 14:02". Defaults to the store's current
   // locale; the hook passes it in so the pane re-renders when it changes.
   locale: FormatLocale | undefined = store.getEnv().locale,
+  hidesSamples: boolean = store.isLive(),
 ): EntityDisplayState {
   if (!entityId) {
-    return {
-      kind: 'no-id',
-      pill: 'NO ENTITY',
-      // The old no-id body: a lone dash glyph, escaped so it survives editors.
-      text: '\u2014',
-      source: 'none',
-      missing: describeMissing('no-entity'),
-      entity: null,
-    };
+    return { source: 'none', missing: describeMissing('no-entity'), entity: null };
+  }
+  // Before anything it says is looked at. The alarm of a sample would be read as the
+  // alarm of the house.
+  if (hidesSamples && store.isHiddenSample(entityId)) {
+    return { source: 'demo', missing: describeMissing('demo'), entity: store.getEntity(entityId) };
   }
   if (!entity) {
     // No entity at all in the store: either the user removed it from HA or
     // the demo placeholder doesn't exist. The owner fixes it by pointing the
     // pane at a real device in edit mode.
-    return {
-      kind: 'unmapped',
-      pill: 'UNMAPPED',
-      text: 'unmapped',
-      source: 'none',
-      missing: describeMissing('not-found', { entityId }),
-      entity: null,
-    };
+    return { source: 'none', missing: describeMissing('not-found', { entityId }), entity: null };
   }
   const source = store.getEntitySource(entityId);
   if (entity.state === 'unavailable') {
     return {
-      kind: 'live-unavailable',
-      pill: 'UNAVAILABLE',
-      text: 'unavailable',
       source,
       missing: describeMissing('offline', {
         // last_changed is the moment the state became unavailable.
@@ -100,21 +68,13 @@ export function getEntityDisplayState(
   if (entity.state === 'unknown') {
     // The entity exists and has never reported (a sensor waiting for its
     // first reading, a restored entity after a restart).
-    return {
-      kind: 'live-unavailable',
-      pill: 'UNAVAILABLE',
-      text: 'unavailable',
-      source,
-      missing: describeMissing('no-data'),
-      entity,
-    };
+    const safety = isSilentGuard(entity);
+    const since = formatSince(entity.last_changed, { locale });
+    return { source, missing: describeMissing('no-data', { safety, since }), entity };
   }
-  return {
-    kind: 'live-ok',
-    pill: entity.state.toUpperCase(),
-    text: entity.state,
-    source,
-    missing: null,
-    entity,
-  };
+  // A text helper that was cleared.
+  if (entity.state.trim() === '') {
+    return { source, missing: describeMissing('no-data', { line: 'Empty' }), entity };
+  }
+  return { source, missing: null, entity };
 }

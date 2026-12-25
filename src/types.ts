@@ -53,6 +53,10 @@ export interface HassLocale {
   // 'local' (the browser's zone) | 'server' (hass.config.time_zone)
   time_zone?: string;
   first_weekday?: string;
+  // Not from hass.locale: main.tsx puts hass.config.time_zone here, so every
+  // formatter that gets the locale also knows on whose clock Home Assistant writes
+  // (format/zone.ts).
+  house_zone?: string;
 }
 
 // One row of hass.entities (HA calls it EntityRegistryDisplayEntry): the
@@ -118,6 +122,7 @@ export interface HassLike {
   callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
   callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
   locale?: HassLocale;
+  config?: { time_zone?: string };
   entities?: Record<string, HassEntityRegistryEntry>;
   formatEntityState?: HassFormatEntityState;
   callWS?: <T = unknown>(msg: HassWsMessage) => Promise<T>;

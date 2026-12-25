@@ -54,17 +54,13 @@ export function breakpointForWidth(width: number): { bp: Breakpoint; cols: numbe
   return { bp: hit.bp, cols: hit.cols };
 }
 
-export function colsFor(bp: Breakpoint): number {
-  return BREAKPOINTS.find((b) => b.bp === bp)?.cols ?? CANONICAL_COLS;
-}
-
 export function collides(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
 // Reading order: top to bottom, then left to right. Used everywhere we need a
 // stable "document order" for tiles that only have coordinates.
-export function byReadingOrder<T extends Rect>(a: T, b: T): number {
+function byReadingOrder<T extends Rect>(a: T, b: T): number {
   return a.y - b.y || a.x - b.x;
 }
 
@@ -105,6 +101,37 @@ export function scaleWidth(w: number, toCols: number, fromCols = CANONICAL_COLS)
   return Math.min(toCols, Math.max(2, Math.round((w * toCols) / fromCols)));
 }
 
+// Reading order with stacks kept together: a pane that stands directly under
+// another one of the same width, inside one band, comes right after it. Row by row,
+// the lower half of a stack came after everything beside its upper half, and on a
+// phone the second of two alarms ended up under a camera.
+function inStacks<T extends Rect>(items: readonly T[]): T[] {
+  const left = [...items].sort(byReadingOrder);
+  const out: T[] = [];
+  while (left.length > 0) {
+    let it: T | undefined = left.shift();
+    while (it) {
+      out.push(it);
+      const foot: number = it.y + it.h;
+      const { x, w }: Rect = it;
+      // Where nothing crosses this row a band ends, and with it the stack.
+      const inBand = items.some((o) => o.y < foot && o.y + o.h > foot);
+      const next = inBand ? left.findIndex((o) => o.x === x && o.w === w && o.y === foot) : -1;
+      it = next < 0 ? undefined : left.splice(next, 1)[0];
+    }
+  }
+  return out;
+}
+
+// A pane with nothing beside it gets the whole width: the last one of a section with an
+// odd number of them. Half a page of nothing next to it, in a page that is closed
+// everywhere else, looked like a pane that had not loaded.
+const fillLoneRows = <T extends Rect>(items: readonly T[], cols: number): T[] =>
+  items.map((it) => {
+    const beside = items.some((o) => o !== it && o.y < it.y + it.h && it.y < o.y + o.h);
+    return beside ? it : { ...it, x: 0, w: cols };
+  });
+
 // Derive a narrower layout from the canonical one. Tiles keep their reading
 // order and height; widths are scaled with scaleWidth and each tile is
 // placed at the first free slot at or below the previous tile's row, so the
@@ -117,13 +144,16 @@ export function reflow<T extends GridItem>(
   if (toCols >= fromCols) return items.map((it) => ({ ...it }));
   const placed: T[] = [];
   let cursorY = 0;
-  for (const it of [...items].sort(byReadingOrder)) {
+  // On a tablet's 8 columns the columns of the desktop survive, stacks and all. On 6
+  // and 4 they do not, and there the order is all that is left of the layout.
+  const order = toCols > 6 ? [...items].sort(byReadingOrder) : inStacks(items);
+  for (const it of order) {
     const w = scaleWidth(it.w, toCols, fromCols);
     const slot = findFreeSlot(placed, w, it.h, toCols, cursorY);
     placed.push({ ...it, x: slot.x, y: slot.y, w });
     cursorY = slot.y;
   }
-  return placed;
+  return toCols > 6 ? placed : fillLoneRows(placed, toCols);
 }
 
 // Make a layout valid for `cols`: clamp sizes/positions into bounds, then

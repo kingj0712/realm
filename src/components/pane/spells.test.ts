@@ -23,7 +23,13 @@ const values = (stats: Array<{ value: unknown }>) => stats.map((s) => s.value);
 describe('tallyStates', () => {
   it('counts spells and adds up their time', () => {
     const tally = tallyStates(timeline(['on', 1], ['off', 4], ['on', 2]), isOn);
-    expect(tally).toEqual({ events: 2, activeMs: 3 * HOUR_MS, knownMs: 7 * HOUR_MS, ongoing: true });
+    expect(tally).toEqual({
+      events: 2,
+      began: 1,
+      activeMs: 3 * HOUR_MS,
+      knownMs: 7 * HOUR_MS,
+      ongoing: true,
+    });
     expect(tallyStates(timeline(['off', 7]), isOn)).toMatchObject({ events: 0, activeMs: 0 });
   });
 
@@ -44,6 +50,15 @@ describe('stateStats', () => {
     const week = timeline(['on', 30], ['off', 100], ['on', 2], ['off', 10]);
     expect(values(stateStats(week, isOn, 'Open'))).toEqual(['1', '2']);
     expect(lastStretch(week, DAY_MS)[0].start).toBe(NOW - DAY_MS);
+  });
+
+  it('does not count a door that has been open for days as opened once today', () => {
+    expect(stateStats(timeline(['off', 50], ['on', 72]), isOn, 'Open')).toEqual([]);
+    // Closed two hours ago: for how long is news, how often is not.
+    const closed = stateStats(timeline(['on', 72], ['off', 2]), isOn, 'Open', { language: 'en' });
+    expect(closed.map((s) => s.label)).toEqual(['Open time']);
+    const again = timeline(['on', 72], ['off', 2], ['on', 1]);
+    expect(values(stateStats(again, isOn, 'Open'))[0]).toBe('1');
   });
 
   it('says nothing for a sensor that was offline most of the day', () => {

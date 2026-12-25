@@ -46,7 +46,7 @@ describe('getEntityDisplayState, something to show', () => {
     const display = classify(storeWith(temp), temp.entity_id);
     expect(display.missing).toBeNull();
     expect(display.entity).toBe(temp);
-    expect(display.kind).toBe('live-ok');
+    expect(display.source).toBe('demo');
   });
 
   it('treats a calm Off or Closed as a reading, not as missing', () => {
@@ -154,49 +154,50 @@ describe('getEntityDisplayState, nothing to show', () => {
     }
   });
 
-  it('does not turn sample data into a missing state (that is a later change)', () => {
-    const store = storeWith(entity('sensor.demo_only', '12'));
+  it('demo for sample data on an install with real devices, whatever the sample says', () => {
+    const store = storeWith(entity('binary_sensor.leak', 'on', { device_class: 'moisture' }));
+    expect(classify(store, 'binary_sensor.leak').missing).toBeNull();
     store.syncFromLive({ 'sensor.real': entity('sensor.real', '7') });
-    const display = classify(store, 'sensor.demo_only');
+    const display = classify(store, 'binary_sensor.leak');
     expect(display.source).toBe('demo');
-    expect(display.missing).toBeNull();
+    expect(display.missing).toMatchObject({ kind: 'demo', pill: 'Demo', status: 'idle' });
+  });
+
+  it('no-data for a text that was cleared', () => {
+    const note = entity('input_text.note', '');
+    expect(classify(storeWith(note), note.entity_id).missing).toMatchObject({
+      kind: 'no-data',
+      line: 'Empty',
+    });
+  });
+
+  it('is a warning when a detector stays silent, but not in the first minutes after a restart', () => {
+    const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
+    const smoke = (changed: Date) =>
+      entity('binary_sensor.smoke', 'unknown', { device_class: 'smoke' }, changed);
+    const status = (e: HassEntity) => classify(storeWith(e), e.entity_id).missing?.status;
+    expect(status(smoke(ago(3)))).toBe('stale');
+    expect(status(smoke(ago(30)))).toBe('warn');
+    expect(status(entity('sensor.probe', 'unknown', {}, ago(30)))).toBe('stale');
   });
 });
 
-describe('getEntityDisplayState, the old fields', () => {
-  // Tank, Gauge and Bar still read kind, pill and text. These values must
-  // not move until those tiles have.
-  it('keeps the old vocabulary for the tiles that still use it', () => {
+describe('getEntityDisplayState, where it comes from', () => {
+  it('says so for every kind of missing', () => {
     const store = storeWith(
       entity('sensor.a', 'unavailable'),
       entity('sensor.b', 'unknown'),
       entity('sensor.c', '5'),
     );
-    expect(classify(store, '')).toMatchObject({
-      kind: 'no-id',
-      pill: 'NO ENTITY',
-      text: '\u2014',
-      source: 'none',
-    });
-    expect(classify(store, 'sensor.nope')).toMatchObject({
-      kind: 'unmapped',
-      pill: 'UNMAPPED',
-      text: 'unmapped',
-      source: 'none',
-    });
-    expect(classify(store, 'sensor.a')).toMatchObject({
-      kind: 'live-unavailable',
-      pill: 'UNAVAILABLE',
-      text: 'unavailable',
-      source: 'demo',
-    });
-    expect(classify(store, 'sensor.b')).toMatchObject({ kind: 'live-unavailable', pill: 'UNAVAILABLE' });
-    expect(classify(store, 'sensor.c')).toMatchObject({
-      kind: 'live-ok',
-      pill: '5',
-      text: '5',
-      source: 'demo',
-    });
+    const answer = (id: string) => {
+      const { source, missing } = classify(store, id);
+      return [source, missing?.kind ?? null];
+    };
+    expect(answer('')).toEqual(['none', 'no-entity']);
+    expect(answer('sensor.nope')).toEqual(['none', 'not-found']);
+    expect(answer('sensor.a')).toEqual(['demo', 'offline']);
+    expect(answer('sensor.b')).toEqual(['demo', 'no-data']);
+    expect(answer('sensor.c')).toEqual(['demo', null]);
   });
 
   it('reports live for an entity HA owns', () => {

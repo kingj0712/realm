@@ -11,15 +11,6 @@ export interface HeatmapRange {
   max: number;
 }
 
-// The history attribute as a list, whatever the entity actually holds.
-// Notes to self: attributes come from integrations and templates, so this can
-// be a number, a string or an object. Anything that is not an array is "no
-// data". Iterating it used to throw and take the pane down (and the whole
-// Components page, which has no error boundary).
-export function heatmapSeries(raw: unknown): unknown[] {
-  return Array.isArray(raw) ? raw : [];
-}
-
 // Min and max of the usable values. Gaps (null, NaN, text) are skipped, not
 // read as zero. Returns null when nothing is usable.
 export function heatmapRange(series: readonly unknown[]): HeatmapRange | null {

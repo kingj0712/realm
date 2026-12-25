@@ -52,7 +52,7 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 - [x] Replace `window.prompt`/`confirm` in AlarmsConfig — done in round 10, now uses inline EntityPicker. Tab delete + Reset still use `window.confirm` for the dangerous-action acknowledgement (intentional).
 - [x] **Visual feedback for service calls** — done in round 14. `HassStore.subscribeServiceEvents()` emits success/error/no-handler events; `ToastHost` renders a SCADA-styled toast stack via `ModalPortal`. Bottom-right on desktop, bottom-center on mobile.
 - [x] **Tile error boundaries** — done in round 14. Each tile render is wrapped in `TileErrorBoundary`; a misconfigured tile shows an inline "Render error" placeholder with Retry/Edit Props/Delete actions instead of blanking the dashboard.
-- [x] **Confirm before consequential actions** — done in round 14. `ButtonTile` gains `confirmBeforeAction` + `confirmMessage` props; `VehicleTile` always confirms remote start. Uses a shadow-root-friendly `ConfirmModal` rather than `window.confirm`.
+- [x] **Confirm before consequential actions**, done in round 14. Since the pane migration it hangs on the command and not on the tile (`src/components/pane/guard.ts`): unlock, open a garage or a gate, disarm and start ask in every pane, everything else acts at once, and `ask` (Always, Never) on Button, Blinds and Curtain overrides it. Uses a shadow-root-friendly `ConfirmModal` rather than `window.confirm`.
 - [x] **Standardized missing-entity states** — done in round 14. `getEntityDisplayState()` returns `UNMAPPED` for placeholders the user hasn't remapped, `UNAVAILABLE` for live HA entities in `unavailable`/`unknown`, and `NO ENTITY` for blank IDs. Wired into Value/Status/Gauge/Tank/Bar tiles.
 - [ ] Loading skeleton instead of empty tile while history fetches.
 - [ ] Drag preview that follows cursor with size badge (already partially done; polish).
@@ -93,13 +93,13 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 
 ### State layers
 - **`HassProvider` + `useEntity(id)`** — `useSyncExternalStore`-backed selector hook. Subscribing per-entity avoids full-tree re-renders when HA state mutates constantly.
-- **Live/demo store (`createMockStore()`)** powers everything. The demo pool keeps local dev and unmapped tiles interactive. In Home Assistant, `HassStore.syncFromLive()` overlays live entities on top, live wins on collisions, and service calls route to HA only when the target entity is live. A `setHistoryProvider` still returns cached random-walk series for sparklines/plots.
+- **Live/demo store (`createMockStore()`)** powers everything. The demo pool keeps local dev and the Components page interactive. In Home Assistant, `HassStore.syncFromLive()` overlays live entities on top, live wins on collisions, a pane that still points at a sample says Demo and nothing else, and service calls route to HA only when the target entity is live. A `setHistoryProvider` still returns cached random-walk series for sparklines/plots.
 - **`LayoutProvider` + `useLayout()`** — owns the dashboard layout, edit mode flag, and selected tile id. Persists to `localStorage` under `realm:layout:overview`.
 
 ### Design tokens
 - `src/styles/tokens.css` is the locked variables file (surfaces, type scale, status colors, status background tints for pills, spacing, radii).
-- `src/styles/components.css` holds all component styles (shell, all tile types, edit mode chrome).
-- Both injected into the Shadow DOM via `?inline` imports in `main.tsx`.
+- `src/styles/components.css` holds the pane frame, the app chrome, the editor and the windows. `src/styles/pane.css` holds the slots, the shared pane pieces and the controls, `src/styles/panes/*.css` the tiles, one file per group.
+- All injected into the Shadow DOM via `?inline` imports in `main.tsx`.
 - Fonts: Barlow Semi Condensed + IBM Plex Mono + Barlow, loaded once via a `<link>` injected into `document.head` (Shadow DOM children inherit document-level font registrations).
 
 ### Why Shadow DOM?
@@ -118,73 +118,73 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | Template | Purpose |
 |----------|---------|
 | **Welcome** | First-run guidance only. Pure HeaderTiles, zero entity dependencies. Re-load it any time you want a reminder of what each edit-mode control does. |
-| **Smart Home Starter** | Compact practical home layout. Four sections: House Status / Home / Comfort / Systems, one band of four columns each. About half the size of Showcase; good base for a typical install. |
-| **Homestead Ops** | Utilities / property / homestead operations. SCADA-leaning, dense, dominated by status telemetry rather than lifestyle cards: weather brief + tanks + generator + water alarms + irrigation + hive + trends + network gear. |
-| **Showcase** | Polished example of what a finished Realm dashboard can look like. Seven sections (House Status / Environment / Household / Comfort / Energy / Homestead / Systems), 39 panes; not meant for daily use as-is, but for inspiration and as a reference for tile sizing/composition. |
-| **/components page** (not a template) | Exhaustive catalog of every tile variant at its registry defaults. Use it to discover tile types when building a layout from scratch. |
+| **Smart Home Starter** | Compact practical home layout. Four sections: House Status / Home / Comfort / Systems, one band of four columns each. Only things most houses have. About 40% of the Showcase; good base for a typical install. |
+| **Homestead Ops** | Utilities / property / homestead operations. SCADA-leaning, dense, dominated by status telemetry rather than lifestyle cards: water alarms, tanks and generator with a row of small levels, the weekly brief and the weather, irrigation, hive and chores, trends, network gear. |
+| **Showcase** | Polished example of what a finished Realm dashboard can look like. Seven sections (House Status / Environment / Household / Comfort / Energy / Homestead / Systems), 43 panes; not meant for daily use as-is, but for inspiration and as a reference for tile sizing/composition. |
+| **/components page** (not a template) | Exhaustive catalog of every tile variant in six groups, at the size a dashboard would give it. Use it to discover tile types when building a layout from scratch. |
 
 | Tile | Category | Purpose / Visual |
 |------|----------|------------------|
-| **ValueTile** | Info | Single numeric value + unit. Optional thresholds tint the value (`warn`/`alarm`). |
-| **StatusTile** | Info | Binary entity as a big labeled state (e.g. `OPEN` / `CLOSED`). State→status map configurable. |
-| **AlarmTile** | Info | Active/clear alarm with pulsing outer glow when triggered and `●` indicator dot. |
-| **ToggleTile** | Control | Click to toggle; visual pill switch + ON/OFF label. |
-| **ButtonTile** | Control | Explicit action button with state-aware pill and button label. Defaults to `${domain}.toggle`. |
-| **SetpointTile** | Control | Climate current → target with −/+ adjusters. Mode pill (heat/cool/off). |
-| **SliderTile** | Control | Drag for brightness 0-100; commits `light.turn_on` with `brightness_pct` on release. |
-| **ColorPickerTile** | Control | Hue strip (rainbow gradient) + brightness slider. Swatch shows the light's real color; a hue change commits `hs_color` and keeps the current saturation. |
-| **TankTile** | Visualization | Vertical tank SVG with animated liquid level. Color follows status thresholds. Tick marks at 25/50/75%. |
-| **GaugeTile** | Visualization | 270° arc gauge. Min/max range, smooth fill animation, thresholds. |
-| **DonutTile** | Visualization | Full radial percentage ring with center label. |
-| **BarTile** | Visualization | Horizontal level meter with min/max scale labels and tinted fill. |
-| **SparklineTile** | Visualization | Current value + mini trend line under it. Line draws in on mount. |
-| **PlotTile** | Visualization | Larger SVG line chart with Y-axis gridlines, axis labels, area fill. Hand-rolled (no chart lib). |
-| **HistoryBarsTile** | Visualization | Vertical bar chart for daily/aggregated history. Reads from history attribute or generated series. |
-| **HeatmapTile** | Visualization | Calendar-style grid colored by intensity (GitHub-contribution-graph style). |
-| **WeatherTile** | Info | Current condition icon + temp hero + humidity/wind/pressure strip + 3-day forecast row. |
-| **CameraTile** | Info | Camera viewport with corner brackets, REC dot pulse, live timestamp. NO-SIGNAL placeholder. |
-| **MediaPlayerTile** | Control | Album art + title/artist + progress + transport. Animated equalizer bars when playing. |
-| **EnergyFlowTile** | Visualization | Animated dashed flow lines from sources (grid/solar/battery) → home. Battery direction reverses on charging. |
-| **ClockTile** | Info | Big mono time + day/date. Minute-aligned by default; optional seconds. |
-| **AreaListTile** | Group | Multiple entities per row, each cell typed (`value` / `binary` / `toggle`). The bedroom-style group tile. |
-| **MultiMetricTile** | Group | Grid of label+value cells in one tile (e.g. boiler Supply/Return/Delta-T/PSI). Per-metric thresholds. |
-| **StatusListTile** | Group | List of binary entities with `●`/`○` symbology and per-row state labels. |
-| **PresenceListTile** | Group | List of people with avatar (initials) and zone state. |
-| **CalendarTile** | Info | Upcoming events from a `calendar.*` entity with day/time + summary. |
-| **TodoListTile** | Info | Checkable items from a `todo.*` entity; clicking toggles status via `todo.update_item`. |
-| **PersonTile** | Info | Single person presence with avatar + zone + colored ring indicator. |
-| **SceneButtonTile** | Control | Large tap-to-activate scene button with flash animation on activation. |
-| **NotificationFeedTile** | Info | Scrollable list of recent notifications with level dot (info/warn/alarm/ok). |
-| **WindCompassTile** | Visualization | Compass rose with a bearing marker on the rim + speed/unit center label. |
-| **SunMoonTile** | Visualization | Sunrise/sunset arc with the sun placed by time of day + sunrise/sunset times + moon phase glyph. |
-| **NetworkTile** | Info | Internet status with down/up Mbps and ping. Down arrow = info, up arrow = warn. |
-| **ServerStatsTile** | Info | CPU / RAM / Disk bars with threshold-colored values. |
-| **VacuumTile** | Control | Battery + state with start/stop/dock buttons. Spinner while active. |
-| **BeehiveTile** | Homestead | Weight + temp + humidity with brood-temperature health check. |
-| **IrrigationTile** | Homestead | Per-zone running indicator, click to toggle. |
-| **TrashScheduleTile** | Homestead | Countdown days + next pickup date + type pill. |
-| **GeneratorTile** | Homestead | State pill + fuel bar (color by level) + last run + total runtime. |
-| **MailboxTile** | Homestead | Package count + mail count + last-delivery time. |
-| **TimerTile** | Info | Circular countdown ring with start/pause/cancel; ticks down each second. |
-| **HVACScheduleTile** | Info | 24-hour stepped setpoint timeline with a current-hour cursor. |
-| **ClimateThermostatTile** | Control | Detailed thermostat: current/target+humidity, mode/fan/preset buttons. Boolean props (`showModeButtons`, `showFanButtons`, `showPresetButtons`, `showHumidity`, `showAction`) toggle each section. Use instead of SetpointTile for full control. |
-| **AirPurifierTile** | Control | PM1/2.5/10 + filter life bar + fan preset selector. Animated airflow when active. |
-| **LightFanTile** | Control | Combined ceiling light brightness slider + fan speed selector + direction toggle. |
-| **CurtainTile** | Control | Animated curtain panels that slide based on cover position. Position slider (0-100%) + OPEN/CLOSE buttons. |
-| **NASTile** | Info | Storage donut + read/write throughput + connected users. |
-| **SpeedTestTile** | Info | Down/up/ping with manual RUN TEST trigger (configurable service). |
-| **StarlinkTile** | Info | Throughput + ping + uptime + obstruction bar. |
-| **UDMTile** | Info | UniFi Dream Machine: WAN status, client count, throughput, uptime. |
-| **VehicleTile** | Control | Battery + range + lock/unlock/start/climate quick controls. Start needs `startEntityId` (button, script or switch) and is disabled without one. |
-| **LaundryTile** | Info | Washer + dryer side-by-side with spinning-drum animation when running. Optional `washerExtras` / `dryerExtras` arrays add `{label, entityId}` rows below each appliance (door, mode, time remaining, etc.). |
+| **ValueTile** | Info | One number with its unit. Under it the 24 h high and low, or a strip with its limits; a trend beside it, or under it in a taller pane. Limits (`warn`/`alarm`) mark the pane, never the number. |
+| **StatusTile** | Info | One on/off thing as a word (Open, Clear) behind a square that says whether that is a problem, since when, and its day. The words and what they mean are configurable (`states`). |
+| **AlarmTile** | Info | Smoke, leak, high water. Quiet while clear. Active, the pane is red and its mark blinks for one minute. |
+| **ToggleTile** | Control | A light or a switch: the lamp switches it, the rest of the pane opens the details. Since when, and how often in the last day. |
+| **ButtonTile** | Control | A state and the one thing to do about it. The verb follows the state (Open, Close, Stop, Unlock, Press) unless the pane sets its own words or service. |
+| **SetpointTile** | Control | A small thermostat: the room as the hero, the target between two buttons, the mode where there is height for it. Two targets in Heat/Cool. |
+| **SliderTile** | Control | A dimmable light: lamp, level, slider (`light.turn_on` with `brightness_pct` on release), four levels in a tall pane. |
+| **ColorPickerTile** | Control | Brightness as the hero, the lamp in the light's color, and a card of whites and colors as big as the pane has room for. Hue, strength and white as sliders are in the details. |
+| **TankTile** | Visualization | A tank with its level, the marks where it warns and alarms, days left when the use of the last weeks says so, and the trend. |
+| **GaugeTile** | Visualization | A dial with its range, limits and normal band, the number in its middle, high and low at its foot. |
+| **DonutTile** | Visualization | A percentage as a ring, drawn like the gauge. A trend and figures beside it in wide panes. |
+| **BarTile** | Visualization | A number over a filled strip with its limits and the ends of its scale; its day under that from M up. |
+| **SparklineTile** | Visualization | A number and its line. In a short pane the line gets all the width the number leaves. |
+| **PlotTile** | Visualization | The last 24 hours (or `hours`) with a time axis, round numbers, limits as lines and a readout under the pointer (ECharts). A sparkline in a short pane. |
+| **HistoryBarsTile** | Visualization | A bar per day with the average as a line, today solid. From a list attribute (last value is today), else counted from the recorder. |
+| **HeatmapTile** | Visualization | Four weeks as a calendar, a row per week, today bottom right. Same two sources as HistoryBarsTile. |
+| **WeatherTile** | Info | Temperature, drawn sky, high and low, then as many forecast days as fit: columns, or bars that float at their high and low. Needs a `forecast` attribute, which Home Assistant itself stopped sending in 2024.3 (subscription not built yet); without one it lists its figures. |
+| **CameraTile** | Info | The picture is the pane, never cropped. Where the pane has another shape than the picture, the name and state stand under or beside it. Recording is a dot and a word. `placeholderLabel` tags a demo picture as DEMO. |
+| **MediaPlayerTile** | Control | Title, artist, cover, progress (drag to seek), transport and volume. Without a cover a record whose arm is as far in as the song is. Off and idle are states of their own. |
+| **EnergyFlowTile** | Visualization | Home use now and the mix it comes from, with a pipe per source. Thickness is power, dashes and arrow run its way, and a word says importing, exporting, charging. |
+| **ClockTile** | Info | The time, as big as the pane allows, the date, a day bar from sunrise to sunset when `sun.sun` exists, and a month in tall and wide panes. Seconds are optional. |
+| **AreaListTile** | Group | Rooms as a table: readings, sensors and switches in columns that line up, with a trend per room where there is width. Cells are typed (`value` / `binary` / `toggle`). What is on is the hero. |
+| **MultiMetricTile** | Group | A few readings that belong together (boiler supply, return, delta-T, pressure): a table with the day of each one, big numbers beside each other in a short wide pane, a chart each when there are one or two. Per-metric limits mark the row. |
+| **StatusListTile** | Group | Doors, lights, pumps: how many are open or on as the hero, which ones and for how long as rows, their day as strips in bigger panes. |
+| **PresenceListTile** | Group | Who is home. Faces in a short pane, cards in a wide one, else a row per person with where, since when and their day. |
+| **CalendarTile** | Info | The next event as the headline, the rest as a line each with its day and time. On a live install it only knows the current or next event (the event list is not fetched yet). |
+| **TodoListTile** | Info | What is left, to tick off (`todo.update_item`). Reads the entity's `items` attribute. Home Assistant's own to-do lists keep their items out of the state, so for those it only shows the count (needs `todo/item/list` over the websocket, not built yet). |
+| **PersonTile** | Info | One person: picture or initials, home, away or the zone, since when, and their day or week at home. |
+| **SceneButtonTile** | Control | One button that runs the scene, and when it last ran. From M up it lists what the scene sets (`entity_id`) and how that stands now. |
+| **NotificationFeedTile** | Info | What happened. The most serious event of the last 24 hours is the headline, the rest follows newest first, days are group labels, the serious ones carry the mark, and the last day is a strip with a tick per event. The pane itself never alarms: a log does not know whether the leak is still there. |
+| **WindCompassTile** | Visualization | A compass with the speed in its middle and a marker where the wind comes from. Beaufort word, gusts (`gustEntityId`), the high of the day. |
+| **SunMoonTile** | Visualization | The sun on its arc with the daylight left inside it, sunrise and sunset, and the moon drawn in its phase. |
+| **NetworkTile** | Info | Internet status with down/up speed and ping, a mirrored trend with download/upload sensors, or the outages without. |
+| **ServerStatsTile** | Info | CPU, RAM and disk of a host: three figures over three meters, and the day of CPU and RAM. |
+| **VacuumTile** | Control | What the robot is doing, a drawing with the battery as its ring, when it cleaned this week, and the buttons that make sense in its state. |
+| **BeehiveTile** | Homestead | Weight with its gain over a week and the trend, brood temperature against its range (`brood`, or `{}` to check nothing in winter), humidity. |
+| **IrrigationTile** | Homestead | Sprinkler zones with a switch each: what runs, for how much longer (optional `timerEntityId`: a timer, an end time or minutes left), when the others last ran, and their week. |
+| **TrashScheduleTile** | Homestead | Days to the next pickup, which bin, the date, and the weeks ahead in taller panes. |
+| **GeneratorTile** | Homestead | State word, fuel as a tank or a meter (warns under 25%), when it last ran, engine hours, and whether it did its weekly test. |
+| **MailboxTile** | Homestead | Packages and letters, when they came, and the earlier deliveries of the week from M up. |
+| **TimerTile** | Info | A kitchen timer: the time left as the hero, a dial whose full turn is the whole time, start, pause, resume, cancel. |
+| **HVACScheduleTile** | Info | The setpoint now, until when, and the day as steps with a line at now. Reads our own `schedule` attribute, one number per step. |
+| **ClimateThermostatTile** | Control | The full thermostat: room, target, mode, fan, humidity. With `temperatureHistoryEntityId` it draws the day with the target in it, without one a dial. Booleans (`showModeButtons`, `showFanButtons`, `showPresetButtons`, `showHumidity`, `showAction`) say what the pane shows; the details always have everything. Drawn by `climatePane.tsx`, as SetpointTile is. |
+| **AirPurifierTile** | Control | PM2.5 and its word (US EPA breakpoints of 2024) as the hero, the lamp is the power, a slider the speed, then presets, the day's trend, PM1, PM10 and the filter. |
+| **LightFanTile** | Control | A ceiling fan with a light: two halves, each with a lamp, a level, a day (or week) of history and a slider. Presets and direction are in the details. |
+| **CurtainTile** | Control | A drawn window whose curtains stand where the real ones do, position slider, Open, Stop, Close. Shares `coverPane.tsx` with Blinds. |
+| **NASTile** | Info | How full the NAS is, as a ring with what is free inside it, plus throughput and users. Wider panes draw the last 30 days and say when it will be full. Warns from 85%. |
+| **SpeedTestTile** | Info | The last speed test and its age, with a Run test button (configurable service). With download/upload/ping sensors it draws the results of a week. |
+| **StarlinkTile** | Info | Throughput, ping, uptime and how much of the sky is blocked (a warning past 5%). A trend with download/upload sensors. |
+| **UDMTile** | Info | UniFi gateway: throughput, WAN state, clients, uptime, optional CPU and memory sensors. |
+| **VehicleTile** | Control | Charge or fuel as the hero, range, the car drawn with what is left in it, doors and climate in words. Buttons only for what is wired. Unlock and Start ask first. Start needs `startEntityId` (button, script or switch). |
+| **LaundryTile** | Info | Washer and dryer as the doors of two front loaders: the program on the rim, the time left, and a drum that turns while they run. Optional done-at sensors, and `washerExtras` / `dryerExtras` arrays of `{label, entityId}` for more rows. One machine is fine. |
 | **SankeyTile** | Visualization | Hand-rolled Sankey: sources → consumers on one shared scale, proportional ribbon widths, with an Unmetered node for whatever the two sides do not account for. A negative reading moves the node to the other column (grid export, battery charging), and W / kW / MW are converted to the first node's unit. |
-| **CountdownTile** | Info | D/H/M/S countdown to a target. Optional repeat (daily/weekly/monthly/yearly). |
-| **WeatherRadarTile** | Visualization | Iframe slot for windy/rainviewer; animated radar placeholder when no URL. |
-| **ApplianceTile** | Info | Generic Samsung/SmartThings appliance (cycle, time remaining, temps, door, power). |
-| **HomelabTile** | Info | Multi-host overview with CPU + RAM bars per host. |
-| **BlindsTile** | Control | Blinds descend from top of window, scale with cover position. Smooth CSS-animated SVG matrix transform. |
+| **CountdownTile** | Info | Days to a date, then Tomorrow, Today, hours and minutes, with the day marked in a few weeks of calendar. Optional repeat (daily/weekly/monthly/yearly). |
+| **WeatherRadarTile** | Visualization | A frame for an embedded map (Windy, RainViewer). Without a URL it says what to do. |
+| **ApplianceTile** | Info | One machine. Time left on a progress ring, an oven on its way to a target, fridge and freezer temperatures, or idle with its last days. Optional done-at and power sensors. |
+| **HomelabTile** | Info | A block per host with CPU, RAM and disk meters and its day, in the richest form in which all of them fit. A host with a status sensor that is down goes first. |
+| **BlindsTile** | Control | A drawn window whose blind hangs where the real one does, slats tilted if it reports a tilt. Position slider, Open, Stop, Close; the tilt is in the details. |
 | **WeeklyDigestTile** | Info | Pulls weekly digest text from a configurable endpoint. Default URL is empty so the tile shows a SAMPLE digest until you point it at your own service. Server must allow CORS from the HA origin. |
-| **EntityDetailModal** | (infra) | Generic detail modal — shows a chart + attributes table for an entity. Wire from any tile's `onClick`. Pattern: `useState(false)` → modal element conditional → onClick on BaseTile. |
+| **EntityDetailModal** | (infra) | The detail window: the last day of a number or the week of a word, the attributes, and whatever controls and other sensors the pane has. Pattern: `useState(false)`, `onClick` on BaseTile, the window behind the condition. |
 | **HeaderTile** | Misc | Section header text (no BaseTile chrome). Configurable text and optional subtitle. The rule is neutral: the old `accent` prop still loads from saved layouts but no longer colors anything. Drop above a group of tiles to label that section. Defaults to full width × 40px. |
 
 ---
@@ -245,9 +245,9 @@ Demo timestamps are relative to page load, never fixed dates: use `rel(minutes)`
 
 When Realm runs inside Home Assistant:
 - `main.tsx` receives HA's injected `hass` object and calls `HassStore.syncFromLive(value.states)`.
-- Live entities overlay demo entities by entity_id, so real HA wins on collisions and demo-only entities remain available.
+- Live entities overlay demo entities by entity_id, so real HA wins on collisions. A demo-only entity is shown as a sample from then on (tag Demo, no value, no alarm), except on the Components page. An entity that HA no longer has is dropped.
 - `HassStore.callService()` routes actions to HA only when the target entity is live. Demo-only targets keep using the local mock handler.
-- `useEntity`, `useHistory`, all tiles, and the edit-mode registry do not need to know whether an entity is live or demo.
+- Tiles do not need to know whether an entity is live or demo: `useEntityDisplay` and `useEntity` decide it for them.
 
 Live entities use HA's REST `history/period` API when `hass.callApi` is available (`src/hass/liveHistory.ts`). Demo-only entities keep generated history. Future work: websocket history, and statistics/long-term history for longer date ranges.
 
@@ -262,7 +262,8 @@ How history is held (`src/hass/HistoryCache.ts`, pure helpers in `src/hass/histo
 
 How text is written (`src/format/`). Value, Status, Alarm, Clock and SpeedTest are fully on it so far. Weather and the thermostat use `stateText` for their words, Calendar, Countdown and TrashSchedule use `parseHaDate`, Appliance uses `isZeroDuration` and ColorPicker uses `color.ts`. Everything else still formats by hand:
 - `value.ts`: one decimals resolver. Order: the pane's own `precision`, HA's display precision (`hass.entities`), the device class and unit table, then a magnitude rule decided once per entity so digits do not jitter when a reading crosses 100. Numbers follow the Number format of the HA profile. Units print exactly as HA sends them.
-- `time.ts`: one clock format per dashboard from `hass.locale.time_format` (the browser's when there is no HA), relative ages ("12 min ago"), `formatWhen` ("Yesterday 10:30"), durations, and `parseHaDate`, which keeps a date-only string like `2026-05-16` on its own day in every time zone.
+- `time.ts`: one clock format per dashboard from `hass.locale.time_format` (the browser's when there is no HA), relative ages ("12 min ago"), `formatWhen` ("Yesterday 10:30"), durations, and `parseHaDate`, which keeps a date-only string like `2026-05-16` on its own day in every time zone and reads a time without a zone on the clock of the house.
+- `zone.ts`: the clock of the house (`hass.config.time_zone`) and the one the panes print in (the browser's, or the house's when the HA profile says server).
 - `stateText.ts`: state words by domain and device class (a door says Open or Closed, a moisture sensor Leak or Dry), with HA's own formatter for other languages. Two call forms: `stateText(entity)` returns `{ text, status }`; `stateText(domain, state)` returns the word alone, for a bare enum with no entity behind it (a forecast condition, one hvac mode in a list).
 - `color.ts`: `hsToRgb` and `rgbToHs` in HA's units, for light swatches and the demo light service.
 - `main.tsx` copies `hass.locale`, `hass.entities` and `hass.formatEntityState` into the store (`HassStore.setEnv`); tiles read them with `useHassEnv()`.
@@ -360,7 +361,8 @@ Most recent first. Sections 9.1–9.5 below have round-specific detail.
 
 | Round | Headline shipped |
 |-------|------------------|
-| **14.6** (current) | **Homestead Ops template polish + template purpose docs**. `homesteadOpsLayout` rewritten to five aligned sections (OPERATIONS / POWER & WATER / LAND & ANIMALS / TRENDS / SYSTEMS), 21 tiles + 5 headers. WeatherRadar dropped from above-the-fold (placeholder dominated without a real iframe URL — users can add it back from the palette). OPERATIONS now leads with Weather + a `WeeklyDigest` SAMPLE brief + a stacked Wind/Humidity column. POWER & WATER replaces the lonely EnergyFlow with a stacked alarm pair (sump high water + water leak). LAND & ANIMALS pairs Irrigation + Beehive with a stacked Mailbox + TrashSchedule column so neither tile floats alone. SYSTEMS section added (Network/SpeedTest/NAS/Homelab at h=8, matching Showcase). New WIKI section 3 sub-block explaining what each template is for: Welcome / Smart Home Starter / Homestead Ops / Showcase / Components page. |
+| **15** (current) | **Panes that know their size.** Every pane is measured and gets a class (S, M, T, W, L, XL), and all 60 tiles are built from the same slots: a hero, one line that adds something true, one block that grows, figures, controls at the bottom edge. Bigger panes show more, smaller ones drop whole parts, nothing is squeezed. Shared controls (lamp, button, segmented, slider, stepper, switch) with one timeline from request to report. Status color only for what is wrong. Real history everywhere: since when, high and low, days left, the week of a door. Templates re-cut to the sizes the panes deserve, the Components page grouped and at dashboard sizes. Design references: `docs/design/visual-language.md` and `docs/design/pane-evaluation.md`; how to build a tile is in `CLAUDE.md`. |
+| **14.6** | **Homestead Ops template polish + template purpose docs**. `homesteadOpsLayout` rewritten to five aligned sections (OPERATIONS / POWER & WATER / LAND & ANIMALS / TRENDS / SYSTEMS), 21 tiles + 5 headers. WeatherRadar dropped from above-the-fold (placeholder dominated without a real iframe URL — users can add it back from the palette). OPERATIONS now leads with Weather + a `WeeklyDigest` SAMPLE brief + a stacked Wind/Humidity column. POWER & WATER replaces the lonely EnergyFlow with a stacked alarm pair (sump high water + water leak). LAND & ANIMALS pairs Irrigation + Beehive with a stacked Mailbox + TrashSchedule column so neither tile floats alone. SYSTEMS section added (Network/SpeedTest/NAS/Homelab at h=8, matching Showcase). New WIKI section 3 sub-block explaining what each template is for: Welcome / Smart Home Starter / Homestead Ops / Showcase / Components page. |
 | **14.5** | **Template polish pass**. `smartHomeStarterLayout` rewritten with explicit x/y/w/h to match Showcase's quality bar: five aligned sections (HOME / CLIMATE / SECURITY / CONTROLS / SYSTEMS), no ragged rows from `pack()`, no orphan tiles. Right columns stack two compact tiles where a single tall tile would have left dead space (HOME: SunMoon h=7 + Clock h=4; CLIMATE: UPS Bar h=6 + Outdoor Value h=6; SECURITY: Smoke h=5 + Water h=6). `homesteadOpsLayout` got the same treatment over four sections (OPERATIONS / POWER & WATER / LAND & ANIMALS / TRENDS). Showcase untouched. Comment on the H/T/buildItem helpers updated to reflect that all three curated layouts use them. |
 | **14.4** | **Stabilization / docs / QA pass**. Playwright smoke suite covers app shell, fresh-install tabs, Components route, edit-mode entry (pencil + `E`), the grouped banner clusters, and Palette/Templates/Snapshots/Remap/Build-From-HA modals. `tests/smoke.spec.ts` + `playwright.config.ts` with a dedicated dev-server port (4173) so it doesn't collide with interactive `npm run dev` on 5173. CI gained an `e2e` job. Edit-mode banner regrouped into ADD / CONFIGURE / BACKUP / DANGER / DONE clusters so ten actions read calmly; mobile wraps cleanly. Public-demo defaults genericized: `WeatherRadarTile` ships with empty `iframeUrl` and a non-Casco description; `WeeklyDigestTile` default URL is empty and the SAMPLE digest text is generic-flavored. Docs caught up: README current-state line, WIKI tile-count + open-questions cleanup, CLAUDE.md round-13→round-14 callouts, MockHass.ts stale phase-6 TODO removed. New WIKI sections 10.8 (Repo Health / QA), 10.9 (Visual QA Checklist), 10.10 (Dependency upgrade triage). |
 | **14.3** | **Showcase visual QA pass**. Comfort section: dropped LightFan (two buttons swimming in h=13) and swapped in HVACScheduleTile, whose 24-hour timeline now flex-fills its body instead of staying at a fixed 70px. Security right column: cameras widened to w=5 each, garage ButtonTile dropped to h=4 + BlindsTile stacked at h=7 so neither tile is a single control in a 258px box. Systems row: h=6→8 so NAS donut and Homelab per-host bars stop cramping. Household + Homestead bands: h=11→10 to remove looseness from Vehicle, Beehive, Generator. CameraTile viewport now uses `flex:1 + max-height:100% + min-height:0` so the 16:9 aspect ratio defers to the tile height when needed (no bottom clip at w=5). |
@@ -457,40 +459,30 @@ Adding density/theme support is a tokens-layer change first, components-layer ch
 
 Default stays dense SCADA. Large mode is for tablet/wall-panel deployments. Reduced motion should quiet animations without removing state cues (alarm pulses, charging dot, drum spin).
 
-## 10.7 Tile sizing rules (round 14.2)
+## 10.7 Tile sizing rules (round 15)
 
-Tiles render inside their row-spans (20px each + 8px margin). Each tile has a minimum useful height; going below it produces clipped content even with `overflow: hidden` on the body. The Showcase layout follows these bands so nothing clips out of the box:
+A cell is 3 columns by 4 rows. A tile gets a class from its size on screen, not from its saved width and height, and shows what that class has room for.
 
-| Tile kind | Recommended h | Notes |
-|-----------|---------------|-------|
-| HeaderTile | 2 | One-line section divider. |
-| ClockTile | 4-8 | Time text scales via `clamp()` + container queries. Won't clip at h=4. |
-| ValueTile / StatusTile / Toggle / Button / Network | 5-6 | Single value or pill. h=4 is the registry default and is fine for compact tiles. |
-| MailboxTile / TrashScheduleTile / SunMoonTile / WindCompassTile | 7-9 | Multi-row info with icons. |
-| StatusListTile / AlarmTile (with subtitle) | 7-9 | Depends on row count. |
-| WeatherTile | 11-13 | Hero numbers + 3-day forecast row. |
-| TankTile / GaugeTile / DonutTile | 9-10 | SVGs scale to fit; below 8 the readout gets cramped. |
-| SankeyTile / EnergyFlowTile | 10-13 | SVGs use `preserveAspectRatio="xMidYMid meet"` so they shrink uniformly. |
-| ClimateThermostatTile | 12-14 | Hero current + target + mode/fan/preset rows. |
-| LaundryTile / VehicleTile | 10-12 | Two appliance cells / battery + controls. |
-| CameraTile | 10-12 | 16:9 viewport + REC overlay. `placeholderLabel` prop produces a polished demo placeholder. |
-| WeeklyDigestTile | 10-13 | `demo: true` shows a styled SAMPLE digest without fetching. |
-| PlotTile / HistoryBarsTile / HeatmapTile | 9-13 | ECharts/SVG charts need room for axes. |
+| Class | Grid | Pixels at 1440 | What it holds |
+|-------|------|----------------|---------------|
+| S | 3x4 | 336 x 104 | A number or a word, one line, a small trend or one row of controls. |
+| M | 3x8 | 336 x 216 | The same with its chart, rows or graphic. The default for most tiles. |
+| T | 3x12 | 336 x 328 | More rows, or a chart and figures. |
+| W | 6x4 | 680 x 104 | The hero at the left, the chart or cells beside it. |
+| L | 6x8 | 680 x 216 | Hero and figures at the left, the chart or the list at the right. |
+| XL | 6x12 | 680 x 328 | Diagrams, pictures, long lists. |
+| HEADER | 12x2 | 1368 x 48 | A section title. |
 
-**Anti-clipping primitives** baked into `components.css`:
-
-- `.tile__body` has `min-height: 0; overflow: hidden;` so SVG/flex children can shrink.
-- Tiles that wrap an SVG (energy, sankey, tank, gauge, donut) flex to fill the body and the SVG uses `width: 100%; height: 100%;` with explicit `preserveAspectRatio`.
-- ClockTile body is `container-type: size` and the time/date use `clamp(min, Ncqh, max)` so the font scales with the tile.
-
-Showcase respects each tile's minimum useful size; the `/components` page remains the exhaustive catalog where every tile renders at its registry default.
+- Any other size works too: a pane of 6 or 7 rows is drawn as an M that leaves something out. Nothing may be cut off or overprinted at any size; `tests/panes.spec.ts` checks every tile at 26 sizes.
+- Give a pane the smallest class its content fills. Two S panes stacked are exactly one M.
+- Templates follow the band rules in `docs/design/pane-evaluation.md` section 5.2, and `src/edit/sampleLayouts.test.ts` checks them.
 
 ## 10.8 Repo health / QA
 
 Three layers, run in this order before any deploy:
 
 1. **Type check + build.** `npm run build` runs `tsc --noEmit` then Vite library build. Must pass before deploy. The CI workflow at `.github/workflows/build.yml` runs the same on every push and PR.
-2. **Playwright smoke tests.** `npm run test:e2e` spins up the Vite dev server and exercises the app shell, navigation, edit-mode entry, modal stacking, and tile detail modals against the mock store. Tests live in `tests/smoke.spec.ts` and `tests/playwright.config.ts`. Each test clears `localStorage` before navigating so fresh-install defaults always apply. Run headed (`npm run test:e2e:headed`) when chasing a flaky selector.
+2. **Playwright tests.** `npm run test:e2e` spins up the Vite dev server and runs everything in `tests/` against the mock store: the app shell, edit mode and windows (`smoke`, `layout`), what panes say (`format`, `history`, `pane`), the controls (`controls`), and every tile at every size (`panes`, with its list of panes in `tests/panes/`). `PANE_GROUP=charts npx playwright test panes.spec` runs one group (charts, environment, controls, lists, systems), and `E2E_BASE_URL=http://localhost:5173` uses a dev server that is already running. Each test clears `localStorage` before navigating so fresh-install defaults always apply. Run headed (`npm run test:e2e:headed`) when chasing a flaky selector.
 3. **Manual visual QA pass.** See section 10.9 — short checklist for what to eyeball before tagging a release.
 
 A deploy is considered successful when (a) build is clean, (b) Playwright passes, (c) the bundle copies to the HA share, and (d) a hard refresh shows the new version banner / tab layout. Bumping `package.json` version on every behavior-changing commit makes step (d) verifiable.

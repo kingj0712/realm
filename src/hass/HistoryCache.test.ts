@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HassEntity } from '../types';
 import { createDemoHistory } from './demoHistory';
 import { HassStore } from './HassStore';
-import { HISTORY_IDLE_MS, HISTORY_RETRY_MS, HISTORY_TICK_MS, HISTORY_TTL_MS } from './HistoryCache';
+import {
+  HISTORY_IDLE_MS,
+  HISTORY_RETRY_MS,
+  HISTORY_TICK_MS,
+  HISTORY_TTL_MS,
+  LONG_SERIES_MS,
+} from './HistoryCache';
 import { DAY_MS, HOUR_MS, MINUTE_MS, type RawPoint } from './historySeries';
 
 // These go through HassStore on purpose: the cache only matters as the store
@@ -955,5 +961,41 @@ describe('demo history through the store', () => {
     const store = demoStore();
     await expect(store.loadHistory(ID)).resolves.toBeUndefined();
     expect(store.getHistory(ID, 24)).toHaveLength(24);
+  });
+});
+
+describe('a meter that reports every second', () => {
+  it('is drawn again every few seconds, not at every reading', async () => {
+    const rows = Array.from({ length: 6000 }, (_, i) => ({ t: T0 - (6000 - i) * 1000, s: String(i % 7) }));
+    const { store } = liveStore(rows, ['6', T0 - 1000]);
+    const told = vi.fn();
+    const off = store.subscribeHistory(ID, told);
+    await vi.advanceTimersByTimeAsync(0);
+    told.mockClear();
+    const read = () => store.getHistoryPoints(ID, 96, DAY_MS);
+    const tick = (n: number, state: string) => {
+      vi.setSystemTime(T0 + n * 1000);
+      store.syncFromLive({ [ID]: entity(ID, state, T0 + n * 1000) });
+    };
+
+    tick(1, '40');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(told).toHaveBeenCalledTimes(1);
+    const first = read();
+    expect(first[first.length - 1].v).toBe(40);
+
+    // A pane renders at every reading and asks each time. The same answer, not a
+    // new one worked out from 6,000 points.
+    tick(2, '50');
+    expect(read()).toBe(first);
+    tick(3, '60');
+    expect(read()).toBe(first);
+    expect(told).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(LONG_SERIES_MS);
+    expect(told).toHaveBeenCalledTimes(2);
+    const later = read();
+    expect(later[later.length - 1].v).toBe(60);
+    off();
   });
 });

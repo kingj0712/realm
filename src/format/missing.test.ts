@@ -105,10 +105,15 @@ describe('describeMissing, rules that hold for every kind', () => {
     }
   });
 
-  it('only offline can be a warning', () => {
+  it('is a warning only for something that guards and does not answer', () => {
     for (const d of everyVariant) {
-      if (d.kind !== 'offline') expect(d.status).not.toBe('warn');
+      if (d.kind !== 'offline' && d.kind !== 'no-data') expect(d.status).not.toBe('warn');
     }
+    expect(describeMissing('offline').status).toBe('stale');
+    expect(describeMissing('no-data', { since: '14:02' })).toMatchObject({
+      status: 'stale',
+      line: 'Waiting for first reading',
+    });
   });
 
   it('always has a line, in natural case', () => {

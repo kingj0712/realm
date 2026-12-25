@@ -74,7 +74,6 @@
   /* Derived roles per hue: solid (the hex), on-solid, bg 12%, bg-strong 24%,
      border 30%. No other alphas on a status hue. */
   --status-ok-bg: rgba(34, 197, 94, 0.12);
-  --status-ok-border: rgba(34, 197, 94, 0.3);
   --status-warn-bg: rgba(245, 158, 11, 0.12);
   --status-warn-bg-strong: rgba(245, 158, 11, 0.24);
   --status-warn-border: rgba(245, 158, 11, 0.3);
@@ -86,8 +85,6 @@
   --status-active-border: rgba(14, 165, 233, 0.3);
   --status-info-bg: var(--status-active-bg); /* migration alias */
   --status-info-border: var(--status-active-border); /* migration alias */
-  --status-idle-bg: rgba(100, 116, 139, 0.1);
-  --status-idle-border: rgba(100, 116, 139, 0.2);
   /* Marks and glyphs on a solid status fill: 7.08:1 on red, 9.12:1 on amber, 7.07:1 on sky */
   --on-status: var(--surface-container-lowest);
   --tag-bg: rgba(255, 255, 255, 0.08); /* DEMO, SETUP, SAMPLE */
@@ -125,6 +122,11 @@
   --ink-pointer: var(--on-surface);
   --ink-setpoint: var(--accent);
 
+  /* Cloth and slats in the drawing of a window: light enough to stand out from the
+     glass, and no color, because it is not a level. */
+  --cover-fabric: var(--on-surface-dim);
+  --cover-shade: var(--surface-container-highest);
+
   /* Series. Same hexes the charts draw today. Charts still hardcode their
      colors; move them onto these names when a chart is next touched.
      --series-1 is sky on purpose: a plain trend should not imply "checked and
@@ -133,6 +135,10 @@
   --series-grid: #0ea5e9;
   --series-solar: #f59e0b;
   --series-sun: #f59e0b; /* sun glyph and sun arc */
+  /* Daylight as an area (the clock's day bar): twilight and full day. A tint,
+     like every broad area, and named for the sun because nothing is wrong. */
+  --series-sun-bg: rgba(245, 158, 11, 0.12);
+  --series-sun-bg-strong: rgba(245, 158, 11, 0.24);
   --series-light: #f59e0b;
   --series-battery: #22c55e;
   --series-home: #22d3ee; /* tolerated exception inside Energy and Sankey only */
@@ -179,7 +185,6 @@
   --fs-value-sm: calc(14px * var(--canvas-scale)); /* numerals in list rows */
   --fs-title: calc(16px * var(--canvas-scale)); /* section headers */
   --fs-value: calc(20px * var(--canvas-scale)); /* secondary values */
-  --fs-value-lg: calc(32px * var(--canvas-scale)); /* primary number in multi-part panes */
   --hero-short: calc(32px * var(--canvas-scale)); /* S and W */
   --hero-regular: calc(44px * var(--canvas-scale)); /* M and L */
   --hero-tall: calc(56px * var(--canvas-scale)); /* T and XL */
@@ -238,30 +243,10 @@
   --type-value-sm: var(--weight-value) var(--fs-value-sm) / var(--lh-20) var(--font-mono);
   --type-stamp: var(--weight-value) var(--fs-caption) / var(--lh-16) var(--font-mono);
 
-  /* Legacy type roles. The spec retires the first four names. They stay as
-     aliases so the tiles that still use them pick up the new faces and the 11px
-     floor without being edited one by one. When a tile is migrated, move each
-     rule to the role that matches its job and drop the alias once it has no
-     users.
-     - headline (was 18px): section headers and sheet titles. Now --type-title.
-     - label-sm (was 10px): stat labels, units, small state words. Now 11px in
-       its old 12px line box, so the rows of an unmigrated tile do not move.
-       A migrated rule takes --type-label, --type-micro or the unit role.
-     - pill (was 10px mono at a faked 700): the display face at 11px, the same
-       letters as --type-tag. It keeps a 12px line box because the old pill
-       still has 1px of padding and a 1px border: 12 + 2 + 2 is the 16px tag
-       height of the spec. A migrated tag (no border, no vertical padding)
-       takes --type-tag and its 16px line box.
-     - value-lg (was 24px at a faked 700): the primary number of a multi-part
-       pane. Still 24px until those panes take the hero steps (32, 44, 56).
-     - state-word is temporary: the state word of an unmigrated Toggle pane, in
-       the display face at the size of the numerals in the panes beside it.
-       StateWord (components/pane/Hero.tsx) replaces it with --hero-word-*. */
-  --type-headline: var(--type-title);
+  /* Two older names, still used by the editor and the windows, never by a pane: 11px in
+     a 12px line box. New rules take --type-label, --type-tag or --type-micro. */
   --type-label-sm: var(--weight-label) var(--fs-micro) / calc(12px * var(--canvas-scale)) var(--font-display);
   --type-pill: var(--type-label-sm);
-  --type-value-lg: var(--hero-weight) calc(24px * var(--canvas-scale)) / var(--lh-24) var(--font-mono);
-  --type-state-word: var(--weight-label) var(--fs-value) / var(--lh-24) var(--font-display);
 
   /* Spacing scale. Every vertical metric is a multiple of 4. */
   --space-half: 2px; /* inline nudges only */
@@ -299,6 +284,13 @@
   /* What sits inside the frame (4.4 to 4.6, 7.2 to 7.7). Notes to self: the
      width ones are mirrored in src/components/pane/fit.ts, which works out how
      big a hero may be from them. Change both. */
+  /* What a quarter pane holds between its insets. A name and its state are never
+     further apart than this. */
+  --cell-w: calc(312px * var(--canvas-scale));
+  /* A detail window: the column of its controls beside the history, and the whole
+     window when controls are all it has. */
+  --window-column-w: calc(320px * var(--canvas-scale));
+  --window-controls-w: calc(440px * var(--canvas-scale));
   --lead-min: calc(200px * var(--canvas-scale)); /* hero column beside a chart */
   --micro-w: calc(132px * var(--canvas-scale)); /* trend beside a short pane's hero */
   --graphic-w: calc(96px * var(--canvas-scale)); /* equipment graphic (the tank) */
@@ -309,7 +301,31 @@
   --strip-h: calc(16px * var(--canvas-scale)); /* range strip: exactly one context line */
   --strip-track-h: calc(8px * var(--canvas-scale));
   --state-strip-h: calc(12px * var(--canvas-scale)); /* on/off history bar */
+  --detail-plot-h: calc(
+    240px * var(--canvas-scale)
+  ); /* history in the detail window, which has no pane height to fill */
+  --spark-under-h: calc(
+    28px * var(--canvas-scale)
+  ); /* sparkline under a short hero: 32 + 4 + 28 fills the 64px body */
   --day-name-w: calc(36px * var(--canvas-scale)); /* weekday column beside a bar per day */
+  /* A list row with a bar in its middle: the name and the time keep their width,
+     so the bars of all rows and the axis under them start and end on one line. */
+  --row-name-w: calc(112px * var(--canvas-scale));
+  --row-aside-w: calc(48px * var(--canvas-scale));
+  --sheet-w: calc(
+    224px * var(--canvas-scale)
+  ); /* a month beside the clock: seven 32px days. Mirrored in clockFit.ts */
+  --sheet-max: calc(
+    448px * var(--canvas-scale)
+  ); /* the widest a calendar sheet gets before its days fall apart */
+  --agenda-day-w: calc(76px * var(--canvas-scale)); /* "TOMORROW" in label capitals */
+  --agenda-time-w: calc(68px * var(--canvas-scale)); /* "12:00 PM" as a timestamp */
+  --digest-col-min: calc(272px * var(--canvas-scale)); /* a column of prose, about 45 characters */
+  --forecast-row: calc(
+    28px * var(--canvas-scale)
+  ); /* a forecast day lying down: a 20px sky and air above and below */
+  --avatar-card: calc(48px * var(--canvas-scale)); /* a face beside two lines of text in a short wide pane */
+  --host-name-w: calc(72px * var(--canvas-scale)); /* the name of a computer beside its meters */
 
   /* Stacks inside the body. The ladder has four rungs and nothing in between:
      pair 0, tight 4, row 8, group 16. */
@@ -332,6 +348,21 @@
   /* Controls. --touch-min is the hit box and the row pitch; --control-h is what is drawn. */
   --touch-min: calc(32px * var(--canvas-scale));
   --control-h: calc(32px * var(--canvas-scale));
+  /* Between two rows of controls. Touch rows have their air inside the 48px pitch. */
+  --control-gap: var(--space-2);
+  --control-max: calc(320px * var(--canvas-scale)); /* a wider button is an empty bar, not a bigger target */
+  --control-min: calc(64px * var(--canvas-scale)); /* mirrored in components/pane/room.ts */
+  /* Slider: a flat fader cap, not a round knob, so it is one family with the
+     square lamp and the switch. */
+  --slider-track-h: calc(4px * var(--canvas-scale));
+  --slider-cap-w: calc(12px * var(--canvas-scale));
+  --slider-cap-h: calc(20px * var(--canvas-scale));
+  --slider-name-w: calc(
+    40px * var(--canvas-scale)
+  ); /* LEVEL and WHITE under each other: both tracks start alike */
+  --switch-w: calc(36px * var(--canvas-scale));
+  --switch-h: calc(20px * var(--canvas-scale));
+  --meter-h: calc(6px * var(--canvas-scale)); /* the bar of a Meter */
 
   /* Page */
   --grid-gutter: 8px; /* mirrors GRID_MARGIN in src/layout/grid.ts; change both */
@@ -363,6 +394,7 @@
      overlays; nothing depends on it. */
   --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
   --scrim: rgba(0, 0, 0, 0.6);
+  --z-menu: 5; /* in the modal root: over a detail window (1), under the toasts (10) */
 
   /* Motion (8.1). Notes to self: chrome gets productive motion only: short, no
      overshoot, no springs. Animate transform and opacity only (wall tablets are
@@ -374,10 +406,13 @@
   --motion-base: 200ms; /* popover, toast, sheet exit, drag glide home */
   --motion-slow: 300ms; /* sheet, faceplate and inspector enter */
   --motion-data: 400ms; /* geometry of data: liquid level, arc, bar, pointer */
+  --motion-confirm: 600ms; /* the green mark of a command that worked. CONFIRMED_MS in components/pane/command.ts */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
   --blink-period: 1s; /* alarm only. Ambient loops are never faster than 2s. */
+  --loop-busy: 2.4s; /* the line on a button whose job is still running */
+  --loop-drum: 6s; /* one turn of a washer or dryer drum */
 
   /* Defaults applied to the panel root */
   display: block;
@@ -416,12 +451,18 @@
   :host {
     --touch-min: calc(48px * var(--canvas-scale));
     --control-h: calc(40px * var(--canvas-scale));
+    --control-gap: 0px;
+    --slider-cap-w: calc(20px * var(--canvas-scale));
+    --slider-cap-h: calc(28px * var(--canvas-scale));
   }
 }
 :host([data-profile='wall']),
 :host([data-profile='phone']) {
   --touch-min: calc(48px * var(--canvas-scale));
   --control-h: calc(40px * var(--canvas-scale));
+  --control-gap: 0px;
+  --slider-cap-w: calc(20px * var(--canvas-scale));
+  --slider-cap-h: calc(28px * var(--canvas-scale));
 }
 
 * {

@@ -1,7 +1,8 @@
 import { useMemo, type FC } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useEntity, useHass } from '../hass';
-import { PlotTile } from '../components/tiles/PlotTile';
+import { EntityHistory } from '../components/tiles/EntityHistory';
+import { StateDetail } from '../components/StateDetail';
 import { Pane } from '../layout/PaneContext';
 
 // Entity deep-dive page v1. Tile click eventually navigates here for a fuller
@@ -51,10 +52,12 @@ export const EntityDetail: FC = () => {
             </div>
           </div>
 
-          {isNumeric && (
+          {isNumeric ? (
             <Pane className="entity-detail-page__chart" nominalHeight={240}>
-              <PlotTile entityId={entityId} points={120} timeRange="24h" />
+              <EntityHistory entityId={entityId} />
             </Pane>
+          ) : (
+            <StateDetail entity={entity} />
           )}
 
           <div className="entity-detail-page__attrs">

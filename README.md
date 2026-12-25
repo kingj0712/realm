@@ -4,7 +4,7 @@
 [![Version](https://img.shields.io/github/package-json/v/kingj0712/realm)](./package.json)
 [![Build](https://github.com/kingj0712/realm/actions/workflows/build.yml/badge.svg)](https://github.com/kingj0712/realm/actions/workflows/build.yml)
 
-A custom React-based dashboard for Home Assistant. Built as a `panel_custom` that lives alongside Lovelace, with a SCADA-leaning visual language: dense industrial HMI, near-black surfaces, Barlow Semi Condensed + IBM Plex Mono typography, and ~60 tile types ranging from simple value displays to animated visualizations (tanks that fill, blinds that descend, energy-flow Sankey diagrams, spinning washer drums, ECharts plots with hover tooltips).
+A custom React-based dashboard for Home Assistant. Built as a `panel_custom` that lives alongside Lovelace, with a SCADA-leaning visual language: dense industrial HMI, near-black surfaces, Barlow Semi Condensed + IBM Plex Mono typography, and 60 tile types ranging from simple value displays to drawn equipment bound to live data (tanks that fill, blinds that hang where the real ones do, energy-flow and Sankey diagrams, washer drums that turn while the machine runs, plots with a readout under the pointer). Every pane knows its size: a bigger one shows more, a smaller one drops whole parts and never squeezes.
 
 ## Goals
 
@@ -24,7 +24,7 @@ The four pillars guiding every change:
 - **Per-tab alarm chips** — a pulsing strip at the top of each tab showing whichever entities you've designated as alarm-watch.
 - **Live HA plus demo data store** that mirrors HA's `hass.states` shape. Inside Home Assistant, live entities overlay the demo pool and live service calls route to HA. In local dev, the same demo pool keeps every tile interactive.
 - **Live history for live entities** in detail charts, with generated demo history still available for demo-only entities.
-- **Service-call feedback** — every command emits a success/error toast via the central `ToastHost`. Tiles don't have to do anything; flows like ButtonTile, VehicleTile remote start, etc. confirm consequential actions in a SCADA-styled modal.
+- **Command feedback on the pane itself**: what was asked for shows at once in the accent color, then a mark when the device reports it, or the reason it failed with a Retry. Moving a garage door, unlocking and starting a car ask first.
 - **Entity remapping helper** — REMAP button bulk-swaps demo entity IDs on the active tab to real HA entities, filtering the picker by domain.
 - **Named local snapshots** + **file export/import** — both ship. Snapshots live in localStorage for quick "save before I experiment" rollbacks; file export is for sharing across devices.
 - **Per-tile error boundaries** — a misconfigured tile shows an inline "Render error" placeholder instead of blanking the dashboard.
@@ -38,7 +38,7 @@ The four pillars guiding every change:
 | ------------- | ------------------------------------------------------------------------------------------------------ |
 | UI            | React 19 + TypeScript + Vite                                                                           |
 | Layout        | react-grid-layout v2 (iOS-style fixed positioning, `compactor: noCompactor`)                           |
-| Charts        | ECharts (PlotTile only — sparkline/heatmap/etc. are hand-rolled SVG)                                   |
+| Charts        | ECharts for the big plot, hand-rolled SVG for everything else                                          |
 | Subscriptions | `useSyncExternalStore` selector hooks per entity, so only components watching a state change re-render |
 | Persistence   | localStorage; layout schema is JSON-serializable, versioned, and exportable                            |
 | Hosting       | Built as a single ES module bundle, served by HA via `panel_custom` from `/local/realm/realm.js`       |
@@ -51,7 +51,8 @@ Read [`CLAUDE.md`](./CLAUDE.md) for the architectural quickstart and [`WIKI.md`]
 npm install
 npm run dev        # local Vite server with mock data (no HA needed)
 npm run build      # type-check + library build → dist/realm.js
-npm run test:e2e   # Playwright smoke tests against the dev server
+npm run test       # unit tests (Vitest)
+npm run test:e2e   # Playwright: the app, the editor, and every tile at every size
 npm run deploy     # build + copy to \\homeassistant.local\config\www\realm\
 ```
 
@@ -90,7 +91,7 @@ Realm ships with a companion HA theme (`themes/realm_dark.yaml` in the author's 
 
 ## Status
 
-Active development. The author posts incremental rounds of work. See `WIKI.md` section 9.0 for the changelog. Recent rounds (7 to 14): react-grid-layout v2, multi-tab system, alarm chips, Inspector readability pass, ECharts plots, detail modals, first-run Welcome layout, sample dashboard library, live HA entity overlay, modal portal fixes, live/demo entity picker labels, live HA history, layout export/import, and the round-14 fork-and-customize pivot (REMAP, BUILD FROM HA, SNAPSHOTS, service toasts, error boundaries, composite modals, command-safety confirmations, per-breakpoint layout scaffold, deep-dive routes).
+Active development. The author posts incremental rounds of work. See `WIKI.md` section 9.0 for the changelog. The latest round (15) rebuilt all 60 tiles on one set of size-aware panes and shared controls. Rounds 7 to 14: react-grid-layout v2, multi-tab system, alarm chips, Inspector readability pass, ECharts plots, detail modals, first-run Welcome layout, sample dashboard library, live HA entity overlay, modal portal fixes, live/demo entity picker labels, live HA history, layout export/import, and the round-14 fork-and-customize pivot (REMAP, BUILD FROM HA, SNAPSHOTS, service toasts, error boundaries, composite modals, command-safety confirmations, per-breakpoint layout scaffold, deep-dive routes).
 
 ## Keyboard shortcuts
 
@@ -102,7 +103,7 @@ Shortcuts are skipped while typing in any input.
 
 ## Not done yet
 
-- More tiles deserve custom detail modals, especially MultiMetric, AreaList, and appliance-style tiles (ClimateThermostat, Laundry, Vehicle, Sankey, Homelab shipped in v0.14).
+- Live sources that Home Assistant keeps out of an entity's attributes: the weather forecast, the list of calendar events, the items of a to-do list. Those panes work with what the entity has, and show more on demo data.
 - Per-breakpoint editing UI — the data model is in place (`LayoutItem.layouts`) but Inspector still edits canonical only.
 - Tile clicks navigating to `/entity/:entityId` deep-dive routes instead of modals (routes exist; switchover is incremental).
 - Tab drag-to-reorder.

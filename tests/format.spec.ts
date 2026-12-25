@@ -154,13 +154,13 @@ test.describe('Realm dashboard, formats and missing states', () => {
   test('the speed test shows matching decimals and does not call an old result healthy', async ({ page }) => {
     await openSeeded(page);
     const speed = tile(page, 'speed');
-    await expect(speed.locator('.speedtest-tile__num')).toHaveText(['942', '36']);
-    await expect(speed.locator('.speedtest-tile__ping-val')).toHaveText('16 ms');
+    await expect(speed.locator('.hero__num')).toHaveText(['942', '36']);
+    await expect(speed.locator('.context-line')).toHaveText('Ping 16 ms');
     // The demo result is dated two hours before page load (rel() in
     // MockHass.ts), so the demo pane never ages into the stale look.
     // Notes to self: it used to be a fixed date in May, and this test relied
     // on that to see the stale pane. The old result now comes in below.
-    await expect(speed.locator('.tile__pill')).toHaveText('2 h ago');
+    await expect(speed.locator('.tile__meta')).toHaveText('2 h ago');
     await expect(speed.locator('.tile')).toHaveClass(/tile--ok/);
     await expect(speed.locator('.tile')).not.toHaveClass(/tile--stale/);
 
@@ -188,10 +188,10 @@ test.describe('Realm dashboard, formats and missing states', () => {
         },
       };
     });
-    await expect(speed.locator('.tile__pill')).toHaveText('7 mo ago');
+    await expect(speed.locator('.tile__meta')).toHaveText('7 mo ago');
     await expect(speed.locator('.tile')).toHaveClass(/tile--stale/);
     await expect(speed.locator('.tile')).not.toHaveClass(/tile--ok/);
-    await expect(speed.locator('.speedtest-tile__num')).toHaveText(['942', '36']);
+    await expect(speed.locator('.hero__num')).toHaveText(['942', '36']);
   });
 
   test('a pane with nothing to show says why, top-left, in words', async ({ page }) => {
@@ -199,16 +199,16 @@ test.describe('Realm dashboard, formats and missing states', () => {
 
     const gone = tile(page, 'value-gone');
     await expect(gone.locator('.tile__label')).toHaveText('Pond temp');
-    await expect(gone.locator('.tile__pill')).toHaveText('Not found');
+    await expect(gone.locator('.tile__word')).toHaveText('Not found');
     await expect(gone.locator('.missing-state__line')).toHaveText('sensor.not_in_this_house is missing');
     await expect(gone.locator('.missing-state__id')).toHaveText('sensor.not_in_this_house');
     await expect(gone.locator('.hero__num')).toHaveCount(0);
 
     const empty = tile(page, 'value-empty');
     await expect(empty.locator('.missing-state__line')).toHaveText('No device chosen');
-    await expect(empty.locator('.tile__pill')).toHaveCount(0);
+    await expect(empty.locator('.tile__word')).toHaveCount(0);
 
-    await expect(tile(page, 'alarm-gone').locator('.tile__pill')).toHaveText('Not found');
+    await expect(tile(page, 'alarm-gone').locator('.tile__word')).toHaveText('Not found');
     await expect(tile(page, 'speed-gone').locator('.missing-state__ghost--rows')).toBeVisible();
 
     // None of the old vocabulary is left on these panes.
@@ -368,19 +368,27 @@ test.describe('Realm dashboard, formats and missing states', () => {
     // An offline smoke detector is a warning with the time it dropped, never
     // the green CLEAR it used to be.
     const smoke = tile(page, 'alarm-clear');
-    await expect(smoke.locator('.tile__pill')).toHaveText('Offline');
+    await expect(smoke.locator('.tile__word')).toHaveText('Offline');
     await expect(smoke.locator('.missing-state__line')).toHaveText('Offline since 14:02');
     await expect(smoke.locator('.tile')).toHaveClass(/tile--warn/);
     await expect(smoke.locator('.hero-word')).toHaveCount(0);
 
-    // Unknown is "no data yet", not a calm Closed.
+    // Unknown is "no data yet", not a calm Closed. After six hours of it a door that
+    // is watched is a warning as well.
     const garage = tile(page, 'status-closed');
-    await expect(garage.locator('.tile__pill')).toHaveText('No data');
-    await expect(garage.locator('.missing-state__line')).toHaveText('Waiting for first reading');
+    await expect(garage.locator('.tile__word')).toHaveText('No data');
+    await expect(garage.locator('.missing-state__line')).toHaveText('No reading since 14:02');
+    await expect(garage.locator('.tile')).toHaveClass(/tile--warn/);
     await expect(garage.locator('.hero-word')).toHaveCount(0);
 
-    // A demo entity HA did not mention keeps working beside the live ones.
-    await expect(tile(page, 'status-open').locator('.hero-word')).toHaveText('Open');
+    // A sample HA did not mention says that it is one, and not that a door is open.
+    const sample = tile(page, 'status-open');
+    await expect(sample.locator('.tile__tag')).toHaveText('Demo');
+    await expect(sample.locator('.hero-word')).toHaveCount(0);
+
+    // Except in the catalog, which is made of samples.
+    await page.locator('.shell__nav-link', { hasText: 'Components' }).click();
+    await expect(page.locator('.missing-state--demo')).toHaveCount(0);
   });
 
   test('missing panes stay readable on a phone-width screen', async ({ page }) => {

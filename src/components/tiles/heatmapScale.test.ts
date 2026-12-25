@@ -1,22 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heatmapLevel, heatmapRange, heatmapSeries } from './heatmapScale';
-
-describe('heatmapSeries', () => {
-  it('passes an array through, gaps and all', () => {
-    const data = [22, null, 30];
-    expect(heatmapSeries(data)).toBe(data);
-    expect(heatmapSeries([])).toEqual([]);
-  });
-
-  it('reads anything that is not an array as an empty series', () => {
-    // history_28d set to 5, or to an object, used to throw "series is not
-    // iterable" in heatmapRange.
-    for (const raw of [5, 'abc', { 0: 22, length: 1 }, null, undefined, true]) {
-      expect(heatmapSeries(raw)).toEqual([]);
-      expect(heatmapRange(heatmapSeries(raw))).toBeNull();
-    }
-  });
-});
+import { heatmapLevel, heatmapRange } from './heatmapScale';
 
 describe('heatmapRange', () => {
   it('spans the data, not zero to max', () => {

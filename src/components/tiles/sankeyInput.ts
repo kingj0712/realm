@@ -13,15 +13,21 @@
 //    added up. Every value used to be printed with the first node's unit, so
 //    3200 W next to 1.8 kW read "3200.0 kW" and the totals were nonsense.
 import type { HassEntity } from '../../types';
+import { parseNumber } from '../../format/value';
+import type { PowerRole } from './powerRoles';
 
 export interface SankeyNodeSpec {
   entityId: string;
   label: string;
+  // What kind of supply it is, which decides its color. Left out, the name says
+  // (powerRoles.ts).
+  role?: PowerRole;
 }
 
 export interface SankeyReading {
   entityId: string;
   label: string;
+  role?: PowerRole;
   // Never negative. The sign has already been spent on choosing the column.
   value: number;
   // The unit to print after the value, '' for none. After a conversion this
@@ -32,6 +38,9 @@ export interface SankeyReading {
 export interface SankeyInput {
   sources: SankeyReading[];
   consumers: SankeyReading[];
+  // The ones without a reading: offline, or not there. They have no width to draw, and
+  // the pane has to say so. A zero would be a source that gives nothing.
+  silent: Array<SankeyReading & { asSource: boolean }>;
   // The unit every value is in, for totals and the Unmetered node. '' when the
   // nodes do not share one (see mixed units below), so nothing false is shown.
   unit: string;
@@ -45,17 +54,20 @@ const WATTS = new Map<string, number>([
   ['MW', 1_000_000],
 ]);
 
+// Watts in one of a power unit, or null for anything else.
+export const wattsPer = (unit: string): number | null => WATTS.get(unit) ?? null;
+
 // The part of an entity this file reads, so tests can pass plain objects.
 type EntityLike = Pick<HassEntity, 'state' | 'attributes'>;
 
 function read(node: SankeyNodeSpec, ent: EntityLike | null | undefined): SankeyReading {
-  // Missing entity, 'unavailable', 'unknown' and other text all read as 0.
-  const v = ent ? parseFloat(ent.state) : 0;
+  const v = parseNumber(ent?.state) ?? 0;
   const unit = ent?.attributes?.unit_of_measurement;
   return {
     entityId: node.entityId,
     label: node.label,
-    value: Number.isFinite(v) ? v : 0,
+    ...(node.role && { role: node.role }),
+    value: v,
     unit: typeof unit === 'string' ? unit : '',
   };
 }
@@ -67,10 +79,13 @@ export function readSankey(
   consumers: readonly SankeyNodeSpec[],
   entities: ReadonlyArray<EntityLike | null | undefined>,
 ): SankeyInput {
-  const listed = [
+  const all = [
     ...sources.map((node, i) => ({ ...read(node, entities[i]), asSource: true })),
     ...consumers.map((node, i) => ({ ...read(node, entities[sources.length + i]), asSource: false })),
   ];
+  const answers = (_: unknown, i: number) => parseNumber(entities[i]?.state) != null;
+  const listed = all.filter(answers);
+  const silent = all.filter((n, i) => !answers(n, i));
 
   // Rule 2. Three cases, by the units the nodes actually report:
   // - one unit (or none): nothing to convert, print it on everything. A node
@@ -97,7 +112,7 @@ export function readSankey(
 
   // Rule 1. Nodes that stay keep their listed order, the ones that crossed
   // over go after them. Zero stays where it was listed.
-  const out: SankeyInput = { sources: [], consumers: [], unit };
+  const out: SankeyInput = { sources: [], consumers: [], silent, unit };
   const stayed = listed.filter((n) => n.value >= 0);
   const crossed = listed.filter((n) => n.value < 0);
   for (const { asSource, ...n } of [...stayed, ...crossed]) {

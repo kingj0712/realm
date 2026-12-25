@@ -1,0 +1,682 @@
+/* Panes made of rows: people, areas, zones, tasks, notifications.
+   Loaded after pane.css. Shared pieces belong there, not here. */
+
+/* One time axis under the strips of all rows of a list (RowAxis.tsx). */
+.row-axis {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+  height: var(--lh-16);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.row-axis__span {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+}
+/* Between the names and the ages, like the strips. */
+.row-axis--middle .row-axis__span {
+  margin-left: calc(var(--row-name-w) + var(--space-2));
+  margin-right: calc(var(--row-aside-w) + var(--space-2));
+}
+/* All rows of a list in its detail window. */
+.list-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* Rows that are pressed are as high here as they are in the pane. With 28px between
+   them a thumb that wanted Mow lawn ticked off Take out trash. */
+.list-window:has(.row--press) {
+  gap: 0;
+}
+/* On the edge the switches of the other windows stand on. */
+.list-window > .room {
+  max-width: none;
+}
+.list-window :is(.row--press, .room:has(.switch), .row:has(.switch)) {
+  min-height: var(--touch-min);
+}
+/* In a list the strips are a texture beside the words, not a chart. */
+.row .state-strip__track {
+  height: var(--strip-track-h);
+}
+
+/* ---- people --------------------------------------------------------------------- */
+
+/* A face, or initials. The ring is the dot of a list row: bright is home, thin and
+   dim is away. */
+.avatar {
+  --avatar: var(--lamp-short);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--avatar);
+  height: var(--avatar);
+  border-radius: 50%;
+  border: 2px solid var(--on-surface);
+  background: var(--ink-track);
+  color: var(--on-surface);
+  font: var(--weight-label) max(var(--fs-micro), calc(var(--avatar) * 0.36)) / 1 var(--font-display);
+  user-select: none;
+}
+.avatar--row {
+  --avatar: var(--row-h);
+}
+.avatar--face {
+  --avatar: var(--lamp-regular);
+}
+.avatar--card {
+  --avatar: var(--avatar-card);
+}
+/* A little under the height of the hero row, and a hair below its floor: that puts
+   the middle of the face on the middle of the capitals beside it. */
+.avatar--hero {
+  --avatar: calc(var(--hero-step) - 4px);
+}
+/* A line of air between the ring and the picture. */
+.avatar > img {
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  border-radius: 50%;
+  object-fit: cover;
+}
+.avatar--away {
+  border: 1.5px solid var(--stroke-faint);
+  background: transparent;
+  color: var(--on-surface-variant);
+}
+.avatar--away > img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.avatar--unknown {
+  border: 1px dashed var(--status-stale);
+  background: transparent;
+  color: var(--on-surface-muted);
+}
+.tile__primary > .avatar {
+  align-self: flex-end;
+  margin: 0 var(--space-3) calc(-1 * var(--space-half)) 0;
+}
+
+.people {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+/* The name of a zone is somebody's own words, and can be long. */
+.people .row__word {
+  max-width: calc(88px * var(--canvas-scale));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pane[data-pane-w='narrow'] .people .row__word {
+  max-width: calc(64px * var(--canvas-scale));
+}
+
+.faces {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-2);
+}
+.faces__one {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: var(--row-name-w);
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-tight);
+}
+.faces__name {
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.faces__one.is-home .faces__name {
+  color: var(--on-surface);
+}
+.faces__more {
+  flex: none;
+  align-self: flex-start;
+  line-height: var(--lamp-regular);
+  color: var(--on-surface-muted);
+}
+
+/* ---- irrigation ------------------------------------------------------------------- */
+
+.zones {
+  /* A name with a time under it is wider than a name. */
+  --row-name-w: calc(144px * var(--canvas-scale));
+  /* No times at the end of these rows, only the switch. */
+  --row-aside-w: calc(var(--switch-w) + var(--space-4));
+}
+.zones:not(.list-window) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.zones--low {
+  --row-name-w: calc(96px * var(--canvas-scale));
+  --row-aside-w: calc(68px * var(--canvas-scale));
+}
+/* The bare 36px of a switch is a narrow target for a wet thumb: its hit area
+   reaches into the row. */
+.zones .switch {
+  padding-left: var(--space-4);
+}
+/* What is left of the run, as a line that gets shorter. */
+/* On the bottom edge of the row, or it pushes the switch over it onto the one above. */
+.zones .row:has(.zone__left) {
+  position: relative;
+}
+.zones .row__below:has(.zone__left) {
+  position: absolute;
+  inset: auto 0 0;
+}
+.zone__left {
+  display: block;
+  height: 2px;
+  margin-top: var(--space-half);
+  border-radius: 1px;
+  background: var(--ink-track);
+}
+.zone__left > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--status-active);
+  transition: width var(--motion-data) var(--ease-standard);
+}
+.zone__asked {
+  color: var(--accent);
+}
+.zone__failed {
+  color: var(--on-surface);
+}
+@media (prefers-reduced-motion: reduce) {
+  .zone__left > span {
+    transition: none;
+  }
+}
+
+/* ---- to do ------------------------------------------------------------------------- */
+
+/* The box in the glyph stands 3px in from its edge: pull it out to the pane's own
+   left edge, under the first letter of the label. */
+.task__box {
+  flex: none;
+  display: inline-flex;
+  margin-left: -3px;
+  color: var(--on-surface-muted);
+}
+.task.is-asked .task__box {
+  color: var(--accent);
+}
+.task {
+  display: flex;
+  min-width: 0;
+}
+.task .row__name {
+  color: var(--on-surface);
+  /* A sentence, so a row of 40px gives it two lines before it is cut. */
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.task .row--press {
+  height: 100%;
+}
+.task--low .row__name {
+  display: block;
+  white-space: nowrap;
+}
+/* Done steps back twice: dimmer, and struck through for whoever cannot see dim. */
+.task.is-done .row__name {
+  color: var(--on-surface-muted);
+  text-decoration: line-through;
+}
+.task.is-late .row__aside {
+  color: var(--on-surface);
+}
+.task-note {
+  font: var(--type-body);
+  color: var(--on-surface-muted);
+  margin: 0 0 var(--space-2) var(--space-5);
+}
+.list-window__head {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.list-window__head:not(:first-child) {
+  margin-top: var(--space-4);
+}
+
+/* ---- notifications ------------------------------------------------------------------ */
+
+.feed {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-group);
+}
+/* As wide as a time gets in this clock, so the sentences start on one line. */
+.feed--12h {
+  --feed-time-w: calc(58px * var(--canvas-scale));
+}
+.feed--24h {
+  --feed-time-w: calc(38px * var(--canvas-scale));
+}
+.feed__row {
+  display: grid;
+  grid-template-columns: var(--feed-time-w) 14px minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.feed__time {
+  font: var(--type-stamp);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+.feed__row--slim {
+  grid-template-columns: 14px minmax(0, 1fr);
+}
+.feed__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+}
+.feed__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--stroke-faint);
+}
+.feed__text {
+  font: var(--type-body);
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.feed__day {
+  display: flex;
+  align-items: center;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+/* Under 280px: the time over the sentence. */
+.feed__pair {
+  display: flex;
+  gap: var(--space-1h);
+}
+.feed__pair > .feed__mark {
+  flex: none;
+  height: var(--lh-16);
+}
+.feed__both {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.feed-window .feed__row {
+  min-height: var(--row-h);
+}
+.feed-window .feed__text {
+  white-space: normal;
+}
+
+/* The last day, a tick for everything that happened. */
+.feed-day__track {
+  position: relative;
+  height: var(--state-strip-h);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+  overflow: hidden;
+}
+.feed-day__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -2px;
+  background: var(--on-surface-variant);
+}
+.feed-day__tick--warn,
+.feed-day__tick--alarm {
+  width: 4px;
+  margin-left: -3px;
+  background: var(--status-warn);
+}
+.feed-day__tick--alarm {
+  background: var(--status-alarm);
+}
+
+/* ---- tables: rooms and metrics --------------------------------------------------------- */
+
+/* A number with its unit, and the mark in front of it when it is past a limit. */
+.figure {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.figure > .status-glyph {
+  align-self: center;
+  margin-right: var(--space-1);
+}
+.figure__num {
+  font: var(--type-value-sm);
+  color: var(--on-surface);
+}
+.figure > .unit {
+  --unit-size: var(--fs-caption);
+}
+
+.area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* With no trend between them, a room and its readings stay within one glance. */
+.pane:is([data-pane='L'], [data-pane='XL']) .area:not(.has-trend) {
+  max-width: calc(var(--cell-w) * 1.25);
+}
+.area__row {
+  display: grid;
+  grid-template-columns: var(--area-cols);
+  column-gap: var(--area-gap);
+  align-items: center;
+}
+.area__heads {
+  flex: none;
+  height: var(--lh-16);
+  margin-bottom: var(--stack-tight);
+}
+.area__head {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  margin-right: calc(-1 * var(--track-caps));
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--on-surface-muted);
+  text-align: right;
+}
+.area__head--binary {
+  text-align: center;
+}
+/* 24 h is the length of the lines under it, not a word. */
+.area__head--trend {
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+}
+/* A step under the readings, which are what the table is for. */
+.area__name {
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.area__trend {
+  height: calc(100% - var(--space-2));
+  min-width: 0;
+}
+.area-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.area-cell--binary {
+  justify-content: center;
+}
+/* The hit area of a switch takes in the gap in front of it, and the column stays as
+   wide as what is drawn. */
+.area-cell .switch {
+  padding-left: var(--space-4);
+  margin-left: calc(-1 * var(--space-4));
+}
+.area--high .figure__num {
+  font: var(--type-value);
+}
+.area-cell__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--stroke-faint);
+}
+.area-cell__icon {
+  display: inline-flex;
+  color: var(--stroke-faint);
+}
+.area-cell.is-active .area-cell__dot {
+  border: none;
+  background: var(--on-surface);
+}
+.area-cell.is-active .area-cell__icon {
+  color: var(--on-surface);
+}
+.area-cell__word {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+}
+.area-cell.is-active .area-cell__word,
+.area-cell__word.is-active {
+  color: var(--on-surface);
+}
+.area-cell__word.is-unknown {
+  color: var(--on-surface-muted);
+}
+
+/* A room as a block of two lines. Its switch stays within a glance of its name. */
+.room {
+  max-width: var(--cell-w);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* One room alone is not a card among others: its switch stands where every other pane
+   has its controls, on the right edge. */
+.list-slot > .room:only-child {
+  max-width: none;
+}
+.room__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.room__cells {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--lh-20);
+}
+.pane[data-pane='W'] .room {
+  align-items: stretch;
+}
+.pane[data-pane='W'] .room__main {
+  gap: var(--stack-row);
+}
+.pane[data-pane='W'] .room .figure__num {
+  font: var(--type-value);
+}
+.pane[data-pane='W'] .room .switch {
+  align-items: flex-end;
+}
+
+.metrics {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.metric.has-trend {
+  column-gap: var(--col-gap);
+  grid-template-columns: minmax(0, var(--metric-label)) minmax(0, 1fr) auto;
+}
+.metric__names {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.metric__label {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.metric__range {
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+.metric__trend {
+  /* A short line in a high row would be all peaks. */
+  height: min(100% - var(--space-2), var(--row-h-2));
+  min-width: 0;
+}
+.metric__value {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.metric__value > .status-glyph {
+  align-self: center;
+  margin-right: var(--space-1);
+}
+.metric__num {
+  min-width: var(--metric-num);
+  text-align: right;
+  font: var(--weight-value) var(--metric-size) / 1.2 var(--font-mono);
+  color: var(--on-surface);
+}
+.metric__value > .unit {
+  --unit-size: var(--fs-caption);
+  min-width: var(--metric-unit);
+  text-align: left;
+}
+.metric__word {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface);
+}
+.metric__word.is-unknown {
+  color: var(--on-surface-muted);
+}
+
+/* Beside each other: the label, a big number, its day. */
+.metrics:is(.metrics--cells, .metrics--stats, .metrics--blocks) {
+  display: grid;
+  grid-template-columns: repeat(var(--metric-across), minmax(0, var(--cell-w)));
+  column-gap: var(--col-gap);
+}
+.metric-cell {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--lh-16) var(--hero-short) var(--lh-16);
+  justify-items: start;
+}
+.metric-cell .metric__label {
+  max-width: 100%;
+}
+.metric-cell .metric__num {
+  min-width: 0;
+  line-height: 1;
+  letter-spacing: var(--track-tight);
+}
+.metric-cell :is(.metric__word, .metric__value) {
+  align-self: center;
+}
+.metric-cell.has-trend {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--col-gap);
+}
+.metrics--cells {
+  align-content: start;
+  row-gap: var(--stack-row);
+}
+.metric-cell > .metric__trend {
+  justify-self: stretch;
+  height: 100%;
+}
+.metrics--cells .metric__trend {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+/* Small ones, in a short pane with no width for a label beside its number. */
+.metrics.metrics--stats {
+  column-gap: var(--space-3);
+  align-content: start;
+}
+.metrics--stats > .metric-cell {
+  grid-template-rows: var(--lh-16) var(--lh-16);
+}
+.metrics--stats .metric__num {
+  letter-spacing: 0;
+}
+/* One or two with a pane to themselves: a chart each. */
+.metrics.metrics--blocks {
+  column-gap: var(--col-gap-split);
+  row-gap: var(--stack-group);
+}
+.metrics--blocks > .metric-cell {
+  grid-template-rows: var(--lh-16) var(--hero-regular) var(--lh-16) minmax(0, 1fr);
+}
+.metrics--blocks .metric__num {
+  font-weight: var(--hero-weight-lg);
+}
+.metrics--blocks .metric__value > .unit {
+  --unit-size: var(--unit-regular);
+}
+.metrics--blocks .metric__trend {
+  margin-top: var(--stack-row);
+  height: calc(100% - var(--stack-row));
+}
+/* One alone has the width as well. */
+.metrics--blocks > .metric-cell:only-child {
+  grid-column: 1 / -1;
+}
+.metrics--window {
+  flex-direction: column;
+}
+.metrics--window > .metric {
+  height: calc(56px * var(--canvas-scale));
+}

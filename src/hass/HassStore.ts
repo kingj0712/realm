@@ -34,6 +34,9 @@ export interface ServiceEvent {
   source: 'live' | 'demo' | 'none';
   message?: string;
   error?: unknown;
+  // The very object the caller passed as target. A pane that sent a command
+  // knows its own answer by it (components/pane/command.ts).
+  target?: ServiceTarget;
 }
 type ServiceListener = (event: ServiceEvent) => void;
 
@@ -63,7 +66,8 @@ function sameLocale(a: HassLocale | undefined, b: HassLocale | undefined): boole
     a.time_format === b.time_format &&
     a.date_format === b.date_format &&
     a.time_zone === b.time_zone &&
-    a.first_weekday === b.first_weekday
+    a.first_weekday === b.first_weekday &&
+    a.house_zone === b.house_zone
   );
 }
 
@@ -72,6 +76,13 @@ function getTargetEntityIds(target?: ServiceTarget): string[] {
   if (Array.isArray(entityId)) return entityId;
   if (typeof entityId === 'string' && entityId) return [entityId];
   return [];
+}
+
+// Home Assistant rejects a call with a plain { code, message } object, not an
+// Error. String() of that printed "[object Object]" in the toast.
+function errorText(e: unknown): string {
+  const message = (e as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message ? message : String(e);
 }
 
 // Per-entity pub/sub keyed by entity_id. Designed to back useSyncExternalStore:
@@ -83,6 +94,9 @@ export class HassStore {
   private serviceHandler: ServiceHandler | null = null;
   private liveServiceHandler: ServiceHandler | null = null;
   private liveEntityIds = new Set<string>();
+  // Home Assistant has sent its states. From here on a sample is a stand-in for a
+  // device nobody has, and may not pass for one (see isHiddenSample).
+  private live = false;
   // All history state lives in the cache; the store only feeds it state
   // changes and forwards reads. See HistoryCache.ts for the rules.
   private history = new HistoryCache(
@@ -119,6 +133,17 @@ export class HassStore {
     return this.isLiveEntity(entityId) ? 'live' : 'demo';
   }
 
+  // Is a real Home Assistant connected? Subscribe with subscribeEnv.
+  isLive = (): boolean => this.live;
+
+  // Sample data on an install with real devices. A pane that points at one shows
+  // that it is a sample, and nothing else: a leak in the demo basement is not an
+  // alarm in this house. The Components page, which is made of samples, looks past
+  // this (SamplesShown).
+  isHiddenSample(entityId: string): boolean {
+    return this.live && !this.liveEntityIds.has(entityId) && entityId in this.states;
+  }
+
   // ---- environment (locale, registry, HA's formatter) ---------------------
   // main.tsx calls setEnv on every `hass` update, which is on every state
   // change. HA replaces the registry and the formatter only when they really
@@ -145,12 +170,13 @@ export class HassStore {
     return this.env;
   }
 
-  subscribeEnv(listener: () => void): () => void {
+  // For the environment, and for isLive.
+  subscribeEnv = (listener: () => void): (() => void) => {
     this.envListeners.add(listener);
     return () => {
       this.envListeners.delete(listener);
     };
-  }
+  };
 
   // Merge `partial` into the entity and notify subscribers.
   // last_changed only advances when `state` actually changes (matches HA semantics).
@@ -229,6 +255,7 @@ export class HassStore {
         entityIds: targetedIds,
         source: 'none',
         message: 'No service handler registered',
+        target,
       });
       return;
     }
@@ -240,6 +267,7 @@ export class HassStore {
         service,
         entityIds: targetedIds,
         source: shouldUseLive ? 'live' : 'demo',
+        target,
       });
     } catch (e) {
       this.emitServiceEvent({
@@ -249,7 +277,8 @@ export class HassStore {
         entityIds: targetedIds,
         source: shouldUseLive ? 'live' : 'demo',
         error: e,
-        message: e instanceof Error ? e.message : String(e),
+        message: errorText(e),
+        target,
       });
       console.warn('[realm] callService failed:', domain, service, e);
     }
@@ -313,14 +342,17 @@ export class HassStore {
   }
 
   // Bulk update from a real HA `hass.states` snapshot. Live is authoritative,
-  // so attributes are replaced (not merged). Entities the live snapshot
-  // doesn't include are left untouched — so the mock pool fills gaps. Only
-  // listeners whose entity actually changed get notified, so unchanged tiles
-  // don't re-render.
+  // so attributes are replaced (not merged). Only listeners whose entity actually
+  // changed get notified, so unchanged tiles don't re-render.
   syncFromLive(liveStates: Record<string, HassEntity>): void {
-    for (const id of Object.keys(liveStates)) {
+    const ids = Object.keys(liveStates);
+    // The panel can be up before Home Assistant has sent anything. That is not a
+    // house without devices.
+    if (ids.length === 0) return;
+    for (const id of ids) {
       const live = liveStates[id];
-      if (!live || !live.state) continue;
+      // An empty text is a state: a text helper somebody has cleared.
+      if (live?.state == null) continue;
       if (!this.liveEntityIds.has(id)) {
         this.liveEntityIds.add(id);
         // First time HA owns this id: any generated demo history cached
@@ -328,15 +360,23 @@ export class HassStore {
         this.history.reset(id);
       }
       const prev = this.states[id];
+      const stateChanged = live.state !== prev?.state;
+      // The same state from a later moment: it was left and came back while this
+      // screen slept. A door that says Closed for a day was opened an hour ago.
+      const cameBack = !stateChanged && live.last_changed != null && live.last_changed !== prev.last_changed;
       if (
         prev &&
-        prev.state === live.state &&
-        JSON.stringify(prev.attributes) === JSON.stringify(live.attributes)
+        !stateChanged &&
+        !cameBack &&
+        // Home Assistant hands over the same object for everything that did not change,
+        // which is nearly the whole house at every update. The long comparison is for
+        // the few that did, and for a reconnect, when all of them are new objects.
+        (prev.attributes === live.attributes ||
+          JSON.stringify(prev.attributes) === JSON.stringify(live.attributes))
       ) {
         continue;
       }
       const now = new Date().toISOString();
-      const stateChanged = live.state !== prev?.state;
       this.states[id] = {
         entity_id: id,
         state: live.state,
@@ -347,7 +387,20 @@ export class HassStore {
       };
       // HA's own timestamp, so the point lines up with fetched history.
       if (stateChanged) this.history.record(id, Date.parse(this.states[id].last_changed), live.state);
+      else if (cameBack) this.history.missed(id, live.state);
       this.listeners.get(id)?.forEach((l) => l(this.states[id]));
+    }
+    // Deleted or renamed in Home Assistant. Its last value is nobody's any more.
+    for (const id of [...this.liveEntityIds]) {
+      if (id in liveStates) continue;
+      this.liveEntityIds.delete(id);
+      delete this.states[id];
+      this.history.reset(id);
+      this.listeners.get(id)?.forEach((l) => l(null));
+    }
+    if (!this.live) {
+      this.live = true;
+      this.envListeners.forEach((l) => l());
     }
   }
 }

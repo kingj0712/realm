@@ -51,9 +51,11 @@ export interface MissingDescriptor {
 export interface DescribeMissingOptions {
   // not-found: the id that is missing.
   entityId?: string;
-  // offline: when it went offline, already formatted ("14:02", "Wed 14:02").
+  // offline, and no-data with safety: since when, already formatted ("14:02",
+  // "Wed 14:02").
   since?: string;
-  // offline: the entity guards something, so losing it is a warning.
+  // offline and no-data: the entity guards something, so it is a warning that it
+  // does not answer.
   safety?: boolean;
   // Replaces the default line. empty-collection and needs-setup should
   // always pass one ("No mail", "Add a radar map URL"): only the pane knows
@@ -97,6 +99,11 @@ export function describeMissing(kind: MissingKind, opts: DescribeMissingOptions 
   if (kind === 'offline') {
     if (opts.safety) out.status = 'warn';
     if (opts.line == null && opts.since) out.line = `Offline since ${opts.since}`;
+  }
+  // A smoke detector nobody has heard from guards as much as one that is offline.
+  if (kind === 'no-data' && opts.safety) {
+    out.status = 'warn';
+    if (opts.line == null) out.line = opts.since ? `No reading since ${opts.since}` : 'No reading';
   }
   return out;
 }

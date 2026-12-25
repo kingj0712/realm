@@ -4,7 +4,7 @@ import type { FormatLocale } from '../../format/locale';
 import { formatSince } from '../../format/time';
 import type { HassEntity } from '../../types';
 import { usePaneSize } from '../../layout/PaneContext';
-import { heldSince, heldText } from './spells';
+import { heldSince, heldText, type Held } from './spells';
 
 // One timer for everything on a pane that ages by itself ("12 min", the right
 // edge of a trend). It runs only while something is subscribed.
@@ -57,4 +57,14 @@ export function useHeld(
   if (!at) return { held: '', line: '' };
   const since = w !== 'narrow' && !at.atLeast;
   return { held, line: since ? `Since ${formatSince(at.since, { locale })}` : `For ${held}` };
+}
+
+// The same for the rows of a list: "35 min" for each, '' where it is not known.
+// `held` comes from heldSince(), one per row.
+export function useAges(held: readonly (Held | null)[], locale: FormatLocale | undefined): string[] {
+  // One string, so the list renders when an age changed and not on every tick.
+  const text = useSyncExternalStore(subscribe, () =>
+    held.map((h) => (h ? heldText(h, Date.now(), locale) : '')).join('\n'),
+  );
+  return text.split('\n');
 }

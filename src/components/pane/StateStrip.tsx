@@ -11,12 +11,14 @@ interface StateStripProps {
   segments: readonly StateSegment[];
   windowMs: number;
   tone: (state: string) => StripTone;
+  // Only the bar: in a list, where one axis under the last row serves them all.
+  bare?: boolean;
 }
 
 // The on/off history of a word: a bar for every stretch it was open, on or
 // tripped. The digital channel to TrendSlot's analog one. Only for a stretch in
 // which something happened, see StateHistory.
-export const StateStrip: FC<StateStripProps> = ({ segments, windowMs, tone }) => {
+export const StateStrip: FC<StateStripProps> = ({ segments, windowMs, tone, bare = false }) => {
   if (segments.length === 0) return null;
   const end = segments[segments.length - 1].end;
   const start = end - windowMs;
@@ -44,10 +46,12 @@ export const StateStrip: FC<StateStripProps> = ({ segments, windowMs, tone }) =>
           );
         })}
       </div>
-      <div className="state-strip__foot" aria-hidden>
-        <span>{spanLabel(windowMs)}</span>
-        <span>Now</span>
-      </div>
+      {!bare && (
+        <div className="state-strip__foot" aria-hidden>
+          <span>{spanLabel(windowMs)}</span>
+          <span>Now</span>
+        </div>
+      )}
     </div>
   );
 };

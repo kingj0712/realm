@@ -4,7 +4,7 @@ import { useHassEnv, useHistorySummary } from '../../hass';
 import type { HassEntity } from '../../types';
 import { chooseContext } from './context';
 import { ContextLine } from './ContextLine';
-import { dayRangeLine } from './dayStats';
+import { changeOf, dayRangeLine } from './dayStats';
 import { RangeStrip } from './RangeStrip';
 import { attrText, type Reading } from './reading';
 import { bandOf, type Thresholds } from './thresholds';
@@ -61,11 +61,13 @@ export const NumberContext: FC<NumberContextProps> = ({
       />
     );
   }
-  if (kind === 'range') return <ContextLine>{dayRangeLine(day, reading.format)}</ContextLine>;
+  if (kind === 'range') return <ContextLine>{dayRangeLine(day, reading)}</ContextLine>;
   if (kind === 'change' && day) {
-    const delta = formatDelta(reading.value - day.first, reading.decimals, locale);
+    const delta = formatDelta(changeOf(day, reading), reading.decimals, locale);
+    // A meter counted that much, whatever it stood at then.
+    const line = `${delta} ${reading.meter ? 'in' : 'vs'} 24 h`;
     // It went up and down and came back: not the same as "no change".
-    return <ContextLine>{/[1-9]/.test(delta) ? `${delta} vs 24 h` : 'Same as 24 h ago'}</ContextLine>;
+    return <ContextLine>{/[1-9]/.test(delta) ? line : 'Same as 24 h ago'}</ContextLine>;
   }
   return kind === 'steady' ? <ContextLine>No change in 24 h</ContextLine> : null;
 };

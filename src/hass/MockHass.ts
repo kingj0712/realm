@@ -8,7 +8,10 @@ import type { HassEntity } from '../types';
 import { createDemoHistory } from './demoHistory';
 import { HassStore } from './HassStore';
 import { uid } from './uid';
-import { hsToRgb, rgbToHs } from '../format/color';
+import { positionAt } from '../components/tiles/media';
+import { readTimer } from '../components/tiles/timer';
+import { hsToRgb, kelvinToRgb, rgbToHs } from '../format/color';
+import { BACKYARD, FRONT_PORCH } from './demoPictures';
 
 // ---- Demo clock -------------------------------------------------------------
 // Notes to self: demo timestamps are relative to page load so the Showcase never ages.
@@ -36,6 +39,9 @@ export const relDate = (days: number) => {
 // tomorrow. No zone suffix, so every parser reads it as local time. Use this
 // where a date-only string would go through new Date() and be read as UTC.
 export const relAt = (days: number, clock: string) => `${relDate(days)}T${clock}:00`;
+
+// The same moment written like rel() does, in UTC, for lists that are sorted as text.
+const atClock = (days: number, clock: string) => new Date(relAt(days, clock)).toISOString();
 
 // The next time the local clock reads h:m. This is how HA's sun.sun reports
 // its next_rising, next_setting and friends.
@@ -115,9 +121,24 @@ const STORY = {
   leak: 142,
   goodMorning: minsSinceClock(7, 0),
   generatorRan: 6 * DAY_MIN,
+  // The sprinklers go round once a day, one zone after the other. The lawn is
+  // done, the garden has this long behind it and this long to go.
+  gardenWatered: 18,
+  gardenLeft: 11.6,
+  // Minutes until the two machines are done. The same as their time_remaining.
+  washerLeft: 48,
+  dishwasherLeft: 32,
   // The oven timer: a 1:30 run with this many minutes still on the clock.
   ovenTimerLeft: 24.3,
 } as const;
+// One day of the demo forecast.
+const day = (ahead: number, condition: string, hi: number, lo: number, rain: number) => ({
+  datetime: relAt(ahead, '12:00'),
+  condition,
+  temperature: hi,
+  templow: lo,
+  precipitation_probability: rain,
+});
 // Days until the next pickup. State, next_date and days_until all come from it.
 const TRASH_IN_DAYS = 2;
 // The dentist is at 15:00 on the next day that still has it at least half an
@@ -155,7 +176,12 @@ export const CHANGED_MINS_AGO: Record<string, number> = {
   'binary_sensor.water_leak_basement': STORY.leak,
   // In step with the timestamp each one carries in its own attributes.
   'sensor.mailbox': STORY.mailDelivered,
+  // Emptied before dinner on the day of its last delivery.
+  'sensor.mailbox_barn': minsSinceClock(17, 20) + DAY_MIN,
   'sensor.speedtest': STORY.speedtestRan,
+  'sensor.speedtest_download': STORY.speedtestRan,
+  'sensor.speedtest_upload': STORY.speedtestRan,
+  'sensor.speedtest_ping': STORY.speedtestRan,
   'sensor.generator': STORY.generatorRan,
   'timer.oven': 90 - STORY.ovenTimerLeft,
   'sun.sun': SUN.changedMinsAgo,
@@ -171,9 +197,16 @@ export const CHANGED_MINS_AGO: Record<string, number> = {
   'sensor.dishwasher': 58,
   'sensor.oven': 8,
   'sensor.stovetop': 14,
-  'switch.irrigation_zone_2': 18,
+  'switch.irrigation_zone_1': STORY.gardenWatered + 1,
+  'switch.irrigation_zone_2': STORY.gardenWatered,
+  'timer.irrigation': STORY.gardenWatered,
+  // These two are next, so their last turn was yesterday.
+  'switch.irrigation_zone_3': DAY_MIN - STORY.gardenLeft - 24,
+  'switch.irrigation_zone_4': DAY_MIN - STORY.gardenLeft - 50,
   'camera.backyard': 2,
   'vacuum.living_room': 190,
+  'vacuum.upstairs': 17,
+  'vacuum.workshop': 44,
   // Nothing has burned lately.
   'binary_sensor.smoke_basement': 41 * DAY_MIN,
   // The line has been up since the last outage, 26 days ago.
@@ -263,6 +296,33 @@ const initialStates: Record<string, HassEntity> = {
     rgb_color: [255, 128, 64],
     supported_color_modes: ['rgb'],
   }),
+  // The other three kinds of light a color pane meets: colors and whites, off,
+  // and whites alone.
+  'light.reading_lamp': ent('light.reading_lamp', 'on', {
+    friendly_name: 'Reading Lamp',
+    brightness: 166,
+    color_mode: 'color_temp',
+    color_temp_kelvin: 2700,
+    min_color_temp_kelvin: 2000,
+    max_color_temp_kelvin: 6500,
+    rgb_color: [255, 167, 88],
+    hs_color: [28.4, 65.5],
+    supported_color_modes: ['color_temp', 'hs'],
+  }),
+  'light.shelf_strip': ent('light.shelf_strip', 'off', {
+    friendly_name: 'Shelf Strip',
+    supported_color_modes: ['hs'],
+  }),
+  'light.pantry': ent('light.pantry', 'on', {
+    friendly_name: 'Pantry',
+    brightness: 230,
+    color_mode: 'color_temp',
+    color_temp_kelvin: 4000,
+    min_color_temp_kelvin: 2700,
+    max_color_temp_kelvin: 5000,
+    rgb_color: [255, 206, 166],
+    supported_color_modes: ['color_temp'],
+  }),
   'cover.garage_door': ent('cover.garage_door', 'closed', {
     friendly_name: 'Garage Door',
     device_class: 'garage',
@@ -289,8 +349,8 @@ const initialStates: Record<string, HassEntity> = {
     unit_of_measurement: '%',
   }),
   'sensor.boiler_pressure': ent('sensor.boiler_pressure', '14.2', {
-    friendly_name: 'Boiler PSI',
-    unit_of_measurement: 'PSI',
+    friendly_name: 'Boiler Pressure',
+    unit_of_measurement: 'psi',
   }),
   'sensor.boiler_supply_temp': ent('sensor.boiler_supply_temp', '162.4', {
     friendly_name: 'Supply Temp',
@@ -316,6 +376,7 @@ const initialStates: Record<string, HassEntity> = {
     current_temperature: 68,
     temperature: 70,
     hvac_modes: ['off', 'heat', 'cool', 'auto'],
+    hvac_action: 'heating',
     min_temp: 50,
     max_temp: 85,
     target_temp_step: 1,
@@ -326,6 +387,7 @@ const initialStates: Record<string, HassEntity> = {
     current_temperature: 73,
     temperature: 68,
     hvac_modes: ['off', 'heat', 'cool', 'auto'],
+    hvac_action: 'cooling',
     min_temp: 50,
     max_temp: 85,
     target_temp_step: 1,
@@ -402,17 +464,34 @@ const initialStates: Record<string, HassEntity> = {
     wind_speed: 8,
     wind_speed_unit: 'mph',
     wind_bearing: 270,
+    dew_point: 41,
+    uv_index: 2,
+    visibility: 10,
+    visibility_unit: 'mi',
+    // A week, today first, the way HA's daily forecast comes.
     forecast: [
-      { datetime: relAt(1, '12:00'), condition: 'cloudy', temperature: 58, templow: 42 },
-      { datetime: relAt(2, '12:00'), condition: 'rainy', temperature: 55, templow: 41 },
-      { datetime: relAt(3, '12:00'), condition: 'sunny', temperature: 64, templow: 46 },
+      day(0, 'partlycloudy', 58, 42, 5),
+      day(1, 'cloudy', 58, 42, 20),
+      day(2, 'rainy', 55, 41, 80),
+      day(3, 'sunny', 64, 46, 0),
+      day(4, 'sunny', 67, 49, 0),
+      day(5, 'lightning-rainy', 61, 50, 60),
+      day(6, 'cloudy', 53, 39, 15),
+      day(7, 'snowy', 40, 29, 45),
     ],
   }),
   'camera.front_porch': ent('camera.front_porch', 'idle', {
     friendly_name: 'Front Porch',
-    entity_picture: null,
+    entity_picture: FRONT_PORCH,
+    motion_detected: false,
   }),
-  'camera.backyard': ent('camera.backyard', 'recording', { friendly_name: 'Backyard', entity_picture: null }),
+  'camera.backyard': ent('camera.backyard', 'recording', {
+    friendly_name: 'Backyard',
+    entity_picture: BACKYARD,
+    motion_detected: true,
+  }),
+  // One with no picture to show, which happens to every camera some day.
+  'camera.driveway': ent('camera.driveway', 'idle', { friendly_name: 'Driveway', entity_picture: null }),
   'sensor.grid_power': ent('sensor.grid_power', '1.8', {
     friendly_name: 'Grid',
     unit_of_measurement: 'kW',
@@ -433,6 +512,29 @@ const initialStates: Record<string, HassEntity> = {
     unit_of_measurement: 'kW',
     device_class: 'power',
   }),
+  // Where part of those 4.5 kW goes, for the Sankey pane. They add up to less
+  // than Home on purpose: nobody has a meter on everything, and the rest shows as
+  // Unmetered.
+  'sensor.kitchen_power': ent('sensor.kitchen_power', '1.9', {
+    friendly_name: 'Kitchen',
+    unit_of_measurement: 'kW',
+    device_class: 'power',
+  }),
+  'sensor.water_heater_power': ent('sensor.water_heater_power', '1.2', {
+    friendly_name: 'Water Heater',
+    unit_of_measurement: 'kW',
+    device_class: 'power',
+  }),
+  'sensor.laundry_power': ent('sensor.laundry_power', '0.5', {
+    friendly_name: 'Laundry',
+    unit_of_measurement: 'kW',
+    device_class: 'power',
+  }),
+  'sensor.lights_power': ent('sensor.lights_power', '0.3', {
+    friendly_name: 'Lights',
+    unit_of_measurement: 'kW',
+    device_class: 'power',
+  }),
   'media_player.living_room': ent('media_player.living_room', 'playing', {
     friendly_name: 'Living Room',
     media_title: 'Time',
@@ -442,12 +544,54 @@ const initialStates: Record<string, HassEntity> = {
     media_position: 158,
     // media_position is only true at this instant. A tile that wants a moving
     // progress bar adds the time since then while the state is 'playing'.
-    // The play and pause handlers below do not re-stamp it yet.
     media_position_updated_at: rel(0),
     volume_level: 0.35,
     source: 'Spotify',
+    source_list: ['Spotify', 'Radio', 'TV', 'Line in'],
     entity_picture: null,
-    supported_features: 152431,
+    // Pause, seek, volume, mute, previous, next, on, off, source, play.
+    supported_features: 18879,
+  }),
+  // Off, a film that is paused, and a player that has only a title.
+  'media_player.kitchen': ent('media_player.kitchen', 'off', {
+    friendly_name: 'Kitchen Speaker',
+    supported_features: 18879,
+  }),
+  'media_player.tv': ent('media_player.tv', 'paused', {
+    friendly_name: 'Living Room TV',
+    media_title: 'The One Where the Whole House Watches the Moon Landing',
+    media_series_title: 'Homestead Nights',
+    media_season: 2,
+    media_episode: 7,
+    media_duration: 3260,
+    media_position: 1431,
+    media_position_updated_at: rel(-6),
+    volume_level: 0.6,
+    source: 'Plex',
+    supported_features: 18879,
+  }),
+  // The one with a cover, drawn here so that the demo loads nothing.
+  'media_player.den': ent('media_player.den', 'playing', {
+    friendly_name: 'Den',
+    media_title: 'Morning Chores',
+    media_artist: 'The Gate Hinges',
+    media_album_name: 'Frost Dates',
+    media_duration: 214,
+    media_position: 61,
+    media_position_updated_at: rel(0),
+    volume_level: 0.45,
+    is_volume_muted: false,
+    source: 'Radio',
+    source_list: ['Spotify', 'Radio', 'TV', 'Line in'],
+    entity_picture: `data:image/svg+xml,${encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><path fill="#1f3a4d" d="M0 0h300v300H0z"/><circle cx="206" cy="112" r="52" fill="#e8b04a"/><path fill="#2f5d50" d="M0 190l90-60 80 70 60-40 70 50v90H0z"/><path fill="#173029" d="M0 240l110-40 190 50v50H0z"/></svg>',
+    )}`,
+    supported_features: 18879,
+  }),
+  'media_player.office': ent('media_player.office', 'idle', {
+    friendly_name: 'Office Radio',
+    volume_level: 0.2,
+    supported_features: 16517,
   }),
 
   // -- new entities for the 20-tile expansion -------------------------------
@@ -458,10 +602,20 @@ const initialStates: Record<string, HassEntity> = {
     // today or tomorrow afternoon, which is before or after the stand-up.
     // Every start is a relAt() string, and those sort as text.
     all_events: [
-      { start: relAt(DENTIST_DAY, '15:00'), end: relAt(DENTIST_DAY, '16:00'), summary: 'Dentist' },
-      { start: relAt(1, '09:00'), end: relAt(1, '10:00'), summary: 'Stand-up' },
+      {
+        start: relAt(DENTIST_DAY, '15:00'),
+        end: relAt(DENTIST_DAY, '16:00'),
+        summary: 'Dentist',
+        location: 'Main Street 12',
+      },
+      { start: relAt(1, '09:00'), end: relAt(1, '10:00'), summary: 'Stand-up', location: 'Video call' },
       { start: relAt(2, '14:00'), end: relAt(2, '17:00'), summary: 'Yard work' },
       { start: relAt(4, '19:00'), end: relAt(4, '21:00'), summary: 'Dinner with User 2' },
+      // All day: a date and no time, and it ends on the day after.
+      { start: relDate(6), end: relDate(7), summary: 'School closed' },
+      { start: relAt(7, '10:30'), end: relAt(7, '12:00'), summary: 'Furnace service' },
+      { start: relAt(9, '17:00'), end: relAt(9, '18:00'), summary: 'Piano lesson' },
+      { start: relAt(12, '08:15'), end: relAt(12, '09:00'), summary: 'Car inspection' },
     ].sort((a, b) => a.start.localeCompare(b.start)),
   }),
 
@@ -471,10 +625,12 @@ const initialStates: Record<string, HassEntity> = {
   'todo.house_chores': ent('todo.house_chores', '3', {
     friendly_name: 'House Chores',
     items: [
-      { uid: '1', summary: 'Take out trash', status: 'needs_action' },
+      // The evening before the pickup.
+      { uid: '1', summary: 'Take out trash', status: 'needs_action', due: relDate(TRASH_IN_DAYS - 1) },
       { uid: '2', summary: 'Mow lawn', status: 'needs_action' },
       { uid: '3', summary: 'Replace furnace filter', status: 'completed' },
-      { uid: '4', summary: 'Order propane', status: 'needs_action' },
+      // The tank is low (sensor.propane_level).
+      { uid: '4', summary: 'Order propane', status: 'needs_action', due: relDate(4) },
       { uid: '5', summary: 'Check trail cameras', status: 'completed' },
     ],
   }),
@@ -486,7 +642,9 @@ const initialStates: Record<string, HassEntity> = {
     gps_accuracy: 12,
     entity_picture: null,
   }),
-  'person.user_2': ent('person.user_2', 'away', {
+  // Home Assistant puts the name of the zone in the state, or not_home for
+  // nowhere it knows. One of each.
+  'person.user_2': ent('person.user_2', 'Work', {
     friendly_name: 'User 2',
     source: 'device_tracker.user_2_phone',
     gps_accuracy: 25,
@@ -500,29 +658,60 @@ const initialStates: Record<string, HassEntity> = {
   }),
 
   // Scenes
-  'scene.movie_night': ent('scene.movie_night', 'unknown', { friendly_name: 'Movie Night' }),
-  'scene.good_morning': ent('scene.good_morning', 'unknown', { friendly_name: 'Good Morning' }),
-  'scene.bedtime': ent('scene.bedtime', 'unknown', { friendly_name: 'Bedtime' }),
+  // As in HA: the state is the moment of the last run ('unknown' before the first),
+  // and entity_id lists what the scene sets.
+  'scene.movie_night': ent('scene.movie_night', rel(-2 * DAY_MIN - 85), {
+    friendly_name: 'Movie Night',
+    entity_id: [
+      'light.living_room_dimmer',
+      'light.living_room_accent',
+      'light.kitchen_main',
+      'cover.living_room_curtains',
+    ],
+  }),
+  'scene.good_morning': ent('scene.good_morning', rel(-STORY.goodMorning), {
+    friendly_name: 'Good Morning',
+    entity_id: [
+      'light.kitchen_main',
+      'cover.bedroom_blinds',
+      'cover.living_room_curtains',
+      'light.master_bedroom',
+      'switch.porch_light',
+      'fan.ceiling_fan',
+      'climate.living_room',
+    ],
+  }),
+  'scene.bedtime': ent('scene.bedtime', rel(-minsSinceClock(22, 40)), {
+    friendly_name: 'Bedtime',
+    entity_id: ['light.master_bedroom', 'light.kitchen_main', 'cover.bedroom_blinds'],
+  }),
+  // Never run, and it does not say what it sets.
   'scene.away_mode': ent('scene.away_mode', 'unknown', { friendly_name: 'Away Mode' }),
 
   // Notifications
-  'sensor.notifications': ent('sensor.notifications', '5', {
+  'sensor.notifications': ent('sensor.notifications', '7', {
     friendly_name: 'Notifications',
     // Newest first. Sorted here because Good Morning is pinned to 7:00, so
     // where it falls among the others depends on when the page loaded. Every
     // time is a rel() string (UTC ISO), and those sort as text.
     items: [
       { time: rel(-STORY.garageOpened), level: 'info', text: 'Garage door opened' },
-      { time: rel(-STORY.sumpHigh), level: 'warn', text: 'Sump high water alarm' },
+      { time: rel(-STORY.sumpHigh), level: 'alarm', text: 'Sump high water' },
       { time: rel(-STORY.frontDoorUnlocked), level: 'info', text: 'Front door unlocked' },
       { time: rel(-STORY.leak), level: 'alarm', text: 'Basement water leak' },
       { time: rel(-STORY.goodMorning), level: 'info', text: 'Good Morning scene activated' },
+      { time: atClock(-1, '22:40'), level: 'info', text: 'Bedtime scene activated' },
+      { time: atClock(-1, '21:15'), level: 'info', text: 'Dryer finished' },
     ].sort((a, b) => b.time.localeCompare(a.time)),
   }),
 
   // Wind
   'sensor.wind_speed': ent('sensor.wind_speed', '8.4', {
     friendly_name: 'Wind Speed',
+    unit_of_measurement: 'mph',
+  }),
+  'sensor.wind_gust': ent('sensor.wind_gust', '14.2', {
+    friendly_name: 'Wind Gust',
     unit_of_measurement: 'mph',
   }),
   'sensor.wind_direction': ent('sensor.wind_direction', '247', {
@@ -596,10 +785,40 @@ const initialStates: Record<string, HassEntity> = {
   // Vacuum
   'vacuum.living_room': ent('vacuum.living_room', 'docked', {
     friendly_name: 'Roomba',
-    battery_level: 87,
     fan_speed: 'auto',
     fan_speed_list: ['eco', 'auto', 'performance'],
-    supported_features: 12347,
+    // Start, pause, stop, return home, suction, battery, locate.
+    supported_features: 12924,
+  }),
+  // The battery is a sensor of its own, as in a real house.
+  'sensor.living_room_vacuum_battery': ent('sensor.living_room_vacuum_battery', '87', {
+    friendly_name: 'Roomba Battery',
+    device_class: 'battery',
+    unit_of_measurement: '%',
+  }),
+  'sensor.upstairs_vacuum_battery': ent('sensor.upstairs_vacuum_battery', '64', {
+    friendly_name: 'Upstairs Robot Battery',
+    device_class: 'battery',
+    unit_of_measurement: '%',
+  }),
+  'sensor.workshop_vacuum_battery': ent('sensor.workshop_vacuum_battery', '14', {
+    friendly_name: 'Workshop Robot Battery',
+    device_class: 'battery',
+    unit_of_measurement: '%',
+  }),
+  // One at work, and one that got no further.
+  'vacuum.upstairs': ent('vacuum.upstairs', 'cleaning', {
+    friendly_name: 'Upstairs Robot',
+    fan_speed: 'performance',
+    fan_speed_list: ['eco', 'auto', 'performance'],
+    supported_features: 12924,
+  }),
+  'vacuum.workshop': ent('vacuum.workshop', 'error', {
+    friendly_name: 'Workshop Robot',
+    fan_speed: 'auto',
+    fan_speed_list: ['eco', 'auto', 'performance'],
+    error: 'Brush is stuck',
+    supported_features: 12924,
   }),
 
   // Beehive
@@ -646,6 +865,14 @@ const initialStates: Record<string, HassEntity> = {
     last_delivery: rel(-STORY.mailDelivered),
   }),
 
+  // A second box with nothing in it: what the pane looks like most of the day.
+  'sensor.mailbox_barn': ent('sensor.mailbox_barn', '0', {
+    friendly_name: 'Barn mailbox',
+    packages: 0,
+    mail: 0,
+    last_delivery: rel(-minsSinceClock(17, 20) - DAY_MIN - 230),
+  }),
+
   // Timer
   'timer.oven': ent('timer.oven', 'active', {
     friendly_name: 'Oven Timer',
@@ -653,10 +880,17 @@ const initialStates: Record<string, HassEntity> = {
     remaining: '00:24:18',
     finishes_at: rel(STORY.ovenTimerLeft),
   }),
-  'timer.irrigation': ent('timer.irrigation', 'idle', {
+  'timer.tea': ent('timer.tea', 'paused', {
+    friendly_name: 'Bread Proof',
+    duration: '0:45:00',
+    remaining: '0:12:40',
+  }),
+  // What is left of the zone that is running.
+  'timer.irrigation': ent('timer.irrigation', 'active', {
     friendly_name: 'Irrigation',
     duration: '00:30:00',
-    remaining: '00:00:00',
+    remaining: '00:30:00',
+    finishes_at: rel(STORY.gardenLeft),
   }),
 
   // HVAC schedule (custom: setpoints by hour 0-23)
@@ -689,6 +923,42 @@ const initialStates: Record<string, HassEntity> = {
     target_temp_step: 1,
   }),
 
+  // The room sensor behind it. Same reading as its current_temperature: the
+  // thermostat pane draws this one's history. Change both together.
+  'sensor.main_floor_temperature': ent('sensor.main_floor_temperature', '68.5', {
+    friendly_name: 'Main Floor Temp',
+    unit_of_measurement: '°F',
+    device_class: 'temperature',
+  }),
+  // A second one between two setpoints, resting.
+  'climate.sunroom': ent('climate.sunroom', 'heat_cool', {
+    friendly_name: 'Sunroom',
+    current_temperature: 71,
+    target_temp_low: 66,
+    target_temp_high: 74,
+    hvac_modes: ['off', 'heat', 'cool', 'heat_cool'],
+    hvac_action: 'idle',
+    unit_of_measurement: '°F',
+    min_temp: 50,
+    max_temp: 90,
+    target_temp_step: 1,
+  }),
+
+  // An air conditioner that is off. It has no room sensor, and Home Assistant sends
+  // null for a temperature that does not apply.
+  'climate.guest_ac': ent('climate.guest_ac', 'off', {
+    friendly_name: 'Guest AC',
+    current_temperature: null,
+    temperature: null,
+    hvac_modes: ['off', 'cool', 'fan_only'],
+    fan_modes: ['auto', 'low', 'high'],
+    fan_mode: 'auto',
+    temperature_unit: '°F',
+    min_temp: 61,
+    max_temp: 86,
+    target_temp_step: 1,
+  }),
+
   // AirPurifierTile
   'fan.living_room_purifier': ent('fan.living_room_purifier', 'on', {
     friendly_name: 'Air Purifier',
@@ -705,6 +975,24 @@ const initialStates: Record<string, HassEntity> = {
     unit_of_measurement: '%',
   }),
 
+  // A second one, for the other half of the scale: off, in bad air, with a filter
+  // that is due.
+  'fan.workshop_purifier': ent('fan.workshop_purifier', 'off', {
+    friendly_name: 'Workshop Purifier',
+    percentage: 0,
+    percentage_step: 33.33,
+    preset_modes: ['auto', 'sleep', 'turbo'],
+    preset_mode: null,
+  }),
+  'sensor.workshop_pm25': ent('sensor.workshop_pm25', '61', {
+    friendly_name: 'Workshop PM2.5',
+    unit_of_measurement: 'µg/m³',
+  }),
+  'sensor.workshop_filter_life': ent('sensor.workshop_filter_life', '6', {
+    friendly_name: 'Workshop Filter',
+    unit_of_measurement: '%',
+  }),
+
   // LightFanTile
   'fan.ceiling_fan': ent('fan.ceiling_fan', 'on', {
     friendly_name: 'Ceiling Fan',
@@ -715,15 +1003,33 @@ const initialStates: Record<string, HassEntity> = {
     preset_mode: null,
   }),
 
+  // A switched one: no speeds, no presets.
+  'fan.porch_fan': ent('fan.porch_fan', 'off', { friendly_name: 'Porch Fan' }),
+
   // CurtainTile
   'cover.living_room_curtains': ent('cover.living_room_curtains', 'open', {
-    friendly_name: 'Living Curtains',
+    friendly_name: 'Curtains',
     device_class: 'curtain',
     current_position: 80,
     supported_features: 15,
   }),
 
+  'cover.bedroom_curtains': ent('cover.bedroom_curtains', 'closed', {
+    friendly_name: 'Bedroom Curtains',
+    device_class: 'curtain',
+    current_position: 0,
+    supported_features: 15,
+  }),
+
   // BlindsTile
+  // Down, with the slats half open: the only one that reports its tilt.
+  'cover.office_blinds': ent('cover.office_blinds', 'closed', {
+    friendly_name: 'Office Blinds',
+    device_class: 'blind',
+    current_position: 0,
+    current_tilt_position: 50,
+    supported_features: 255,
+  }),
   'cover.bedroom_blinds': ent('cover.bedroom_blinds', 'open', {
     friendly_name: 'Bedroom Blinds',
     device_class: 'blind',
@@ -750,6 +1056,22 @@ const initialStates: Record<string, HassEntity> = {
     ping: 16,
     last_run: rel(-STORY.speedtestRan),
   }),
+  // The same three as sensors of their own, one result every three hours. Change
+  // them together with the attributes above.
+  'sensor.speedtest_download': ent('sensor.speedtest_download', '942.1', {
+    friendly_name: 'Speedtest Download',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.speedtest_upload': ent('sensor.speedtest_upload', '35.8', {
+    friendly_name: 'Speedtest Upload',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.speedtest_ping': ent('sensor.speedtest_ping', '16', {
+    friendly_name: 'Speedtest Ping',
+    unit_of_measurement: 'ms',
+  }),
 
   // StarlinkTile
   'sensor.starlink': ent('sensor.starlink', 'online', {
@@ -759,6 +1081,20 @@ const initialStates: Record<string, HassEntity> = {
     ping_ms: 38,
     obstruction_pct: 1.2,
     uptime_pct: 99.4,
+  }),
+  'sensor.starlink_downlink': ent('sensor.starlink_downlink', '187', {
+    friendly_name: 'Starlink Downlink',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.starlink_uplink': ent('sensor.starlink_uplink', '18', {
+    friendly_name: 'Starlink Uplink',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.starlink_ping': ent('sensor.starlink_ping', '38', {
+    friendly_name: 'Starlink Ping',
+    unit_of_measurement: 'ms',
   }),
 
   // UDMTile
@@ -770,6 +1106,21 @@ const initialStates: Record<string, HassEntity> = {
     upload_mbps: 8,
     uptime_days: 42,
   }),
+  'sensor.udm_wan_download': ent('sensor.udm_wan_download', '124', {
+    friendly_name: 'UDM WAN Download',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.udm_wan_upload': ent('sensor.udm_wan_upload', '8', {
+    friendly_name: 'UDM WAN Upload',
+    unit_of_measurement: 'Mbps',
+    device_class: 'data_rate',
+  }),
+  'sensor.udm_cpu': ent('sensor.udm_cpu', '14', { friendly_name: 'UDM CPU', unit_of_measurement: '%' }),
+  'sensor.udm_memory': ent('sensor.udm_memory', '61', {
+    friendly_name: 'UDM Memory',
+    unit_of_measurement: '%',
+  }),
 
   // VehicleTile
   'sensor.tesla_model3': ent('sensor.tesla_model3', 'parked', {
@@ -780,7 +1131,26 @@ const initialStates: Record<string, HassEntity> = {
     climate_on: false,
     charging: false,
   }),
+  'sensor.family_van': ent('sensor.family_van', 'parked', {
+    friendly_name: 'Family Van',
+    battery_level: 41,
+    fuel_level: 88,
+    range_miles: 14,
+    charging: true,
+    locked: false,
+    climate_on: false,
+    odometer: 31245,
+    tire_pressure: 36,
+  }),
+  'sensor.farm_truck': ent('sensor.farm_truck', 'driving', {
+    friendly_name: 'Farm Truck',
+    fuel_level: 16,
+    range_miles: 58,
+    odometer: 128410,
+  }),
   'lock.tesla_model3_lock': ent('lock.tesla_model3_lock', 'locked', { friendly_name: 'Tesla Lock' }),
+  // One that needs somebody to go and look at it.
+  'lock.barn': ent('lock.barn', 'jammed', { friendly_name: 'Barn Lock' }),
   'climate.tesla_model3_climate': ent('climate.tesla_model3_climate', 'off', {
     friendly_name: 'Tesla Climate',
   }),
@@ -795,6 +1165,7 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Washer',
     cycle: 'Heavy Duty',
     time_remaining: '0:48',
+    completion_time: rel(STORY.washerLeft),
   }),
   'sensor.dryer': ent('sensor.dryer', 'idle', { friendly_name: 'Dryer', cycle: '—', time_remaining: '0:00' }),
 
@@ -810,6 +1181,7 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Dishwasher',
     cycle: 'Normal',
     time_remaining: '0:32',
+    completion_time: rel(STORY.dishwasherLeft),
     power_w: 1400,
   }),
   'sensor.oven': ent('sensor.oven', 'preheating', {
@@ -848,11 +1220,78 @@ const initialStates: Record<string, HassEntity> = {
     friendly_name: 'Docker RAM',
     unit_of_measurement: '%',
   }),
+  'sensor.docker_host_disk': ent('sensor.docker_host_disk', '71.5', {
+    friendly_name: 'Docker Disk',
+    unit_of_measurement: '%',
+  }),
+  // When each one booted, the way HA's own uptime sensors say it.
+  'sensor.ha_uptime': ent('sensor.ha_uptime', rel(-12 * DAY_MIN), {
+    friendly_name: 'HA Uptime',
+    device_class: 'timestamp',
+  }),
+  'sensor.nas_uptime': ent('sensor.nas_uptime', rel(-96 * DAY_MIN), {
+    friendly_name: 'NAS Uptime',
+    device_class: 'timestamp',
+  }),
+  'sensor.docker_host_uptime': ent('sensor.docker_host_uptime', rel(-26 * DAY_MIN), {
+    friendly_name: 'Docker Uptime',
+    device_class: 'timestamp',
+  }),
+  // A box that is switched off, so there is one down host to look at.
+  'binary_sensor.media_box_up': ent('binary_sensor.media_box_up', 'off', {
+    friendly_name: 'Media Box',
+    device_class: 'connectivity',
+  }),
+  'sensor.media_box_cpu': ent('sensor.media_box_cpu', 'unavailable', {
+    friendly_name: 'Media Box CPU',
+    unit_of_measurement: '%',
+  }),
+  'sensor.media_box_memory': ent('sensor.media_box_memory', 'unavailable', {
+    friendly_name: 'Media Box RAM',
+    unit_of_measurement: '%',
+  }),
 };
 
 function toArray(v: string | string[] | undefined): string[] {
   if (!v) return [];
   return Array.isArray(v) ? v : [v];
+}
+
+// The demo controller: a zone that is started runs for half an hour, and the timer
+// is idle when none does. Without this the demo counted a zone down that somebody
+// had just stopped, or gave a new one what was left of the old one.
+function restartWaterTimer(store: HassStore, zoneId: string): void {
+  const timer = store.getEntity('timer.irrigation');
+  if (!timer) return;
+  const on = store.getEntity(zoneId)?.state === 'on';
+  if (!on && [1, 2, 3, 4].some((n) => store.getEntity(`switch.irrigation_zone_${n}`)?.state === 'on')) return;
+  store.setEntity('timer.irrigation', {
+    state: on ? 'active' : 'idle',
+    attributes: {
+      ...timer.attributes,
+      finishes_at: on ? new Date(Date.now() + 30 * MIN).toISOString() : undefined,
+    },
+  });
+}
+
+// A speed test takes a while. The demo's takes six seconds, and comes back with
+// a result a little off the last one.
+function runDemoSpeedtest(store: HassStore): void {
+  store.setEntity('sensor.speedtest', { state: 'running' });
+  setTimeout(() => {
+    const last = store.getEntity('sensor.speedtest');
+    if (!last) return;
+    const near = (value: number, share: number) =>
+      Math.round(value * (1 + (Math.random() - 0.5) * share) * 10) / 10;
+    const [download, upload, ping] = [near(925, 0.06), near(36, 0.06), Math.round(near(16, 0.3))];
+    store.setEntity('sensor.speedtest', {
+      state: 'idle',
+      attributes: { ...last.attributes, download, upload, ping, last_run: new Date().toISOString() },
+    });
+    store.setEntity('sensor.speedtest_download', { state: String(download) });
+    store.setEntity('sensor.speedtest_upload', { state: String(upload) });
+    store.setEntity('sensor.speedtest_ping', { state: String(ping) });
+  }, 6000);
 }
 
 export function createMockStore(): HassStore {
@@ -884,12 +1323,21 @@ export function createMockStore(): HassStore {
           else if (typeof brightAbs === 'number') attrs.brightness = brightAbs;
           // Like HA, keep hs_color and rgb_color in step whichever one the
           // caller sent, so a tile reading either sees the new color.
+          const kelvin = serviceData?.color_temp_kelvin;
           if (Array.isArray(rgb) && rgb.length === 3) {
             attrs.rgb_color = rgb;
             attrs.hs_color = rgbToHs(rgb[0], rgb[1], rgb[2]);
+            attrs.color_mode = 'hs';
           } else if (Array.isArray(hs) && hs.length === 2) {
             attrs.hs_color = hs;
             attrs.rgb_color = hsToRgb(hs[0], hs[1]);
+            attrs.color_mode = 'hs';
+          } else if (typeof kelvin === 'number') {
+            const white = kelvinToRgb(kelvin);
+            attrs.color_temp_kelvin = kelvin;
+            attrs.rgb_color = white;
+            attrs.hs_color = rgbToHs(white[0], white[1], white[2]);
+            attrs.color_mode = 'color_temp';
           }
           store.setEntity(id, { state: 'on', attributes: attrs });
           break;
@@ -980,8 +1428,18 @@ export function createMockStore(): HassStore {
           }
           break;
         }
+        case 'cover.set_cover_tilt_position': {
+          const tilt = serviceData?.tilt_position;
+          if (typeof tilt === 'number')
+            store.setEntity(id, { attributes: { ...cur.attributes, current_tilt_position: tilt } });
+          break;
+        }
+        case 'homeassistant.update_entity':
+          if (id === 'sensor.speedtest') runDemoSpeedtest(store);
+          break;
         case 'button.press':
-          store.setEntity(id, { attributes: { ...cur.attributes } });
+          // As in HA, the state of a button is the time of its last press.
+          store.setEntity(id, { state: new Date().toISOString() });
           break;
         case 'cover.open_cover':
           store.setEntity(id, { state: 'open', attributes: { ...cur.attributes, current_position: 100 } });
@@ -998,24 +1456,70 @@ export function createMockStore(): HassStore {
           break;
         }
         case 'media_player.media_play':
-          store.setEntity(id, { state: 'playing' });
-          break;
         case 'media_player.media_pause':
-          store.setEntity(id, { state: 'paused' });
+        case 'media_player.media_play_pause': {
+          const plays = service === 'media_play_pause' ? cur.state !== 'playing' : service === 'media_play';
+          // As in HA, the position is stamped again whenever playing starts or stops.
+          store.setEntity(id, {
+            state: plays ? 'playing' : 'paused',
+            attributes: {
+              ...cur.attributes,
+              media_position: positionAt(cur, Date.now()),
+              media_position_updated_at: new Date().toISOString(),
+            },
+          });
           break;
-        case 'media_player.media_play_pause':
-          store.setEntity(id, { state: cur.state === 'playing' ? 'paused' : 'playing' });
+        }
+        case 'media_player.media_seek': {
+          const to = serviceData?.seek_position;
+          if (typeof to === 'number')
+            store.setEntity(id, {
+              attributes: {
+                ...cur.attributes,
+                media_position: to,
+                media_position_updated_at: new Date().toISOString(),
+              },
+            });
+          break;
+        }
+        case 'media_player.volume_set': {
+          const level = serviceData?.volume_level;
+          if (typeof level === 'number')
+            store.setEntity(id, {
+              attributes: { ...cur.attributes, volume_level: level, is_volume_muted: false },
+            });
+          break;
+        }
+        case 'media_player.volume_mute':
+          store.setEntity(id, {
+            attributes: { ...cur.attributes, is_volume_muted: serviceData?.is_volume_muted === true },
+          });
+          break;
+        case 'media_player.select_source':
+          store.setEntity(id, { attributes: { ...cur.attributes, source: serviceData?.source } });
+          break;
+        case 'media_player.turn_on':
+          store.setEntity(id, { state: 'idle' });
+          break;
+        case 'media_player.turn_off':
+          store.setEntity(id, { state: 'off' });
           break;
         case 'media_player.media_stop':
           store.setEntity(id, { state: 'idle' });
           break;
         case 'media_player.media_next_track':
         case 'media_player.media_previous_track':
-          store.setEntity(id, { attributes: { ...cur.attributes } });
+          // There is one song in the demo. Both start it over.
+          store.setEntity(id, {
+            attributes: {
+              ...cur.attributes,
+              media_position: 0,
+              media_position_updated_at: new Date().toISOString(),
+            },
+          });
           break;
         case 'scene.turn_on':
-          // Briefly flash last_changed so subscribers re-render
-          store.setEntity(id, { attributes: { ...cur.attributes } });
+          store.setEntity(id, { state: new Date().toISOString() });
           break;
         case 'todo.update_item': {
           const uidArg = serviceData?.item;
@@ -1031,24 +1535,53 @@ export function createMockStore(): HassStore {
         case 'vacuum.start':
           store.setEntity(id, { state: 'cleaning' });
           break;
+        case 'vacuum.pause':
+          store.setEntity(id, { state: 'paused' });
+          break;
+        case 'vacuum.set_fan_speed': {
+          const speed = serviceData?.fan_speed;
+          if (typeof speed === 'string')
+            store.setEntity(id, { attributes: { ...cur.attributes, fan_speed: speed } });
+          break;
+        }
         case 'vacuum.return_to_base':
           store.setEntity(id, { state: 'returning' });
           break;
         case 'vacuum.stop':
           store.setEntity(id, { state: 'idle' });
           break;
-        case 'timer.start':
-          store.setEntity(id, { state: 'active' });
+        // As in HA: a running timer says when it ends, a paused one what is left.
+        case 'timer.start': {
+          const { left } = readTimer(cur, Date.now());
+          const { remaining: _gone, ...rest } = cur.attributes;
+          store.setEntity(id, {
+            state: 'active',
+            attributes: { ...rest, finishes_at: new Date(Date.now() + left * 1000).toISOString() },
+          });
           break;
-        case 'timer.pause':
-          store.setEntity(id, { state: 'paused' });
+        }
+        case 'timer.pause': {
+          const { left } = readTimer(cur, Date.now());
+          const { finishes_at: _end, ...rest } = cur.attributes;
+          const two = (n: number) => String(n).padStart(2, '0');
+          store.setEntity(id, {
+            state: 'paused',
+            attributes: {
+              ...rest,
+              remaining: `${Math.floor(left / 3600)}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`,
+            },
+          });
           break;
-        case 'timer.cancel':
-          store.setEntity(id, { state: 'idle' });
+        }
+        case 'timer.cancel': {
+          const { finishes_at: _end, remaining: _left, ...rest } = cur.attributes;
+          store.setEntity(id, { state: 'idle', attributes: rest });
           break;
+        }
         default:
           break;
       }
+      if (id.startsWith('switch.irrigation_zone_')) restartWaterTimer(store, id);
     }
   });
 

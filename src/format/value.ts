@@ -28,12 +28,9 @@ export function joinUnitText(num: string, unit?: string | null): string {
   return TIGHT.has(unit) ? `${num}${unit}` : `${num}${NNBSP}${unit}`;
 }
 
-// The same rule for panes, where the number and the unit are separate spans:
-// the tile's own unit class carries the 4px gap (--unit-gap), and .unit--tight
-// closes it for a percent or a bare degree.
-export function unitClass(base: string, unit: string): string {
-  return TIGHT.has(unit) ? `${base} unit--tight` : base;
-}
+// The same rule for panes, where the number and the unit are separate elements
+// (components/pane/Unit.tsx).
+export const isTightUnit = (unit: string): boolean => TIGHT.has(unit);
 
 // What a number looks like as text: plain decimal notation with an optional
 // sign and exponent ("54.3", "-0.5", ".5", "1e-05", which Python does print).
@@ -169,12 +166,6 @@ export function decimalsFor(entity: HassEntity, opts: EntityDecimalsOptions = {}
     displayPrecision: opts.displayPrecision,
     reference: opts.reference ?? parseNumber(entity.state),
   });
-}
-
-// Axis ticks never carry more than one decimal, whatever the readout shows.
-// A y axis of 54.25, 54.50, 54.75 is harder to read than the line it labels.
-export function axisDecimals(decimals: number): number {
-  return Math.min(clampDecimals(decimals), 1);
 }
 
 // For tests only: forget every magnitude decision.

@@ -1,3 +1,4 @@
+import { meterKind, type MeterKind } from '../../hass/historySeries';
 import type { HassEnv } from '../../hass';
 import { decimalsFor, formatCompact, formatNumber, parseNumber } from '../../format/value';
 import type { HassEntity } from '../../types';
@@ -17,6 +18,9 @@ export interface Reading {
   // A limit or a scale end. Somebody typed these, so 18 is printed as 18 and
   // not as 18.0 to match the hero.
   formatLimit: (value: number) => string;
+  // A running total. Its high is what it shows now, its low what it showed then, and
+  // its average is of nothing: all there is to say is how much it counted.
+  meter: MeterKind | null;
 }
 
 // Null when the state is a word. `precision` is the pane's own setting.
@@ -38,6 +42,7 @@ export function readingOf(entity: HassEntity, env: HassEnv, precision?: number):
     decimals,
     format,
     formatLimit,
+    meter: meterKind(entity.attributes),
   };
 }
 

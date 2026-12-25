@@ -81,7 +81,7 @@ export function welcomeLayout(): LayoutItem[] {
       h: 4,
       props: {
         text: 'REALM',
-        subtitle: 'A custom dashboard for Home Assistant — tiles, tabs, alarms, all yours.',
+        subtitle: 'A custom dashboard for Home Assistant: tiles, tabs, alarms, all yours.',
         accent: 'info',
       },
     },
@@ -100,8 +100,7 @@ export function welcomeLayout(): LayoutItem[] {
       h: 5,
       props: {
         text: '+ ADD TILE',
-        subtitle:
-          'Searchable palette with 60+ widget types — values, gauges, plots, controls, scenes, and more.',
+        subtitle: 'Searchable palette with 60 tile types: values, gauges, plots, controls, scenes, and more.',
         accent: 'ok',
       },
     },
@@ -144,7 +143,8 @@ export function welcomeLayout(): LayoutItem[] {
 //     bands. A band is a full-width row of columns, all the same height.
 //   - A column holds one pane, or a stack of panes whose heights add up to the
 //     band height (S + S = M, S + M = XL).
-//   - Sizes are classes (SIZE in types.ts): S 3x4, M 3x8, L 6x8, XL 6x12.
+//   - Sizes are classes (SIZE in types.ts): S 3x4, M 3x8, L 6x8, XL 6x12, and
+//     where a list or a strip asks for it T 3x12, W 6x4 and BAND 12x4.
 //     Quarter and half widths only, so column edges sit at 3, 6 and 9 in every
 //     section and the layout reflows to 8 and 6 columns without holes.
 //   - Give a pane the smallest class its content fills. Do not stretch a small
@@ -153,6 +153,9 @@ export function welcomeLayout(): LayoutItem[] {
 //     matched pair of two.
 //   - Section order: things that need attention first, then glanceable state,
 //     controls, trends, infrastructure. At most 7 sections.
+//   - Say a thing once per section. Weather prints the outdoor temperature, so
+//     no outdoor temperature pane beside it, and no clock with a day bar beside
+//     the sun.
 //   - Headers stay neutral (accent 'default'). Status color belongs to panes.
 //
 // x and y are never typed by hand: layOut() walks the bands and derives them,
@@ -236,8 +239,8 @@ function layOut(sections: SectionSpec[]): LayoutItem[] {
 
 // ---- Panes the templates share ----------------------------------------------
 //
-// Pane labels are written in natural case. The header prints them in capitals
-// through CSS, and the same string is the title of the pane's modal and part of
+// Section titles and pane labels are written in natural case. The header prints
+// them in capitals through CSS, and the same string is the title of the pane's modal and part of
 // the "Deleted ..." toast, where capitals would shout.
 
 function alarm(entityId: string, label: string, icon: string, activeText?: string): PaneSpec {
@@ -249,47 +252,47 @@ const smokeAlarm = () => alarm('binary_sensor.smoke_basement', 'Smoke', 'mdiSmok
 
 // Four doors keep the list at M honest: three rows or fewer would fit S.
 function entryPoints(): PaneSpec {
-  const door = (entityId: string, label: string) => ({
-    entityId,
-    label,
-    stateLabels: { on: 'OPEN', off: 'CLOSED' },
-    activeStatus: 'warn',
-  });
+  const door = (entityId: string, label: string) => ({ entityId, label, activeStatus: 'warn' });
   return pane('StatusListTile', 'M', {
     label: 'Entry points',
     icon: 'mdiDoor',
     entries: [
-      door('binary_sensor.front_door', 'FRONT'),
-      door('binary_sensor.back_door', 'BACK'),
-      door('binary_sensor.patio_door', 'PATIO'),
-      door('binary_sensor.garage_door', 'GARAGE'),
+      door('binary_sensor.front_door', 'Front'),
+      door('binary_sensor.back_door', 'Back'),
+      door('binary_sensor.patio_door', 'Patio'),
+      door('binary_sensor.garage_door', 'Garage'),
     ],
   });
 }
 
-// Confirms before firing: moving a garage door is not a casual tap.
-function garageDoorButton(): PaneSpec {
-  return pane('ButtonTile', 'S', {
-    entityId: 'cover.garage_door',
-    icon: 'mdiGarage',
-    buttonText: 'OPERATE',
-    states: {
-      open: { pill: 'OPEN', status: 'warn', buttonText: 'CLOSE' },
-      closed: { pill: 'CLOSED', status: 'ok', buttonText: 'OPEN' },
-    },
-    confirmBeforeAction: true,
-    confirmMessage: 'Operate the garage door?',
+// The gust sensor is set here and not in the registry: on a real station without one
+// the demo's gusts would show up next to a real wind.
+const windCompass = () => pane('WindCompassTile', 'M', { gustEntityId: 'sensor.wind_gust' });
+
+// Its room sensor is here and not in the registry defaults: on a real thermostat the
+// demo one would draw somebody else's room.
+function thermostat(): PaneSpec {
+  return pane('ClimateThermostatTile', 'M', {
+    temperatureHistoryEntityId: 'sensor.main_floor_temperature',
   });
 }
 
-// placeholderLabel has to match the pane's own label (the entity's friendly
-// name), or the demo frame reads as a different camera than its header.
-function camera(size: SizeClass, entityId: string, placeholderLabel: string): PaneSpec {
-  return pane('CameraTile', size, { entityId, icon: 'mdiCamera', placeholderLabel });
+// Asks before it opens, like every garage does (pane/guard.ts).
+function garageDoorButton(): PaneSpec {
+  return pane('ButtonTile', 'S', { entityId: 'cover.garage_door', icon: 'mdiGarage' });
 }
 
+// At M the picture is exactly 16:9 under its header: no black beside it and nothing
+// over it. XL is for a feed somebody watches, not for a glance.
+// placeholderLabel tags the drawn demo picture as DEMO, and is its name.
+function camera(entityId: string, placeholderLabel: string): PaneSpec {
+  return pane('CameraTile', 'M', { entityId, icon: 'mdiCamera', placeholderLabel });
+}
+const frontPorch = () => camera('camera.front_porch', 'Front porch');
+const backyard = () => camera('camera.backyard', 'Backyard');
+
 function presence(): PaneSpec {
-  // Three people measure 91px against the 86px an S pane holds, so M.
+  // M has a row for each of three people under the count. S would be their faces.
   return pane('PresenceListTile', 'M', {
     label: 'Presence',
     icon: 'mdiAccountGroup',
@@ -297,26 +300,30 @@ function presence(): PaneSpec {
   });
 }
 
-function outdoorTemp(): PaneSpec {
-  return pane('ValueTile', 'S', {
-    entityId: 'sensor.outdoor_temperature',
-    precision: 0,
-    icon: 'mdiThermometer',
-    label: 'Outdoor temp',
+// The number behind the high water alarm on top of the same column, with the mark it has
+// passed. Without limits it said 12.4 on a calm blue bar under a red pane.
+const sumpLevel = () =>
+  pane('BarTile', 'S', {
+    entityId: 'sensor.sump_pit_level',
+    icon: 'mdiWater',
+    min: 0,
+    max: 20,
+    thresholds: { warn: { gt: 10 }, alarm: { gt: 12 } },
   });
-}
 
-// "24h" is true on a live install (history is always fetched for 24h); 96
-// points is one per 15 minutes.
-function outdoorTempTrend(): PaneSpec {
-  return pane('PlotTile', 'M', {
-    entityId: 'sensor.outdoor_temperature',
-    label: 'Temp trend',
+// A bar with the marks of the tanks: warn under a quarter, act under a tenth.
+const softenerSalt = () =>
+  pane('BarTile', 'S', {
+    entityId: 'sensor.softener_salt',
+    label: 'Softener salt',
+    icon: 'mdiShakerOutline',
+    min: 0,
+    max: 100,
     precision: 0,
-    points: 96,
-    timeRange: '24h',
+    thresholds: { warn: { lt: 25 }, alarm: { lt: 10 } },
   });
-}
+
+const scene = (entityId: string, icon: string) => pane('SceneButtonTile', 'S', { entityId, icon });
 
 const propaneTank = () =>
   pane('TankTile', 'M', { entityId: 'sensor.propane_level', icon: 'mdiBarrel', capacity: '500 GAL' });
@@ -331,10 +338,47 @@ const internet = () =>
     pingEntityId: 'sensor.wan_ping',
   });
 
+// The same for the speed test, whose sensors hold the results of the last week.
+const speedtest = () =>
+  pane('SpeedTestTile', 'M', {
+    downloadEntityId: 'sensor.speedtest_download',
+    uploadEntityId: 'sensor.speedtest_upload',
+    pingEntityId: 'sensor.speedtest_ping',
+  });
+
+// The demo homelab with everything its hosts report. The registry default has
+// processor and memory alone, for a host that has nothing else.
+const homelab = () =>
+  pane('HomelabTile', 'M', {
+    hosts: [
+      {
+        name: 'HA',
+        cpuEntityId: 'sensor.ha_cpu',
+        memoryEntityId: 'sensor.ha_memory',
+        diskEntityId: 'sensor.ha_disk',
+        uptimeEntityId: 'sensor.ha_uptime',
+      },
+      {
+        name: 'NAS',
+        cpuEntityId: 'sensor.nas_cpu',
+        memoryEntityId: 'sensor.nas_memory',
+        diskEntityId: 'sensor.nas_storage',
+        uptimeEntityId: 'sensor.nas_uptime',
+      },
+      {
+        name: 'Docker',
+        cpuEntityId: 'sensor.docker_host_cpu',
+        memoryEntityId: 'sensor.docker_host_memory',
+        diskEntityId: 'sensor.docker_host_disk',
+        uptimeEntityId: 'sensor.docker_host_uptime',
+      },
+    ],
+  });
+
 // The demo boiler with its normal band. Only here and not in the registry
 // defaults: a new gauge pointed at another sensor must not inherit 12 to 18.
-const boilerGauge = () =>
-  pane('GaugeTile', 'M', {
+const boilerGauge = (size: SizeClass) =>
+  pane('GaugeTile', size, {
     entityId: 'sensor.boiler_pressure',
     label: 'Boiler pressure',
     icon: 'mdiGauge',
@@ -344,206 +388,180 @@ const boilerGauge = () =>
     thresholds: { warn: { lt: 12, gt: 18 }, alarm: { lt: 8, gt: 25 } },
   });
 
+// The registry default sends everything to one Home node, which is what the Energy
+// pane beside it already shows. Here the house is split into its circuits.
+const whereItGoes = () =>
+  pane('SankeyTile', 'XL', {
+    sources: [
+      { entityId: 'sensor.solar_power', label: 'Solar' },
+      { entityId: 'sensor.grid_power', label: 'Grid' },
+      { entityId: 'sensor.battery_power', label: 'Battery' },
+    ],
+    consumers: [
+      { entityId: 'sensor.kitchen_power', label: 'Kitchen' },
+      { entityId: 'sensor.water_heater_power', label: 'Water heater' },
+      { entityId: 'sensor.laundry_power', label: 'Laundry' },
+      { entityId: 'sensor.lights_power', label: 'Lights' },
+    ],
+  });
+
 // All four demo zones. Two zones would fit S; four need M.
 function irrigation(): PaneSpec {
   return pane('IrrigationTile', 'M', {
     zones: [
-      { entityId: 'switch.irrigation_zone_1', label: 'LAWN' },
-      { entityId: 'switch.irrigation_zone_2', label: 'GARDEN' },
-      { entityId: 'switch.irrigation_zone_3', label: 'BEDS' },
-      { entityId: 'switch.irrigation_zone_4', label: 'ORCHARD' },
+      { entityId: 'switch.irrigation_zone_1', label: 'Lawn' },
+      { entityId: 'switch.irrigation_zone_2', label: 'Garden' },
+      { entityId: 'switch.irrigation_zone_3', label: 'Beds' },
+      { entityId: 'switch.irrigation_zone_4', label: 'Orchard' },
     ],
+    // Only here and not in the registry defaults: somebody's own zones must not
+    // count down with the demo's timer.
+    timerEntityId: 'timer.irrigation',
   });
 }
 
-// Network, SpeedTest and NAS stay at M until they get compact modes (their
-// content is a few px too tall for S). Same row in Showcase and Homestead Ops.
+// Same row in Showcase and Homestead Ops.
 function systemsBand(): ColumnSpec[] {
-  return [internet(), pane('SpeedTestTile', 'M'), pane('NASTile', 'M'), pane('HomelabTile', 'M')];
+  return [internet(), speedtest(), pane('NASTile', 'M'), homelab()];
 }
 
 // ---- Curated templates --------------------------------------------------------
 
 // Smart-home essentials in four sections, about 40% of the Showcase and sized
 // to be useful on most installs after a quick REMAP pass. One M band per
-// section, so the whole page is four rows of four columns.
+// section, so the whole page is four rows. Only things most houses have: no
+// tanks, no sump, no boiler.
 export function smartHomeStarterLayout(): LayoutItem[] {
   return layOut([
-    // Attention first: the alarms sit top-left. The camera is M on purpose:
-    // at 3 wide the frame is close to 16:9, and a starter page does not need
-    // an XL hero feed.
-    section('HOUSE STATUS', [
+    // Attention first: the alarms sit top-left.
+    section('House status', [
       stack(waterLeakAlarm(), smokeAlarm()),
       entryPoints(),
-      camera('M', 'camera.front_porch', 'FRONT PORCH'),
-      // BarTile defaults to the sump pit level.
-      stack(garageDoorButton(), pane('BarTile', 'S')),
+      frontPorch(),
+      stack(garageDoorButton(), pane('ToggleTile', 'S', { label: 'Porch light', icon: 'mdiLightbulb' })),
     ]),
 
-    // Weather fits M with its full 3-day forecast, so it is not a hero here.
-    section('HOME', [
-      pane('WeatherTile', 'M'),
-      presence(),
-      pane('SunMoonTile', 'M'),
-      stack(pane('ClockTile', 'S'), outdoorTemp()),
-    ]),
+    section('Home', [pane('WeatherTile', 'L'), pane('CalendarTile', 'M'), presence()]),
 
-    // Room controls plus the boiler gauge (is the heat actually running).
-    section('COMFORT', [
-      pane('ClimateThermostatTile', 'M'),
+    section('Comfort', [
+      thermostat(),
       pane('LightFanTile', 'M'),
       pane('BlindsTile', 'M'),
-      boilerGauge(),
+      pane('MediaPlayerTile', 'M'),
     ]),
 
-    // The UPS ring is the fourth column: three quarter-width panes would leave
-    // a hole, and none of the other three can fill a half-width pane yet.
-    section('SYSTEMS', [
-      internet(),
-      pane('SpeedTestTile', 'M'),
-      pane('NASTile', 'M'),
-      pane('DonutTile', 'M'),
-    ]),
+    section('Systems', [internet(), speedtest(), pane('NASTile', 'M'), pane('DonutTile', 'M')]),
   ]);
 }
 
 // Property, utility and operations flavor: water alarms, tanks, generator,
 // the weekly brief, irrigation, hive, chores, trend charts, network gear.
-// Five sections, one M band each. WeatherRadar deliberately omitted: its
-// placeholder dominates without a real iframe URL, and users can add it from
-// the palette once they have an embed link.
+// Five sections. WeatherRadar is left out: without a real iframe URL it is an
+// empty state, and users can add it from the palette once they have a link.
 export function homesteadOpsLayout(): LayoutItem[] {
   return layOut([
     // Attention first: both water alarms top-left, then the levels that run
-    // out (fuel oil, propane, generator fuel, softener salt). The generator
-    // stays S and shares its column: its content is two lines, and stretching
-    // it to tank height just left a hole in the pane.
-    section('POWER & WATER', [
-      stack(sumpHighAlarm(), waterLeakAlarm()),
-      pane('TankTile', 'M'),
-      propaneTank(),
-      stack(
-        pane('GeneratorTile', 'S'),
-        pane('BarTile', 'S', {
-          entityId: 'sensor.softener_salt',
-          label: 'Softener salt',
-          icon: 'mdiShakerOutline',
-          min: 0,
-          max: 100,
-          precision: 0,
-          // Same low marks as the two tanks beside it.
-          thresholds: { warn: { lt: 25 }, alarm: { lt: 10 } },
-        }),
-      ),
-    ]),
+    // out. The three tanks (oil, propane, the generator's own) are drawn alike,
+    // and the small levels are a row of S under them.
+    section(
+      'Power & water',
+      [
+        stack(sumpHighAlarm(), waterLeakAlarm()),
+        pane('TankTile', 'M'),
+        propaneTank(),
+        pane('GeneratorTile', 'M'),
+      ],
+      // DonutTile defaults to the UPS battery.
+      [sumpLevel(), softenerSalt(), pane('DonutTile', 'S'), boilerGauge('S')],
+    ),
 
     // The brief is the wide pane, so it takes the left edge. It shows an
     // excerpt and opens in full on click (the pane never scrolls).
-    section('OPERATIONS', [
+    section('Operations', [
       pane('WeeklyDigestTile', 'L', { demo: true, label: 'Operations brief' }),
       pane('WeatherTile', 'M'),
-      pane('WindCompassTile', 'M'),
+      windCompass(),
     ]),
 
-    // The hive gets its trend by stacking a sparkline under the vitals (the
-    // BeehiveTile itself has nothing to show at M yet). Mailbox and Trash are
-    // both S, so they share a column.
-    section('LAND & ANIMALS', [
+    section('Land & animals', [
       irrigation(),
-      stack(
-        pane('BeehiveTile', 'S'),
-        pane('SparklineTile', 'S', { entityId: 'sensor.beehive_weight', label: 'Hive weight' }),
-      ),
+      pane('BeehiveTile', 'M'),
       stack(pane('MailboxTile', 'S'), pane('TrashScheduleTile', 'S')),
       pane('TodoListTile', 'M', { label: 'Chores' }),
     ]),
 
-    // Line chart as the wide pane, then the two narrower trends. The bars are
-    // M because their fixed 60px chart is cut off at S. The Heatmap is gone:
-    // it showed the same daily-energy numbers as the bars and does not fit any
-    // class until its square cells are dropped.
-    section('TRENDS', [pane('PlotTile', 'L'), pane('HistoryBarsTile', 'M'), outdoorTempTrend()]),
+    // The day of the house's power, the two weeks behind it, and the boiler with a
+    // small trend per reading.
+    section('Trends', [pane('PlotTile', 'L'), pane('HistoryBarsTile', 'M'), pane('MultiMetricTile', 'M')]),
 
-    section('SYSTEMS', systemsBand()),
+    section('Systems', systemsBand()),
   ]);
 }
 
 // Showcase layout: curated example of what a finished Realm dashboard looks
 // like. Not exhaustive: the Components page (`/components`) is the catalog of
-// every tile variant. 7 sections, 10 bands, 39 panes, 102 rows.
+// every tile variant. 7 sections, 11 bands, 43 panes, 106 rows.
 //
 // This follows the Showcase band table in docs/design/pane-evaluation.md 8.1
 // (C1) pane for pane. Change the table and this function together.
 export function showcaseLayout(): LayoutItem[] {
   return layOut([
     // Attention first, so the two active demo alarms are the first panes on
-    // the page instead of sitting below the fold. The cameras are a matched
-    // pair of XL panes.
+    // the page. What is going on in and around the house, then who is there and
+    // what happened.
     section(
-      'HOUSE STATUS',
+      'House status',
+      [stack(waterLeakAlarm(), sumpHighAlarm()), entryPoints(), frontPorch(), backyard()],
       [
-        stack(waterLeakAlarm(), sumpHighAlarm()),
-        entryPoints(),
         stack(smokeAlarm(), garageDoorButton()),
-        pane('BlindsTile', 'M'),
+        presence(),
+        pane('NotificationFeedTile', 'M'),
+        stack(pane('ClockTile', 'S'), scene('scene.bedtime', 'mdiBed')),
       ],
-      [camera('XL', 'camera.front_porch', 'FRONT PORCH'), camera('XL', 'camera.backyard', 'BACKYARD')],
     ),
 
-    // Two M bands. Weather is L for hero weight (its content would also fit
-    // M). The clock moved to Household: a wide clock was mostly empty.
+    section('Environment', [pane('WeatherTile', 'L'), pane('SunMoonTile', 'M'), windCompass()]),
+
+    // What the family has to do, then the machines that do it.
     section(
-      'ENVIRONMENT',
-      [pane('WeatherTile', 'L'), presence(), pane('NotificationFeedTile', 'M')],
+      'Household',
       [
-        pane('SunMoonTile', 'M'),
-        pane('WindCompassTile', 'M'),
-        stack(
-          outdoorTemp(),
-          pane('ValueTile', 'S', {
-            entityId: 'sensor.outdoor_humidity',
-            precision: 0,
-            icon: 'mdiWaterPercent',
-            label: 'Humidity',
-          }),
-        ),
-        outdoorTempTrend(),
+        pane('CalendarTile', 'M'),
+        pane('TodoListTile', 'M', { label: 'Chores' }),
+        pane('VehicleTile', 'M'),
+        stack(pane('MailboxTile', 'S'), pane('TrashScheduleTile', 'S')),
+      ],
+      [
+        pane('LaundryTile', 'M'),
+        pane('ApplianceTile', 'M'),
+        pane('MediaPlayerTile', 'M'),
+        pane('VacuumTile', 'M'),
       ],
     ),
 
-    // Vehicle, Clock, Mailbox and Trash are all S, so they pair up in two
-    // columns instead of each floating in a tall pane.
-    section('HOUSEHOLD', [
-      pane('CalendarTile', 'M'),
-      pane('LaundryTile', 'M'),
-      stack(pane('VehicleTile', 'S'), pane('ClockTile', 'S')),
-      stack(pane('MailboxTile', 'S'), pane('TrashScheduleTile', 'S')),
-    ]),
-
-    // The schedule timeline is the one pane here that uses extra width.
-    section('COMFORT', [
-      pane('HVACScheduleTile', 'L'),
-      pane('ClimateThermostatTile', 'M'),
-      pane('AirPurifierTile', 'M'),
-    ]),
-
-    // The two diagrams scale with their pane, so they get the XL pair. Tanks,
-    // gauge and ring are capped at about 200px of drawing, which is M.
+    // The schedule and the rooms are the two panes here that use extra width.
     section(
-      'ENERGY',
-      [pane('EnergyFlowTile', 'XL'), pane('SankeyTile', 'XL')],
-      [pane('TankTile', 'M'), propaneTank(), boilerGauge(), pane('DonutTile', 'M')],
+      'Comfort',
+      [pane('HVACScheduleTile', 'L'), thermostat(), pane('AirPurifierTile', 'M')],
+      [pane('AreaListTile', 'L'), pane('LightFanTile', 'M'), pane('BlindsTile', 'M')],
+    ),
+
+    // The two diagrams get more out of every pixel, so they are the XL pair.
+    section(
+      'Energy',
+      [pane('EnergyFlowTile', 'XL'), whereItGoes()],
+      [pane('TankTile', 'M'), propaneTank(), boilerGauge('M'), pane('DonutTile', 'M')],
     ),
 
     // demo: true skips the fetch and renders the sample digest (no CORS noise
     // in the console). The pane shows an excerpt and opens in full on click.
-    section('HOMESTEAD', [
+    section('Homestead', [
       pane('WeeklyDigestTile', 'L', { demo: true }),
       irrigation(),
       stack(pane('BeehiveTile', 'S'), pane('GeneratorTile', 'S')),
     ]),
 
-    section('SYSTEMS', systemsBand()),
+    section('Systems', systemsBand()),
   ]);
 }
 
@@ -552,14 +570,14 @@ export const SAMPLE_LAYOUTS: SampleLayout[] = [
     id: 'welcome',
     name: 'Welcome',
     description:
-      'First-run intro screen. Zero entity dependencies — pure instruction tiles. Re-add any time you want a reminder of what each control does.',
+      'First-run intro screen. It needs no entities, only instruction tiles. Re-add any time you want a reminder of what each control does.',
     build: welcomeLayout,
   },
   {
     id: 'smart-home',
     name: 'Smart Home Starter',
     description:
-      'Compact four-section dashboard for a typical install: House Status, Home, Comfort, Systems. Alarms and doors first, then weather and presence, room controls, and network gear. Fork from here for everyday rooms.',
+      'Compact four-section dashboard for a typical install: House Status, Home, Comfort, Systems. Alarms and doors first, then weather, calendar and presence, room controls, and network gear. Fork from here for everyday rooms.',
     build: smartHomeStarterLayout,
   },
   {

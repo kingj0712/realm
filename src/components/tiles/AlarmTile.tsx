@@ -1,23 +1,16 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { useEntityDisplay, useHassEnv } from '../../hass';
+import { useEntityDisplay } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import {
   Annunciator,
   ContextLine,
-  StateHistory,
   StateWord,
-  Stats,
   attrText,
-  hasStateHistory,
   isKnownState,
-  quietText,
-  stateStats,
-  useHeld,
   useLampLead,
-  useStateWindow,
-  type StripTone,
+  useStateStory,
 } from '../pane';
 
 interface AlarmTileProps {
@@ -38,6 +31,7 @@ const HEADLINES: Record<string, readonly [long: string, short: string]> = {
   moisture: ['Leak detected', 'Leak'],
   carbon_monoxide: ['CO detected', 'CO'],
   gas: ['Gas detected', 'Gas'],
+  glass_break: ['Glass broken', 'Glass'],
   safety: ['Unsafe', 'Unsafe'],
   tamper: ['Tampered', 'Tamper'],
   cold: ['Too cold', 'Cold'],
@@ -47,18 +41,25 @@ const REST = 'Clear';
 
 export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen = 'on', activeText }) => {
   const display = useEntityDisplay(entityId);
-  const { locale } = useHassEnv();
   const [open, setOpen] = useState(false);
-  // Read at every size: it is what knows how long the state has really held.
-  const segments = useStateWindow(display.missing ? '' : entityId);
   const lead = useLampLead();
-  const { held, line } = useHeld(display.entity, segments, locale);
 
   const isActive = (state: string) => state === alarmWhen;
   const isAlarm = !display.missing && isActive(display.entity.state);
   const known = display.entity ? HEADLINES[attrText(display.entity, 'device_class') ?? ''] : undefined;
   const [long, short] = activeText ? [activeText, activeText] : (known ?? ['Alarm', 'Alarm']);
   const text = isAlarm ? long : REST;
+  // No `words`: a strip beside CLEAR and none beside LEAK DETECTED made two alarm
+  // panes side by side look like two kinds of pane.
+  const story = useStateStory({
+    entity: display.missing ? null : display.entity,
+    describe: (state) =>
+      isActive(state)
+        ? { text: short, tone: 'alarm' }
+        : { text: isKnownState(state) ? REST : 'Offline', tone: 'rest' },
+    activeWord: 'Alarm',
+    quiet: 'No alarms',
+  });
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
@@ -68,14 +69,6 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
   const entity = display.entity;
 
-  const tone = (state: string): StripTone =>
-    !isKnownState(state) ? 'gap' : isActive(state) ? 'alarm' : 'rest';
-  const word = (state: string) => (isActive(state) ? short : tone(state) === 'gap' ? 'Offline' : REST);
-  const stats = stateStats(segments, isActive, 'Alarm', locale);
-  // Most detectors never trip. A week of blank bars, "0 times" and "None" says
-  // that three times over; this says it once.
-  const quiet = quietText(segments, isActive, 'No alarms');
-
   return (
     <>
       <BaseTile
@@ -84,7 +77,7 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
         status={isAlarm ? 'alarm' : 'ok'}
         since={entity.last_changed}
         indicator="body"
-        meta={held}
+        meta={story.held}
         onClick={() => setOpen(true)}
         primary={
           <>
@@ -98,17 +91,9 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
             />
           </>
         }
-        context={<ContextLine>{line}</ContextLine>}
-        // No `micro`: a strip beside CLEAR and none beside LEAK DETECTED made two
-        // alarm panes side by side look like two kinds of pane.
-        flex={
-          !quiet && hasStateHistory(segments) ? (
-            <StateHistory segments={segments} tone={tone} word={word} stats={stats} />
-          ) : undefined
-        }
-        attrs={
-          stats.length > 0 ? <Stats items={stats} /> : quiet ? <ContextLine>{quiet}</ContextLine> : undefined
-        }
+        context={<ContextLine>{story.line}</ContextLine>}
+        flex={story.flex}
+        attrs={story.attrs}
       />
       {open && (
         <EntityDetailModal entityId={entityId} title={friendly} pill={text} onClose={() => setOpen(false)} />
