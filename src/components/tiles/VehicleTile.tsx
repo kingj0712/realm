@@ -202,7 +202,11 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   const facts = (
     <div className="vehicle-facts">
       {roomForBoth ? states : states[0]}
-      {cls !== 'M' && figures.length > 0 && <Stats items={cls === 'L' ? [] : figures} as="rows" />}
+      {/* At M and L the doors and the climate take the room. A car that has neither has
+          it. */}
+      {((cls !== 'M' && cls !== 'L') || states.length === 0) && figures.length > 0 && (
+        <Stats items={figures} as="rows" />
+      )}
     </div>
   );
   const bar = level != null && (
@@ -243,7 +247,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
             slim ? (
               <div className="vehicle-slim">
                 {bar}
-                {states[0]}
+                {states[0] ?? (figures.length > 0 && <Stats items={figures} as="rows" />)}
               </div>
             ) : (
               facts

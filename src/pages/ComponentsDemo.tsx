@@ -359,10 +359,11 @@ const Catalog: FC = () => (
           <SliderTile entityId="light.basement_workshop" icon={<Icon path={mdiBrightness6} />} />
         </DemoGrid>
       </DemoSection>
-      <DemoSection title="SetpointTile" cells={2}>
+      <DemoSection title="SetpointTile" cells={3}>
         <DemoGrid size="S">
           <SetpointTile entityId="climate.living_room" icon={<Icon path={mdiHomeThermometer} />} />
           <SetpointTile entityId="climate.bedroom" icon={<Icon path={mdiHomeThermometer} />} />
+          <SetpointTile entityId="climate.guest_ac" icon={<Icon path={mdiHomeThermometer} />} />
         </DemoGrid>
       </DemoSection>
       <DemoSection

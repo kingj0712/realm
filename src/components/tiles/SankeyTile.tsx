@@ -3,16 +3,7 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { MixBar, PowerRow, type PowerRowData } from './PowerMix';
 import { TileModal } from './TileModal';
-import {
-  knowsMix,
-  mixOf,
-  mixText,
-  powerFormat,
-  roleOf,
-  silentText,
-  type MixPart,
-  type PowerFormat,
-} from './powerRoles';
+import { knowsMix, mixOf, mixText, powerFormat, roleOf, silentText, type PowerFormat } from './powerRoles';
 import { readSankey, type SankeyInput, type SankeyNodeSpec, type SankeyReading } from './sankeyInput';
 import { LINE_PX, PAIR_PX, foldSmall, spreadLabels } from './sankeyLabels';
 import { layoutSankey, type SankeyNodeBox, type SankeyRibbon } from './sankeyLayout';
@@ -59,15 +50,16 @@ const heading = (label: string): PowerRowData => ({ key: label, label, value: 0,
 const byValue = (a: { value: number }, b: { value: number }) => b.value - a.value;
 
 // Biggest first. A load is painted with the mix that feeds the house, the same as
-// its end of the ribbons, and what no listed load accounts for is a row too.
-function loadRows(input: SankeyInput, parts: readonly MixPart[]): PowerRowData[] {
+// its end of the ribbons, or with nothing while that mix is not known. What no listed
+// load accounts for is a row too.
+function loadRows(input: SankeyInput, paint: PowerRowData['paint']): PowerRowData[] {
   const total = totalOf(input.consumers);
   const rows = [...input.consumers].sort(byValue).map((n) => ({
     key: n.entityId,
     label: n.label,
     value: n.value,
     unit: n.unit,
-    paint: parts,
+    paint,
   }));
   const box = { top: 0, height: 1, gap: 0 };
   const rest = layoutSankey(input.sources, input.consumers, box).consumers.find((n) => n.unmetered);
@@ -130,7 +122,13 @@ export const SankeyTile: FC<SankeyTileProps> = ({
 
   const frame = { label, icon, onClick: () => setOpen(true) };
   const modal = open && (
-    <SankeyModal title={label} input={input} format={format} onClose={() => setOpen(false)} />
+    <SankeyModal
+      title={label}
+      input={input}
+      paint={mixed ? parts : UNPAINTED}
+      format={format}
+      onClose={() => setOpen(false)}
+    />
   );
   if (total <= 0) {
     return (
@@ -146,7 +144,7 @@ export const SankeyTile: FC<SankeyTileProps> = ({
   }
 
   const ribbons = cls === 'L' || cls === 'XL' || (cls === 'T' && w !== 'narrow');
-  const rows = loadRows(input, parts);
+  const rows = loadRows(input, mixed ? parts : UNPAINTED);
   const most = Math.max(...rows.map((r) => r.value));
   // Two short lists fill a tall phone pane, and one leaves it two thirds empty.
   const both = cls === 'T' && !ribbons;
@@ -426,16 +424,18 @@ const SankeyNode: FC<SankeyNodeProps> = ({
 interface SankeyModalProps {
   title: string;
   input: SankeyInput;
+  // What the loads are painted with.
+  paint: PowerRowData['paint'];
   format: PowerFormat;
   onClose: () => void;
 }
 
 // Both columns as lists, biggest first. No ribbons: the pane already shows them,
 // and a list is easier to read and to compare.
-const SankeyModal: FC<SankeyModalProps> = ({ title, input, format, onClose }) => {
+const SankeyModal: FC<SankeyModalProps> = ({ title, input, paint, format, onClose }) => {
   const columns = [
     { head: 'Sources', source: true, nodes: input.sources, list: sourceRows(input) },
-    { head: 'Loads', source: false, nodes: input.consumers, list: loadRows(input, mixOf(input.sources)) },
+    { head: 'Loads', source: false, nodes: input.consumers, list: loadRows(input, paint) },
   ];
   return (
     <TileModal title={title} subtitle="Where the power comes from and goes" onClose={onClose} size="lg">

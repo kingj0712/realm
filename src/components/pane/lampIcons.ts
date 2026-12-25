@@ -10,10 +10,13 @@ import {
   mdiLightbulbOutline,
   mdiLockOpenVariant,
   mdiLockOutline,
+  mdiPackageDown,
   mdiPower,
   mdiPowerPlug,
   mdiPowerPlugOutline,
   mdiLightbulbOn,
+  mdiValveClosed,
+  mdiValveOpen,
 } from '@mdi/js';
 
 export interface LampIcons {
@@ -43,6 +46,9 @@ const BY_DOMAIN: Record<string, LampIcons> = {
   fan: pair(mdiFanOff, mdiFan),
   lock: pair(mdiLockOutline, mdiLockOpenVariant),
   switch: PLUG,
+  valve: pair(mdiValveClosed, mdiValveOpen),
+  // Not the power sign: pressing it installs something.
+  update: pair(mdiPackageDown, mdiPackageDown),
 };
 
 // A tile gets its icon as a finished <Icon>, and a lamp wants two paths. An icon

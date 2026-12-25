@@ -12,7 +12,14 @@ import {
 import { EntityDetailModal } from '../EntityDetailModal';
 import { dateStateOf } from '../../format/entityDate';
 import { stateText } from '../../format/stateText';
-import { formatClock, formatDate, formatWhen, isDateOnly } from '../../format/time';
+import {
+  formatClock,
+  formatDate,
+  formatDuration,
+  formatWhen,
+  isDateOnly,
+  parseHaDate,
+} from '../../format/time';
 import { joinUnitText } from '../../format/value';
 import {
   ContextLine,
@@ -22,6 +29,7 @@ import {
   StateWord,
   Stats,
   TrendSlot,
+  amountStat,
   bandOf,
   dayRangeLine,
   dayStats,
@@ -105,12 +113,19 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
     const clock = isDateOnly(date) ? '' : formatClock(date, { locale });
     const line = [day, text.includes(clock) ? '' : clock].filter(Boolean).join(', ');
     const short = clock || formatDate(date, { locale, now });
+    const away = parseHaDate(date, locale).getTime() - now;
+    const span = formatDuration(Math.abs(away), { locale });
     return (
       <>
         <BaseTile
           {...frame}
           primary={<StateWord text={text} short={{ text: short }} active />}
           context={<ContextLine>{line}</ContextLine>}
+          attrs={
+            isDateOnly(date) ? undefined : (
+              <Stats items={[amountStat(away > 0 ? 'Time left' : 'Time since', span)]} />
+            )
+          }
         />
         {modal}
       </>

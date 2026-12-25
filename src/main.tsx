@@ -38,8 +38,8 @@ function ensureFonts(): void {
 // Custom element HA mounts when the user opens the Realm panel.
 // HA assigns hass/narrow/route/panel as properties on the element. When `hass`
 // is set we sync its states into our store (live wins over mock for collisions)
-// and install a live service handler. Mock-only demo entities keep their local
-// behavior so the dashboard stays usable during setup.
+// and install a live service handler. From then on a pane that points at a sample
+// says so (HassStore.isHiddenSample).
 class RealmPanel extends HTMLElement {
   private root: Root | null = null;
   private mountNode: HTMLElement | null = null;

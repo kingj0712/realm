@@ -44,6 +44,9 @@ export const controls: PaneCase[] = [
   ['setpoint-cool', 'SetpointTile', { entityId: 'climate.bedroom', icon: 'mdiHomeThermometer' }],
   // Two setpoints.
   ['setpoint-range', 'SetpointTile', { entityId: 'climate.sunroom', icon: 'mdiHomeThermometer' }],
+  // No temperature at all: off, and without a room sensor.
+  ['setpoint-off', 'SetpointTile', { entityId: 'climate.guest_ac', icon: 'mdiHomeThermometer' }],
+  ['thermostat-off', 'ClimateThermostatTile', { entityId: 'climate.guest_ac' }],
   // With a room sensor there is a trend to draw, without one a scale.
   [
     'thermostat',

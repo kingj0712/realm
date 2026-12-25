@@ -373,14 +373,22 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await expect(smoke.locator('.tile')).toHaveClass(/tile--warn/);
     await expect(smoke.locator('.hero-word')).toHaveCount(0);
 
-    // Unknown is "no data yet", not a calm Closed.
+    // Unknown is "no data yet", not a calm Closed. After six hours of it a door that
+    // is watched is a warning as well.
     const garage = tile(page, 'status-closed');
     await expect(garage.locator('.tile__word')).toHaveText('No data');
-    await expect(garage.locator('.missing-state__line')).toHaveText('Waiting for first reading');
+    await expect(garage.locator('.missing-state__line')).toHaveText('No reading since 14:02');
+    await expect(garage.locator('.tile')).toHaveClass(/tile--warn/);
     await expect(garage.locator('.hero-word')).toHaveCount(0);
 
-    // A demo entity HA did not mention keeps working beside the live ones.
-    await expect(tile(page, 'status-open').locator('.hero-word')).toHaveText('Open');
+    // A sample HA did not mention says that it is one, and not that a door is open.
+    const sample = tile(page, 'status-open');
+    await expect(sample.locator('.tile__tag')).toHaveText('Demo');
+    await expect(sample.locator('.hero-word')).toHaveCount(0);
+
+    // Except in the catalog, which is made of samples.
+    await page.locator('.shell__nav-link', { hasText: 'Components' }).click();
+    await expect(page.locator('.missing-state--demo')).toHaveCount(0);
   });
 
   test('missing panes stay readable on a phone-width screen', async ({ page }) => {

@@ -59,6 +59,18 @@ const STATES: Record<string, { all: readonly string[]; active: string }> = {
   lock: { all: ['unlocked', 'locked'], active: 'unlocked' },
 };
 const ON_OFF = { all: ['on', 'off'], active: 'on' } as const;
+// For half a phone, where the whole word would be cut.
+const SHORT: Record<string, Record<string, string>> = {
+  update: { on: 'Update' },
+  alarm_control_panel: {
+    triggered: 'Alarm',
+    armed_home: 'Armed',
+    armed_away: 'Armed',
+    armed_night: 'Armed',
+    armed_vacation: 'Armed',
+    armed_custom_bypass: 'Armed',
+  },
+};
 
 // A state and the one thing to do about it: a garage door, a lock, a scene. The
 // word says how it is, the button says what a press will do.
@@ -138,6 +150,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   const wrong = now.status === 'warn' || now.status === 'alarm' ? now.status : null;
   const pending = command.phase === 'pending';
   const icons = lampIcons(icon, entityId);
+  const brief = states?.[state]?.pill ? undefined : SHORT[domain]?.[state];
 
   // The service stands in for a value: it says which of two buttons is waiting.
   const send = (spec: CommandSpec) => command.send({ ...spec, value: spec.service });
@@ -185,7 +198,13 @@ export const ButtonTile: FC<ButtonTileProps> = ({
                 onPress={() => press(actions[0])}
               />
             )}
-            <StateWord text={now.text} words={words} active={active} lead={lead} />
+            <StateWord
+              text={now.text}
+              words={words}
+              short={brief ? { text: brief } : undefined}
+              active={active}
+              lead={lead}
+            />
           </>
         }
         context={line ? <ContextLine>{line}</ContextLine> : undefined}

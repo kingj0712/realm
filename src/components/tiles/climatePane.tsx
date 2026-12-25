@@ -39,6 +39,7 @@ import {
   ContextLine,
   Hero,
   Segmented,
+  StateHistory,
   StateWord,
   Stats,
   Stepper,
@@ -46,7 +47,9 @@ import {
   askedNumber,
   askedText,
   dayStats,
+  hasStateHistory,
   hasTrend,
+  isKnownState,
   isPending,
   minSpanFor,
   readingOf,
@@ -183,7 +186,8 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   const heroText = roomText ?? targetText;
   const hero = wordy ? { words: [word, ...c.modes.map(wordOf)] } : { value: heroText, unit: c.unit };
   const changed = wordy ? display.entity : null;
-  const { line: since } = useHeld(changed, useStateWindow(changed?.entity_id ?? ''), locale);
+  const modes = useStateWindow(changed?.entity_id ?? '');
+  const { line: since } = useHeld(changed, modes, locale);
   // MODE HEAT and FAN CIRCULATE side by side; two steppers of a range too.
   const halves = usePaneValue((box) => controlsPx(box) >= 272);
   // Where there is no room for the two steppers of a range the line has the numbers,
@@ -293,7 +297,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   );
   const stats = reading ? dayStats(day, reading, locale, false) : [];
   const plain = (v: number) => formatNumber(v, Number.isInteger(v) ? 0 : 1, locale);
-  const known = c.current != null && (settable || c.range != null);
+  const known = settable || c.range != null;
   // With no history to draw, the thermostat itself is the picture. Its number is
   // the setpoint, so the buttons move in under it.
   const wide = cls === 'L' || cls === 'XL';
@@ -326,6 +330,19 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
     );
   } else if (!trend && known && (tall || (cls === 'M' && footer.length < 2 && roomForScale))) {
     flex = <ClimateScale climate={c} format={plain} />;
+  }
+
+  // Nothing to set and nothing to read: when it ran is what there is to show.
+  if (!flex && wordy && !known && cls !== 'M' && modes.length > 1 && hasStateHistory(modes)) {
+    const running = (state: string) => state !== 'off';
+    flex = (
+      <StateHistory
+        segments={modes}
+        tone={(state) => (!isKnownState(state) ? 'gap' : running(state) ? 'active' : 'rest')}
+        word={wordOf}
+        stats={[]}
+      />
+    );
   }
 
   const work = showAction ? workOf(c) : null;

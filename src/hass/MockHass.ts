@@ -944,6 +944,21 @@ const initialStates: Record<string, HassEntity> = {
     target_temp_step: 1,
   }),
 
+  // An air conditioner that is off. It has no room sensor, and Home Assistant sends
+  // null for a temperature that does not apply.
+  'climate.guest_ac': ent('climate.guest_ac', 'off', {
+    friendly_name: 'Guest AC',
+    current_temperature: null,
+    temperature: null,
+    hvac_modes: ['off', 'cool', 'fan_only'],
+    fan_modes: ['auto', 'low', 'high'],
+    fan_mode: 'auto',
+    temperature_unit: '°F',
+    min_temp: 61,
+    max_temp: 86,
+    target_temp_step: 1,
+  }),
+
   // AirPurifierTile
   'fan.living_room_purifier': ent('fan.living_room_purifier', 'on', {
     friendly_name: 'Air Purifier',
@@ -1134,6 +1149,8 @@ const initialStates: Record<string, HassEntity> = {
     odometer: 128410,
   }),
   'lock.tesla_model3_lock': ent('lock.tesla_model3_lock', 'locked', { friendly_name: 'Tesla Lock' }),
+  // One that needs somebody to go and look at it.
+  'lock.barn': ent('lock.barn', 'jammed', { friendly_name: 'Barn Lock' }),
   'climate.tesla_model3_climate': ent('climate.tesla_model3_climate', 'off', {
     friendly_name: 'Tesla Climate',
   }),

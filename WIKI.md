@@ -93,7 +93,7 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 
 ### State layers
 - **`HassProvider` + `useEntity(id)`** — `useSyncExternalStore`-backed selector hook. Subscribing per-entity avoids full-tree re-renders when HA state mutates constantly.
-- **Live/demo store (`createMockStore()`)** powers everything. The demo pool keeps local dev and unmapped tiles interactive. In Home Assistant, `HassStore.syncFromLive()` overlays live entities on top, live wins on collisions, and service calls route to HA only when the target entity is live. A `setHistoryProvider` still returns cached random-walk series for sparklines/plots.
+- **Live/demo store (`createMockStore()`)** powers everything. The demo pool keeps local dev and the Components page interactive. In Home Assistant, `HassStore.syncFromLive()` overlays live entities on top, live wins on collisions, a pane that still points at a sample says Demo and nothing else, and service calls route to HA only when the target entity is live. A `setHistoryProvider` still returns cached random-walk series for sparklines/plots.
 - **`LayoutProvider` + `useLayout()`** — owns the dashboard layout, edit mode flag, and selected tile id. Persists to `localStorage` under `realm:layout:overview`.
 
 ### Design tokens
@@ -245,9 +245,9 @@ Demo timestamps are relative to page load, never fixed dates: use `rel(minutes)`
 
 When Realm runs inside Home Assistant:
 - `main.tsx` receives HA's injected `hass` object and calls `HassStore.syncFromLive(value.states)`.
-- Live entities overlay demo entities by entity_id, so real HA wins on collisions and demo-only entities remain available.
+- Live entities overlay demo entities by entity_id, so real HA wins on collisions. A demo-only entity is shown as a sample from then on (tag Demo, no value, no alarm), except on the Components page. An entity that HA no longer has is dropped.
 - `HassStore.callService()` routes actions to HA only when the target entity is live. Demo-only targets keep using the local mock handler.
-- `useEntity`, `useHistory`, all tiles, and the edit-mode registry do not need to know whether an entity is live or demo.
+- Tiles do not need to know whether an entity is live or demo: `useEntityDisplay` and `useEntity` decide it for them.
 
 Live entities use HA's REST `history/period` API when `hass.callApi` is available (`src/hass/liveHistory.ts`). Demo-only entities keep generated history. Future work: websocket history, and statistics/long-term history for longer date ranges.
 
@@ -262,7 +262,8 @@ How history is held (`src/hass/HistoryCache.ts`, pure helpers in `src/hass/histo
 
 How text is written (`src/format/`). Value, Status, Alarm, Clock and SpeedTest are fully on it so far. Weather and the thermostat use `stateText` for their words, Calendar, Countdown and TrashSchedule use `parseHaDate`, Appliance uses `isZeroDuration` and ColorPicker uses `color.ts`. Everything else still formats by hand:
 - `value.ts`: one decimals resolver. Order: the pane's own `precision`, HA's display precision (`hass.entities`), the device class and unit table, then a magnitude rule decided once per entity so digits do not jitter when a reading crosses 100. Numbers follow the Number format of the HA profile. Units print exactly as HA sends them.
-- `time.ts`: one clock format per dashboard from `hass.locale.time_format` (the browser's when there is no HA), relative ages ("12 min ago"), `formatWhen` ("Yesterday 10:30"), durations, and `parseHaDate`, which keeps a date-only string like `2026-05-16` on its own day in every time zone.
+- `time.ts`: one clock format per dashboard from `hass.locale.time_format` (the browser's when there is no HA), relative ages ("12 min ago"), `formatWhen` ("Yesterday 10:30"), durations, and `parseHaDate`, which keeps a date-only string like `2026-05-16` on its own day in every time zone and reads a time without a zone on the clock of the house.
+- `zone.ts`: the clock of the house (`hass.config.time_zone`) and the one the panes print in (the browser's, or the house's when the HA profile says server).
 - `stateText.ts`: state words by domain and device class (a door says Open or Closed, a moisture sensor Leak or Dry), with HA's own formatter for other languages. Two call forms: `stateText(entity)` returns `{ text, status }`; `stateText(domain, state)` returns the word alone, for a bare enum with no entity behind it (a forecast condition, one hvac mode in a list).
 - `color.ts`: `hsToRgb` and `rgbToHs` in HA's units, for light swatches and the demo light service.
 - `main.tsx` copies `hass.locale`, `hass.entities` and `hass.formatEntityState` into the store (`HassStore.setEnv`); tiles read them with `useHassEnv()`.

@@ -35,7 +35,7 @@ export interface RollUp {
   text: string;
   active: boolean;
   words: string[];
-  // The same without the "All", for a phone half pane.
+  // The same without the "All", or the 1 in front of a long word, for a phone half pane.
   short: { text: string; words: string[] };
 }
 
@@ -72,7 +72,11 @@ export function rollUp(items: readonly ListItem[]): RollUp {
     text,
     active: active.length > 0,
     words,
-    short: { text: withoutAll(text), words: words.map(withoutAll) },
+    // "1 unlocked" does not fit there. The row under it, or the line, has the name.
+    short: {
+      text: active.length === 1 && activeWord.length > 6 ? capital(activeWord) : withoutAll(text),
+      words: words.map(withoutAll),
+    },
   };
 }
 

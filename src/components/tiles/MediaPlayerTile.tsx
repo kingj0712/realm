@@ -314,7 +314,12 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
                 {track.title}
               </span>
             ) : (
-              <StateWord text={word} words={[word]} active={playing} lead={short ? lead : 0} />
+              <StateWord
+                text={word}
+                words={[word]}
+                active={playing || (powers && !off)}
+                lead={short ? lead : 0}
+              />
             )}
           </>
         }

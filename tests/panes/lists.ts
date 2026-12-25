@@ -67,6 +67,19 @@ export const lists: PaneCase[] = [
     'StatusListTile',
     { label: 'Back of the house', icon: 'mdiDoor', entries: [DOORS[1], DOORS[3]] },
   ],
+  // Neither locked nor unlocked, and an alarm whatever the row is set to.
+  [
+    'status-jammed',
+    'StatusListTile',
+    {
+      label: 'Locks',
+      icon: 'mdiLockOutline',
+      entries: [
+        { entityId: 'lock.barn', label: 'Barn' },
+        { entityId: 'lock.tesla_model3_lock', label: 'Car' },
+      ],
+    },
+  ],
   ['status-one', 'StatusListTile', { label: 'Doors', icon: 'mdiDoor', entries: [DOORS[0]] }],
   // The old way of writing one, a sensor that is gone, and a leak.
   [
