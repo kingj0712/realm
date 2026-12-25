@@ -146,22 +146,22 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **MediaPlayerTile** | Control | Title, artist, cover, progress (drag to seek), transport and volume. Without a cover a record whose arm is as far in as the song is. Off and idle are states of their own. |
 | **EnergyFlowTile** | Visualization | Home use now and the mix it comes from, with a pipe per source. Thickness is power, dashes and arrow run its way, and a word says importing, exporting, charging. |
 | **ClockTile** | Info | Big mono time + day/date. Minute-aligned by default; optional seconds. |
-| **AreaListTile** | Group | Multiple entities per row, each cell typed (`value` / `binary` / `toggle`). The bedroom-style group tile. |
-| **MultiMetricTile** | Group | Grid of label+value cells in one tile (e.g. boiler Supply/Return/Delta-T/PSI). Per-metric thresholds. |
+| **AreaListTile** | Group | Rooms as a table: readings, sensors and switches in columns that line up, with a trend per room where there is width. Cells are typed (`value` / `binary` / `toggle`). What is on is the hero. |
+| **MultiMetricTile** | Group | A few readings that belong together (boiler supply, return, delta-T, pressure): a table with the day of each one, big numbers beside each other in a short wide pane, a chart each when there are one or two. Per-metric limits mark the row. |
 | **StatusListTile** | Group | Doors, lights, pumps: how many are open or on as the hero, which ones and for how long as rows, their day as strips in bigger panes. |
-| **PresenceListTile** | Group | List of people with avatar (initials) and zone state. |
+| **PresenceListTile** | Group | Who is home. Faces in a short pane, cards in a wide one, else a row per person with where, since when and their day. |
 | **CalendarTile** | Info | Upcoming events from a `calendar.*` entity with day/time + summary. |
-| **TodoListTile** | Info | Checkable items from a `todo.*` entity; clicking toggles status via `todo.update_item`. |
-| **PersonTile** | Info | Single person presence with avatar + zone + colored ring indicator. |
+| **TodoListTile** | Info | What is left, to tick off (`todo.update_item`). Reads the entity's `items` attribute. Home Assistant's own to-do lists keep their items out of the state, so for those it only shows the count (needs `todo/item/list` over the websocket, not built yet). |
+| **PersonTile** | Info | One person: picture or initials, home, away or the zone, since when, and their day or week at home. |
 | **SceneButtonTile** | Control | One button that runs the scene, and when it last ran. From M up it lists what the scene sets (`entity_id`) and how that stands now. |
-| **NotificationFeedTile** | Info | Scrollable list of recent notifications with level dot (info/warn/alarm/ok). |
+| **NotificationFeedTile** | Info | What happened, newest first. The newest is the headline, days are group labels, the serious ones carry the mark, and the last day is a strip with a tick per event. The pane itself never alarms: a log does not know whether the leak is still there. |
 | **WindCompassTile** | Visualization | Compass rose with a bearing marker on the rim + speed/unit center label. |
 | **SunMoonTile** | Visualization | Sunrise/sunset arc with the sun placed by time of day + sunrise/sunset times + moon phase glyph. |
 | **NetworkTile** | Info | Internet status with down/up Mbps and ping. Down arrow = info, up arrow = warn. |
 | **ServerStatsTile** | Info | CPU, RAM and disk of a host: three figures over three meters, and the day of CPU and RAM. |
 | **VacuumTile** | Control | What the robot is doing, a drawing with the battery as its ring, when it cleaned this week, and the buttons that make sense in its state. |
 | **BeehiveTile** | Homestead | Weight + temp + humidity with brood-temperature health check. |
-| **IrrigationTile** | Homestead | Per-zone running indicator, click to toggle. |
+| **IrrigationTile** | Homestead | Sprinkler zones with a switch each: what runs, for how much longer (optional `timerEntityId`: a timer, an end time or minutes left), when the others last ran, and their week. |
 | **TrashScheduleTile** | Homestead | Countdown days + next pickup date + type pill. |
 | **GeneratorTile** | Homestead | State pill + fuel bar (color by level) + last run + total runtime. |
 | **MailboxTile** | Homestead | Package count + mail count + last-delivery time. |

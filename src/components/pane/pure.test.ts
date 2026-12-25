@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dialGeometry, dialPoint, dialSizeFor, footFits, fractionOf } from './dialGeometry';
-import { rowsThatFit } from './rows';
+import { rowsThatFit, withoutLastHeading } from './rows';
 import { splitDays } from './stateDays';
 import { bandOf, evaluateThresholds, limitsOf } from './thresholds';
 import { parseCapacity, percentFactor } from '../tiles/capacity';
@@ -9,6 +9,14 @@ describe('rowsThatFit', () => {
   it('shows every row when they fit', () => {
     expect(rowsThatFit(7, 7)).toEqual({ shown: 7, more: 0 });
     expect(rowsThatFit(7, null)).toEqual({ shown: 7, more: 0 });
+  });
+
+  it('does not end on a heading, or count one as left out', () => {
+    const rows = ['a', '-', 'b', '-', 'c', 'd'];
+    const heading = (r: string) => r === '-';
+    expect(withoutLastHeading(rows, 4, heading)).toEqual({ shown: 3, more: 2 });
+    expect(withoutLastHeading(rows, 3, heading)).toEqual({ shown: 3, more: 2 });
+    expect(withoutLastHeading(rows, 2, heading)).toEqual({ shown: 1, more: 3 });
   });
 
   it('gives one row to the count when they do not', () => {

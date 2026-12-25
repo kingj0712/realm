@@ -38,7 +38,7 @@ export interface RollUp {
   short: { text: string; words: string[] };
 }
 
-const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+export const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const withoutAll = (text: string) => capital(text.replace(/^All /, ''));
 
 // The answer to the question the list is there for, in two words: "2 open", "All
@@ -75,20 +75,24 @@ export function rollUp(items: readonly ListItem[]): RollUp {
   };
 }
 
-// Which ones, for a pane with no room for rows: "Front 4 min, Patio 35 min". As
-// many as fit in `room` px, whole, and then how many more.
-export function whichOnes(items: readonly ListItem[], room: number): string {
-  const noted = items.filter((i) => i.active);
-  const silent = items.filter((i) => i.unknown);
-  const say = (i: ListItem) => (i.held ? `${i.name} ${i.held}` : i.name);
-  const all = [...noted.map(say), ...silent.map((i) => `${i.name} ${lower(i.word)}`)];
+// As many of these as fit in one context line of `room` px, whole, and then how
+// many more: "Take out trash, Mow lawn, +1 more". Not even one fits: it ends in an
+// ellipsis, like any name.
+export function asManyAsFit(all: readonly string[], room: number): string {
   for (let n = all.length; n > 0; n -= 1) {
     const left = all.length - n;
     const text = all.slice(0, n).join(', ') + (left > 0 ? `, +${left} more` : '');
     if (lineWidth(text) <= room) return text;
   }
-  // Not even one name fits: it ends in an ellipsis, like any name.
   return all[0] ?? '';
+}
+
+// Which ones, for a pane with no room for rows: "Front 4 min, Patio 35 min".
+export function whichOnes(items: readonly ListItem[], room: number): string {
+  const noted = items.filter((i) => i.active);
+  const silent = items.filter((i) => i.unknown);
+  const say = (i: ListItem) => (i.held ? `${i.name} ${i.held}` : i.name);
+  return asManyAsFit([...noted.map(say), ...silent.map((i) => `${i.name} ${lower(i.word)}`)], room);
 }
 
 export interface ListPlan {

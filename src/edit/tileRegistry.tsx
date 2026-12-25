@@ -119,11 +119,13 @@ export interface TileRegistryEntry extends TileMeta {
 //         so the last line is cut off. M until it gets a compact layout.
 //         (Network and HistoryBars have one now. They stay M because the
 //         chart is the point of them.)
-//       Irrigation: S, not M. Its default content is 2 zones, and an M pane
-//         around that is three quarters blank. Same rule as PresenceList (S for
-//         2 people): a list starts at the class its default rows fill and the
-//         user grows it when adding rows. StatusList starts with four doors, so
-//         it is M; at S it has room for the count and the names only.
+//       Irrigation: M, though its default is only 2 zones. At S it says what is
+//         running and stops it, but the switches that start a zone need rows,
+//         and the count with two rows fills an M.
+//       PresenceList: S, two people as two faces. A list starts at the class its
+//         default rows fill and the user grows it when adding rows. StatusList
+//         starts with four doors, so it is M; at S it has room for the count and
+//         the names only.
 //   - Only new panes use these. Saved layouts and the templates in
 //     sampleLayouts.ts carry their own sizes.
 export const TILE_REGISTRY: TileRegistryEntry[] = [
@@ -819,28 +821,30 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'AreaListTile',
     name: 'Area List',
     category: 'Group',
-    description: 'Multiple entities per row (value / binary / toggle cells).',
+    description: 'Rooms as a table: readings, sensors and switches, one row each.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: {
       label: 'Bedrooms',
       icon: 'mdiBed',
-      rows: [
-        {
-          label: 'MASTER',
+      // The three demo bedrooms.
+      rows: ['Master', 'Kids', 'Guest'].map((label) => {
+        const id = `${label.toLowerCase()}_bedroom`;
+        return {
+          label,
           cells: [
-            { type: 'value', entityId: 'sensor.master_bedroom_temp', precision: 0 },
-            { type: 'value', entityId: 'sensor.master_bedroom_humidity', precision: 0 },
+            { type: 'value', entityId: `sensor.${id}_temp`, precision: 0 },
+            { type: 'value', entityId: `sensor.${id}_humidity`, precision: 0 },
             {
               type: 'binary',
-              entityId: 'binary_sensor.master_bedroom_occupancy',
+              entityId: `binary_sensor.${id}_occupancy`,
               icon: 'mdiMotionSensor',
               activeStatus: 'info',
             },
-            { type: 'toggle', entityId: 'light.master_bedroom', icon: 'mdiLightbulbOn' },
+            { type: 'toggle', entityId: `light.${id}`, icon: 'mdiLightbulbOn' },
           ],
-        },
-      ],
+        };
+      }),
     },
     schema: {
       label: { kind: 'string', label: 'Label' },
@@ -855,25 +859,24 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'MultiMetricTile',
     name: 'Multi-Metric',
     category: 'Group',
-    description: 'Grid of metric cells (label + value) in one tile.',
+    description: 'A few readings that belong together, each with its day.',
     defaultColSpan: SIZE.W.w,
     defaultRowSpan: SIZE.W.h,
     defaultProps: {
       label: 'Boiler',
       icon: 'mdiFire',
-      columns: 4,
       metrics: [
-        { entityId: 'sensor.boiler_supply_temp', label: 'SUPPLY', precision: 1 },
-        { entityId: 'sensor.boiler_return_temp', label: 'RETURN', precision: 1 },
-        { entityId: 'sensor.boiler_delta_t', label: 'DELTA-T', precision: 1 },
-        { entityId: 'sensor.boiler_pressure', label: 'PSI', precision: 1 },
+        { entityId: 'sensor.boiler_supply_temp', label: 'Supply', precision: 1 },
+        { entityId: 'sensor.boiler_return_temp', label: 'Return', precision: 1 },
+        { entityId: 'sensor.boiler_delta_t', label: 'Delta-T', precision: 1 },
+        { entityId: 'sensor.boiler_pressure', label: 'Pressure', precision: 1 },
       ],
     },
     schema: {
       label: { kind: 'string', label: 'Label' },
       icon: { kind: 'icon', label: 'Icon', optional: true },
       pill: { kind: 'string', label: 'Pill text', optional: true },
-      columns: { kind: 'number', label: 'Columns', optional: true },
+      columns: { kind: 'number', label: 'Columns, at most', optional: true },
       metrics: { kind: 'rows', label: 'Metrics', rowKind: 'multi-metric' },
     },
     render: (p) => (
@@ -922,7 +925,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'PresenceListTile',
     name: 'Presence List',
     category: 'Group',
-    description: 'List of people with home/away state and avatar.',
+    description: 'Who is home, where the others are, and since when.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: {
@@ -943,24 +946,35 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'IrrigationTile',
     name: 'Irrigation',
     category: 'Homestead',
-    description: 'Irrigation zones with running indicator and toggles.',
-    defaultColSpan: SIZE.S.w,
-    defaultRowSpan: SIZE.S.h,
+    description: 'Sprinkler zones: which one runs, for how much longer, and a switch for each.',
+    defaultColSpan: SIZE.M.w,
+    defaultRowSpan: SIZE.M.h,
     defaultProps: {
       label: 'Irrigation',
       icon: 'mdiSprinkler',
       zones: [
-        { entityId: 'switch.irrigation_zone_1', label: 'LAWN' },
-        { entityId: 'switch.irrigation_zone_2', label: 'GARDEN' },
+        { entityId: 'switch.irrigation_zone_1', label: 'Lawn' },
+        { entityId: 'switch.irrigation_zone_2', label: 'Garden' },
       ],
     },
     schema: {
       label: { kind: 'string', label: 'Label' },
       icon: { kind: 'icon', label: 'Icon', optional: true },
       zones: { kind: 'rows', label: 'Zones', rowKind: 'irrigation' },
+      timerEntityId: {
+        kind: 'entity',
+        label: 'Time left (timer or sensor)',
+        domains: ['timer', 'sensor'],
+        optional: true,
+      },
     },
     render: (p) => (
-      <IrrigationTile label={p.label as string} icon={iconEl(p.icon)} zones={p.zones as never} />
+      <IrrigationTile
+        label={p.label as string}
+        icon={iconEl(p.icon)}
+        zones={p.zones as never}
+        timerEntityId={p.timerEntityId as string | undefined}
+      />
     ),
   },
   // ---- single-purpose tiles ---------------------------------------------
@@ -968,7 +982,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'PersonTile',
     name: 'Person',
     category: 'Info',
-    description: 'Single person with avatar and presence state.',
+    description: 'One person: home, away or in a zone, since when, and their week.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'person.user_1', icon: 'mdiAccount' },
@@ -1040,7 +1054,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'TodoListTile',
     name: 'Todo List',
     category: 'Info',
-    description: 'Checkable items from a todo entity.',
+    description: 'What is left to do, to tick off.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'todo.house_chores', icon: 'mdiCheckboxMultipleMarked', showCompleted: true },
@@ -1063,10 +1077,10 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'NotificationFeedTile',
     name: 'Notifications',
     category: 'Info',
-    description: 'Recent notifications/events list.',
+    description: 'What happened in the house, newest first, the serious ones marked.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
-    defaultProps: { entityId: 'sensor.notifications', icon: 'mdiBell', max: 6 },
+    defaultProps: { entityId: 'sensor.notifications', icon: 'mdiBell' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },

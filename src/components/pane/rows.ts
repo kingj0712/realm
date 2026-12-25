@@ -9,6 +9,18 @@ export function rowsThatFit(count: number, room: number | null): { shown: number
   return { shown: room - 1, more: count - (room - 1) };
 }
 
+// The same for a list with headings in it: a heading with nothing under it goes,
+// and only real rows count as left out.
+export function withoutLastHeading<T>(
+  rows: readonly T[],
+  shown: number,
+  heading: (row: T) => boolean,
+): { shown: number; more: number } {
+  let last = shown;
+  while (last > 0 && last < rows.length && heading(rows[last - 1])) last -= 1;
+  return { shown: last, more: rows.slice(last).filter((row) => !heading(row)).length };
+}
+
 // Which rows those are: the ones that matter first, in the order they came in.
 // Rows never trade places when a door opens (spec V16), but the open one is not
 // the one that is left out.

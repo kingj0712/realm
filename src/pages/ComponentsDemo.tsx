@@ -408,7 +408,11 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">TodoListTile · NotificationFeedTile</h2>
-      <DemoGrid>
+      <p className="demo-section__note">
+        Press a task to tick it off. In the feed the newest is the headline, and the serious ones carry the
+        mark.
+      </p>
+      <DemoGrid size="M">
         <TodoListTile entityId="todo.house_chores" icon={<Icon path={mdiCheckboxMultipleMarked} />} />
         <NotificationFeedTile entityId="sensor.notifications" icon={<Icon path={mdiBell} />} />
       </DemoGrid>
@@ -416,9 +420,21 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">PersonTile · PresenceListTile</h2>
-      <DemoGrid>
+      <p className="demo-section__note">
+        A bright ring is home, a thin one is away. With a picture in Home Assistant the face takes the place
+        of the initials.
+      </p>
+      <DemoGrid size="S">
         <PersonTile entityId="person.user_1" icon={<Icon path={mdiAccount} />} />
         <PersonTile entityId="person.user_2" icon={<Icon path={mdiAccount} />} />
+        <PresenceListTile
+          icon={<Icon path={mdiAccountGroup} />}
+          personIds={['person.user_1', 'person.user_2', 'person.guest']}
+        />
+      </DemoGrid>
+      <p className="demo-section__note">With more height: the day of one person, or a row for everybody.</p>
+      <DemoGrid size="M">
+        <PersonTile entityId="person.user_1" icon={<Icon path={mdiAccount} />} />
         <PresenceListTile
           icon={<Icon path={mdiAccountGroup} />}
           personIds={['person.user_1', 'person.user_2', 'person.guest']}
@@ -486,22 +502,13 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">BeehiveTile · IrrigationTile · GeneratorTile</h2>
+      <h2 className="demo-section__title">BeehiveTile · GeneratorTile</h2>
       <DemoGrid>
         <BeehiveTile
           weightEntityId="sensor.beehive_weight"
           tempEntityId="sensor.beehive_temp"
           humidityEntityId="sensor.beehive_humidity"
           icon={<Icon path={mdiBeehiveOutline} />}
-        />
-        <IrrigationTile
-          icon={<Icon path={mdiSprinkler} />}
-          zones={[
-            { entityId: 'switch.irrigation_zone_1', label: 'LAWN' },
-            { entityId: 'switch.irrigation_zone_2', label: 'GARDEN' },
-            { entityId: 'switch.irrigation_zone_3', label: 'BEDS' },
-            { entityId: 'switch.irrigation_zone_4', label: 'ORCHARD' },
-          ]}
         />
         <GeneratorTile entityId="sensor.generator" icon={<Icon path={mdiEngine} />} />
       </DemoGrid>
@@ -631,15 +638,38 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
+      <h2 className="demo-section__title">IrrigationTile</h2>
+      <p className="demo-section__note">
+        A switch for every zone. With a timer it says how much longer the running one has.
+      </p>
+      <DemoGrid size="M">
+        <IrrigationTile
+          icon={<Icon path={mdiSprinkler} />}
+          zones={[
+            { entityId: 'switch.irrigation_zone_1', label: 'Lawn' },
+            { entityId: 'switch.irrigation_zone_2', label: 'Garden' },
+            { entityId: 'switch.irrigation_zone_3', label: 'Beds' },
+            { entityId: 'switch.irrigation_zone_4', label: 'Orchard' },
+          ]}
+          timerEntityId="timer.irrigation"
+        />
+        <IrrigationTile
+          icon={<Icon path={mdiSprinkler} />}
+          zones={[{ entityId: 'switch.irrigation_zone_2', label: 'Garden' }]}
+        />
+      </DemoGrid>
+    </section>
+
+    <section className="demo-section">
       <h2 className="demo-section__title">AreaListTile</h2>
-      <p className="demo-section__note">Multiple entities per row (values, binary indicators, controls).</p>
-      <DemoGrid className="--multi">
+      <p className="demo-section__note">Rooms as a table: readings, sensors and switches, one row each.</p>
+      <DemoGrid size="M">
         <AreaListTile
-          label="BEDROOMS"
+          label="Bedrooms"
           icon={<Icon path={mdiBed} />}
           rows={[
             {
-              label: 'MASTER',
+              label: 'Master',
               cells: [
                 { type: 'value', entityId: 'sensor.master_bedroom_temp', precision: 0 },
                 { type: 'value', entityId: 'sensor.master_bedroom_humidity', precision: 0 },
@@ -657,7 +687,7 @@ export const ComponentsDemo: FC = () => (
               ],
             },
             {
-              label: 'KIDS',
+              label: 'Kids',
               cells: [
                 { type: 'value', entityId: 'sensor.kids_bedroom_temp', precision: 0 },
                 { type: 'value', entityId: 'sensor.kids_bedroom_humidity', precision: 0 },
@@ -675,7 +705,7 @@ export const ComponentsDemo: FC = () => (
               ],
             },
             {
-              label: 'GUEST',
+              label: 'Guest',
               cells: [
                 {
                   type: 'value',
@@ -800,30 +830,28 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">MultiMetricTile</h2>
-      <DemoGrid className="--multi">
+      <DemoGrid size="M">
         <MultiMetricTile
-          label="OIL BOILER"
+          label="Oil boiler"
           icon={<Icon path={mdiFire} />}
-          status="warn"
-          pill="FIRING"
-          columns={4}
+          pill="Firing"
           metrics={[
             {
               entityId: 'sensor.boiler_supply_temp',
-              label: 'SUPPLY',
+              label: 'Supply',
               precision: 1,
               thresholds: { warn: { gt: 175 } },
             },
-            { entityId: 'sensor.boiler_return_temp', label: 'RETURN', precision: 1 },
+            { entityId: 'sensor.boiler_return_temp', label: 'Return', precision: 1 },
             {
               entityId: 'sensor.boiler_delta_t',
-              label: 'DELTA-T',
+              label: 'Delta-T',
               precision: 1,
               thresholds: { warn: { lt: 15 } },
             },
             {
               entityId: 'sensor.boiler_pressure',
-              label: 'PSI',
+              label: 'Pressure',
               precision: 1,
               thresholds: { warn: { gt: 18 }, alarm: { gt: 22 } },
             },

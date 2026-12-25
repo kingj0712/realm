@@ -431,6 +431,31 @@
   min-height: 0;
   overflow: hidden;
 }
+/* Whole rows only: a list that is taller than its pane drops the rows that do
+   not fit instead of cutting one in half. How it works: the list may shrink to
+   the body (min-height: 0) and wraps its rows like a multi-column list; every
+   row is 100% wide, so the second "column" starts past the right edge, where
+   the list's own overflow hides it. When everything fits there is only one
+   column and nothing changes.
+   - Rows are still in the DOM, just out of view. "+N more" needs a row count,
+     which is the ListSlot's job later; this only stops the mid-row cut.
+   - overflow: clip (where supported) rather than hidden alone: a hidden box
+     still scrolls sideways when a keyboard user tabs to an out-of-view row
+     button, which would swap the visible rows for the hidden ones.
+   - Not for .digest-tile (running text, it has its own excerpt and fade).
+   - Add a list tile's root class here when a new list type is built. */
+.tile__body > .calendar-tile,
+.tile__body > .homelab-tile {
+  min-height: 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  overflow: clip;
+}
+.tile__body > .calendar-tile > *,
+.tile__body > .homelab-tile > * {
+  width: 100%;
+}
 /* The round instrument that is still here: the ring. Auto margins and not
    justify-content, because they resolve to 0 when the content does not fit: the
    pane is then cut at the bottom and not at both ends. (`safe center` needs
@@ -482,453 +507,15 @@
   margin-top: auto;
   margin-bottom: auto;
 }
-/* Whole rows only: a list that is taller than its pane drops the rows that do
-   not fit instead of cutting one in half. How it works: the list may shrink to
-   the body (min-height: 0) and wraps its rows like a multi-column list; every
-   row is 100% wide, so the second "column" starts past the right edge, where
-   the list's own overflow hides it. When everything fits there is only one
-   column and nothing changes.
-   - Rows are still in the DOM, just out of view. "+N more" needs a row count,
-     which is the ListSlot's job later; this only stops the mid-row cut.
-   - overflow: clip (where supported) rather than hidden alone: a hidden box
-     still scrolls sideways when a keyboard user tabs to an out-of-view row
-     button, which would swap the visible rows for the hidden ones.
-   - Not for .digest-tile (running text, it has its own excerpt and fade).
-   - Add a list tile's root class here when a new list type is built. */
-.tile__body > .area-list-tile,
-.tile__body > .presence-list,
-.tile__body > .calendar-tile,
-.tile__body > .todo-tile,
-.tile__body > .notif-feed,
-.tile__body > .irrigation-tile,
-.tile__body > .homelab-tile {
-  min-height: 0;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  overflow: hidden;
-  overflow: clip;
-}
-.tile__body > .area-list-tile > *,
-.tile__body > .presence-list > *,
-.tile__body > .calendar-tile > *,
-.tile__body > .todo-tile > *,
-.tile__body > .notif-feed > *,
-.tile__body > .irrigation-tile > *,
-.tile__body > .homelab-tile > * {
-  width: 100%;
-}
-@media (hover: hover) {
-  .area-cell--toggle:hover {
-    background: var(--surface-container-high);
-    color: var(--on-surface-variant);
-  }
-}
 
-/* MultiMetricTile (grouped metrics) */
+/* Components page: one pane across the whole width */
 .demo-grid--multi {
   grid-template-columns: 1fr;
-}
-
-.multi-metric-tile {
-  display: grid;
-  gap: var(--space-2) var(--space-3);
-}
-.multi-metric-tile__cell {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.multi-metric-tile__label {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-.multi-metric-tile__value {
-  font: var(--type-value-sm);
-  color: var(--on-surface);
-}
-.multi-metric-tile__value--warn {
-  color: var(--status-warn);
-}
-.multi-metric-tile__value--alarm {
-  color: var(--status-alarm);
-}
-.multi-metric-tile__value--info {
-  color: var(--status-info);
-}
-.multi-metric-tile__value--idle {
-  color: var(--on-surface-variant);
-}
-.multi-metric-tile__unit {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  margin-left: 2px;
-}
-
-/* AreaListTile (multi-entity rows: values, binary indicators, controls) */
-.area-list-tile {
-  display: flex;
-  flex-direction: column;
-}
-.area-list-tile__row {
-  display: grid;
-  grid-template-columns: minmax(60px, 1fr) auto;
-  gap: var(--space-3);
-  align-items: center;
-  padding: 5px 0;
-}
-.area-list-tile__label {
-  font: var(--type-label);
-  color: var(--on-surface-variant);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.area-list-tile__cells {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-/* AreaCell variants */
-.area-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.area-cell__icon {
-  display: inline-flex;
-  color: var(--on-surface-muted);
-}
-.area-cell__dot {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1;
-}
-
-.area-cell--value {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: var(--weight-value);
-  color: var(--on-surface);
-}
-.area-cell--value__unit,
-.area-cell--value .area-cell__unit {
-  font-family: var(--font-display);
-  font-size: var(--fs-micro);
-  font-weight: var(--weight-label);
-  color: var(--on-surface-muted);
-  letter-spacing: var(--track-none);
-  margin-left: 1px;
-}
-.area-cell--value--warn {
-  color: var(--status-warn);
-}
-.area-cell--value--alarm {
-  color: var(--status-alarm);
-}
-.area-cell--value--info {
-  color: var(--status-info);
-}
-.area-cell--value--idle {
-  color: var(--on-surface-variant);
-}
-
-.area-cell--binary {
-  color: var(--stroke-faint);
-  transition: color 0.15s ease;
-}
-.area-cell--binary--active-info {
-  color: var(--status-info);
-}
-.area-cell--binary--active-warn {
-  color: var(--status-warn);
-}
-.area-cell--binary--active-alarm {
-  color: var(--status-alarm);
-}
-.area-cell--binary--active-ok {
-  color: var(--status-ok);
-}
-
-.area-cell--toggle {
-  width: 26px;
-  height: 22px;
-  background: var(--surface-container);
-  border: 1px solid var(--line-required);
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--on-surface-muted);
-  padding: 0;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease,
-    border-color 0.12s ease;
-}
-@media (hover: hover) {
-  .area-cell--toggle--on:hover {
-    background: var(--status-info-bg);
-    filter: brightness(1.2);
-  }
-}
-.area-cell--toggle--on {
-  background: var(--status-info-bg);
-  color: var(--status-info);
-  border-color: currentColor;
-}
-@media (hover: hover) {
-  .todo-tile__row:hover {
-    color: var(--accent);
-  }
 }
 
 /* MediaPlayerTile */
 .demo-grid--media {
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-}
-@media (hover: hover) {
-  .irrigation-tile__row:hover {
-    color: var(--on-surface);
-  }
-}
-@media (hover: hover) {
-  .shell__edit-toggle:hover {
-    background: var(--bg-control-hover);
-    color: var(--on-surface);
-  }
-}
-
-/* ===== Phase-4 tiles (20 new): styles ===== */
-
-/* TodoListTile */
-.todo-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.todo-tile__row {
-  display: grid;
-  grid-template-columns: 18px 1fr;
-  gap: var(--space-2);
-  align-items: center;
-  padding: 4px 0;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  text-align: left;
-  color: var(--on-surface);
-}
-@media (hover: hover) {
-  .shell__edit-toggle--active:hover {
-    background: var(--accent-bg);
-    color: var(--edit);
-    border-color: var(--edit);
-  }
-}
-.todo-tile__row--done {
-  color: var(--on-surface-muted);
-}
-.todo-tile__row--done .todo-tile__summary {
-  text-decoration: line-through;
-}
-.todo-tile__check {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  color: var(--on-surface-muted);
-}
-.todo-tile__row--done .todo-tile__check {
-  color: var(--status-ok);
-}
-.todo-tile__summary {
-  font: var(--type-body);
-}
-
-/* PersonTile */
-.person-tile {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.person-tile__avatar {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--surface-container-high);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-weight: var(--weight-label);
-  font-size: 16px;
-  color: var(--on-surface);
-  border: 2px solid transparent;
-}
-.person-tile__avatar--ok {
-  border-color: var(--status-ok);
-}
-.person-tile__avatar--info {
-  border-color: var(--status-info);
-}
-.person-tile__avatar--idle {
-  border-color: var(--on-surface-faint);
-}
-.person-tile__avatar img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.person-tile__indicator {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid var(--surface-container-low);
-}
-.person-tile__indicator--ok {
-  background: var(--status-ok);
-}
-.person-tile__indicator--info {
-  background: var(--status-info);
-}
-.person-tile__indicator--idle {
-  background: var(--on-surface-muted);
-}
-.person-tile__info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.person-tile__name {
-  font: var(--type-body);
-  font-weight: var(--weight-strong);
-  color: var(--on-surface);
-}
-.person-tile__zone {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-
-/* PresenceListTile */
-.presence-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.presence-list__row {
-  display: grid;
-  grid-template-columns: 26px 1fr auto;
-  gap: var(--space-2);
-  align-items: center;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line-divider);
-}
-.presence-list__row:last-child {
-  border-bottom: none;
-}
-.presence-list__avatar {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--surface-container-high);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-weight: var(--weight-label);
-  font-size: var(--fs-micro);
-  color: var(--on-surface);
-  border: 1px solid;
-}
-.presence-list__avatar--ok {
-  border-color: var(--status-ok);
-}
-.presence-list__avatar--info {
-  border-color: var(--status-info);
-}
-.presence-list__avatar--idle {
-  border-color: var(--on-surface-faint);
-  color: var(--on-surface-muted);
-}
-.presence-list__name {
-  font: var(--type-label);
-  color: var(--on-surface);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-}
-.presence-list__state {
-  font: var(--type-label-sm);
-  letter-spacing: var(--track-caps-sm);
-}
-.presence-list__state--ok,
-.presence-list__state--info {
-  color: var(--on-surface);
-}
-.presence-list__state--idle {
-  color: var(--on-surface-variant);
-}
-
-/* NotificationFeedTile */
-.notif-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-/* One-line rows sit on the 24px sentence pitch; a message that wraps takes
-   36px. The time column is as wide as the time (always five mono cells) and the
-   dot column as wide as the dot: in a phone half pane every spare px goes to the
-   message, or all five of them wrap and the last row no longer fits. */
-.notif-feed__row {
-  display: grid;
-  grid-template-columns: max-content 6px minmax(0, 1fr);
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--row-h);
-  padding: var(--space-half) 0;
-  /* Sentences, so the meta role (500, no tracking) and not the 600 caps label.
-     They move to the body face when the list rows are rebuilt. */
-  font: var(--type-meta);
-}
-.notif-feed__time {
-  font: var(--type-stamp);
-  color: var(--on-surface-muted);
-}
-.notif-feed__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-.notif-feed__row--info .notif-feed__dot {
-  background: var(--status-info);
-}
-.notif-feed__row--warn .notif-feed__dot {
-  background: var(--status-warn);
-}
-.notif-feed__row--alarm .notif-feed__dot {
-  background: var(--status-alarm);
-}
-.notif-feed__row--ok .notif-feed__dot {
-  background: var(--status-ok);
-}
-.notif-feed__text {
-  color: var(--on-surface);
-}
-@media (hover: hover) {
-  .edit-banner__btn:hover {
-    background: var(--accent-bg);
-  }
 }
 
 /* BeehiveTile */
@@ -962,53 +549,6 @@
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
   margin-left: var(--unit-gap);
-}
-
-/* IrrigationTile */
-.irrigation-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.irrigation-tile__row {
-  display: grid;
-  grid-template-columns: 14px 1fr auto;
-  gap: var(--space-2);
-  align-items: center;
-  padding: 4px 0;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  text-align: left;
-  font: var(--type-label);
-  color: var(--on-surface-variant);
-}
-@media (hover: hover) {
-  .edit-banner__btn--primary:hover {
-    background: var(--accent);
-    color: var(--accent-on);
-    border-color: var(--accent);
-  }
-}
-.irrigation-tile__row--running {
-  color: var(--on-surface);
-}
-.irrigation-tile__dot {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--stroke-faint);
-  text-align: center;
-}
-.irrigation-tile__row--running .irrigation-tile__dot {
-  color: var(--status-info);
-}
-.irrigation-tile__label {
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-}
-.irrigation-tile__state {
-  font: var(--type-label-sm);
-  letter-spacing: var(--track-caps-sm);
 }
 
 /* GeneratorTile */
@@ -1070,11 +610,6 @@
   font: var(--type-stamp);
   color: var(--on-surface);
 }
-@media (hover: hover) {
-  .tab-bar__tab--active .tab-bar__label:hover {
-    color: var(--on-surface);
-  }
-}
 
 /* ===== Edit mode ===== */
 
@@ -1082,16 +617,6 @@
 .overview {
   position: relative;
   transition: margin-right 0.18s ease;
-}
-@media (hover: hover) {
-  .tab-bar__label:hover {
-    color: var(--on-surface-variant);
-  }
-}
-@media (hover: hover) {
-  .tab-bar__icon:hover {
-    color: var(--on-surface);
-  }
 }
 
 /* EntityDetailModal body */
@@ -1180,8 +705,9 @@
     border-color var(--motion-fast) var(--ease-standard);
 }
 @media (hover: hover) {
-  .tab-bar__add:hover {
+  .shell__edit-toggle:hover {
     background: var(--bg-control-hover);
+    color: var(--on-surface);
   }
 }
 .shell__edit-toggle--active {
@@ -1190,9 +716,10 @@
   border-color: var(--edit);
 }
 @media (hover: hover) {
-  .palette__close:hover {
-    background: var(--bg-control-hover);
-    color: var(--on-surface);
+  .shell__edit-toggle--active:hover {
+    background: var(--accent-bg);
+    color: var(--edit);
+    border-color: var(--edit);
   }
 }
 
@@ -1287,9 +814,8 @@
   transition: background var(--motion-fast) var(--ease-standard);
 }
 @media (hover: hover) {
-  .palette__cat:hover {
-    color: var(--on-surface);
-    background: var(--surface-container);
+  .edit-banner__btn:hover {
+    background: var(--accent-bg);
   }
 }
 .edit-banner__btn--primary {
@@ -1298,9 +824,10 @@
   border-color: var(--accent);
 }
 @media (hover: hover) {
-  .palette__tile:hover {
-    background: var(--bg-control-hover);
-    border-color: var(--line-required);
+  .edit-banner__btn--primary:hover {
+    background: var(--accent);
+    color: var(--accent-on);
+    border-color: var(--accent);
   }
 }
 .edit-banner__btn--done {
@@ -1370,8 +897,7 @@
   color: var(--on-surface);
 }
 @media (hover: hover) {
-  .inspector__close:hover {
-    background: var(--bg-control-hover);
+  .tab-bar__tab--active .tab-bar__label:hover {
     color: var(--on-surface);
   }
 }
@@ -1385,8 +911,8 @@
   background: var(--accent);
 }
 @media (hover: hover) {
-  .inspector__width-btn:hover {
-    background: var(--bg-control-hover);
+  .tab-bar__label:hover {
+    color: var(--on-surface-variant);
   }
 }
 .tab-bar__icon {
@@ -1398,11 +924,8 @@
   font-size: var(--fs-label);
 }
 @media (hover: hover) {
-  .inspector__action--secondary:hover {
-    background: var(--bg-control-hover);
-  }
-  .inspector__action--danger:hover {
-    background: var(--bg-control-hover);
+  .tab-bar__icon:hover {
+    color: var(--on-surface);
   }
 }
 /* Add tab: a neutral stroked square. Solid, not dashed: a dashed line means
@@ -1423,9 +946,7 @@
   font: var(--type-nav);
 }
 @media (hover: hover) {
-  .entity-picker__chip:hover {
-    color: var(--on-surface);
-    border-color: var(--line-required);
+  .tab-bar__add:hover {
     background: var(--bg-control-hover);
   }
 }
@@ -1654,7 +1175,7 @@
   height: 32px;
 }
 @media (hover: hover) {
-  .icon-picker__cell:hover {
+  .palette__close:hover {
     background: var(--bg-control-hover);
     color: var(--on-surface);
   }
@@ -1699,9 +1220,9 @@
   text-transform: uppercase;
 }
 @media (hover: hover) {
-  .row-editor__row-actions button:hover {
-    background: var(--bg-control-pressed);
+  .palette__cat:hover {
     color: var(--on-surface);
+    background: var(--surface-container);
   }
 }
 .palette__cat--active {
@@ -1732,9 +1253,9 @@
   gap: 4px;
 }
 @media (hover: hover) {
-  .row-editor__remove:hover {
+  .palette__tile:hover {
     background: var(--bg-control-hover);
-    color: var(--on-surface);
+    border-color: var(--line-required);
   }
 }
 .palette__tile-name {
@@ -1830,8 +1351,9 @@
   height: 28px;
 }
 @media (hover: hover) {
-  .row-editor__add:hover {
+  .inspector__close:hover {
     background: var(--bg-control-hover);
+    color: var(--on-surface);
   }
 }
 .inspector__section {
@@ -1880,9 +1402,8 @@
     border-color 0.12s;
 }
 @media (hover: hover) {
-  .speedtest-tile__run:hover {
-    background: var(--status-info);
-    color: var(--surface);
+  .inspector__width-btn:hover {
+    background: var(--bg-control-hover);
   }
 }
 .inspector__width-btn--active {
@@ -1911,9 +1432,11 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .sample-browser__card:hover {
-    background: var(--bg-control);
-    border-color: var(--line-required);
+  .inspector__action--secondary:hover {
+    background: var(--bg-control-hover);
+  }
+  .inspector__action--danger:hover {
+    background: var(--bg-control-hover);
   }
 }
 
@@ -2030,7 +1553,7 @@
   text-transform: uppercase;
 }
 @media (hover: hover) {
-  .alarms-config__cancel:hover {
+  .entity-picker__chip:hover {
     color: var(--on-surface);
     border-color: var(--line-required);
     background: var(--bg-control-hover);
@@ -2113,11 +1636,9 @@
   font-size: 11px;
 }
 @media (hover: hover) {
-  /* Not on --primary: the neutral fill would win over the accent one and leave
-     dark accent text on a dark button. Same in the snapshot and starter modals. */
-  .remap-modal__btn:hover:not(:disabled):not(.remap-modal__btn--primary) {
-    border-color: var(--line-required);
+  .icon-picker__cell:hover {
     background: var(--bg-control-hover);
+    color: var(--on-surface);
   }
 }
 .icon-picker__cell--active {
@@ -2165,7 +1686,8 @@
   font-size: var(--fs-micro);
 }
 @media (hover: hover) {
-  .toast__close:hover {
+  .row-editor__row-actions button:hover {
+    background: var(--bg-control-pressed);
     color: var(--on-surface);
   }
 }
@@ -2180,8 +1702,9 @@
   font-size: var(--fs-micro);
 }
 @media (hover: hover) {
-  .toast__action:hover {
-    border-color: var(--accent);
+  .row-editor__remove:hover {
+    background: var(--bg-control-hover);
+    color: var(--on-surface);
   }
 }
 .row-editor__add {
@@ -2195,8 +1718,7 @@
   letter-spacing: var(--track-caps);
 }
 @media (hover: hover) {
-  .snap-modal__btn:hover:not(:disabled):not(.snap-modal__btn--primary) {
-    border-color: var(--line-required);
+  .row-editor__add:hover {
     background: var(--bg-control-hover);
   }
 }
@@ -2298,29 +1820,6 @@
   padding: var(--space-4);
   overflow-y: auto;
   flex: 1;
-}
-@media (hover: hover) {
-  .tile-error__btn:hover {
-    border-color: var(--line-required);
-    background: var(--bg-control-hover);
-  }
-}
-@media (hover: hover) {
-  .tile-error__btn--danger:hover {
-    background: var(--status-alarm-bg, rgba(248, 113, 113, 0.1));
-  }
-}
-@media (hover: hover) {
-  .confirm-modal__btn:hover {
-    border-color: var(--line-required);
-    background: var(--bg-control-hover);
-  }
-}
-@media (hover: hover) {
-  .confirm-modal__btn--caution:hover {
-    background: var(--status-warn);
-    color: #1a1102;
-  }
 }
 
 /* NASTile */
@@ -2434,9 +1933,9 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .confirm-modal__btn--danger:hover {
-    background: var(--status-alarm);
-    color: #1a0606;
+  .speedtest-tile__run:hover {
+    background: var(--status-info);
+    color: var(--surface);
   }
 }
 
@@ -2568,11 +2067,6 @@
   font: var(--type-label-sm);
   letter-spacing: var(--track-caps-sm);
   color: var(--on-surface-muted);
-}
-@media (hover: hover) {
-  .starter-row:hover {
-    background: var(--bg-control);
-  }
 }
 
 /* LaundryTile */
@@ -2766,9 +2260,9 @@
     border-color var(--motion-fast) var(--ease-standard);
 }
 @media (hover: hover) {
-  .starter-modal__btn:hover:not(:disabled):not(.starter-modal__btn--primary) {
+  .sample-browser__card:hover {
+    background: var(--bg-control);
     border-color: var(--line-required);
-    background: var(--bg-control-hover);
   }
 }
 .sample-browser__name {
@@ -2825,8 +2319,10 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .entity-detail-page__back:hover {
+  .alarms-config__cancel:hover {
     color: var(--on-surface);
+    border-color: var(--line-required);
+    background: var(--bg-control-hover);
   }
 }
 .alarms-config__add:disabled {
@@ -2956,8 +2452,11 @@
   text-transform: uppercase;
 }
 @media (hover: hover) {
-  .entity-detail-page__attr--link:hover {
-    background: var(--bg-control);
+  /* Not on --primary: the neutral fill would win over the accent one and leave
+     dark accent text on a dark button. Same in the snapshot and starter modals. */
+  .remap-modal__btn:hover:not(:disabled):not(.remap-modal__btn--primary) {
+    border-color: var(--line-required);
+    background: var(--bg-control-hover);
   }
 }
 .remap-modal__btn:disabled {
@@ -3054,8 +2553,8 @@
   padding: 2px 4px;
 }
 @media (hover: hover) {
-  .grid-tile--editing > .pane > .tile:hover {
-    background-color: var(--surface-container-low);
+  .toast__close:hover {
+    color: var(--on-surface);
   }
 }
 .toast__action {
@@ -3071,9 +2570,8 @@
   text-transform: uppercase;
 }
 @media (hover: hover) {
-  .grid-tile--editing:hover .grid-tile__overlay {
-    outline: 1px solid var(--edit);
-    outline-offset: -1px;
+  .toast__action:hover {
+    border-color: var(--accent);
   }
 }
 @keyframes toast-in {
@@ -3121,19 +2619,6 @@
   flex-direction: column;
   gap: var(--space-3);
   font-family: var(--font-body);
-}
-@media (hover: hover) {
-  .grid-tile--editing:hover .grid-tile__actions,
-  .grid-tile--editing:hover .grid-tile__name {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-@media (hover: hover) {
-  .grid-tile__action:hover {
-    background: var(--bg-overlay-control);
-    color: var(--on-surface);
-  }
 }
 
 /* Laundry modal */
@@ -3227,20 +2712,6 @@
 @media (max-width: 600px) {
   .laundry-modal {
     grid-template-columns: 1fr;
-  }
-}
-@media (hover: hover) {
-  .grid-tile--editing:hover > .react-resizable-handle {
-    opacity: 1;
-  }
-}
-@media (max-width: 600px) {
-  .starter-row {
-    grid-template-columns: 22px 1fr;
-  }
-  .starter-row__name,
-  .starter-row__tile {
-    grid-column: 2 / 3;
   }
 }
 
@@ -3457,6 +2928,12 @@
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
 }
+@media (hover: hover) {
+  .snap-modal__btn:hover:not(:disabled):not(.snap-modal__btn--primary) {
+    border-color: var(--line-required);
+    background: var(--bg-control-hover);
+  }
+}
 .snap-modal__btn--primary {
   background: var(--accent);
   color: var(--accent-on);
@@ -3503,9 +2980,20 @@
   cursor: pointer;
   letter-spacing: var(--track-caps-sm);
 }
+@media (hover: hover) {
+  .tile-error__btn:hover {
+    border-color: var(--line-required);
+    background: var(--bg-control-hover);
+  }
+}
 .tile-error__btn--danger {
   color: var(--status-alarm);
   border-color: rgba(248, 113, 113, 0.3);
+}
+@media (hover: hover) {
+  .tile-error__btn--danger:hover {
+    background: var(--status-alarm-bg, rgba(248, 113, 113, 0.1));
+  }
 }
 
 /* ===== MissingState =====
@@ -3667,15 +3155,33 @@
   cursor: pointer;
   min-width: 92px;
 }
+@media (hover: hover) {
+  .confirm-modal__btn:hover {
+    border-color: var(--line-required);
+    background: var(--bg-control-hover);
+  }
+}
 .confirm-modal__btn--caution {
   background: var(--status-warn-bg);
   color: var(--status-warn);
   border-color: var(--status-warn-border);
 }
+@media (hover: hover) {
+  .confirm-modal__btn--caution:hover {
+    background: var(--status-warn);
+    color: #1a1102;
+  }
+}
 .confirm-modal__btn--danger {
   background: var(--status-alarm-bg, rgba(248, 113, 113, 0.1));
   color: var(--status-alarm);
   border-color: var(--status-alarm);
+}
+@media (hover: hover) {
+  .confirm-modal__btn--danger:hover {
+    background: var(--status-alarm);
+    color: #1a0606;
+  }
 }
 
 /* ===== Starter-from-live (Build from HA) modal ===== */
@@ -3737,6 +3243,11 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
+@media (hover: hover) {
+  .starter-row:hover {
+    background: var(--bg-control);
+  }
+}
 .starter-row--off {
   opacity: 0.4;
 }
@@ -3776,6 +3287,12 @@
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
 }
+@media (hover: hover) {
+  .starter-modal__btn:hover:not(:disabled):not(.starter-modal__btn--primary) {
+    border-color: var(--line-required);
+    background: var(--bg-control-hover);
+  }
+}
 .starter-modal__btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -3784,6 +3301,15 @@
   background: var(--accent);
   color: var(--accent-on);
   border-color: var(--accent);
+}
+@media (max-width: 600px) {
+  .starter-row {
+    grid-template-columns: 22px 1fr;
+  }
+  .starter-row__name,
+  .starter-row__tile {
+    grid-column: 2 / 3;
+  }
 }
 
 /* ===== Entity / Room deep-dive pages ===== */
@@ -3800,6 +3326,11 @@
   text-decoration: none;
   font: var(--type-control);
   letter-spacing: var(--track-caps);
+}
+@media (hover: hover) {
+  .entity-detail-page__back:hover {
+    color: var(--on-surface);
+  }
 }
 .entity-detail-page__head {
   display: flex;
@@ -3891,6 +3422,11 @@
   color: inherit;
   text-decoration: none;
 }
+@media (hover: hover) {
+  .entity-detail-page__attr--link:hover {
+    background: var(--bg-control);
+  }
+}
 .entity-detail-page__attr-key {
   font-family: var(--font-mono);
   font-size: 12px;
@@ -3944,9 +3480,6 @@
    These are single tiles whose content was wider than the pane; each one goes
    when its tile is migrated. */
 @container grid-tile (max-width: 199px) {
-  .notif-feed__row {
-    gap: var(--space-1h);
-  }
   /* NAS: smaller ring, and each metric stacks label over value so
      "12.4 MB/s" stays whole. */
   .nas-tile {
@@ -3993,6 +3526,14 @@
 .grid-tile--editing.react-draggable-dragging {
   cursor: grabbing;
 }
+/* Panes keep their solid edge in edit mode: a dashed outline means unconfirmed
+   everywhere else (spec 9.2). Hover previews the selection with a 1px accent
+   line; selected is the 2px inset outline. */
+@media (hover: hover) {
+  .grid-tile--editing > .pane > .tile:hover {
+    background-color: var(--surface-container-low);
+  }
+}
 .grid-tile--selected > .pane > .tile {
   outline: 2px solid var(--edit);
   outline-offset: -2px;
@@ -4001,6 +3542,12 @@
   position: absolute;
   inset: 0;
   border-radius: var(--radius-md);
+}
+@media (hover: hover) {
+  .grid-tile--editing:hover .grid-tile__overlay {
+    outline: 1px solid var(--edit);
+    outline-offset: -1px;
+  }
 }
 
 /* Actions and type name stay hidden until hover/selection so they never sit
@@ -4016,6 +3563,13 @@
 .grid-tile--selected .grid-tile__name {
   opacity: 1;
   pointer-events: auto;
+}
+@media (hover: hover) {
+  .grid-tile--editing:hover .grid-tile__actions,
+  .grid-tile--editing:hover .grid-tile__name {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .grid-tile__actions {
   top: 4px;
@@ -4039,6 +3593,12 @@
   font-family: var(--font-mono);
   font-size: 13px;
   cursor: pointer;
+}
+@media (hover: hover) {
+  .grid-tile__action:hover {
+    background: var(--bg-overlay-control);
+    color: var(--on-surface);
+  }
 }
 .grid-tile__name {
   left: 6px;
@@ -4110,6 +3670,11 @@
    of the tile content, not descendants of another wrapper. */
 .grid-tile--selected > .react-resizable-handle {
   opacity: 1;
+}
+@media (hover: hover) {
+  .grid-tile--editing:hover > .react-resizable-handle {
+    opacity: 1;
+  }
 }
 @media (pointer: coarse) {
   .react-grid-item > .react-resizable-handle {

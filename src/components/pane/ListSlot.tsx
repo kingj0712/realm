@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { observeSize } from '../../layout/observeSize';
-import { columnsThatFit, pickRows, rowsThatFit } from './rows';
+import { columnsThatFit, pickRows, rowsThatFit, withoutLastHeading } from './rows';
 
 interface ListSlotProps<T> {
   rows: readonly T[];
@@ -15,6 +15,9 @@ interface ListSlotProps<T> {
   // Lay the rows out in columns at least this wide, for a list in a wide pane: a
   // name and its state 600px apart are not read as one line. About 200.
   columnPx?: number;
+  // Rows that only introduce the ones after them ("Yesterday"). They do not count
+  // as left out, and never stand last. Not together with `first`.
+  heading?: (row: T) => boolean;
   // The last line, when some are left out. "+3 more" unless you can say it
   // better ("+3 closed").
   more?: (left: number) => string;
@@ -42,6 +45,7 @@ export function ListSlot<T>({
   rowPx = 24,
   first,
   columnPx,
+  heading,
   more: moreText = (left) => `+${left} more`,
   foot,
 }: ListSlotProps<T>): ReactNode {
@@ -67,7 +71,9 @@ export function ListSlot<T>({
   }, [rowPx, columnPx, footPx]);
 
   const [down, across] = room ? room.split('|').map(Number) : [null, 1];
-  const { shown, more } = rowsThatFit(rows.length, down == null ? null : down * across);
+  const fitted = rowsThatFit(rows.length, down == null ? null : down * across);
+  const { shown, more } =
+    heading && fitted.more > 0 ? withoutLastHeading(rows, fitted.shown, heading) : fitted;
   const lines = shown + (more > 0 ? 1 : 0);
   // Three rows in a strip that has room for five columns are three wide ones.
   const columns = Math.min(across, Math.max(1, lines));

@@ -294,7 +294,10 @@ describe('demo pool at a pinned time of day', () => {
     ]);
     soonestFirst(p.events);
     newestFirst(p.feed);
-    expect(p.feed[p.feed.length - 1].text).toBe('Good Morning scene activated');
+    // The first thing of the day. What is under it is yesterday evening.
+    const today = p.feed.filter((n) => new Date(n.time).getDate() === TODAY);
+    expect(today[today.length - 1].text).toBe('Good Morning scene activated');
+    expect(p.feed.length).toBeGreaterThan(today.length);
   });
 
   it('morning: Good Morning takes its place among the newer items', async () => {
@@ -307,6 +310,9 @@ describe('demo pool at a pinned time of day', () => {
       'Front door unlocked',
       'Good Morning scene activated',
       'Basement water leak',
+      // Yesterday evening.
+      'Bedtime scene activated',
+      'Dryer finished',
     ]);
     newestFirst(p.feed);
     // Today's mail has not come yet, the dentist is this afternoon.

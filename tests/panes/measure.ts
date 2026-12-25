@@ -12,9 +12,9 @@ export function findCutOrOverprinted(): string[] {
     if (over(body)) out.push(`${tile.dataset.tileId}: body`);
     const long = tile.dataset.tileId!.includes('long');
     for (const el of tile.querySelectorAll(
-      '.tile__label, .hero__num, .hero-word, .context-line, .row__name, .btn__label, .stat-cell__label, .tag-row__label',
+      '.tile__label, .hero__num, .hero-word, .context-line, .row__name, .btn__label, .stat-cell__label, .tag-row__label, .area__name, .metric__label',
     )) {
-      if (long && el.matches('.tile__label, .row__name, .context-line')) continue;
+      if (long && el.matches('.tile__label, .row__name, .context-line, .area__name')) continue;
       if (el.scrollWidth - el.clientWidth > 1) out.push(`${tile.dataset.tileId}: "${el.textContent}"`);
     }
     // Every piece of text by the box of its ink: the line box is taller

@@ -1,6 +1,7 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
+import { RowAxis } from './RowAxis';
 import { TileModal } from './TileModal';
 import { OPEN_GRACE_MS, planList, readPlan, rollUp, whichOnes, type ListItem } from './statusList';
 import {
@@ -261,7 +262,7 @@ export const StatusListTile: FC<StatusListTileProps> = ({ label, icon, pill, ent
               rowPx={rowPx || 20}
               first={(l) => l.active || l.unknown}
               columnPx={cls === 'W' || (cls === 'L' && strip === 'none') ? 180 : undefined}
-              foot={strip === 'none' ? undefined : <Axis middle={strip === 'middle'} wordPx={wordPx} />}
+              foot={strip === 'none' ? undefined : <RowAxis middle={strip === 'middle'} wordPx={wordPx} />}
             />
           )
         }
@@ -287,17 +288,6 @@ function groupStats(lines: readonly Line[], locale: ReturnType<typeof useHassEnv
   return [{ label: `${word}, 24 h`, value: String(total), unit: total === 1 ? 'time' : 'times' }];
 }
 
-// One time axis for the strips of every row.
-const Axis: FC<{ middle: boolean; wordPx: number }> = ({ middle, wordPx }) => (
-  <div className={`status-list__axis${middle ? ' status-list__axis--middle' : ''}`} aria-hidden>
-    <span className="status-list__span">
-      <span>24 h</span>
-      <span>Now</span>
-    </span>
-    {middle && <span style={{ width: wordPx }} />}
-  </div>
-);
-
 // Every row with its day, however many there are.
 const StatusListWindow: FC<{ title: string; entries: StatusListEntry[]; onClose: () => void }> = ({
   title,
@@ -308,7 +298,7 @@ const StatusListWindow: FC<{ title: string; entries: StatusListEntry[]; onClose:
   const wordPx = rowWords(lines.map((l) => l.word));
   return (
     <TileModal title={title} subtitle={rollUp(lines).text} onClose={onClose}>
-      <div className="status-list__window">
+      <div className="list-window">
         {lines.map((l) => (
           <Row
             key={l.id}
@@ -321,7 +311,7 @@ const StatusListWindow: FC<{ title: string; entries: StatusListEntry[]; onClose:
             below={hasStateHistory(l.segments) ? <Strip line={l} /> : undefined}
           />
         ))}
-        <Axis middle={false} wordPx={0} />
+        <RowAxis />
       </div>
     </TileModal>
   );

@@ -135,6 +135,14 @@ function spellMs(entity: HassEntity, state: string, random: () => number): numbe
   // A robot goes out once a day, for half an hour or so.
   if (state === 'cleaning') return between(25 * MINUTE_MS, 65 * MINUTE_MS);
   if (state === 'docked') return between(18 * HOUR_MS, 27 * HOUR_MS);
+  // People sleep at home and work somewhere else.
+  if (entity.entity_id.startsWith('person.'))
+    return state === 'home' ? between(4 * HOUR_MS, 15 * HOUR_MS) : between(HOUR_MS, 9 * HOUR_MS);
+  // Sprinklers water for twenty minutes or so at the same hour every day.
+  if (entity.entity_id.startsWith('switch.irrigation_'))
+    return resting
+      ? between(DAY_MS - 29 * MINUTE_MS, DAY_MS - 21 * MINUTE_MS)
+      : between(20 * MINUTE_MS, 30 * MINUTE_MS);
   if (HAZARDS.has(cls)) return resting ? between(3 * DAY_MS, 9 * DAY_MS) : between(10 * MINUTE_MS, HOUR_MS);
   if (OPENINGS.has(cls))
     return resting ? between(HOUR_MS, 7 * HOUR_MS) : between(2 * MINUTE_MS, 25 * MINUTE_MS);

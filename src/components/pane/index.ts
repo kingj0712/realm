@@ -1,7 +1,7 @@
 // The pane primitives. How to build a tile out of them is in CLAUDE.md
 // ("Pane primitives") and, by example, in ValueTile, StatusTile and TankTile.
 export { Hero, StateWord, useMicroFits, useMicroFitsWord } from './Hero';
-export { ContextLine } from './ContextLine';
+export { ContextLine, NumberText } from './ContextLine';
 export { RangeStrip } from './RangeStrip';
 export { TrendSlot, hasTrend } from './TrendSlot';
 export { StateStrip, type StripTone } from './StateStrip';

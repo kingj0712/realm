@@ -340,6 +340,7 @@
   --forecast-row: calc(
     28px * var(--canvas-scale)
   ); /* a forecast day lying down: a 20px sky and air above and below */
+  --avatar-card: calc(48px * var(--canvas-scale)); /* a face beside two lines of text in a short wide pane */
 
   /* Stacks inside the body. The ladder has four rungs and nothing in between:
      pair 0, tight 4, row 8, group 16. */

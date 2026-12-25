@@ -290,7 +290,7 @@ function camera(size: SizeClass, entityId: string, placeholderLabel: string): Pa
 }
 
 function presence(): PaneSpec {
-  // Three people measure 91px against the 86px an S pane holds, so M.
+  // M has a row for each of three people under the count. S would be their faces.
   return pane('PresenceListTile', 'M', {
     label: 'Presence',
     icon: 'mdiAccountGroup',
@@ -366,11 +366,14 @@ const whereItGoes = () =>
 function irrigation(): PaneSpec {
   return pane('IrrigationTile', 'M', {
     zones: [
-      { entityId: 'switch.irrigation_zone_1', label: 'LAWN' },
-      { entityId: 'switch.irrigation_zone_2', label: 'GARDEN' },
-      { entityId: 'switch.irrigation_zone_3', label: 'BEDS' },
-      { entityId: 'switch.irrigation_zone_4', label: 'ORCHARD' },
+      { entityId: 'switch.irrigation_zone_1', label: 'Lawn' },
+      { entityId: 'switch.irrigation_zone_2', label: 'Garden' },
+      { entityId: 'switch.irrigation_zone_3', label: 'Beds' },
+      { entityId: 'switch.irrigation_zone_4', label: 'Orchard' },
     ],
+    // Only here and not in the registry defaults: somebody's own zones must not
+    // count down with the demo's timer.
+    timerEntityId: 'timer.irrigation',
   });
 }
 

@@ -66,14 +66,18 @@ interface BaseTileProps {
   // Pass it in every pane that can be operated. It also says that this pane has
   // buttons of its own, so the pane itself is not one (see `operable` below).
   command?: CommandView;
+  // There are controls in the body: a list of switches or of boxes to tick. Like
+  // a pane with a command or a footer, it is then not a button itself.
+  operable?: boolean;
 
   // ---- body, slots ----
   // Passing `primary` switches the pane to slots; `children` is then ignored.
   // Pass a slot only when it has something in it.
-  // null = a pane without a hero: a list that needs the height for its rows.
+  // null = a pane without a hero: a list that needs the height for its rows. With
+  // no context line either, its flex shows in a short pane too.
   primary?: ReactNode; // the hero, or a lamp and a word
   context?: ReactNode; // one line or strip under it
-  flex?: ReactNode; // the one block that grows. Not shown at S.
+  flex?: ReactNode; // the one block that grows. Not shown at S under a hero.
   attrs?: ReactNode; // <Stats>: under the hero at L, last at T and XL
   micro?: ReactNode; // S only: beside the hero. Ask useMicroFits() first.
   graphic?: ReactNode; // left column: the tank. Not shown at S and W.
@@ -173,7 +177,9 @@ const Slots: FC<SlotProps> = ({
   // What was asked for, or why it did not work, for as long as that is news.
   const news = command && (command.says ?? command.reason) != null ? <RequestLine command={command} /> : null;
   const line = under || cramped ? null : (news ?? context);
-  const block = flex != null && cls !== 'S' && (cls !== 'M' || roomy);
+  // A list with nothing above it has the whole body, however low the pane is.
+  const bare = primary === null && line == null;
+  const block = flex != null && (bare || (cls !== 'S' && (cls !== 'M' || roomy)));
   const show = {
     lead: primary != null || line != null,
     graphic: !short && graphic != null,
@@ -278,7 +284,7 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
   // then reads one long name and never finds the ones inside. It is a group, and
   // what opens the details by keyboard is its label. A click or a tap anywhere
   // on the pane still does.
-  const operable = command != null || footer != null;
+  const operable = props.operable || command != null || footer != null;
   const pressable = onClick != null && !operable;
 
   const handleKey = pressable

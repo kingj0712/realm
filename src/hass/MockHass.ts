@@ -40,6 +40,9 @@ export const relDate = (days: number) => {
 // where a date-only string would go through new Date() and be read as UTC.
 export const relAt = (days: number, clock: string) => `${relDate(days)}T${clock}:00`;
 
+// The same moment written like rel() does, in UTC, for lists that are sorted as text.
+const atClock = (days: number, clock: string) => new Date(relAt(days, clock)).toISOString();
+
 // The next time the local clock reads h:m. This is how HA's sun.sun reports
 // its next_rising, next_setting and friends.
 function nextClock(h: number, m: number): string {
@@ -118,6 +121,10 @@ const STORY = {
   leak: 142,
   goodMorning: minsSinceClock(7, 0),
   generatorRan: 6 * DAY_MIN,
+  // The sprinklers go round once a day, one zone after the other. The lawn is
+  // done, the garden has this long behind it and this long to go.
+  gardenWatered: 18,
+  gardenLeft: 11.6,
   // The oven timer: a 1:30 run with this many minutes still on the clock.
   ovenTimerLeft: 24.3,
 } as const;
@@ -184,7 +191,12 @@ export const CHANGED_MINS_AGO: Record<string, number> = {
   'sensor.dishwasher': 58,
   'sensor.oven': 8,
   'sensor.stovetop': 14,
-  'switch.irrigation_zone_2': 18,
+  'switch.irrigation_zone_1': STORY.gardenWatered + 1,
+  'switch.irrigation_zone_2': STORY.gardenWatered,
+  'timer.irrigation': STORY.gardenWatered,
+  // These two are next, so their last turn was yesterday.
+  'switch.irrigation_zone_3': DAY_MIN - STORY.gardenLeft - 24,
+  'switch.irrigation_zone_4': DAY_MIN - STORY.gardenLeft - 50,
   'camera.backyard': 2,
   'vacuum.living_room': 190,
   'vacuum.upstairs': 17,
@@ -607,10 +619,12 @@ const initialStates: Record<string, HassEntity> = {
   'todo.house_chores': ent('todo.house_chores', '3', {
     friendly_name: 'House Chores',
     items: [
-      { uid: '1', summary: 'Take out trash', status: 'needs_action' },
+      // The evening before the pickup.
+      { uid: '1', summary: 'Take out trash', status: 'needs_action', due: relDate(TRASH_IN_DAYS - 1) },
       { uid: '2', summary: 'Mow lawn', status: 'needs_action' },
       { uid: '3', summary: 'Replace furnace filter', status: 'completed' },
-      { uid: '4', summary: 'Order propane', status: 'needs_action' },
+      // The tank is low (sensor.propane_level).
+      { uid: '4', summary: 'Order propane', status: 'needs_action', due: relDate(4) },
       { uid: '5', summary: 'Check trail cameras', status: 'completed' },
     ],
   }),
@@ -622,7 +636,9 @@ const initialStates: Record<string, HassEntity> = {
     gps_accuracy: 12,
     entity_picture: null,
   }),
-  'person.user_2': ent('person.user_2', 'away', {
+  // Home Assistant puts the name of the zone in the state, or not_home for
+  // nowhere it knows. One of each.
+  'person.user_2': ent('person.user_2', 'Work', {
     friendly_name: 'User 2',
     source: 'device_tracker.user_2_phone',
     gps_accuracy: 25,
@@ -667,7 +683,7 @@ const initialStates: Record<string, HassEntity> = {
   'scene.away_mode': ent('scene.away_mode', 'unknown', { friendly_name: 'Away Mode' }),
 
   // Notifications
-  'sensor.notifications': ent('sensor.notifications', '5', {
+  'sensor.notifications': ent('sensor.notifications', '7', {
     friendly_name: 'Notifications',
     // Newest first. Sorted here because Good Morning is pinned to 7:00, so
     // where it falls among the others depends on when the page loaded. Every
@@ -678,6 +694,8 @@ const initialStates: Record<string, HassEntity> = {
       { time: rel(-STORY.frontDoorUnlocked), level: 'info', text: 'Front door unlocked' },
       { time: rel(-STORY.leak), level: 'alarm', text: 'Basement water leak' },
       { time: rel(-STORY.goodMorning), level: 'info', text: 'Good Morning scene activated' },
+      { time: atClock(-1, '22:40'), level: 'info', text: 'Bedtime scene activated' },
+      { time: atClock(-1, '21:15'), level: 'info', text: 'Dryer finished' },
     ].sort((a, b) => b.time.localeCompare(a.time)),
   }),
 
@@ -848,10 +866,12 @@ const initialStates: Record<string, HassEntity> = {
     duration: '0:45:00',
     remaining: '0:12:40',
   }),
-  'timer.irrigation': ent('timer.irrigation', 'idle', {
+  // What is left of the zone that is running.
+  'timer.irrigation': ent('timer.irrigation', 'active', {
     friendly_name: 'Irrigation',
     duration: '00:30:00',
-    remaining: '00:00:00',
+    remaining: '00:30:00',
+    finishes_at: rel(STORY.gardenLeft),
   }),
 
   // HVAC schedule (custom: setpoints by hour 0-23)
@@ -1122,6 +1142,23 @@ const initialStates: Record<string, HassEntity> = {
 function toArray(v: string | string[] | undefined): string[] {
   if (!v) return [];
   return Array.isArray(v) ? v : [v];
+}
+
+// The demo controller: a zone that is started runs for half an hour, and the timer
+// is idle when none does. Without this the demo counted a zone down that somebody
+// had just stopped, or gave a new one what was left of the old one.
+function restartWaterTimer(store: HassStore, zoneId: string): void {
+  const timer = store.getEntity('timer.irrigation');
+  if (!timer) return;
+  const on = store.getEntity(zoneId)?.state === 'on';
+  if (!on && [1, 2, 3, 4].some((n) => store.getEntity(`switch.irrigation_zone_${n}`)?.state === 'on')) return;
+  store.setEntity('timer.irrigation', {
+    state: on ? 'active' : 'idle',
+    attributes: {
+      ...timer.attributes,
+      finishes_at: on ? new Date(Date.now() + 30 * MIN).toISOString() : undefined,
+    },
+  });
 }
 
 export function createMockStore(): HassStore {
@@ -1408,6 +1445,7 @@ export function createMockStore(): HassStore {
         default:
           break;
       }
+      if (id.startsWith('switch.irrigation_zone_')) restartWaterTimer(store, id);
     }
   });
 
