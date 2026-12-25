@@ -459,6 +459,7 @@ export const PaneFace: FC<{ item: LayoutItem; onBack?: () => void; onClose: () =
               props={item.props}
               kind={plan.limits ?? 'both'}
               hasScale={plan.hasScale}
+              capacity={meta.schema.capacity && String(item.props.capacity ?? '')}
               thing={main}
               house={house}
               onChange={(props) => update(item, props, 'limits')}

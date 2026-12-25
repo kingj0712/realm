@@ -1,6 +1,12 @@
 // The limits of a pane as four numbers: warn and alarm, below and above. However the pane
 // keeps them (one prop, or two for a tank), the panel reads and writes them here. Pure.
-import { evaluateThresholds, limitsOf, LOW_MARKS, type Thresholds } from '../../components/pane/thresholds';
+import {
+  evaluateThresholds,
+  limitIn,
+  limitsOf,
+  LOW_MARKS,
+  type Thresholds,
+} from '../../components/pane/thresholds';
 import type { Props } from '../looks';
 
 export type Mark = 'warnBelow' | 'warnAbove' | 'alarmBelow' | 'alarmAbove';
@@ -8,16 +14,17 @@ export type Marks = Partial<Record<Mark, number>>;
 
 const TANK_MARKS: Marks = { warnBelow: LOW_MARKS.warn, alarmBelow: LOW_MARKS.alarm };
 
-const num = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+const num = (value: unknown): number | undefined => limitIn(value) ?? undefined;
 
 const known = (marks: Record<Mark, number | undefined>): Marks =>
   Object.fromEntries(Object.entries(marks).filter(([, value]) => value !== undefined));
 
-export function marksOf(props: Props, kind: 'both' | 'low'): Marks {
+// `isPercent`: false for a tank whose sensor has gallons and nobody has said how much a full
+// one holds. The usual marks are percent, and the pane does not use them then either.
+export function marksOf(props: Props, kind: 'both' | 'low', isPercent = true): Marks {
   if (kind === 'low') {
     const read = (prop: 'warnBelow' | 'alarmBelow') =>
-      props[prop] === undefined ? TANK_MARKS[prop] : num(props[prop]);
+      props[prop] === undefined && isPercent ? TANK_MARKS[prop] : num(props[prop]);
     return known({
       warnBelow: read('warnBelow'),
       alarmBelow: read('alarmBelow'),
@@ -115,27 +122,51 @@ function roundEnd(value: number): number {
   return value < 0 ? -end : end;
 }
 
+// The same under a limit, for a dial that does not begin at 0: 150 for 195.
+function roundStart(value: number): number {
+  if (value <= 0) return roundEnd(value);
+  const target = value / 1.1;
+  const ten = 10 ** Math.floor(Math.log10(target));
+  return Number(((STEPS.filter((step) => step * ten <= target).at(-1) ?? 1) * ten).toPrecision(3));
+}
+
+// The end of a scale that a limit has pushed out, from where to where.
+export interface Moved {
+  from: number;
+  to: number;
+}
+
 // A dial with an end of its own and a limit past it is full long before it warns: the pit
 // stood at 8 in, so its dial went to 10, and the limits were 14 and 17. The scale makes
 // room for them, in the same step.
 // Notes to self: an end moves outwards and stays there, or 13 for 14 would draw another dial.
-// The one exception is a slip. 1400 typed for 14 left a dial to 2,000, so an end that was
-// moved for a limit and is many times too far goes back with it. Percent ends at 100.
+// The one exception is a slip. 1400 typed for 14 left a dial to 2,000, so an end that a limit
+// has moved and that is many times too far goes back with it. Percent ends at 100. It has to
+// be told which end that was (`moved`, for as long as the pane is selected). Worked out from
+// the numbers it was a guess, and a wrong one for whoever had typed the usual round end over
+// a limit: a dial to 1,000 with a warning at 850 went to 5 when the warning was taken away.
 const SLIP = 4;
-export function withRoom(before: Props, after: Props, usual: Ruler, unit?: string): Props {
-  const [was, now] = [before, after].map((props) => Object.values(marksOf(props, 'both')));
+export function withRoom(
+  before: Props,
+  after: Props,
+  usual: Ruler,
+  { unit, moved = null }: { unit?: string; moved?: Moved | null } = {},
+): { props: Props; moved: Moved | null } {
+  const limits = Object.values(marksOf(after, 'both'));
   const own = {
     min: typeof before.min === 'number' ? before.min : usual.min,
     max: typeof before.max === 'number' ? before.max : usual.max,
   };
-  const [low, high] = [Math.min(...now), Math.max(...now)];
+  const [low, high] = [Math.min(...limits), Math.max(...limits)];
   const past = (max: number) => (high >= max && unit !== '%' ? roundEnd(high) : max);
-  const isMoved = was.length > 0 && own.max === roundEnd(Math.max(...was));
-  const isSlip = isMoved && own.max >= SLIP * past(usual.max);
-  const max = past(isSlip ? usual.max : own.max);
-  const min = low < own.min ? Math.min(0, roundEnd(low)) : own.min;
-  if (min === own.min && max === own.max) return after;
-  return { ...after, min, max };
+  // Somebody may have typed another end since.
+  const known = moved?.to === own.max ? moved : null;
+  const isSlip = known !== null && own.max >= SLIP * past(known.from);
+  const max = past(isSlip ? known.from : own.max);
+  const min = low < own.min ? roundStart(low) : own.min;
+  const now = max === own.max ? known : max > own.max ? { from: own.max, to: max } : null;
+  if (min === own.min && max === own.max) return { props: after, moved: now };
+  return { props: { ...after, min, max }, moved: now };
 }
 
 // In percent of the ruler. Off its end it stands at the end.

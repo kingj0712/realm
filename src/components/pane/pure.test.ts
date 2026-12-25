@@ -58,6 +58,11 @@ describe('thresholds', () => {
     expect(evaluateThresholds(5, undefined)).toBe('idle');
     expect(evaluateThresholds(5, { warn: {} })).toBe('idle');
     expect(evaluateThresholds(5, { warn: { gt: 10 } })).toBe('ok');
+    // From the days when they were typed as JSON.
+    const typed = { warn: { lt: '6' }, alarm: { lt: ' 4 ' } } as never;
+    expect(evaluateThresholds(3, typed)).toBe('alarm');
+    expect(evaluateThresholds(5, typed)).toBe('warn');
+    expect(evaluateThresholds(5, { alarm: { lt: '' }, warn: { gt: 'high' } } as never)).toBe('idle');
   });
 
   it('puts alarm before warn', () => {

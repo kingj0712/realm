@@ -294,6 +294,16 @@ describe('TankTile', () => {
     const bare = mount(<TankTile entityId="sensor.oil" />, [gallons]);
     expect(bare.text('.tile__primary .hero')).toBe('129gal');
     expect(bare.q('.vessel, .tile--warn, .tile--alarm')).toBeNull();
+    cleanup();
+    // The usual marks are percent, also for one that is nearly empty.
+    const few = entity('sensor.oil', '8', { unit_of_measurement: 'gal' });
+    expect(mount(<TankTile entityId="sensor.oil" />, [few]).q('.tile--warn, .tile--alarm')).toBeNull();
+    cleanup();
+    // The ones somebody gave it are gallons then, and it has always warned by them.
+    const own = <TankTile entityId="sensor.oil" warnBelow={150} alarmBelow={30} />;
+    expect(mount(own, [gallons]).q('.tile--warn')).not.toBeNull();
+    cleanup();
+    expect(mount(own, [entity('sensor.oil', '20', gallons.attributes)]).q('.tile--alarm')).not.toBeNull();
   });
 
   it('asks a live recorder for the month once, not for the day first', async () => {

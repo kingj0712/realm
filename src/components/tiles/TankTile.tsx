@@ -40,7 +40,8 @@ interface TankTileProps {
   // percent needs it.
   capacity?: string;
   // Level thresholds (in %). Left out, the marks of a tank that has to be filled. Null is
-  // none at all: nobody orders rain.
+  // none at all: nobody orders rain. Where the sensor has gallons and nobody has said how
+  // much a full one holds there is no percent, and they are gallons.
   warnBelow?: number | null;
   alarmBelow?: number | null;
 }
@@ -57,9 +58,11 @@ export const TankTile: FC<TankTileProps> = ({
   label,
   icon,
   capacity,
-  warnBelow = LOW_MARKS.warn,
-  alarmBelow = LOW_MARKS.alarm,
+  warnBelow: ownWarn,
+  alarmBelow: ownAlarm,
 }) => {
+  const warnBelow = ownWarn === undefined ? LOW_MARKS.warn : ownWarn;
+  const alarmBelow = ownAlarm === undefined ? LOW_MARKS.alarm : ownAlarm;
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
   const { cls, h, w } = usePaneSize();
@@ -111,12 +114,21 @@ export const TankTile: FC<TankTileProps> = ({
 
   if (level == null) {
     // 129 gallons in a tank nobody told us the size of. True, but not a level.
+    // Notes to self: the limits somebody gave are about that number, and it was an alarm
+    // that went quiet when they were not checked. The usual marks are percent, so they say
+    // nothing about it.
+    const limits: Thresholds = {
+      warn: { lt: ownWarn ?? undefined },
+      alarm: { lt: ownAlarm ?? undefined },
+      inclusive: true,
+    };
     return (
       <>
         <BaseTile
           {...frame}
+          status={evaluateThresholds(raw.value, limits)}
           primary={<Hero value={raw.text} shorter={raw.shorter} unit={raw.unit} />}
-          context={<NumberContext entity={entity} reading={raw} />}
+          context={<NumberContext entity={entity} reading={raw} thresholds={limits} />}
         />
         {modal()}
       </>

@@ -1,8 +1,9 @@
-import type { FC } from 'react';
+import { useRef, type FC } from 'react';
 import { mdiAlert, mdiAlertBox } from '@mdi/js';
 import { Icon } from '../../../components/Icon';
 import { Unit } from '../../../components/pane';
 import { readingOf } from '../../../components/pane/reading';
+import { parseCapacity, percentFactor } from '../../../components/tiles/capacity';
 import { useEntity, useHassEnv } from '../../../hass';
 import type { House, Thing } from '../../../house';
 import { scaleOf, type Props } from '../../looks';
@@ -16,6 +17,7 @@ import {
   withMark,
   withRoom,
   type Mark,
+  type Moved,
 } from '../limits';
 import { NumberField } from './NumberField';
 
@@ -24,6 +26,8 @@ interface LimitsFieldProps {
   kind: 'both' | 'low';
   // It has a lowest and a highest of its own.
   hasScale?: boolean;
+  // Of a tank: how much a full one holds, in words, and '' when nobody has said it.
+  capacity?: string;
   thing?: Thing;
   house: House;
   onChange: (props: Props) => void;
@@ -40,6 +44,7 @@ export const LimitsField: FC<LimitsFieldProps> = ({
   props,
   kind,
   hasScale = false,
+  capacity,
   thing,
   house,
   onChange,
@@ -47,17 +52,32 @@ export const LimitsField: FC<LimitsFieldProps> = ({
   const entity = useEntity(thing?.id ?? '');
   const env = useHassEnv();
   const reading = entity ? readingOf(entity, env, num(props.precision)) : null;
-  const marks = marksOf(props, kind);
+  // The pane of a tank turns gallons into percent, and the limits are about that.
+  const full = capacity === undefined ? null : parseCapacity(capacity, entity?.attributes.capacity_gal);
+  const factor = capacity === undefined || !reading ? 1 : percentFactor(reading.unit, full);
+  const isPercent = kind === 'low' && factor !== null;
+  const now = !reading
+    ? null
+    : factor === null || factor === 1
+      ? { value: reading.value, text: reading.text, unit: reading.unit }
+      : { value: reading.value * factor, text: String(Math.round(reading.value * factor)), unit: '%' };
+  const marks = marksOf(props, kind, isPercent);
   const usual = thing ? scaleOf(thing, house) : { min: 0, max: 100 };
   const own = { min: num(props.min) ?? usual.min, max: num(props.max) ?? usual.max };
-  const isFixed = hasScale || kind === 'low';
-  const ruler = rulerFor(kind === 'low' ? { min: 0, max: 100 } : own, marks, reading?.value ?? null, isFixed);
+  const ruler = rulerFor(
+    isPercent ? { min: 0, max: 100 } : own,
+    marks,
+    now?.value ?? null,
+    hasScale || isPercent,
+  );
   const band = normalBand(ruler, marks);
   const isInclusive =
     kind === 'low' || (props.thresholds as { inclusive?: boolean } | undefined)?.inclusive === true;
   const odd = oddity(marks);
-  const unit = reading?.unit || (kind === 'low' ? '%' : thing?.unit);
-  const at = reading ? placeOn(ruler, reading.value) : null;
+  // The end of the scale that a limit typed in here has pushed out.
+  const moved = useRef<Moved | null>(null);
+  const unit = now?.unit || (isPercent ? '%' : thing?.unit);
+  const at = now ? placeOn(ruler, now.value) : null;
 
   const field = (mark: Mark, label: string) => (
     <NumberField
@@ -67,7 +87,10 @@ export const LimitsField: FC<LimitsFieldProps> = ({
       empty="None"
       onChange={(value) => {
         const next = withMark(props, kind, mark, value);
-        onChange(hasScale && kind === 'both' ? withRoom(props, next, usual, unit) : next);
+        if (!hasScale || kind === 'low') return onChange(next);
+        const room = withRoom(props, next, usual, { unit, moved: moved.current });
+        moved.current = room.moved;
+        onChange(room.props);
       }}
     />
   );
@@ -84,13 +107,13 @@ export const LimitsField: FC<LimitsFieldProps> = ({
   return (
     <div className={`limits limits--${kind}`}>
       <div className="ruler">
-        {reading && at !== null && (
+        {now && at !== null && (
           <span className={`ruler__now${at > 70 ? ' ruler__now--left' : ''}`} style={{ left: `${at}%` }}>
             <span className="ruler__value">
-              {reading.text}
+              {now.text}
               <Unit>{unit}</Unit>
             </span>
-            <span className="ruler__says">{verdict(reading.value, marks, isInclusive)}</span>
+            <span className="ruler__says">{verdict(now.value, marks, isInclusive)}</span>
           </span>
         )}
         <div className="ruler__track">
@@ -143,6 +166,11 @@ export const LimitsField: FC<LimitsFieldProps> = ({
         {row('alarm', 'Alarm')}
       </div>
       {odd && <p className="field__note">{odd}</p>}
+      {factor === null && (
+        <p className="field__note">
+          {`These are ${unit}. Once you say under More how much a full one holds, they are percent.`}
+        </p>
+      )}
     </div>
   );
 };

@@ -11,7 +11,7 @@ describe('stripGeometry', () => {
 
   it('ignores limits that leave no normal range, and limits that are not numbers', () => {
     expect(stripGeometry({ value: 5, thresholds: { warn: { lt: 20, gt: 10 } } })).toBeNull();
-    expect(stripGeometry({ value: 5, thresholds: { warn: { gt: '10' as never } } })).toBeNull();
+    expect(stripGeometry({ value: 5, thresholds: { warn: { gt: 'high' as never } } })).toBeNull();
   });
 
   it('uses the range of the instrument when it has one', () => {
