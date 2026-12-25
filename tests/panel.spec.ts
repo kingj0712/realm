@@ -121,6 +121,14 @@ test('a device is dropped, gets another look, and a limit', async ({ page }) => 
   // Each of these is one step back.
   await undo(page);
   expect((await fresh(page))[0].props.thresholds).toBeUndefined();
+  // One past the end of the dial takes the end along, and Undo brings both back.
+  await above.fill('24');
+  await above.press('Enter');
+  expect((await fresh(page))[0].props).toMatchObject({ max: 30, thresholds: { warn: { gt: 24 } } });
+  await expect(settings(page).getByRole('textbox', { name: 'Highest on the scale' })).toHaveValue('30');
+  await undo(page);
+  expect((await fresh(page))[0].props.max).toBe(20);
+  expect((await fresh(page))[0].props.thresholds).toBeUndefined();
   await undo(page);
   expect((await fresh(page))[0]).toMatchObject({ type: 'AlarmTile', w: 3, h: 4 });
   await undo(page);

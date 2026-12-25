@@ -6,7 +6,17 @@ import { readingOf } from '../../../components/pane/reading';
 import { useEntity, useHassEnv } from '../../../hass';
 import type { House, Thing } from '../../../house';
 import { scaleOf, type Props } from '../../looks';
-import { marksOf, normalBand, oddity, placeOn, rulerFor, verdict, withMark, type Mark } from '../limits';
+import {
+  marksOf,
+  normalBand,
+  oddity,
+  placeOn,
+  rulerFor,
+  verdict,
+  withMark,
+  withRoom,
+  type Mark,
+} from '../limits';
 import { NumberField } from './NumberField';
 
 interface LimitsFieldProps {
@@ -55,7 +65,10 @@ export const LimitsField: FC<LimitsFieldProps> = ({
       label={label}
       value={marks[mark]}
       empty="None"
-      onChange={(value) => onChange(withMark(props, kind, mark, value))}
+      onChange={(value) => {
+        const next = withMark(props, kind, mark, value);
+        onChange(hasScale && kind === 'both' ? withRoom(props, next, usual, unit) : next);
+      }}
     />
   );
   const row = (name: 'warn' | 'alarm', words: string) => (

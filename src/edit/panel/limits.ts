@@ -105,6 +105,39 @@ export function rulerFor(usual: Ruler, marks: Marks, value: number | null, isFix
   return { min: min < usual.min ? min - air : min, max: max > usual.max ? max + air : max };
 }
 
+// The next round end past a limit, close enough that the dial is not half empty: 20 for 17.
+const STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+function roundEnd(value: number): number {
+  const target = Math.abs(value) * 1.1;
+  if (target === 0) return 0;
+  const ten = 10 ** Math.floor(Math.log10(target));
+  const end = Number(((STEPS.find((step) => step * ten >= target) ?? 10) * ten).toPrecision(3));
+  return value < 0 ? -end : end;
+}
+
+// A dial with an end of its own and a limit past it is full long before it warns: the pit
+// stood at 8 in, so its dial went to 10, and the limits were 14 and 17. The scale makes
+// room for them, in the same step.
+// Notes to self: an end moves outwards and stays there, or 13 for 14 would draw another dial.
+// The one exception is a slip. 1400 typed for 14 left a dial to 2,000, so an end that was
+// moved for a limit and is many times too far goes back with it. Percent ends at 100.
+const SLIP = 4;
+export function withRoom(before: Props, after: Props, usual: Ruler, unit?: string): Props {
+  const [was, now] = [before, after].map((props) => Object.values(marksOf(props, 'both')));
+  const own = {
+    min: typeof before.min === 'number' ? before.min : usual.min,
+    max: typeof before.max === 'number' ? before.max : usual.max,
+  };
+  const [low, high] = [Math.min(...now), Math.max(...now)];
+  const past = (max: number) => (high >= max && unit !== '%' ? roundEnd(high) : max);
+  const isMoved = was.length > 0 && own.max === roundEnd(Math.max(...was));
+  const isSlip = isMoved && own.max >= SLIP * past(usual.max);
+  const max = past(isSlip ? usual.max : own.max);
+  const min = low < own.min ? Math.min(0, roundEnd(low)) : own.min;
+  if (min === own.min && max === own.max) return after;
+  return { ...after, min, max };
+}
+
 // In percent of the ruler. Off its end it stands at the end.
 export const placeOn = ({ min, max }: Ruler, value: number): number =>
   max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0;
