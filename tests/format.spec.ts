@@ -291,7 +291,7 @@ test.describe('Realm dashboard, formats and missing states', () => {
     expect(block.y + block.height, 'ghost block is not cut').toBeLessThanOrEqual(slot.y + slot.height + 0.5);
   });
 
-  test('the action shows in edit mode only, and the pane opens the Inspector', async ({ page }) => {
+  test('the action shows in edit mode only, and the pane opens its settings', async ({ page }) => {
     await openSeeded(page);
     const gone = tile(page, 'value-gone');
     const action = gone.locator('.missing-state__action');
@@ -306,12 +306,13 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await expect(tile(page, 'value-empty').locator('.missing-state__action')).toBeVisible();
 
     // The cue is not a button. The click lands on the pane, which selects it
-    // and opens the Inspector, where the device is chosen.
+    // and opens its settings, where the device is chosen.
     await gone.click({ position: { x: 20, y: 40 } });
-    await expect(page.locator('.inspector')).toBeVisible();
-    await expect(page.locator('.inspector__title')).toHaveText('Value');
+    const settings = page.locator('[data-testid="pane-panel"]');
+    await expect(settings).toBeVisible();
+    await expect(settings.getByRole('button', { name: /^What it shows/ })).toBeVisible();
 
-    // Done is above the Inspector, so it can always be pressed.
+    // Done is above the settings, so it can always be pressed.
     await page.locator('[data-testid="edit-done"]').click();
     await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
     await expect(action).toBeHidden();

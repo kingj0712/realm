@@ -12,7 +12,6 @@ import { LookGrid, useLookChoices } from './LookGrid';
 import type { LayoutItem } from '../types';
 
 const MOST = 4;
-const PICTURE_PX = 93;
 
 // The pane that has just been added, under the house it came from: another look is one
 // press away, and the next thing can be dragged out without going back first.
@@ -38,7 +37,12 @@ export const SelectedCard: FC = () => {
                 : look}
           </span>
         </div>
-        <button type="button" className="btn" onClick={() => setCanvas({ panel: true })}>
+        <button
+          type="button"
+          className="btn"
+          data-testid="open-settings"
+          onClick={() => setCanvas({ panel: true })}
+        >
           <Icon path={mdiTuneVariant} size={16} />
           Settings
         </button>
@@ -54,5 +58,5 @@ const Looks: FC<{ item: LayoutItem }> = ({ item }) => {
   // The one it has is always among them.
   const own = choices.findIndex(({ to }) => to === null);
   const shown = own < MOST ? choices.slice(0, MOST) : [...choices.slice(0, MOST - 1), choices[own]];
-  return <LookGrid item={item} choices={shown} width={PICTURE_PX} />;
+  return <LookGrid item={item} choices={shown} />;
 };

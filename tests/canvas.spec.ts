@@ -260,7 +260,7 @@ test.describe('dragging', () => {
     // The button was still down, and letting go of it is not a press on what is there.
     await page.mouse.up();
     await page.waitForTimeout(100);
-    await expect(page.locator('.inspector')).toHaveCount(0);
+    await expect(page.locator('[data-testid="pane-panel"]')).toHaveCount(0);
     expect(await saved(page)).toEqual(before);
     await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
   });
@@ -405,7 +405,7 @@ test.describe('several panes', () => {
     await tile(page, 'three').click({ modifiers: ['Shift'] });
     await expect(page.locator('[data-testid="pane-bar"]')).toContainText('2 panes');
     // Several have no fields to show.
-    await expect(page.locator('.inspector')).toHaveCount(0);
+    await expect(page.locator('[data-testid="pane-panel"]')).toHaveCount(0);
     const from = await middle(tile(page, 'two'));
     await hold(page, from, [from[0] + 344, from[1]]);
     await expect(says(page)).toHaveText('2 panes');
@@ -437,7 +437,7 @@ test.describe('several panes', () => {
     await tile(page, 'one').click();
     // The panel is over that place; Escape closes it first and keeps the selection.
     await page.keyboard.press('Escape');
-    await expect(page.locator('.inspector')).toHaveCount(0);
+    await expect(page.locator('[data-testid="pane-panel"]')).toHaveCount(0);
     await expect(page.locator('.grid-tile--selected')).toHaveCount(1);
     await page.mouse.click(last.x + last.width + 200, last.y + 50);
     await expect(page.locator('.grid-tile--selected')).toHaveCount(0);
@@ -490,7 +490,14 @@ test.describe('everything a drag does, by a press', () => {
     await tile(page, 'lamp').click();
     await page.locator('[data-testid="pane-size"]').click();
     const menu = page.getByRole('dialog', { name: 'Size' });
-    await expect(menu.getByRole('button')).toHaveText(['Small', 'Medium', 'Wide', 'Large']);
+    await expect(menu.getByRole('button')).toHaveText([
+      'Small',
+      'Medium',
+      'Wide',
+      'Large',
+      'Full width',
+      'Full width, tall',
+    ]);
     await expect(menu.getByRole('button', { name: 'Small' })).toHaveAttribute('aria-pressed', 'true');
     await menu.getByRole('button', { name: 'Medium' }).click();
     // It gets the size, and what was in its way makes room.
@@ -582,31 +589,22 @@ test.describe('the keyboard', () => {
   });
 });
 
-test('a card from the palette is held over the canvas and dropped on it', async ({ page }) => {
+test('a size for several panes at once', async ({ page }) => {
   await open(page);
   await edit(page);
-  await page.locator('[data-testid="edit-add-tile"]').click();
-  const card = page.locator('.palette__tile', { has: page.getByText('Value', { exact: true }) });
-  const free = (await tile(page, 'three').boundingBox())!;
-  const to: [number, number] = [free.x + 344 + 170, free.y + 60];
-  await hold(page, await middle(card), to);
-  // The window is out of the way, and what is held says what it is.
-  await expect(page.locator('.palette')).toBeHidden();
-  await expect(page.locator('.drag-chip')).toContainText('Value');
-  await expect(page.locator('.landing--free')).toHaveText('336 x 104');
-  await page.mouse.up();
-  await expect(page.locator('.palette')).toHaveCount(0);
-  await expect(page.locator('.grid-tile--selected')).toHaveCount(1);
-  const added = (await saved(page)).filter((it) => !HOUSE.some((old) => old.id === it.id));
-  expect(added.map(({ x, y, w, h }) => [x, y, w, h])).toEqual([[9, 2, 3, 4]]);
-
-  // Let go outside: the window is back as it was.
-  await page.locator('[data-testid="edit-add-tile"]').click();
-  await hold(page, await middle(page.locator('.palette__tile').first()), [700, 20]);
-  await expect(page.locator('.drag-chip')).toContainText('Let go to cancel');
-  await page.mouse.up();
-  await expect(page.locator('.palette')).toBeVisible();
-  expect(await saved(page)).toHaveLength(HOUSE.length + 1);
+  await tile(page, 'one').click();
+  await page.keyboard.press('Escape');
+  await tile(page, 'three').click({ modifiers: ['Shift'] });
+  await page.locator('[data-testid="pane-size"]').click();
+  await page.getByRole('dialog', { name: 'Size' }).getByRole('button', { name: 'Medium' }).click();
+  await page.keyboard.press('Escape');
+  const items = await saved(page);
+  expect(items.filter((it) => ['one', 'three'].includes(it.id)).map(({ w, h }) => [w, h])).toEqual([
+    [3, 8],
+    [3, 8],
+  ]);
+  await undo(page);
+  expect(await saved(page)).toEqual(HOUSE);
 });
 
 test.describe('with a finger', () => {

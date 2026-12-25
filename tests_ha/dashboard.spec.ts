@@ -220,7 +220,7 @@ test('somebody who is not an administrator can look and not touch', async ({ ope
   await guest.page.keyboard.press('Escape');
   await expect(search).toBeHidden();
   await guest.page.keyboard.press('/');
-  await expect(guest.page.locator('[data-testid="edit-dock"], .palette')).toHaveCount(0);
+  await expect(guest.page.locator('[data-testid="edit-dock"], .panel')).toHaveCount(0);
   await guest.shot('07-not-an-administrator');
   await desk.edit();
   await desk.renameOpenTab('House');

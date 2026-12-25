@@ -366,7 +366,7 @@ test.describe('who may edit', () => {
     for (const key of ['e', '/']) {
       await guest.page.keyboard.press(key);
       await expect(guest.page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
-      await expect(guest.page.locator('.palette')).toHaveCount(0);
+      await expect(guest.page.locator('.panel')).toHaveCount(0);
     }
     await guest.tab('Garage').click();
     await expect(guest.openTab).toHaveText('Garage');

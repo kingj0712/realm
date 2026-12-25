@@ -18,6 +18,7 @@ import { looksFor, specOf, type Look, type Offer } from '../looks';
 import { TILE_BY_TYPE } from '../tileRegistry';
 import { thingsIn } from '../sections/plan';
 import { bringOffer, putAt, putNext } from './bring';
+import { usePictures } from './usePictures';
 import { bestFor, emptyOffer, isOne, shelves, stockOf } from './stock';
 import { holdSubject } from './holdRow';
 import { HouseRow } from './HouseRow';
@@ -27,11 +28,12 @@ import { SearchField } from './SearchField';
 import { choiceRows, whereOf, type Row } from './tree';
 
 // Two beside each other in the panel.
-const PICTURE_PX = 197;
+const LEAST_PX = 190;
+const GAP = 12;
 
 // Drawn once it comes near, and kept: sixty live panes at once would be sixty panes that
 // nobody looks at.
-const Near: FC<{ children: ReactNode }> = ({ children }) => {
+const Near: FC<{ width: number; children: ReactNode }> = ({ width, children }) => {
   const ref = useRef<HTMLSpanElement | null>(null);
   const [isNear, setIsNear] = useState(typeof IntersectionObserver === 'undefined');
   useEffect(() => {
@@ -47,7 +49,7 @@ const Near: FC<{ children: ReactNode }> = ({ children }) => {
     return () => watch.disconnect();
   }, [isNear]);
   return (
-    <span ref={ref} className="gallery__near" style={{ height: (PICTURE_PX / 336) * 216 }}>
+    <span ref={ref} className="gallery__near" style={{ width, height: (width / 336) * 216 }}>
       {isNear && children}
     </span>
   );
@@ -212,6 +214,7 @@ export const Gallery: FC = () => {
   const all = useMemo(() => shelves(query), [query]);
   const pages = useRef<HTMLDivElement | null>(null);
   const scrolled = useRef(0);
+  const { ref: shelf, width } = usePictures(GAP, 2, LEAST_PX);
   useEffect(() => {
     if (!look && pages.current) pages.current.scrollTop = scrolled.current;
   }, [look]);
@@ -235,18 +238,19 @@ export const Gallery: FC = () => {
         }}
       >
         {all.length === 0 && <p className="hrow-empty">{`No look is called "${query.trim()}"`}</p>}
+        <div ref={shelf} />
         <SamplesShown>
           {all.map(({ title, looks }) => (
             <section key={title} className="gallery__shelf" aria-label={title}>
               <h3 className="gallery__title">{title}</h3>
               <div className="look-grid look-grid--gallery">
                 {looks.map((one) => (
-                  <div key={one.id} className="look-card">
-                    <Near>
+                  <div key={one.id} className="look-card" style={{ width }}>
+                    <Near width={width}>
                       <LookPicture
                         type={one.type}
                         props={TILE_BY_TYPE[one.type].defaultProps}
-                        width={PICTURE_PX}
+                        width={width}
                       />
                     </Near>
                     <span className="look-card__name">{one.name}</span>

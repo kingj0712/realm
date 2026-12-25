@@ -6,6 +6,7 @@ import { stepBack } from '../useEditorShortcuts';
 import { AddFace } from './AddFace';
 import { PaneFace } from './PaneFace';
 
+const FIRST_IN_PANE = '.panel--pane .panel__body :is(button, input, select)';
 // Keys that mean something on the canvas and something else on a button in here.
 const CANVAS_KEYS = /^(Arrow|Delete$|Backspace$)/;
 
@@ -23,6 +24,7 @@ export const Panel: FC = () => {
   const selectedId = useDashboard((s) => s.selectedTileId);
   const wantsPane = useCanvas((s) => s.panel);
   const add = useCanvas((s) => s.add);
+  const enter = useCanvas((s) => s.enter);
   const isDocked = useCanvas((s) => s.isDocked);
   const isBusy = useCanvasBusy();
   const root = useRef<HTMLElement | null>(null);
@@ -30,17 +32,27 @@ export const Panel: FC = () => {
   const showsPane = isEditing && wantsPane && selected !== undefined;
   const isOpen = isEditing && (showsPane || add !== null);
 
-  // When it closes with the keyboard in it, the keyboard goes back to what it is about.
+  // Where the keyboard goes when a face comes or goes with it in the panel: into the new
+  // one, back to the card it came from, or out to the pane it was about. A mouse on the
+  // canvas has the keyboard there, and it stays there.
   const hadFocus = useRef(false);
+  const before = useRef({ isOpen: false, showsPane: false });
   useEffect(() => {
-    if (isOpen || !hadFocus.current) return;
-    hadFocus.current = false;
+    const was = before.current;
+    before.current = { isOpen, showsPane };
+    if (!hadFocus.current || (was.isOpen === isOpen && was.showsPane === showsPane)) return;
     const page = root.current?.getRootNode() as Document | ShadowRoot | undefined;
-    const back = page?.querySelector<HTMLElement>(
-      '.pane-over[aria-pressed="true"], [data-testid="edit-add-tile"]',
-    );
-    back?.focus({ preventScroll: true });
-  }, [isOpen]);
+    const to = !isOpen
+      ? '.pane-over[aria-pressed="true"], .list-row.is-open .list-row__main, [data-testid="edit-add-tile"]'
+      : showsPane
+        ? FIRST_IN_PANE
+        : '[data-testid="open-settings"], .panel--add [role="searchbox"]';
+    hadFocus.current = isOpen;
+    page?.querySelector<HTMLElement>(to)?.focus({ preventScroll: true });
+  }, [isOpen, showsPane]);
+  useEffect(() => {
+    if (enter) root.current?.querySelector<HTMLElement>(FIRST_IN_PANE)?.focus({ preventScroll: true });
+  }, [enter]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     // To React a window that was opened in here is still in here. Its keys are its own.

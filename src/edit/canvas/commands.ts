@@ -137,14 +137,20 @@ export function moveSelectedToTab(tabId: string): void {
 // ---- size ----
 
 export function resizeSelected(size: SizeClass): void {
-  const { actions, selectedTileId } = store();
-  if (!selectedTileId) return;
-  const key = `tile:${selectedTileId}:size`;
-  const next = resizeAlone(openItems(), selectedTileId, SIZE[size]);
-  // It keeps its place, and neighbors in the way go to the next one that is free.
-  if (next) actions.changeItems(() => next, key);
-  else actions.updateTile(selectedTileId, SIZE[size], key);
-  goTo(selectedTileId, true);
+  const { actions, selectedIds, selectedTileId } = store();
+  if (selectedIds.length === 0) return;
+  // They keep their places, and neighbors in the way go to the next one that is free.
+  actions.changeItems(
+    (items) =>
+      (selectedTileId && resizeAlone(items, selectedTileId, SIZE[size])) ||
+      repairLayout(
+        items.map((it) => (selectedIds.includes(it.id) ? { ...it, ...SIZE[size] } : it)),
+        COLS,
+        selectedIds,
+      ).items,
+    `size:${selectedIds.join()}`,
+  );
+  goTo(selectedIds[0], true);
   say(spanName(SIZE[size]));
 }
 

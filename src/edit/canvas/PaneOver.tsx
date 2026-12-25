@@ -2,7 +2,7 @@ import { type FC, type MouseEvent } from 'react';
 import { useDashboard, useDashboardActions } from '../../state';
 import { CANONICAL_COLS } from '../../layout/grid';
 import type { LayoutItem } from '../types';
-import { say, setCanvas, useCanvas, type Busy } from './canvasStore';
+import { canvasStore, say, setCanvas, useCanvas, type Busy } from './canvasStore';
 import { nameOfPane, swapPanes } from './commands';
 import { isSectionHeader } from '../../layout/sections';
 import { spanName } from './sizes';
@@ -63,8 +63,11 @@ export const PaneOver: FC<PaneOverProps> = ({ item, isSelected, isStop, isPartne
       toggleTile(item.id);
       return;
     }
+    // Enter selects it, and once more goes to its settings. With the first one the arrows
+    // still have to move the pane.
+    const isAgain = e.detail === 0 && isAlone && canvasStore.getState().panel;
     selectTile(item.id);
-    setCanvas({ panel: true });
+    setCanvas(isAgain ? { enter: {} } : { panel: true });
   };
 
   const cls = ['pane-over'];

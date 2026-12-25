@@ -1,0 +1,435 @@
+import { test, expect, type Locator, type Page } from '@playwright/test';
+
+// The panel of edit mode as somebody uses it: from a device to a pane, what a look and a
+// limit do, and the same without a mouse. What fits where and what a row says is worked
+// out in src/edit/panel and src/edit/looks, and tried there.
+
+interface Item {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  props: Record<string, unknown>;
+}
+const KEY = 'realm:layout:overview';
+const pane = (id: string, x: number, y: number, w: number, h: number, more: Partial<Item> = {}): Item => ({
+  id,
+  type: 'ValueTile',
+  x,
+  y,
+  w,
+  h,
+  props: { entityId: 'sensor.outdoor_temperature', label: id },
+  ...more,
+});
+const header = (id: string, y: number): Item =>
+  pane(id, 0, y, 12, 2, { type: 'HeaderTile', props: { text: id } });
+// Basement is the name of a room of the sample house.
+const PAGE = [header('Basement', 0), pane('one', 0, 2, 12, 4), header('Other', 6), pane('two', 0, 8, 12, 4)];
+
+const errors: string[] = [];
+async function open(page: Page, items: Item[] = PAGE, width = 1440, height = 900) {
+  errors.length = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  // React says here what is wrong with the page, a button in a button for one.
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource|net::/.test(m.text())) errors.push(m.text());
+  });
+  await page.setViewportSize({ width, height });
+  await page.goto('/');
+  await page.evaluate(
+    ([key, items]) => {
+      localStorage.clear();
+      const tabs = [{ id: 't', name: 'Home', items, alarmEntities: [] }];
+      localStorage.setItem(key as string, JSON.stringify({ version: 5, activeTabId: 't', tabs }));
+    },
+    [KEY, items] as const,
+  );
+  await page.reload();
+  await page.locator('[data-testid="edit-start"]').click();
+  await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
+}
+test.afterEach(() => {
+  expect(errors).toEqual([]);
+});
+
+const saved = (page: Page): Promise<Item[]> =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).tabs[0].items, KEY);
+const fresh = async (page: Page, items = PAGE) =>
+  (await saved(page)).filter((it) => !items.some((old) => old.id === it.id));
+const add = async (page: Page) => {
+  await page.locator('[data-testid="edit-add-tile"]').click();
+  await expect(search(page)).toBeFocused();
+};
+const search = (page: Page) => page.getByRole('searchbox', { name: 'Search your home' });
+const row = (page: Page, name: string) =>
+  page.locator('.panel--add .hrow').filter({ has: page.getByText(name, { exact: true }) });
+const settings = (page: Page) => page.locator('[data-testid="pane-panel"]');
+const tile = (page: Page, id: string) => page.locator(`[data-tile-id="${id}"]`);
+const middle = async (what: Locator): Promise<[number, number]> => {
+  const box = (await what.boundingBox())!;
+  return [box.x + box.width / 2, box.y + box.height / 2];
+};
+async function drag(page: Page, from: Locator, to: [number, number]) {
+  const [x, y] = await middle(from);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 8, y + 2);
+  await page.mouse.move(...to, { steps: 8 });
+}
+const undo = (page: Page) => page.locator('[data-testid="edit-undo"]').click();
+
+test('a device is dropped, gets another look, and a limit', async ({ page }) => {
+  await open(page);
+  await add(page);
+  await search(page).fill('sump');
+  const under = (await tile(page, 'Other').boundingBox())!;
+  await drag(page, row(page, 'Sump pump').locator('[data-row-main]'), [300, under.y + 6]);
+  // The panel is out of the way, and what is held says what it becomes.
+  await expect(page.locator('.panel--add')).toBeHidden();
+  await expect(page.locator('.drag-chip')).toContainText('Sump pump, Alarm');
+  await expect(page.locator('.drag-chip')).toContainText('New row');
+  await page.mouse.up();
+  await expect(page.locator('.panel--add')).toBeVisible();
+  let [made] = await fresh(page);
+  expect(made).toMatchObject({ type: 'AlarmTile', y: 6, props: { label: 'Sump pump' } });
+
+  // The card under the house has it, and the way to the rest.
+  await page.locator('[data-testid="open-settings"]').click();
+  // The dial is one of the pit level, which stands on the same device.
+  await settings(page).getByRole('button', { name: 'Dial, Pit level' }).click();
+  [made] = await fresh(page);
+  expect(made).toMatchObject({
+    type: 'GaugeTile',
+    // It has its rows to itself, so it gets the size a dial is made for.
+    w: 3,
+    h: 8,
+    props: { entityId: 'sensor.sump_pit_level', label: 'Sump pump', min: 0, max: 20 },
+  });
+  expect((await saved(page)).find((it) => it.id === 'Other')!.y).toBe(14);
+
+  const above = settings(page).getByRole('textbox', { name: 'Warn above' });
+  await above.pressSequentially('14');
+  // Not a limit of 1 on the way to 14.
+  expect((await fresh(page))[0].props.thresholds).toBeUndefined();
+  await above.press('Enter');
+  expect((await fresh(page))[0].props.thresholds).toEqual({ warn: { gt: 14 } });
+  await expect(settings(page).locator('.ruler__says')).toHaveText('normal now');
+
+  // Each of these is one step back.
+  await undo(page);
+  expect((await fresh(page))[0].props.thresholds).toBeUndefined();
+  await undo(page);
+  expect((await fresh(page))[0]).toMatchObject({ type: 'AlarmTile', w: 3, h: 4 });
+  await undo(page);
+  expect(await saved(page)).toEqual(PAGE);
+});
+
+test('a room becomes a section, in one step', async ({ page }) => {
+  await open(page);
+  await add(page);
+  const at = (await tile(page, 'Other').boundingBox())!;
+  await drag(page, row(page, 'Kitchen').locator('[data-row-main]'), [400, at.y + 8]);
+  await expect(page.locator('.drag-chip')).toContainText(/Kitchen, \d panes/);
+  await expect(page.locator('.drag-chip')).toContainText('Before Other');
+  await page.mouse.up();
+  const made = await fresh(page);
+  expect(made[0]).toMatchObject({ type: 'HeaderTile', y: 6, props: { text: 'Kitchen' } });
+  expect(made.length).toBeGreaterThan(4);
+  await expect(page.locator('.sel-card')).toContainText(`Section, ${made.length - 1} panes`);
+  // What was left out is in the settings of the section.
+  await page.locator('[data-testid="open-settings"]').click();
+  const left = settings(page).getByRole('grid', { name: 'Also in this room' });
+  const before = await left.getByRole('row').count();
+  await left.getByRole('row').first().hover();
+  await left.getByRole('button', { name: /^Add / }).first().click();
+  await expect.poll(async () => (await fresh(page)).length).toBe(made.length + 1);
+  await expect(left.getByRole('row')).toHaveCount(before - 1);
+  await undo(page);
+  await undo(page);
+  expect(await saved(page)).toEqual(PAGE);
+});
+
+test('a reading goes into a pane that can show it, which keeps its look', async ({ page }) => {
+  await open(page);
+  await add(page);
+  await search(page).fill('basement humidity');
+  await drag(
+    page,
+    row(page, 'Basement Humidity').locator('[data-row-main]'),
+    await middle(tile(page, 'two')),
+  );
+  await expect(page.locator('.drag-chip')).toContainText('Use here');
+  await page.mouse.up();
+  const two = (await saved(page)).find((it) => it.id === 'two')!;
+  expect(two).toMatchObject({ type: 'ValueTile', w: 12, h: 4 });
+  expect(two.props).toMatchObject({ entityId: 'sensor.basement_humidity' });
+  // The name was about the thermometer.
+  expect(two.props.label).toBeUndefined();
+  expect(await fresh(page)).toEqual([]);
+});
+
+test('does not say the room again in the section of the room', async ({ page }) => {
+  await open(page);
+  await add(page);
+  await search(page).fill('basement humidity');
+  const button = page.getByRole('button', { name: 'Add Basement Humidity' });
+  await tile(page, 'one').click();
+  await page.keyboard.press('Escape');
+  await button.click();
+  expect((await fresh(page))[0].props.label).toBe('Humidity');
+  await tile(page, 'two').click();
+  await page.keyboard.press('Escape');
+  await button.click();
+  const labels = (await fresh(page)).map((it) => it.props.label);
+  expect(labels).toEqual(['Humidity', undefined]);
+});
+
+test('without a mouse: search, open a room, add, and on to its settings', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('/');
+  await expect(search(page)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  const room = row(page, 'Basement').locator('[data-row-main]');
+  await expect(room).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(row(page, 'Oil tank')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(row(page, 'Basement Smoke').locator('[data-row-main]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await fresh(page)).map((it) => it.type)).toEqual(['AlarmTile']);
+  // It has a tick now, and the keyboard is still in the list.
+  await expect(row(page, 'Basement Smoke')).toContainText('on this page');
+  await expect(row(page, 'Basement Smoke').locator('[data-row-main]')).toBeFocused();
+  // An arrow in the list does not move the pane on the page.
+  const [before] = await fresh(page);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  expect((await fresh(page))[0]).toEqual(before);
+  await page.keyboard.press('Home');
+  await expect(room).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(row(page, 'Oil tank')).toHaveCount(0);
+  await page.keyboard.press('ArrowUp');
+  await expect(search(page)).toBeFocused();
+
+  // One step back at a time, and the focus always has a place.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.panel')).toHaveCount(0);
+  const own = page.locator(`[data-hold="${before.id}"]`);
+  await expect(own).toBeFocused();
+  // Enter selects, and once more goes to the settings.
+  await page.keyboard.press('Enter');
+  await expect(settings(page)).toBeVisible();
+  await expect(own).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(settings(page).getByRole('button', { name: /^What it shows/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(settings(page)).toHaveCount(0);
+  await expect(own).toBeFocused();
+});
+
+test('the gallery asks what it should show, and a look can be dragged as well', async ({ page }) => {
+  await open(page);
+  await add(page);
+  await page.getByRole('tab', { name: 'Gallery' }).click();
+  await page.getByRole('searchbox', { name: 'Search the looks' }).fill('tank');
+  await page.getByRole('button', { name: 'Tank', exact: true }).click();
+  const find = page.getByRole('searchbox', { name: 'Search what a tank can show' });
+  await find.fill('salt');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  expect(await fresh(page)).toMatchObject([
+    { type: 'TankTile', props: { entityId: 'sensor.softener_salt' } },
+  ]);
+  await undo(page);
+
+  // One about the whole house is ready.
+  await page.getByRole('button', { name: 'All looks' }).click();
+  await page.getByRole('searchbox', { name: 'Search the looks' }).fill('clock');
+  await page.getByRole('button', { name: 'Clock', exact: true }).click();
+  await page.getByRole('button', { name: 'Add to the page' }).click();
+  expect(await fresh(page)).toMatchObject([{ type: 'ClockTile' }]);
+  await undo(page);
+
+  // Dragged, it comes with the best guess in it.
+  await page.getByRole('button', { name: 'All looks' }).click();
+  await page.getByRole('searchbox', { name: 'Search the looks' }).fill('dial');
+  const under = (await tile(page, 'Other').boundingBox())!;
+  await drag(page, page.getByRole('button', { name: 'Dial', exact: true }), [300, under.y + 6]);
+  await expect(page.locator('.drag-chip')).toContainText('Dial');
+  await page.mouse.up();
+  const [dial] = await fresh(page);
+  expect(dial).toMatchObject({ type: 'GaugeTile', y: 6 });
+  expect(dial.props.entityId).toMatch(/^sensor\./);
+});
+
+const READINGS = pane('list', 0, 0, 6, 8, {
+  type: 'MultiMetricTile',
+  props: {
+    label: 'Boiler',
+    metrics: [
+      { entityId: 'sensor.boiler_supply_temp', label: 'Supply' },
+      { entityId: 'sensor.boiler_return_temp', label: 'Return' },
+      { entityId: 'sensor.boiler_pressure', label: 'Pressure', precision: 1 },
+    ],
+  },
+});
+const metrics = async (page: Page) =>
+  (await saved(page))[0].props.metrics as Array<{ entityId: string; label: string; precision?: number }>;
+
+test('the rows of a list: another order, one more, one less, one changed', async ({ page }) => {
+  await open(page, [READINGS]);
+  await tile(page, 'list').click();
+  const names = async () => (await metrics(page)).map((row) => row.label);
+  const grip = (name: string) => settings(page).getByRole('button', { name: new RegExp(`^Move ${name},`) });
+  await grip('Supply').focus();
+  await page.keyboard.press('ArrowDown');
+  expect(await names()).toEqual(['Return', 'Supply', 'Pressure']);
+  await expect(grip('Supply')).toBeFocused();
+
+  const top = await middle(grip('Return'));
+  await drag(page, grip('Pressure'), [top[0], top[1] - 4]);
+  await page.mouse.up();
+  expect(await names()).toEqual(['Pressure', 'Return', 'Supply']);
+
+  await settings(page).getByRole('button', { name: 'Add a reading' }).click();
+  const chooser = page.getByRole('dialog', { name: 'Add a reading' });
+  await chooser.getByRole('searchbox').fill('oil');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  // It stays open, for the next one. Pressed again the same goes out again.
+  await expect.poll(async () => (await metrics(page)).length).toBe(4);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await metrics(page)).length).toBe(3);
+  await page.keyboard.press('Enter');
+  await chooser.getByRole('button', { name: 'Done' }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect(settings(page)).toBeVisible();
+  expect((await metrics(page))[3].entityId).toBe('sensor.fuel_oil_level');
+
+  await settings(page)
+    .getByRole('button', { name: /^Pressure/ })
+    .click();
+  const fields = settings(page).locator('.frow.is-open');
+  await fields.getByLabel('Name').fill('System pressure');
+  await fields.getByLabel('Decimals').fill('0');
+  await fields.getByLabel('Warn below').fill('12');
+  await fields.getByLabel('Warn below').blur();
+  expect((await metrics(page))[0]).toEqual({
+    entityId: 'sensor.boiler_pressure',
+    label: 'System pressure',
+    precision: 0,
+    thresholds: { warn: { lt: 12 } },
+  });
+  await fields.getByRole('button', { name: 'Take it out' }).click();
+  expect(await names()).toEqual(['Return', 'Supply', expect.any(String)]);
+});
+
+test('another device for a pane, also one Home Assistant hides', async ({ page }) => {
+  await open(page);
+  await tile(page, 'two').click();
+  const about = settings(page).getByRole('button', { name: /^What it shows/ });
+  await about.click();
+  const chooser = page.getByRole('dialog', { name: 'What it shows' });
+  // Only what a number can show.
+  await chooser.getByRole('searchbox').fill('porch light');
+  await expect(chooser).toContainText('Nothing found');
+  await chooser.getByRole('button', { name: 'Show everything' }).click();
+  await expect(chooser.locator('.hrow').first()).toContainText(/porch/i);
+  // The raw level of the oil tank is hidden in the sample house, and somebody knows its id.
+  await chooser.getByRole('searchbox').fill('sensor.fuel_oil_tank');
+  await chooser.getByRole('button', { name: /Hidden in Home Assistant/ }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect(about).toBeFocused();
+  expect((await saved(page)).find((it) => it.id === 'two')!.props.entityId).toBe('sensor.fuel_oil_tank');
+});
+
+test('on a wide screen the panel stands beside the page, and stays there while something is dragged', async ({
+  page,
+}) => {
+  await open(page, PAGE, 1920);
+  await add(page);
+  const panel = (await page.locator('.panel--add').boundingBox())!;
+  await expect
+    .poll(async () => {
+      const box = (await tile(page, 'one').boundingBox())!;
+      return box.x + box.width <= panel.x;
+    })
+    .toBe(true);
+  await drag(page, row(page, 'Kitchen').locator('[data-row-main]'), await middle(tile(page, 'one')));
+  await expect(page.locator('.drag-chip')).toBeVisible();
+  await expect(page.locator('.panel--add')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('a plus adds, and the pane is seen above its settings', async ({ page }) => {
+    await open(page, PAGE, 390, 844);
+    await page.locator('[data-testid="edit-add-tile"]').tap();
+    await expect(page.locator('.panel__hint')).toHaveText('Press + to put something on the page');
+    await page.getByRole('button', { name: 'Add Kitchen', exact: true }).tap();
+    await expect(page.locator('.sel-card')).toContainText('Kitchen');
+    // Every target is as large as a finger.
+    for (const part of ['.panel--add .hrow__add', '.panel--add .hrow__main', '.panel__head .ed-icon-btn']) {
+      const box = (await page.locator(part).first().boundingBox())!;
+      expect(Math.min(box.width, box.height), part).toBeGreaterThanOrEqual(48);
+    }
+    await page.locator('.panel__head').getByRole('button', { name: 'Close' }).tap();
+    await page.locator('[data-row="two"] .list-row__main').tap();
+    await page.getByRole('button', { name: 'Settings' }).tap();
+    await expect(settings(page)).toBeVisible();
+    const sheet = (await settings(page).boundingBox())!;
+    const own = (await page.locator('[data-row="two"] .list-row__pane').boundingBox())!;
+    expect(own.y).toBeGreaterThanOrEqual(48);
+    expect(own.y + own.height).toBeLessThanOrEqual(sheet.y);
+    // Nothing is wider than the phone.
+    expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+});
+
+test('the settings of every kind of pane open, with every field in words', async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, []);
+  const items = await page.evaluate(async (path) => {
+    const { TILE_REGISTRY } = (await import(path)) as {
+      TILE_REGISTRY: Array<{
+        type: string;
+        defaultColSpan: number;
+        defaultRowSpan: number;
+        defaultProps: object;
+      }>;
+    };
+    let y = 0;
+    return TILE_REGISTRY.map(({ type, defaultColSpan: w, defaultRowSpan: h, defaultProps }) => {
+      const item = { id: type, type, x: 0, y, w, h, props: JSON.parse(JSON.stringify(defaultProps)) };
+      y += h;
+      return item;
+    });
+  }, '/src/edit/tileRegistry.tsx');
+  await open(page, items as Item[], 1440, 1200);
+  for (const { id } of items) {
+    await page.locator(`[data-hold="${id}"]`).evaluate((el: HTMLElement) => el.click());
+    const more = settings(page).getByRole('button', { name: 'More', exact: true });
+    if ((await more.count()) > 0) await more.click();
+    // Nothing is cut off at the side, and nobody is shown a bracket.
+    const wide = await settings(page)
+      .locator('.panel__body')
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(wide, id).toBeLessThanOrEqual(0);
+    const values = await settings(page)
+      .locator('input, textarea')
+      .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
+    expect(
+      values.filter((value) => /[{[]/.test(value)),
+      id,
+    ).toEqual([]);
+  }
+  // Looking at them has changed nothing.
+  expect(await saved(page)).toEqual(items);
+});

@@ -23,7 +23,7 @@ import {
 } from '../looks';
 import { TILE_BY_TYPE } from '../tileRegistry';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
-import { bringOf, bringOffer, fromOf, putNext, type Subject } from './bring';
+import { bringOf, bringOffer, fromOf, putBeside, type Subject } from './bring';
 import { FieldSet } from './fields/Field';
 import { IconField } from './fields/IconField';
 import { LimitsField } from './fields/LimitsField';
@@ -38,8 +38,6 @@ import { withField } from './rowKinds';
 import { sectionLeft } from './sectionLeft';
 import type { Row } from './tree';
 
-// Four beside each other.
-const PICTURE_PX = 95;
 const FIRST_LOOKS = 8;
 const FIRST_LEFT = 5;
 
@@ -118,9 +116,14 @@ const Parts: FC<{ item: LayoutItem; parts: readonly string[]; house: House }> = 
   const { schema } = TILE_BY_TYPE[item.type];
   const main = mainOf(item, house);
   const places = new Map<string, Place>(placesOf(item, house).map((place) => [place.slot.prop, place]));
+  const [isAll, setIsAll] = useState(false);
+  // Seven empty places for what this car does not say are not seven questions.
+  const isWorth = (prop: string) =>
+    !!item.props[prop] || !places.has(prop) || places.get(prop)!.options.length > 0;
+  const shown = isAll ? parts : parts.filter(isWorth);
   return (
     <div className="parts">
-      {parts.map((prop) => {
+      {shown.map((prop) => {
         const place = places.get(prop);
         const { label, domains } = schema[prop];
         const id = typeof item.props[prop] === 'string' ? (item.props[prop] as string) : '';
@@ -145,6 +148,11 @@ const Parts: FC<{ item: LayoutItem; parts: readonly string[]; house: House }> = 
           </FieldSet>
         );
       })}
+      {shown.length < parts.length && (
+        <button type="button" className="ed-link" onClick={() => setIsAll(true)}>
+          {`Show ${parts.length - shown.length} empty places`}
+        </button>
+      )}
     </div>
   );
 };
@@ -201,7 +209,7 @@ const LeftOnDevice: FC<{ item: LayoutItem; house: House }> = ({ item, house }) =
       subject: thing,
       add: () => {
         const bring = bringOf(thing, house);
-        if (bring) putNext(bring, house);
+        if (bring) putBeside(bring, house);
       },
     }));
   }, [item, items, house]);
@@ -216,7 +224,7 @@ const LeftInRoom: FC<{ item: LayoutItem; house: House }> = ({ item, house }) => 
         key: thing.id,
         row: { ...rowOf(thing), name } as Row,
         subject: thing,
-        add: () => putNext(bringOffer(offer, name, house), house),
+        add: () => putBeside(bringOffer(offer, name, house), house),
       })),
     [item, items, house],
   );
@@ -285,7 +293,7 @@ const Looks: FC<{ item: LayoutItem; house: House }> = ({ item, house }) => {
         )
       }
     >
-      <LookGrid item={item} choices={shown} width={PICTURE_PX} />
+      <LookGrid item={item} choices={shown} />
     </Group>
   );
 };

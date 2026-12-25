@@ -136,6 +136,14 @@ export function putAt(bring: Bring, subject: Subject | null, place: DropPlace, h
   placePane(specOf(namedFor(bring.offer, title, house)), landing);
 }
 
+// The rest of a device or a room, out of the settings of what is there of it. That stays
+// selected: its settings are where the next one is.
+export function putBeside(bring: Bring, house: House): void {
+  const { actions, selectedIds } = getDashboardStore().getState();
+  putNext(bring, house);
+  actions.selectTiles(selectedIds);
+}
+
 // The same without a pointer: after what is selected. The keyboard stays in the list.
 export function putNext(bring: Bring, house: House): void {
   if (bring.kind === 'section') {

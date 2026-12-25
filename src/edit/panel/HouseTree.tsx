@@ -11,6 +11,7 @@ import {
 import { useTouchPx } from '../../components/pane';
 import { useHouse } from '../../house';
 import { useDashboard } from '../../state';
+import { useCanvas } from '../canvas/canvasStore';
 import { findEntityIds } from '../entityRemap';
 import { bringOf, putNext } from './bring';
 import { Chips } from './Chips';
@@ -56,6 +57,8 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
   const search = useRef<HTMLInputElement | null>(null);
   const list = useRef<RowListHandle | null>(null);
   const isHintDone = useHintDone();
+  // A phone has a list and no page to drag onto.
+  const isList = useCanvas((s) => s.list !== null);
   useImperativeHandle(ref, () => ({ focusSearch: () => search.current?.focus() }));
 
   const doc = useDashboard((s) => s.history.present);
@@ -146,9 +149,11 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
       </RowList>
       {!isHintDone && (
         <p className="panel__hint">
-          {isCoarse
-            ? 'Hold a row and drag it onto the page, or press +'
-            : 'Drag a row onto the page, or press +'}
+          {isList
+            ? 'Press + to put something on the page'
+            : isCoarse
+              ? 'Hold a row and drag it onto the page, or press +'
+              : 'Drag a row onto the page, or press +'}
         </p>
       )}
     </>

@@ -198,6 +198,13 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
     if (!goTo.stay) row?.querySelector<HTMLElement>('.list-row__main')?.focus({ preventScroll: true });
   }, [goTo]);
 
+  // The settings come from below and take the larger part of the screen. The pane they are
+  // about goes to the top of what is left of it.
+  const hasPanel = useCanvas((s) => s.panel);
+  useLayoutEffect(() => {
+    if (hasPanel && openId) rowOf(openId)?.scrollIntoView({ block: 'start' });
+  }, [hasPanel, openId]);
+
   // The arrow keys change the order here.
   useEffect(() => {
     setCanvas({ list: bp });
@@ -215,7 +222,7 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
   }, [order]);
 
   return (
-    <div className="canvas-list">
+    <div className={`canvas-list${hasPanel ? ' has-sheet' : ''}`}>
       <p className="canvas-list__head">
         <span className="canvas-list__says">{SAYS[bp]}</span>
         <span>The layout on a larger screen stays as it is.</span>

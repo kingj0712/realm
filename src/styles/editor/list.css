@@ -19,7 +19,12 @@
   padding: 0;
   list-style: none;
 }
+/* Room to bring also the last pane above the settings. */
+.canvas-list.has-sheet {
+  padding-bottom: 60vh;
+}
 .list-row {
+  scroll-margin-top: calc(var(--topbar-h) + var(--space-2));
   background: var(--bg-pane);
   border: 1px solid var(--line-edge);
   border-radius: var(--radius-md);

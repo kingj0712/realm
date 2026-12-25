@@ -72,6 +72,16 @@ async function openFresh(page: Page, width = 1440) {
   await expect(page.locator('.tab-bar')).toBeVisible();
 }
 
+// Something out of the house, by typing its name.
+async function addPane(page: Page) {
+  await page.locator('[data-testid="edit-add-tile"]').click();
+  await page.getByRole('searchbox', { name: 'Search your home' }).fill('boiler pressure');
+  await page.getByRole('button', { name: 'Add Boiler Pressure' }).click();
+  await expect(page.locator('.grid-tile--selected')).toHaveCount(1);
+  // The keyboard goes back to the page.
+  await page.locator('.panel').getByRole('button', { name: 'Close' }).click();
+}
+
 test.describe('grid behavior', () => {
   test('narrow viewing does not rewrite the saved desktop layout', async ({ page }) => {
     await openFresh(page);
@@ -137,26 +147,16 @@ test.describe('grid behavior', () => {
   test('a new pane lands in a free place and is selected', async ({ page }) => {
     await openFresh(page);
     await page.keyboard.press('e');
-    await page.locator('[data-testid="edit-add-tile"]').click();
-    await page.locator('.palette__search').fill('gauge');
-    await page.locator('.palette__tile').first().click();
-    await expect(page.locator('.grid-tile--selected')).toHaveCount(1);
+    await addPane(page);
     expect(overlapping(await settledTileBoxes(page))).toEqual([]);
   });
 });
 
 test.describe('editing with undo', () => {
-  async function addGauge(page: Page) {
-    await page.locator('[data-testid="edit-add-tile"]').click();
-    await page.locator('.palette__search').fill('gauge');
-    await page.locator('.palette__tile').first().click();
-    await expect(page.locator('.grid-tile--selected')).toHaveCount(1);
-  }
-
   test('Delete removes the selected tile and the toast Undo restores it', async ({ page }) => {
     await openFresh(page);
     await page.keyboard.press('e');
-    await addGauge(page);
+    await addPane(page);
     const before = await page.locator('.grid-tile').count();
     await page.keyboard.press('Delete');
     await expect(page.locator('.grid-tile')).toHaveCount(before - 1);
@@ -168,7 +168,7 @@ test.describe('editing with undo', () => {
     await openFresh(page);
     await page.keyboard.press('e');
     const before = await page.locator('.grid-tile').count();
-    await addGauge(page);
+    await addPane(page);
     await expect(page.locator('.grid-tile')).toHaveCount(before + 1);
     await page.keyboard.press('Control+z');
     await expect(page.locator('.grid-tile')).toHaveCount(before);
@@ -179,7 +179,7 @@ test.describe('editing with undo', () => {
   test('arrow keys nudge the selected tile and the move is saved', async ({ page }) => {
     await openFresh(page);
     await page.keyboard.press('e');
-    await addGauge(page);
+    await addPane(page);
     // RGL animates tiles into place (a new tile flies in from the corner),
     // so wait for the box to stop moving before measuring.
     const settledBox = async () => {

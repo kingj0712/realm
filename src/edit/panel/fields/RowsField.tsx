@@ -1,4 +1,12 @@
-import { useMemo, useRef, useState, type FC, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FC,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import { mdiChevronDown, mdiDragVertical, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
 import { Icon } from '../../../components/Icon';
 import { uid } from '../../../hass/uid';
@@ -70,10 +78,19 @@ export const RowsField: FC<RowsFieldProps> = ({ rowKind, value, house, onChange 
     set(withMoved(rows, from, to), withMoved(keys, from, to));
     say(`${nameOf(rows[from])}, place ${to + 1} of ${rows.length}`);
   };
+  // An element that gets another place in the page loses the keyboard on the way.
+  const held = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (held.current === null) return;
+    const at = keys.indexOf(held.current);
+    held.current = null;
+    list.current?.children[at]?.querySelector<HTMLElement>('.frow__grip')?.focus({ preventScroll: true });
+  });
   const onGripKey = (e: KeyboardEvent, at: number) => {
     const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (!by) return;
     e.preventDefault();
+    held.current = keys[at];
     move(at, at + by);
   };
   // The others make room while it is held, so where it is, is where it stays.

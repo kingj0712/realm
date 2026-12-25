@@ -100,16 +100,18 @@ test.describe('Realm dashboard — smoke', () => {
     await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
   });
 
-  test('Palette modal opens and closes', async ({ page }) => {
+  test('the panel to add from opens and closes', async ({ page }) => {
     await gotoFresh(page);
     await page.locator('[data-testid="edit-start"]').click();
     await page.locator('[data-testid="edit-add-tile"]').click();
-    const palette = page.locator('.palette');
-    await expect(palette).toBeVisible();
-    await expect(palette.locator('.palette__title')).toHaveText('Add pane');
-    // Backdrop click closes
-    await page.locator('.palette-backdrop').click({ position: { x: 5, y: 5 } });
-    await expect(palette).toHaveCount(0);
+    const panel = page.getByRole('region', { name: 'Add to the page' });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('tab')).toHaveText(['My home', 'Gallery']);
+    await expect(panel.getByRole('searchbox')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    // And the keyboard is where it was.
+    await expect(page.locator('[data-testid="edit-add-tile"]')).toBeFocused();
   });
 
   for (const [what, title] of [

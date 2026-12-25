@@ -39,6 +39,8 @@ interface CanvasState {
   // The other face of the panel is open: the house, or the gallery of looks. The fields of
   // a pane lie over it. A new object asks for the keyboard to go there (again).
   add: { from: 'house' | 'gallery' } | null;
+  // The keyboard goes into the settings of the selected pane. An object, like goTo.
+  enter: object | null;
   // There is room for the panel beside the canvas, so nothing has to step aside.
   isDocked: boolean;
   // A pane to bring into view and to give the keyboard. An object, so that the same pane
@@ -55,6 +57,7 @@ const IDLE: CanvasState = {
   list: null,
   panel: false,
   add: null,
+  enter: null,
   isDocked: false,
   goTo: null,
   said: null,

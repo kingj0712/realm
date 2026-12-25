@@ -345,7 +345,6 @@
 }
 .gallery__near {
   display: block;
-  width: 197px;
   background: var(--bg-page);
   border-radius: var(--radius-md);
 }
@@ -447,8 +446,9 @@
   .panel-place.is-away .panel {
     transform: translateY(100%);
   }
-  .look-grid {
-    justify-content: flex-start;
+  /* The pane is seen over its settings, and not the house. */
+  .panel-place:has(.panel--pane) .panel--add {
+    visibility: hidden;
   }
 }
 @keyframes panel-up {

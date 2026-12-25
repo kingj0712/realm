@@ -141,10 +141,12 @@ const MoveMenu: FC<{ selected: readonly LayoutItem[]; cols: number }> = ({ selec
   );
 };
 
-const SizeMenu: FC<{ item: LayoutItem }> = ({ item }) => {
-  const now = classOf(item);
+// Of several panes the sizes that all of them have.
+const SizeMenu: FC<{ selected: readonly LayoutItem[] }> = ({ selected }) => {
+  const [first, ...others] = selected;
+  const now = others.every((item) => classOf(item) === classOf(first)) ? classOf(first) : null;
   const order: SizeClass[] = ['S', 'M', 'T', 'W', 'L', 'XL', 'BAND', 'BANNER'];
-  const sizes = sizesFor(item);
+  const sizes = sizesFor(first).filter((size) => others.every((item) => sizesFor(item).includes(size)));
   return order
     .filter((size) => sizes.includes(size))
     .map((size) => (
@@ -234,7 +236,7 @@ export const PaneBar: FC<{ selected: readonly LayoutItem[]; m: Metrics }> = ({ s
       <div className="pane-bar" role="toolbar" aria-label="Selected pane" data-testid="pane-bar">
         <span className="pane-bar__what">{what}</span>
         {button('move', 'Move', mdiCursorMove)}
-        {selected.length === 1 && !isSection && button('size', 'Size', mdiResize)}
+        {!selected.some((item) => isSectionHeader(item, m.cols)) && button('size', 'Size', mdiResize)}
         <button
           type="button"
           className="ed-icon-btn"
@@ -255,7 +257,7 @@ export const PaneBar: FC<{ selected: readonly LayoutItem[]; m: Metrics }> = ({ s
           onClose={() => setOpen(null)}
         >
           {open.what === 'move' && <MoveMenu selected={selected} cols={m.cols} />}
-          {open.what === 'size' && <SizeMenu item={first} />}
+          {open.what === 'size' && <SizeMenu selected={selected} />}
           {open.what === 'more' && <MoreMenu selected={selected} isSection={isSection} />}
         </Popover>
       )}

@@ -37,7 +37,7 @@ export const SHORTCUTS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl', 'Z'], does: 'Undo' },
       { keys: ['Ctrl', 'Shift', 'Z'], does: 'Redo' },
       { keys: ['Tab'], does: 'Next pane' },
-      { keys: ['Enter'], does: 'Select' },
+      { keys: ['Enter'], does: 'Select, and again for its settings' },
     ],
   },
   {
