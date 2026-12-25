@@ -92,6 +92,7 @@ export const TabBar: FC = () => {
                 <button
                   type="button"
                   className="tab-bar__label"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => switchTab(t.id)}
                   onDoubleClick={isEditing ? () => startRename(t.id, t.name) : undefined}
                   title={isEditing ? 'Double-click to rename' : undefined}

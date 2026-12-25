@@ -107,16 +107,21 @@ const MoreMenu: FC<MoreProps> = ({
 // than what was asked for.
 const Waiting: FC = () => {
   const swapping = useCanvas((s) => s.swapping);
-  const count = useDashboard((s) => s.selectedIds.length);
+  const selected = useDashboard((s) => s.selectedIds);
   const text = swapping
     ? `Press the pane that trades places with ${nameOfPane(swapping)}`
-    : `Press every pane that belongs to it. ${count} selected`;
+    : `Press the panes to select. ${selected.length} selected`;
+  // This button goes, and the keyboard goes on from the pane it was about.
+  const end = () => {
+    const id = swapping ?? selected.at(-1);
+    setCanvas({ swapping: null, adding: false, ...(id && { goTo: { id } }) });
+  };
   return (
     <>
       <span className="edit-dock__asks" role="status">
         {text}
       </span>
-      <button type="button" className="dock-btn" onClick={() => setCanvas({ swapping: null, adding: false })}>
+      <button type="button" className="dock-btn" onClick={end}>
         {swapping ? 'Cancel' : 'Finish'}
       </button>
     </>

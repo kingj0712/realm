@@ -2,6 +2,7 @@ import { useId, type FC, type MouseEvent, type ReactNode } from 'react';
 import { mdiClose } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import { ModalPortal } from '../../components/ModalPortal';
+import { ignoreHeldKey } from '../../components/pane/heldKey';
 import { useDialogFocus } from '../../components/useDialogFocus';
 
 interface EditorWindowProps {
@@ -17,11 +18,14 @@ interface EditorWindowProps {
   staysOpen?: boolean;
   // The id of the text that says what it is about.
   describedBy?: string;
-  // Where the focus goes when what opened it is gone by then.
+  // Where the focus goes when what opened it is gone by then. Left out, the button of the
+  // menu that most of them are opened from.
   instead?: readonly string[];
   onClose: () => void;
   children: ReactNode;
 }
+
+const FROM_MENU = ['[data-testid="edit-more"]', '.shell__edit-toggle'];
 
 // The frame of every window of edit mode: the title and a cross, what it is about, the
 // buttons. On the overlay tone, where the details of a pane (TileModal) have the tone of
@@ -33,11 +37,11 @@ export const EditorWindow: FC<EditorWindowProps> = ({
   foot,
   staysOpen = false,
   describedBy,
-  instead,
+  instead = FROM_MENU,
   onClose,
   children,
 }) => {
-  const { ref, onKeyDown } = useDialogFocus(onClose, instead);
+  const { ref, onKeyDown } = useDialogFocus(onClose, instead, true);
   const titleId = useId();
   const stop = (e: MouseEvent) => e.stopPropagation();
   return (
@@ -55,6 +59,8 @@ export const EditorWindow: FC<EditorWindowProps> = ({
           aria-describedby={describedBy}
           tabIndex={-1}
           onClick={stop}
+          // One press is one press: the next row comes under a key that is still held.
+          onKeyDownCapture={(e) => (e.target as Element).closest('button') && ignoreHeldKey(e)}
           onKeyDown={onKeyDown}
         >
           <header className="ed-window__head">

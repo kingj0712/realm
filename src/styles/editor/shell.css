@@ -150,6 +150,11 @@
   height: var(--select-bar-w);
   background: var(--accent);
 }
+@media (forced-colors: active) {
+  .tab-bar__tab--active .tab-bar__label::after {
+    background: Highlight;
+  }
+}
 .tab-bar__tools {
   display: flex;
   flex: none;

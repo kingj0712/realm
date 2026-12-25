@@ -348,6 +348,20 @@ it('sizes step to the next one that fits, and with Alt by a cell', () => {
   expect(at('a')).toEqual([0, 2, 4, 8]);
 });
 
+it('a size by the keyboard that cannot be says why, and one that can says which', () => {
+  const refused = () => canvasStore.getState().refused?.text;
+  actions.selectTiles(['a', 'b']);
+  stepSize('down', false);
+  expect([refused(), said()]).toEqual(['One pane at a time', 'One pane at a time']);
+  actions.selectTile('H1');
+  stepSize('down', false);
+  expect(refused()).toBe('A section has no size');
+  actions.changeItems(() => asItems('H', 'a...', '....'));
+  actions.selectTile('a');
+  stepSize('down', true);
+  expect(said()).toBe('Own size, 3 by 5');
+});
+
 describe('something new', () => {
   const spec = { type: 'ValueTile', w: 3, h: 4, props: { label: 'New' } };
 

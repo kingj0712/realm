@@ -91,6 +91,11 @@
   height: var(--select-bar-w);
   background: var(--accent);
 }
+@media (forced-colors: active) {
+  .ed-tab[aria-selected='true']::after {
+    background: Highlight;
+  }
+}
 @media (hover: hover) {
   .ed-tab:hover {
     color: var(--on-surface);

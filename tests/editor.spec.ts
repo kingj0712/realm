@@ -291,3 +291,104 @@ test('another device changes the dashboard while the settings are open: nothing 
   await desk.close();
   await wall.close();
 });
+
+// Where the keyboard is, by its name. The page itself is "nothing": every letter is a
+// shortcut there, and the next Tab starts over at the top.
+const focusOn = (page: Page) =>
+  page.evaluate(() => {
+    let el = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    if (!el || el === document.body || el.tagName === 'REALM-PANEL') return 'nothing';
+    const at = el as HTMLElement;
+    return at.dataset.hold ?? at.getAttribute('aria-label') ?? at.textContent;
+  });
+
+test('the keyboard goes back to where it came from, and on from what is gone', async ({ page }) => {
+  await open(page, [
+    pane('one', 0, 0, 3, 4),
+    pane('two', 3, 0, 3, 4),
+    pane('gone', 6, 0, 3, 4, { props: { entityId: 'sensor.from_another_house', label: 'gone' } }),
+  ]);
+  const more = async (what: string) => {
+    await page.locator('[data-testid="edit-more"]').focus();
+    await page.keyboard.press('Enter');
+    await page.locator(`[data-testid="edit-${what}"]`).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.ed-window')).toBeVisible();
+  };
+  for (const what of ['snapshots', 'alarms', 'remap', 'reset', 'templates']) {
+    await more(what);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ed-window')).toHaveCount(0);
+    expect([what, await focusOn(page)]).toEqual([what, 'More']);
+  }
+
+  // Rows that are taken out one after the other, with the same key.
+  await more('alarms');
+  await page.getByRole('button', { name: 'Add devices' }).press('Enter');
+  for (const name of ['water', 'back door']) {
+    const chooser = page.getByRole('dialog', { name: 'Add devices' });
+    await chooser.getByRole('searchbox').fill(name);
+    await chooser.locator('.hrow [data-row-main]').first().click();
+  }
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const watched = () =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).tabs[0].alarmEntities as string[], KEY);
+  await expect.poll(async () => (await watched()).length).toBe(2);
+  const crosses = page.getByRole('button', { name: /^Remove / });
+  await crosses.first().focus();
+  await page.keyboard.down('Enter');
+  // Still held: one press is one row.
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  expect(await watched()).toHaveLength(1);
+  await expect(crosses.first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await focusOn(page)).toBe('Add devices');
+  await page.keyboard.press('Escape');
+
+  await more('remap');
+  const field = page.getByRole('button', { name: /^Instead of/ }).first();
+  await field.press('Enter');
+  await page
+    .getByRole('dialog', { name: /^Instead of/ })
+    .locator('.hrow [data-row-main]')
+    .first()
+    .click();
+  await page.getByRole('button', { name: /^Take .* away$/ }).press('Enter');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  await more('snapshots');
+  await page.getByRole('textbox', { name: 'Name of the new snapshot' }).fill('Mine');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'More for Mine' }).press('Enter');
+  await page.locator('.ed-popover').getByRole('button', { name: 'Delete' }).press('Enter');
+  await page.getByRole('button', { name: 'Delete', exact: true }).press('Enter');
+  await expect(page.locator('.snap-row__title', { hasText: 'Mine' })).toHaveCount(0);
+  expect(await focusOn(page)).not.toBe('nothing');
+  await page.keyboard.press('Escape');
+
+  // What the dock waits for is over, and its button is gone.
+  await over(page, 'one').click();
+  await page.locator('[data-testid="pane-move"]').press('Enter');
+  await page
+    .locator('.ed-popover')
+    .getByRole('button', { name: /^Swap with/ })
+    .press('Enter');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+  await expect.poll(() => focusOn(page)).toBe('one');
+  await page.locator('[data-testid="pane-more"]').press('Enter');
+  await page.locator('.ed-popover').getByRole('button', { name: 'Select more' }).press('Enter');
+  await over(page, 'two').click();
+  await expect(page.locator('.edit-dock__asks')).toHaveText('Press the panes to select. 2 selected');
+  await page.getByRole('button', { name: 'Finish' }).press('Enter');
+  await expect.poll(() => focusOn(page)).toBe('two');
+
+  // The message goes with the button in it, and what it brought back is a tab.
+  await page.getByRole('button', { name: 'Delete tab' }).press('Enter');
+  await page.locator('.toast__action').press('Enter');
+  await expect.poll(() => focusOn(page)).toBe('Home');
+  await expect(page.locator('.tab-bar__label[aria-current="page"]')).toHaveText('Home');
+});

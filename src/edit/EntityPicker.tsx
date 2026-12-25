@@ -77,7 +77,11 @@ export const EntityPicker: FC<EntityPickerProps> = ({
         <button
           type="button"
           className="ed-icon-btn"
-          onClick={onClear}
+          onClick={(e) => {
+            // The cross goes with what it takes away, and the keyboard stays at the field.
+            e.currentTarget.parentElement?.querySelector<HTMLElement>('.ent')?.focus();
+            onClear();
+          }}
           aria-label={`Take ${thing?.name ?? value} away`}
           title="Take it away"
         >

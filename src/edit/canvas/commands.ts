@@ -89,6 +89,7 @@ export const redoLast = (): void => step('redo');
 // Home while the garage was on the screen.
 function step(way: 'undo' | 'redo'): void {
   const { history, actions, isEditing } = store();
+  const from = focused();
   const other = way === 'undo' ? history.past.at(-1) : history.future[0];
   if (!other) return;
   const change =
@@ -103,6 +104,16 @@ function step(way: 'undo' | 'redo'): void {
   const left = store().history.present.tabs.map((tab) => tab.id);
   const where = [open, ...tabs].find((id) => tabs.includes(id) && left.includes(id));
   if (where) actions.switchTab(where);
+  // The message goes with its button. When there is no pane to go on from, a tab that came
+  // back or a whole dashboard, that is the name of the tab.
+  if (from?.closest('.toast') && (!isEditing || panes.length === 0)) {
+    const page = from.getRootNode() as ShadowRoot;
+    requestAnimationFrame(() =>
+      page
+        .querySelector<HTMLElement>('.tab-bar__tab--active .tab-bar__label')
+        ?.focus({ preventScroll: true }),
+    );
+  }
   // From a message after Done. Nothing is selected then, or edit mode would start with a
   // pane in the hand that nobody has pressed, and the next Delete would be about it.
   if (!isEditing) return;
@@ -124,12 +135,13 @@ function step(way: 'undo' | 'redo'): void {
   } else goTo(nextTo(items, first), stay);
 }
 
-// The keyboard is on a button of the dock or in the panel, where the next step is.
-function isInTools(): boolean {
+function focused(): Element | null {
   let el = document.activeElement;
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-  return el?.closest('.edit-dock, .panel-place') != null;
+  return el;
 }
+// The keyboard is on a button of the dock or in the panel, where the next step is.
+const isInTools = (): boolean => focused()?.closest('.edit-dock, .panel-place') != null;
 
 // Where to go on when a pane is gone: what stands beside it, or in a list the one after it.
 function nextTo(
@@ -265,14 +277,20 @@ export function resizeSelected(size: SizeClass): void {
 
 // Shift and an arrow: the next size in that direction that fits. With Alt one cell.
 export function stepSize(direction: Direction, free: boolean): void {
-  const { actions, selectedTileId } = store();
+  const { actions, selectedIds, selectedTileId } = store();
   const item = selectedTileId ? itemOf(selectedTileId) : undefined;
-  if (!item || isSectionHeader(item, COLS)) return;
+  if (!item) {
+    if (selectedIds.length > 1) refuse(selectedIds.at(-1)!, 'One pane at a time');
+    return;
+  }
+  if (isSectionHeader(item, COLS)) return refuse(item.id, 'A section has no size');
   const wide = direction === 'left' || direction === 'right';
   const more = direction === 'right' || direction === 'down';
   if (free) {
     const by = more ? 1 : -1;
-    if (!actions.resizeTileBy(item.id, wide ? by : 0, wide ? 0 : by)) refuse(item.id, 'No room');
+    if (!actions.resizeTileBy(item.id, wide ? by : 0, wide ? 0 : by)) return refuse(item.id, 'No room');
+    const { w, h } = itemOf(item.id)!;
+    say(`${spanName({ w, h })}, ${w} by ${h}`);
     return;
   }
   const side = wide ? 'w' : 'h';
