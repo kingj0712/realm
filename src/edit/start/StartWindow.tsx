@@ -1,4 +1,6 @@
-import { useEffect, useRef, type FC, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
+import { useTabs } from '../../state';
+import { sameJson } from '../../state/sync/content';
 import { EditorWindow } from '../ui/EditorWindow';
 import { useMedia } from '../ui/useMedia';
 
@@ -11,16 +13,26 @@ const AFTERWARDS = ['[data-testid="edit-more"]', '.tab-bar__tab--active .tab-bar
 
 export type Step = 'choose' | 'look';
 
+// Is the dashboard still the one this window was opened on?
+//
+// Notes to self: outside edit mode a change from another device is shown at once, and on a
+// phone nobody sees that behind the window. Two people who set up a new Realm together both
+// pressed Create, and everybody had each tab twice.
+function useIsAnother(): boolean {
+  const tabs = useTabs();
+  const [opened] = useState(tabs);
+  return useMemo(() => !sameJson(tabs, opened), [tabs, opened]);
+}
+
 interface StartWindowProps {
   title: string;
   // What there is to choose, at the left. On a phone the first step.
   choose: ReactNode;
   // The page it makes. On a phone the second one.
   page: ReactNode;
-  // What will be made, in a line.
-  makes: string;
+  // What will be made, in a line. Null: nothing is chosen.
+  makes: string | null;
   action: string;
-  canAct: boolean;
   step: Step;
   onStep: (step: Step) => void;
   onAct: () => void;
@@ -35,7 +47,6 @@ export const StartWindow: FC<StartWindowProps> = ({
   page,
   makes,
   action,
-  canAct,
   step,
   onStep,
   onAct,
@@ -52,6 +63,10 @@ export const StartWindow: FC<StartWindowProps> = ({
   }, [step, isSteps]);
 
   const isLast = !isSteps || step === 'look';
+  const isAnother = useIsAnother();
+  const says = isAnother
+    ? `This dashboard was changed on another device.${makes ? ` This would add ${makes} to it.` : ''}`
+    : (makes ?? 'Nothing is chosen');
   return (
     <EditorWindow
       title={title}
@@ -62,9 +77,13 @@ export const StartWindow: FC<StartWindowProps> = ({
       foot={
         <>
           <p className="ed-window__says" role="status">
-            {makes}
+            {says}
           </p>
-          {isSteps && step === 'look' ? (
+          {isAnother ? (
+            <button type="button" className="btn" onClick={onClose}>
+              Show it
+            </button>
+          ) : isSteps && step === 'look' ? (
             <button type="button" className="btn" onClick={() => onStep('choose')}>
               Back
             </button>
@@ -76,11 +95,11 @@ export const StartWindow: FC<StartWindowProps> = ({
           <button
             type="button"
             className="btn btn--primary"
-            disabled={!canAct}
+            disabled={makes === null}
             onClick={isLast ? onAct : () => onStep('look')}
             data-testid={isLast ? 'start-create' : 'start-next'}
           >
-            {isLast ? action : 'Look at it'}
+            {isAnother ? (isLast ? 'Add these as well' : 'Go on') : isLast ? action : 'Look at it'}
           </button>
         </>
       }

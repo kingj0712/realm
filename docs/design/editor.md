@@ -163,6 +163,7 @@ They are the three cards on a tab with nothing on it (visual-language.md 9.7), w
 How it is made (`src/edit/start/`):
 
 - **One window for both** (`StartWindow.tsx`): what goes in at the left, the page it makes at the right, what will be made in words at the bottom, one button. Under 900px they are two steps.
+- **It knows what it was opened on.** Outside edit mode a change from another device is on screen at once, and nobody sees that behind the window. So when the dashboard is another one than it was, the foot of the window says so, with Show it, and the button is called Add these as well. Two people who set up Realm together had every tab twice.
 - **`PageView.tsx` is the picture of a page:** the real panes, live, laid out for a page and scaled as a whole. What can be pressed lies over it at its true size. Under 900px it is the page as this very screen shows it. A part of it is only drawn when somebody has scrolled near it, because a pane asks for its history when it appears.
 - **What is ticked is kept apart from the plan** (`choice.ts`, pure). The plan is made again when something in the house gets another name, and the ticks stay.
 - **From everything or from nothing.** "Nothing" over the list is for somebody who wants three rooms of eleven, "As suggested" the way back. When less than four sections are left on several tabs, "All on one tab" stands under the last one.

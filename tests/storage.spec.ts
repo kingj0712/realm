@@ -519,6 +519,40 @@ test.describe('replacing the dashboard on every device', () => {
   });
 });
 
+test.describe('two people who set up a new Realm at the same time', () => {
+  const foot = (device: Device) => device.page.locator('.ed-window__foot');
+  const button = (device: Device, name: string) => foot(device).getByRole('button', { name, exact: true });
+
+  test('the second one hears that there is a dashboard now, before anything is doubled', async ({
+    browser,
+  }) => {
+    const server = new FakeRealmServer();
+    const desk = track(await Device.open(browser, server));
+    const phone = track(await Device.open(browser, server, { width: 390, height: 844 }));
+    const third = track(await Device.open(browser, server));
+    for (const device of [desk, phone, third]) {
+      await device.page.getByRole('button', { name: 'From a template: Choose' }).click();
+    }
+    await expect(foot(phone)).toContainText('1 tab');
+    await button(desk, 'Create').click();
+    await expect.poll(() => names(server)?.length).toBe(1);
+    const [made] = names(server)!;
+
+    // On a phone the window covers all of the page, so it is the window that says it.
+    await expect(foot(phone)).toContainText('This dashboard was changed on another device.');
+    await expect(foot(phone)).toContainText('This would add 1 tab');
+    await expect(button(phone, 'Create')).toHaveCount(0);
+    await button(phone, 'Show it').click();
+    await expect(foot(phone)).toHaveCount(0);
+    await phone.expectTabs([made]);
+    expect(server.revision).toBe(1);
+
+    // Whoever wants both gets both, and knows it.
+    await button(third, 'Add these as well').click();
+    await desk.expectTabs([made, `${made} 2`]);
+  });
+});
+
 test.describe('the first save', () => {
   test('a new install just saves its first edit', async ({ browser }) => {
     const server = new FakeRealmServer();

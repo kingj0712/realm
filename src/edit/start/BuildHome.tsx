@@ -132,9 +132,8 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
           )}
         </>
       }
-      makes={pages.length > 0 ? planWords(made) : 'Nothing is chosen'}
+      makes={pages.length > 0 ? planWords(made) : null}
       action="Create"
-      canAct={pages.length > 0}
       step={step}
       onStep={setStep}
       onAct={create}

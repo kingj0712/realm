@@ -59,9 +59,8 @@ export const Templates: FC<{ onClose: () => void }> = ({ onClose }) => {
         </div>
       }
       page={<TemplatePage key={chosen.id} template={chosen} />}
-      makes={madeWords(1, headers, chosen.items.length - headers)}
+      makes={chosen.items.length > 0 ? madeWords(1, headers, chosen.items.length - headers) : null}
       action="Create"
-      canAct={chosen.items.length > 0}
       step={step}
       onStep={setStep}
       onAct={create}
