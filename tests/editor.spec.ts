@@ -388,6 +388,8 @@ test('the keyboard goes back to where it came from, and on from what is gone', a
 
   // The message goes with the button in it, and what it brought back is a tab.
   await page.getByRole('button', { name: 'Delete tab' }).press('Enter');
+  // One tab is left, and that button is only there for two.
+  expect(await focusOn(page)).toBe('Rename tab');
   await page.locator('.toast__action').press('Enter');
   await expect.poll(() => focusOn(page)).toBe('Home');
   await expect(page.locator('.tab-bar__label[aria-current="page"]')).toHaveText('Home');

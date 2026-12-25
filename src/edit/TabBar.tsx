@@ -66,6 +66,8 @@ export const TabBar: FC = () => {
 
   const onDelete = () => {
     const { name, items } = active;
+    // The last tab cannot be deleted, so this button goes with the one before it.
+    if (tabs.length === 2) renameRef.current?.focus();
     deleteTab(active.id);
     offerUndo(`Deleted ${name}${items.length > 0 ? ` and its ${countOf(items.length)}` : ''}`);
   };

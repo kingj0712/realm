@@ -95,7 +95,7 @@ The same with `requirements-oldest.txt` (and without the two `ruff` commands) ru
   - `AlarmChips.tsx`: the chips over a page, and the window that chooses the devices of a tab (`ThingPicker`)
   - `EntityPicker.tsx`: the field for one entity, in the panel and in the windows. It opens `panel/ThingPicker.tsx`
   - `sampleLayouts.ts`: the three templates, Smart Home Starter, Homestead Ops, Showcase
-  - `start/`: beginning. `StartPage` (three ways, on an empty tab), `BuildHome` and `Templates` in one `StartWindow`, `PageView` (a page of real panes, scaled), `SampleOffer` (Fill with my devices), `ReplaceDevices`; pure: `choice.ts` (what is ticked), `fitted.ts` (templates in this house), `replace.ts`. `docs/design/editor.md` section 6
+  - `start/`: beginning. `StartPage` (three ways, on an empty tab), `BuildHome` and `Templates` in one `StartWindow`, `PageView` (a page of real panes, scaled), `SampleOffer` (Fill with my devices), `ReplaceDevices`; pure: `choice.ts` (what is ticked), `homePlan.ts` (the plan of a house, made once), `fitted.ts` (templates in this house), `replace.ts`. `docs/design/editor.md` section 6
   - `entityRemap.ts`: finding and replacing entity ids in the props of a pane
   - `SnapshotsModal.tsx`: named snapshots. `download.ts` saves one, or the open dashboard, as a file
   - `SaveStatus.tsx`, `StorageBar.tsx`, `ConflictDialog.tsx`: where the dashboard is saved, and what to do about it
