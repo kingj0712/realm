@@ -143,7 +143,7 @@ export function parseImport(rawText: string): DashboardState {
     throw new Error(`That file is from a newer Realm (layout v${doc.version}). Update Realm first.`);
   }
   const state = migrate(parsed, { strict: true });
-  if (!state) throw new Error('Snapshot must include at least one tab.');
+  if (!state) throw new Error('This file is not a Realm dashboard.');
   return state;
 }
 

@@ -1133,7 +1133,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       entityId: { kind: 'entity', label: 'Entity', domains: ['todo'] },
       label: NAME,
       icon: ICON,
-      showCompleted: shown('What is done as well'),
+      showCompleted: shown('Finished items'),
     },
     render: (p) => (
       <TodoListTile

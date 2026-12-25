@@ -230,7 +230,7 @@ export function replacement(
 export const repairedToast = (moved: number, snapshot: string): ToastRequest => ({
   kind: 'info',
   title: `${moved === 1 ? '1 pane was' : `${moved} panes were`} moved`,
-  detail: `Panes lay over each other. The dashboard as it was is in Snapshots: "${snapshot}".`,
+  detail: `Panes lay over each other, or off the page. The dashboard as it was is in Snapshots: "${snapshot}".`,
   durationMs: 15_000,
 });
 

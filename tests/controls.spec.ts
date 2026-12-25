@@ -7,8 +7,13 @@ import { test, expect, type Page } from '@playwright/test';
 type Pane = [id: string, type: string, w: number, h: number, props: Record<string, unknown>];
 
 async function open(page: Page, panes: Pane[]) {
-  let x = 0;
-  const items = panes.map(([id, type, w, h, props]) => ({ id, type, x: (x += w) - w, y: 0, w, h, props }));
+  // In rows, or Realm moves the ones off the page on opening, and says so over the last one.
+  let [x, y] = [0, 0];
+  const items = panes.map(([id, type, w, h, props]) => {
+    if (x + w > 12) [x, y] = [0, y + 12];
+    x += w;
+    return { id, type, x: x - w, y, w, h, props };
+  });
   await page.addInitScript((list) => {
     window.localStorage.clear();
     window.localStorage.setItem(

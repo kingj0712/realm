@@ -32,6 +32,11 @@ export const ActionField: FC<ActionFieldProps> = ({ label, empty, value, hasData
   const [json, setJson] = useState<string | null>(null);
   const [isOdd, setIsOdd] = useState(false);
 
+  // What is there is no action yet. Notes to self: it stays in the field with a word about
+  // it. It was thrown away once, and somebody believed that the button had its action.
+  const isOddName = draft !== null && draft.trim() !== '' && draft.trim() !== saved;
+  const [hasLeft, setHasLeft] = useState(false);
+
   const setName = (text: string | undefined) => {
     setDraft(text ?? '');
     const [, domain, service] = /^\s*([a-z_]+)\.([a-z0-9_]+)\s*$/.exec(text ?? '') ?? [];
@@ -58,13 +63,28 @@ export const ActionField: FC<ActionFieldProps> = ({ label, empty, value, hasData
     }
   };
   return (
-    <FieldSet label={label} note="An action as Home Assistant calls it, such as cover.toggle.">
-      <span className="field__whole" onBlur={() => setDraft(null)}>
+    <FieldSet
+      label={label}
+      note={
+        isOddName && hasLeft
+          ? 'Not saved yet. An action has a dot in it, such as cover.toggle.'
+          : 'An action as Home Assistant calls it, such as cover.toggle.'
+      }
+    >
+      <span
+        className="field__whole"
+        onFocus={() => setHasLeft(false)}
+        onBlur={() => {
+          setHasLeft(true);
+          if (!isOddName) setDraft(null);
+        }}
+      >
         <TextField
           label={label}
           value={draft ?? saved}
           empty={empty}
           isMono={saved !== ''}
+          isOdd={isOddName && hasLeft}
           onChange={setName}
         />
       </span>

@@ -471,6 +471,9 @@ test.describe('replacing the dashboard on every device', () => {
 
     const goBack = async () => {
       await phone.more('snapshots');
+      // Its words stay inside the button, on a phone as well.
+      const save = phone.page.getByRole('button', { name: 'Save a snapshot' });
+      expect(await save.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await phone.page.getByRole('button', { name: 'Restore Before winter' }).click();
       await phone.page.getByRole('button', { name: 'Restore', exact: true }).click();
       await expect.poll(() => names(server)).toEqual(['Winter']);

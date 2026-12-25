@@ -492,6 +492,39 @@ test('a button that always asked says so, and can be told not to', async ({ page
   expect(await props()).not.toHaveProperty('confirmBeforeAction');
 });
 
+test('an action that is none stays in its field, with a word about it', async ({ page }) => {
+  const button = pane('door', 0, 0, 3, 8, { type: 'ButtonTile', props: { entityId: 'light.pantry' } });
+  await open(page, [button]);
+  await tile(page, 'door').click();
+  await settings(page).getByRole('button', { name: 'More', exact: true }).click();
+  const field = settings(page).getByRole('textbox', { name: 'What the button does' });
+  await field.fill('toggle the garage');
+  await page.keyboard.press('Tab');
+  await expect(field).toHaveValue('toggle the garage');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(settings(page)).toContainText('Not saved yet. An action has a dot in it');
+  expect(await saved(page)).toEqual([button]);
+  await field.fill('cover.toggle');
+  await page.keyboard.press('Tab');
+  await expect(settings(page)).not.toContainText('Not saved yet');
+  expect((await saved(page))[0].props.service).toEqual({ domain: 'cover', service: 'toggle' });
+});
+
+test('what a row says ends at one edge, with a plus after it or without', async ({ page }) => {
+  await open(page);
+  await add(page);
+  const ends = await page.locator('.panel--add .hrow').evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const now = row.querySelector('.now');
+      return now && !row.querySelector('[aria-level="3"]')
+        ? [Math.round(now.getBoundingClientRect().right)]
+        : [];
+    }),
+  );
+  expect(ends.length).toBeGreaterThan(6);
+  expect(new Set(ends).size).toBe(1);
+});
+
 test('an alarm that is given a number becomes a number, in one step', async ({ page }) => {
   const pump = pane('pump', 0, 0, 3, 4, {
     type: 'AlarmTile',

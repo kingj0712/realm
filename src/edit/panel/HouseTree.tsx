@@ -134,7 +134,7 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
       </div>
       <RowList
         ref={list}
-        className={asked === '' ? undefined : 'row-list--flat'}
+        className={`house-tree${asked === '' ? '' : ' row-list--flat'}`}
         label="Your home"
         rows={rows}
         heightOf={heightOf}

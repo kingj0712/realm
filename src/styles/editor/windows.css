@@ -134,7 +134,8 @@
     flex: 1 0 100%;
   }
   .snap-save .btn {
-    flex: 1;
+    /* As wide as its words, or under the field. */
+    flex: 1 0 auto;
     max-width: none;
   }
 }
