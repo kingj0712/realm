@@ -9,7 +9,7 @@ const NOW = START + 0.5 * HOUR;
 const F = '\u00b0F';
 
 const hours = (temps: number[], rain: Array<number | null> = [], ms = HOUR): ForecastHour[] =>
-  temps.map((temp, i) => ({ t: START + i * ms, ms, temp, rain: rain[i] ?? null }));
+  temps.map((temp, i) => ({ t: START + i * ms, ms, condition: 'sunny', temp, rain: rain[i] ?? null }));
 const day = (temp: (i: number) => number) => hours(Array.from({ length: 25 }, (_, i) => temp(i)));
 
 describe('hourlyPlot', () => {

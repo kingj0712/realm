@@ -62,6 +62,7 @@ export interface ForecastHour {
   // Epoch ms, and how long it is about.
   t: number;
   ms: number;
+  condition: string;
   temp: number;
   rain: number | null;
 }
@@ -294,6 +295,8 @@ export function toHours(
   const end = Math.min(now, ahead[0]?.t ?? now) + DAY_MS;
   const hours = ahead
     .filter((h) => h.t <= end)
-    .map(({ entry, t, ms }) => ({ t, ms, temp: entry.temp!, rain: entry.rain }));
+    .map(({ entry, t, ms }) => ({
+      ...{ t, ms, condition: entry.condition, temp: entry.temp!, rain: entry.rain },
+    }));
   return hours.length >= FEWEST_HOURS ? hours : [];
 }

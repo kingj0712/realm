@@ -33,7 +33,7 @@ import {
 import { ROW_PX, capsWidth, heroRoom, lineWidth, numeralWidth } from '../pane/fit';
 import { compassPoint } from './windMath';
 import { FORECAST_MIN, Forecast, Rain } from './Forecast';
-import { isAhead } from './forecastDays';
+import { FEW_DAYS, hoursAhead, isAhead } from './forecastDays';
 import { HourlyChart } from './HourlyChart';
 import { fitLine } from '../pane/fitLine';
 import { HeroNote, useNoteFits } from './HeroNote';
@@ -76,7 +76,8 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   const { locale } = useHassEnv();
   const { cls, h, w } = usePaneSize();
   // Only to know whether a partly cloudy sky has the sun or the moon in it.
-  const night = useEntity('sun.sun')?.state === 'below_horizon';
+  const sun = useEntity('sun.sun');
+  const night = sun?.state === 'below_horizon';
   const [open, setOpen] = useState(false);
   const now = useMinute() - MINUTE_MS;
   const listed = useListsFigures();
@@ -93,10 +94,16 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   // Today's own high and low are the line under the number, so the columns start
   // with tomorrow.
   const today = days.find((d) => d.daysAhead === 0);
-  const ahead = days.filter(isAhead);
+  const whole = days.filter(isAhead);
+  // A service that only has hours knows a day or two. Then the columns have the hours.
+  const few = forecast.phase === 'ready' && whole.length < FEW_DAYS;
+  const hourly = useHourlyForecast(few ? entityId : '', now);
+  const byHour = few && hourly.data ? hoursAhead(hourly.data, now, sunTimes(sun), locale) : [];
+  const ahead = byHour.length > whole.length ? byHour : whole;
   // Home Assistant has the forecast a moment after the rest. Its place is kept, and the
   // one for today's line, or everything on the pane moves when it comes.
-  const coming = forecast.phase === 'waiting' || forecast.phase === 'error';
+  const coming =
+    forecast.phase === 'waiting' || forecast.phase === 'error' || (few && hourly.phase === 'waiting');
   const split = ahead.length > 0 || coming;
   const named = useNoteFits((h) => numeralWidth(text.length, tempUnit, h, h), condition, split);
 
@@ -119,16 +126,19 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   // Under the number is what belongs to the number. Four readings in one 12px line were
   // a paragraph, so the wind and the humidity went up into the header, where a climate
   // pane has them too, and a short pane leaves them to its details.
-  const pieces = [
-    named ? null : condition,
+  const range =
     today &&
-      [
-        today.hi == null ? null : `H ${Math.round(today.hi)}`,
-        today.lo == null ? null : `L ${Math.round(today.lo)}`,
-      ]
-        .filter(Boolean)
-        .join(' '),
-  ].filter((p): p is string => Boolean(p));
+    [
+      today.hi == null ? null : `H ${Math.round(today.hi)}`,
+      today.lo == null ? null : `L ${Math.round(today.lo)}`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  // Whether to take a coat is what most people look for, and today is not in the columns.
+  // The word for the sky goes first when there is no room, the picture has it.
+  const rain = today && rainText(today);
+  const sky = named ? null : condition;
+  const pieces = (rain ? [rain, range, sky] : [sky, range]).filter((p): p is string => Boolean(p));
   const name = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   const extra = [inWords('Wind'), inWords('Humidity')].filter((p): p is string => Boolean(p));
   // Behind the icon and the name of the pane. Half a phone shows none (pane.css).
@@ -168,7 +178,7 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
         }
         context={line || coming ? <ContextLine>{line ? capital(line) : '\u00a0'}</ContextLine> : undefined}
         flex={
-          !split || !roomForDays ? undefined : ahead.length > 0 ? (
+          !split || !roomForDays ? undefined : ahead.length > 0 && !(few && hourly.phase === 'waiting') ? (
             <Forecast days={ahead} />
           ) : (
             <div className="forecast">
@@ -205,6 +215,18 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
 };
 
 const NO_DAYS: readonly ForecastDay[] = [];
+
+function sunTimes(sun: HassEntity | null): { rises: number; sets: number } | null {
+  const at = (name: string) => Date.parse(String(sun?.attributes[name] ?? ''));
+  const [rises, sets] = [at('next_rising'), at('next_setting')];
+  return Number.isFinite(rises) && Number.isFinite(sets) ? { rises, sets } : null;
+}
+
+// "Rain 80%", or nothing for a day on which nobody would take an umbrella.
+const RAIN_FROM = 30;
+const FALLS: Record<string, string> = { snowy: 'Snow', 'snowy-rainy': 'Sleet', hail: 'Hail' };
+const rainText = ({ rain, condition }: ForecastDay): string =>
+  rain != null && rain >= RAIN_FROM ? `${FALLS[condition] ?? 'Rain'} ${Math.round(rain)}%` : '';
 
 interface WeatherDetailProps {
   entity: HassEntity;
