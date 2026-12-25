@@ -8,8 +8,10 @@
 // 2. A header or the gutter between two bands: a new row there. In a dashboard without
 //    holes this is the only way to put something in the middle.
 // 3. A pane under the pointer: it can take what is dropped (an entity), or the two trade
-//    places.
-// 4. No room.
+//    places. Only where both places are full again afterwards: a small pane held over a big
+//    one means "up there", and not "and that one to the bottom of the page".
+// 4. Then it goes between the two bands that are closest (nearestRow). Something from
+//    outside tries a smaller size first (pointer.ts).
 // Nothing on the canvas moves for any of this. Only what is given back is drawn.
 
 import { bottomOf, collides, type GridItem, type LayoutChange, type Rect } from '../../layout/grid';
@@ -26,8 +28,7 @@ export type Landing =
   // A whole section goes in front of the one with this header, or at the end.
   | { kind: 'section'; before: string | null; y: number }
   // This pane takes what is held.
-  | { kind: 'use'; id: string }
-  | { kind: 'none'; rects: LayoutChange[] };
+  | { kind: 'use'; id: string };
 
 export interface Held {
   // The panes that are held, or one that is not on the canvas yet.
@@ -96,6 +97,9 @@ function nearestFree(q: Question, others: readonly Piece[], lead: GridItem): Lay
   return best;
 }
 
+// The middle of the gutter above row y, in px.
+const gutterAt = (y: number) => y * STEP_Y - (STEP_Y - 20) / 2;
+
 // The row a line would be drawn at under the pointer, if it is on one.
 function breakAt(others: readonly Piece[], pointer: Point, cols: number): number | null {
   const header = others.find((o) => isSectionHeader(o, cols) && over(o, pointer));
@@ -108,10 +112,8 @@ function breakAt(others: readonly Piece[], pointer: Point, cols: number): number
     while (row > 0 && !taken(row - 1)) row--;
     return row;
   }
-  // The middle of the gutter above row y.
-  const middle = (y: number) => y * STEP_Y - (STEP_Y - 20) / 2;
   const y = cleanBreaks(others).find(
-    (at) => at < end && Math.abs(middle(at) - pointer.y * STEP_Y) <= BREAK_PX,
+    (at) => at < end && Math.abs(gutterAt(at) - pointer.y * STEP_Y) <= BREAK_PX,
   );
   return y ?? null;
 }
@@ -127,16 +129,25 @@ function newRow(q: Question, others: readonly Piece[], lead: GridItem, y: number
   return { kind: 'row', rects: shifted(q.held.rects, x - box.x, y - box.y), y, rows };
 }
 
-export function swapRects(items: readonly GridItem[], a: GridItem, b: GridItem, cols: number) {
-  const rects = [
-    { id: a.id, x: b.x, y: b.y, w: a.w, h: a.h },
-    { id: b.id, x: a.x, y: a.y, w: b.w, h: b.h },
+// Two that trade places, or null when that would leave a hole. Of one size they can stand
+// anywhere. Of two sizes only side by side or one on the other, where they change their
+// order and fill the same rows.
+export function swapRects(a: GridItem, b: GridItem): LayoutChange[] | null {
+  const at = ({ id, w, h }: GridItem, x: number, y: number) => ({ id, x, y, w, h });
+  if (a.w === b.w && a.h === b.h) return [at(a, b.x, b.y), at(b, a.x, a.y)];
+  const inRow = a.y === b.y && a.h === b.h && (a.x + a.w === b.x || b.x + b.w === a.x);
+  const inColumn = a.x === b.x && a.w === b.w && (a.y + a.h === b.y || b.y + b.h === a.y);
+  if (!inRow && !inColumn) return null;
+  const [first, last] = a.x < b.x || a.y < b.y ? [a, b] : [b, a];
+  const [behind, ahead] = [
+    at(first, first.x + (inRow ? last.w : 0), first.y + (inRow ? 0 : last.h)),
+    at(last, first.x, first.y),
   ];
-  const rest = items.filter((o) => o.id !== a.id && o.id !== b.id);
-  return isFree(rects, rest, cols) && !collides(rects[0], rects[1]) ? rects : null;
+  return first === a ? [behind, ahead] : [ahead, behind];
 }
 
-export function landAt(q: Question): Landing {
+// Null: it is over something and has no business with it. See nearestRow.
+export function landAt(q: Question): Landing | null {
   const { items, held, pointer, cols } = q;
   const lead = held.rects.find((r) => r.id === held.lead) ?? held.rects[0];
   const others = items.filter((o) => !held.rects.some((r) => r.id === o.id));
@@ -151,13 +162,20 @@ export function landAt(q: Question): Landing {
 
   const own = items.find((o) => o.id === lead.id);
   if (under && own && held.rects.length === 1 && !isSectionHeader(under, cols)) {
-    const rects = swapRects(items, own, under, cols);
+    const rects = swapRects(own, under);
     if (rects) return { kind: 'swap', rects, with: under.id };
   }
-  const box = around(held.rects);
-  const x = Math.min(cols - box.w, Math.max(0, Math.round(q.at.x - (lead.x - box.x))));
-  const y = Math.max(0, Math.round(q.at.y - (lead.y - box.y)));
-  return { kind: 'none', rects: shifted(held.rects, x - box.x, y - box.y) };
+  return null;
+}
+
+// Between the two bands that are closest to the pointer.
+export function nearestRow(q: Question): Landing {
+  const { items, held, pointer } = q;
+  const lead = held.rects.find((r) => r.id === held.lead) ?? held.rects[0];
+  const others = items.filter((o) => !held.rects.some((r) => r.id === o.id));
+  const far = (y: number) => Math.abs(gutterAt(y) - pointer.y * STEP_Y);
+  const row = cleanBreaks(others).reduce((best, y) => (far(y) < far(best) ? y : best));
+  return newRow(q, others, lead, row);
 }
 
 // For a whole section: the nearest edge between two sections. `moving` is the header of
@@ -228,7 +246,6 @@ export function dropHeld<T extends Piece>(
       return closeRows(next, openRows(from, landing.y, landing.rows));
     }
     case 'use':
-    case 'none':
       return items as T[];
   }
 }

@@ -60,7 +60,5 @@ export function landingWords(
     case 'section':
       if (isStay(landing, header)) return 'Stays here';
       return landing.before === null ? 'At the end' : `Before ${nameOf(landing.before)}`;
-    case 'none':
-      return 'No room';
   }
 }

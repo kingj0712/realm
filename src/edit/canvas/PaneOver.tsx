@@ -30,7 +30,7 @@ const HeldWords: FC<{ busy: Extract<Busy, { kind: 'move' | 'section' }>; item: L
   );
   const isHome = busy.kind === 'section' && isStay(busy.landing, busy.header);
   return (
-    <span className={`pane-says${busy.landing?.kind === 'none' ? ' pane-says--no' : ''}`}>
+    <span className="pane-says">
       {words}
       {busy.kind === 'section' && !isHome && `, with ${countOf(busy.panes)}`}
     </span>
@@ -47,6 +47,7 @@ export const PaneOver: FC<PaneOverProps> = ({ item, isSelected, isStop, isPartne
       ? now
       : null,
   );
+  const refused = useCanvas((s) => (s.refused?.id === item.id ? s.refused.text : null));
   const swapping = useCanvas((s) => s.swapping);
   const adding = useCanvas((s) => s.adding);
   const isHeader = isSectionHeader(item, CANONICAL_COLS);
@@ -97,6 +98,11 @@ export const PaneOver: FC<PaneOverProps> = ({ item, isSelected, isStop, isPartne
         onClick={press}
       />
       {busy && <HeldWords busy={busy} item={item} />}
+      {refused && !busy && (
+        <span className="pane-says pane-says--no" aria-hidden>
+          {refused}
+        </span>
+      )}
       {!isHeader && !swapping && (
         <>
           {isAlone && (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasOverlaps, type GridItem } from '../../layout/grid';
 import { STEP_Y } from './geometry';
-import { dropHeld, insertHeld, landAt, landSection, type Landing } from './landing';
+import { dropHeld, insertHeld, landAt, landSection, nearestRow, type Landing } from './landing';
 import type { Piece } from '../../layout/sections';
 import { drawing, panes, rectOf } from './testPanes';
 
@@ -12,14 +12,15 @@ const stepX = 1376 / 12;
 function hold(items: readonly Piece[], ids: string, dx: number, dy: number): Landing {
   const rects = [...ids].map((id) => items.find((it) => it.id === id)!);
   const [lead] = rects;
-  return landAt({
+  const question = {
     items,
     held: { rects, lead: lead.id },
     at: { x: lead.x + dx, y: lead.y + dy },
     pointer: { x: lead.x + dx + lead.w / 2, y: lead.y + dy + lead.h / 2 },
     cols: 12,
     stepX,
-  });
+  };
+  return landAt(question) ?? nearestRow(question);
 }
 // Something of w by h that is not on the canvas yet, held in its middle.
 function bring(
@@ -31,7 +32,7 @@ function bring(
   uses?: (id: string) => boolean,
 ) {
   const fresh: GridItem = { id: 'new', x: 0, y: 0, w, h };
-  return landAt({
+  const question = {
     items,
     held: { rects: [fresh], lead: 'new' },
     at: { x: x - w / 2, y: y - h / 2 },
@@ -39,7 +40,8 @@ function bring(
     cols: 12,
     stepX,
     uses,
-  });
+  };
+  return landAt(question) ?? nearestRow(question);
 }
 const at = (landing: Landing) => ('rects' in landing ? landing.rects.map((r) => [r.x, r.y]) : null);
 
@@ -83,14 +85,25 @@ describe('two panes trade places', () => {
     expect(rectOf(next, 'c')).toEqual([0, 0, 3, 4]);
   });
 
-  it('also a small one and a big one, where there is room beside', () => {
-    const items = panes('a.bb');
-    expect(hold(items, 'a', 7, 0).kind).toBe('swap');
+  it('of two sizes only where they fill the same rows afterwards', () => {
+    // Side by side they change their order, and nothing is open.
+    const row = panes('abbc');
+    const landing = hold(row, 'a', 4.5, 0);
+    expect(landing).toMatchObject({ kind: 'swap', with: 'b' });
+    expect(drawing(dropHeld(row, landing, 12))).toBe(drawing(panes('bbac')));
+    const column = panes('acde', 'bcde', 'bcde');
+    expect(drawing(dropHeld(column, hold(column, 'b', 0, -5), 12))).toBe(
+      drawing(panes('bcde', 'bcde', 'acde')),
+    );
   });
 
-  it('not when one of them would stand on a third', () => {
-    expect(hold(panes('abbc'), 'a', 4.5, 0).kind).toBe('none');
-    expect(hold(panes('abbc', 'ddd.'), 'd', 0, -4).kind).toBe('none');
+  it('never when that would leave a hole and send the other one to the end of the page', () => {
+    const items = panes('aabc', 'aade', 'H', 'fghi');
+    // Somebody holds a small pane over a big one far above: up there, and not in its place.
+    const landing = hold(items, 'f', 1.5, -9.5);
+    expect(landing).toMatchObject({ kind: 'row' });
+    expect(rectOf(dropHeld(items, landing, 12), 'a')).toEqual([0, 4, 6, 8]);
+    expect(hold(panes('a.bb'), 'a', 7, 0).kind).toBe('row');
   });
 
   it('never with a header', () => {
@@ -143,12 +156,12 @@ describe('a new row', () => {
   });
 });
 
-it('says no room, where it is held, and dropping it changes nothing', () => {
-  const items = panes('aabc', 'aade');
-  const landing = hold(items, 'b', -4, 1);
-  expect(landing.kind).toBe('none');
-  expect(at(landing)).toEqual([[2, 1]]);
-  expect(dropHeld(items, landing, 12)).toBe(items);
+it('goes between the two closest bands when it cannot stand where it is held', () => {
+  const items = panes('H', 'aabc', 'aade', 'ffff');
+  const above = hold(items, 'c', -7, 1);
+  expect(above).toMatchObject({ kind: 'row', y: 2 });
+  expect(hasOverlaps(dropHeld(items, above, 12))).toBe(false);
+  expect(hold(items, 'c', -7, 5)).toMatchObject({ kind: 'row', y: 10 });
 });
 
 it('several panes keep their places to each other, and never trade', () => {
@@ -158,7 +171,7 @@ it('several panes keep their places to each other, and never trade', () => {
     [6, 0],
     [9, 0],
   ]);
-  expect(hold(items, 'ab', 0, 4).kind).toBe('none');
+  expect(hold(items, 'ab', 0, 4).kind).toBe('row');
 });
 
 it('a pane that can take it wins over every place', () => {
@@ -218,7 +231,7 @@ it('a few thousand drops on made-up dashboards: nothing overlaps, nobody is lost
     expect(hasOverlaps(next), `${lines.join('/')} ${lead.id} ${JSON.stringify(landing)}`).toBe(false);
     expect(next.every((it) => it.x >= 0 && it.y >= 0 && it.x + it.w <= 12)).toBe(true);
   }
-  expect([...seen].sort()).toEqual(['free', 'none', 'row', 'swap']);
+  expect([...seen].sort()).toEqual(['free', 'row', 'swap']);
 });
 
 it('answers fast enough for every frame of a drag', () => {

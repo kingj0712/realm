@@ -214,7 +214,7 @@ describe('something new', () => {
     expect(at('n')).toEqual([3, 6, 3, 4]);
     expect(at('H2')).toEqual([0, 10, 12, 2]);
     expect(store.getState().selectedTileId).toBe('n');
-    expect(placePane(spec, { kind: 'none', rects: [{ id: 'm', x: 0, y: 0, w: 3, h: 4 }] })).toBeNull();
+    expect(placePane(spec, { kind: 'use', id: 'a' })).toBeNull();
   });
 
   it('or after the selected pane, for the keyboard', () => {

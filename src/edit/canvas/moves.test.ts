@@ -16,10 +16,22 @@ describe('a step', () => {
     expect(step).toMatchObject({ kind: 'swapped', with: 'a' });
   });
 
+  it('changes the order with a neighbor of another width', () => {
+    const items = panes('abb.', 'cdef');
+    expect(stepPanes(items, ['a'], 'right')).toEqual({
+      kind: 'swapped',
+      with: 'b',
+      rects: [
+        { id: 'a', x: 6, y: 0, w: 3, h: 4 },
+        { id: 'b', x: 0, y: 0, w: 6, h: 4 },
+      ],
+    });
+  });
+
   it('goes over a neighbor it cannot trade with', () => {
-    // b is twice as wide, and where it would go there is another pane.
-    const step = stepPanes(panes('abb.', 'cdef'), ['a'], 'right');
-    expect(step).toEqual({ kind: 'moved', rects: [{ id: 'a', x: 9, y: 0, w: 3, h: 4 }] });
+    // b is twice as high, and there would be a hole under a.
+    const step = stepPanes(panes('ab.', 'cb.'), ['a'], 'right');
+    expect(step).toEqual({ kind: 'moved', rects: [{ id: 'a', x: 6, y: 0, w: 3, h: 4 }] });
   });
 
   it('goes over a header, into the next section', () => {

@@ -241,7 +241,7 @@ visual-language.md 9.1 to 9.4. `src/edit/canvas/`. In addition:
 How it is made:
 
 - **react-grid-layout only places the panes.** It can neither trade two of them nor say why a drop was refused. The gestures are ours, on pointer events: `follow.ts` follows one pointer (press or rest, edge scrolling, Escape), `pointer.ts` has the gestures, `lift.ts` moves what is held by hand on the element, so no pane is drawn again while it moves.
-- **Where something lands is one pure function**, `landAt` in `landing.ts`: a free place, a swap, a new row, a pane that can use it, or no room. `dropHeld` and `insertHeld` make the new tab out of that answer. `moves.ts` does the same for the keyboard and the Move menu.
+- **Where something lands is one pure function**, `landAt` in `landing.ts`: a free place, a swap, a pane that can use it, or a new row at the nearest edge (`nearestRow`). It never says no. `dropHeld` and `insertHeld` make the new tab out of that answer. `moves.ts` does the same for the keyboard and the Move menu.
 - **`canvasStore.ts`** knows what is held and where it would land, and nothing else does. It changes only when the answer does. `useCanvasBusy()` is true while something is held: what lies over the canvas makes way.
 - **`changes.ts`** says what is different between two documents, in words: for the title of Undo, and for going there after it (`undoLast`, `redoLast`). Nothing is written down when something is changed.
 - **`commands.ts`** is everything that can be done to the panes of the open tab. Each one is a single undo step, says what it did to a screen reader, and leaves the focus somewhere.
@@ -290,7 +290,7 @@ Notes to self: worth knowing before somebody plans it again.
 
 - **The settings do not open after something was added.** Whoever fills a page adds one thing after the other. The new pane stands at the foot of the house with four looks and a Settings button (7).
 - **A pane also offers the looks of what else stands on its device.** Without that there was no way from the sump pump, which becomes its alarm first, to a dial of its level (7).
-- **"No room" was the wrong answer over a small gap.** People aim at the gap and do not think of the size first. So the pane takes the size that fits (7).
+- **"No room" was the wrong answer over a small gap.** People aim at the gap and do not think of the size first. So the pane takes the size that fits (7). And over a pane of another size it goes into a row of its own there, since a swap would leave a hole (8).
 - **Limits have no colors.** An amber and a red number field in the panel said that something was the matter. Warn and alarm are told apart by their signs.
 - **Rooms with a single thing share a section, and lamps that are alone in one get a pane each** (5). The first pages that were made from a real house were pages of headers.
 - **The house of a new Home Assistant has three rooms and nothing in them.** So "has rooms" says nothing; what counts is where the devices are (6).

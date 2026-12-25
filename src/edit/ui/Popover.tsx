@@ -1,6 +1,8 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   type FC,
   type KeyboardEvent,
@@ -15,10 +17,21 @@ import { useDialogFocus } from '../../components/useDialogFocus';
 const EDGE = 8;
 const GAP = 6;
 
+// What a menu changes, on screen, and where the free page ends beside it.
+export interface Subject {
+  left: number;
+  top: number;
+  right: number;
+  until: number;
+}
+
 interface PopoverProps {
   label: string;
   // The box of the button that opened it.
   anchor: DOMRect;
+  // What the menu changes: asked for after every step, because it may have moved. The menu
+  // stands beside it, so that somebody sees what each press does.
+  beside?: () => Subject | undefined;
   // Which edges stand in line.
   align?: 'start' | 'end';
   onClose: () => void;
@@ -42,6 +55,7 @@ const CloseContext = createContext<() => void>(() => undefined);
 export const Popover: FC<PopoverProps> = ({
   label,
   anchor,
+  beside,
   align = 'start',
   onClose,
   instead,
@@ -50,18 +64,35 @@ export const Popover: FC<PopoverProps> = ({
 }) => {
   const { ref, onKeyDown } = useDialogFocus(onClose, instead);
 
-  // Under the button, or above it when the screen ends first. After every render, because
-  // a list inside it can take the place of another one.
-  useLayoutEffect(() => {
+  const place = useCallback(() => {
     const el = ref.current;
     if (!el) return;
     const { offsetHeight: height, offsetWidth: width } = el;
+    const put = (left: number, top: number) => {
+      el.style.left = `${Math.max(EDGE, Math.min(left, window.innerWidth - EDGE - width))}px`;
+      el.style.top = `${Math.max(EDGE, Math.min(top, window.innerHeight - EDGE - height))}px`;
+    };
+    // At its right, else at its left, else over the panel. Over the pane only when the
+    // screen has nothing else.
+    const what = beside?.();
+    const right = what && what.right + EDGE;
+    if (what && right! + width <= what.until - EDGE) return put(right!, what.top);
+    if (what && what.left - EDGE - width >= EDGE) return put(what.left - EDGE - width, what.top);
+    if (what && right! + width <= window.innerWidth - EDGE) return put(right!, what.top);
+    // Under the button, or above it when the screen ends first.
     const below = anchor.bottom + GAP;
     const fits = below + height <= window.innerHeight - EDGE;
-    const left = align === 'start' ? anchor.left : anchor.right - width;
-    el.style.top = `${Math.max(EDGE, fits ? below : anchor.top - GAP - height)}px`;
-    el.style.left = `${Math.max(EDGE, Math.min(left, window.innerWidth - EDGE - width))}px`;
-  });
+    put(align === 'start' ? anchor.left : anchor.right - width, fits ? below : anchor.top - GAP - height);
+  }, [ref, anchor, beside, align]);
+
+  // After every render, because a list inside it can take the place of another one.
+  useLayoutEffect(place);
+  // And the page may still be on its way to where the pane went.
+  useEffect(() => {
+    if (!beside) return;
+    window.addEventListener('scroll', place, true);
+    return () => window.removeEventListener('scroll', place, true);
+  }, [beside, place]);
 
   const walk = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];

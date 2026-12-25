@@ -49,6 +49,8 @@ interface CanvasState {
   // A pane to bring into view and to give the keyboard. An object, so that the same pane
   // can be asked for twice. `stay`: only into view, the keyboard stays where it is.
   goTo: { id: string; stay?: boolean } | null;
+  // Why a key did nothing, on this pane and for a moment.
+  refused: { id: string; text: string } | null;
   // Read out by a screen reader. A new object every time, so the same words are said again.
   said: { text: string } | null;
 }
@@ -64,6 +66,7 @@ const IDLE: CanvasState = {
   beside: null,
   isDocked: false,
   goTo: null,
+  refused: null,
   said: null,
 };
 

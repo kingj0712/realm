@@ -249,6 +249,7 @@
   font: var(--weight-label) var(--fs-label) / 24px var(--font-display);
   pointer-events: none;
 }
+/* A key that could not do what it does: neutral, and gone in a moment. */
 .pane-says--no {
   background: var(--bg-overlay-control);
   color: var(--on-surface);
@@ -308,13 +309,6 @@
 }
 .landing__px {
   font: var(--type-stamp);
-}
-/* No room: a hatch over what is in the way. */
-.landing--none {
-  background:
-    repeating-linear-gradient(45deg, var(--stroke-faint) 0 1px, transparent 1px 8px),
-    color-mix(in srgb, var(--bg-page) 55%, transparent);
-  border: 1px solid var(--stroke-faint);
 }
 /* The sizes a pane can get, and the one it gets now. */
 .landing--size {

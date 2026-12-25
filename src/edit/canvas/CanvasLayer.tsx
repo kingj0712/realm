@@ -29,12 +29,7 @@ const Frame: FC<{ rect: Rect; m: Metrics; kind: string; children?: ReactNode }> 
 // The middle of the gutter above row y.
 const lineAt = (y: number) => y * STEP_Y - (STEP_Y - ROW_HEIGHT) / 2;
 
-const Landings: FC<{ landing: Landing; m: Metrics; from: readonly Rect[]; brought: boolean }> = ({
-  landing,
-  m,
-  from,
-  brought,
-}) => {
+const Landings: FC<{ landing: Landing; m: Metrics; brought: boolean }> = ({ landing, m, brought }) => {
   const items = useActiveTab().items;
   switch (landing.kind) {
     case 'free':
@@ -72,11 +67,6 @@ const Landings: FC<{ landing: Landing; m: Metrics; from: readonly Rect[]; brough
       const item = items.find((it) => it.id === landing.id);
       return item ? <Frame rect={item} m={m} kind="use" /> : null;
     }
-    case 'none':
-      // Over its own place there is nothing to refuse.
-      return landing.rects
-        .filter((r) => !from.some((f) => f.x === r.x && f.y === r.y))
-        .map((r) => <Frame key={r.id} rect={r} m={m} kind="none" />);
   }
 };
 
@@ -152,7 +142,7 @@ export const CanvasLayer: FC<{ m: Metrics }> = ({ m }) => {
         'landing' in busy &&
         busy.landing &&
         !(busy.kind === 'section' && isStay(busy.landing, busy.header)) && (
-          <Landings landing={busy.landing} m={m} from={held} brought={busy.kind === 'bring'} />
+          <Landings landing={busy.landing} m={m} brought={busy.kind === 'bring'} />
         )}
       {busy?.kind === 'bring' && <Chip busy={busy} />}
       {busy?.kind === 'resize' && <Sizing busy={busy} m={m} />}

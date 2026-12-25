@@ -217,14 +217,29 @@ test.describe('dragging', () => {
     expect(await placeOf(page, 'lamp')).toEqual([6, 8, 3, 4]);
   });
 
-  test('where there is no room it says so and the pane goes home', async ({ page }) => {
+  test('over a pane of another size it goes between two bands, and not into its place', async ({ page }) => {
+    await open(page);
+    await edit(page);
+    // A trade would leave a hole of three quarters where the big one stood.
+    await hold(page, await middle(tile(page, 'one')), await middle(tile(page, 'tall')));
+    await expect(says(page)).toHaveText('New row');
+    await expect(page.locator('.landing--swap')).toHaveCount(0);
+    await page.mouse.up();
+    await settled(page);
+    expect((await placeOf(page, 'tall'))![3]).toBe(8);
+    expect(await placeOf(page, 'two')).toEqual([3, 2, 3, 4]);
+    await undo(page);
+    expect(await saved(page)).toEqual(HOUSE);
+  });
+
+  test('let go over its own place, it glides home and nothing is saved', async ({ page }) => {
     await open(page);
     await edit(page);
     const home = await tile(page, 'one').boundingBox();
     const before = await saved(page);
-    await hold(page, await middle(tile(page, 'one')), await middle(tile(page, 'tall')));
-    await expect(says(page)).toHaveText('No room');
-    await expect(page.locator('.landing--none')).toHaveCount(1);
+    const [x, y] = await middle(tile(page, 'one'));
+    await hold(page, [x, y], [x + 16, y + 34]);
+    await expect(says(page)).toHaveText('Small');
     // Watched from inside: from here it would be home again before the first look.
     await tile(page, 'one')
       .locator('.pane')
@@ -241,11 +256,33 @@ test.describe('dragging', () => {
     await settled(page);
     // It glides, it is not there at once.
     const trail = await page.evaluate(() => (window as unknown as { trail: number[] }).trail);
-    const between = trail.filter((y) => y < trail[0] - 5 && y > home!.y + 5);
+    const between = trail.filter((at) => at < trail[0] - 2 && at > home!.y + 2);
     expect(between.length).toBeGreaterThan(0);
     // The last step of the glide is still to come when nothing is held any more.
     await expect.poll(() => tile(page, 'one').locator('.pane').boundingBox()).toEqual(home);
     expect(await saved(page)).toEqual(before);
+  });
+
+  test('says where the other one went when that is off the screen', async ({ page }) => {
+    const far = Array.from({ length: 12 }, (_, i) => pane(`row ${i}`, 0, 16 + i * 4, 12, 4));
+    await open(page, { items: [...HOUSE, ...far, pane('last', 0, 64)] });
+    await edit(page);
+    await page.mouse.wheel(0, 3000);
+    await expect(tile(page, 'last')).toBeInViewport();
+    const [x, y] = await middle(tile(page, 'last'));
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 6, y - 8);
+    await page.mouse.move(x, 70, { steps: 4 });
+    // The page comes along until the first section is there.
+    await expect(tile(page, 'one')).toBeInViewport({ timeout: 15_000 });
+    await expect.poll(() => page.locator('.shell__main').evaluate(() => scrollY)).toBeLessThan(4);
+    await page.mouse.move(...(await middle(tile(page, 'one'))), { steps: 4 });
+    await expect(says(page)).toHaveText('Swap with one');
+    await page.mouse.up();
+    await expect(page.locator('.toast__title')).toHaveText('one is now under Machines');
+    await page.locator('.toast__action').click();
+    expect(await placeOf(page, 'one')).toEqual([0, 2, 3, 4]);
   });
 
   test('Escape puts it back, and is not heard by anything else', async ({ page }) => {
@@ -472,7 +509,7 @@ test.describe('everything a drag does, by a press', () => {
 
     await choose(page, 'move', 'Swap with...');
     await expect(page.locator('.edit-dock__asks')).toHaveText('Press the pane that trades places with three');
-    await expect(page.locator('.pane-over.is-partner')).toHaveCount(7);
+    await expect(page.locator('.pane-over.is-partner')).toHaveCount(5);
     await tile(page, 'one').click();
     expect(await placeOf(page, 'three')).toEqual([0, 2, 3, 4]);
     expect(await placeOf(page, 'one')).toEqual([0, 16, 3, 4]);
@@ -483,6 +520,33 @@ test.describe('everything a drag does, by a press', () => {
     await expect(page.locator('.toast__title')).toHaveText('Moved three to Garage');
     // The keyboard is not left behind.
     await expect(page.locator('[data-hold]:focus, [data-testid="edit-add-tile"]:focus')).toHaveCount(1);
+  });
+
+  test('Move and Size stand beside the pane they change, also after it has gone', async ({ page }) => {
+    // Wide enough for the panel beside the whole canvas, so every pane can be pressed.
+    await open(page, { width: 1900 });
+    await edit(page);
+    const menu = page.locator('.ed-popover');
+    const isOver = async (id: string) => {
+      const [a, b] = [(await menu.boundingBox())!, (await tile(page, id).boundingBox())!];
+      return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    };
+    for (const id of ['one', 'big', 'three']) {
+      await tile(page, id).click();
+      await settled(page);
+      for (const what of ['move', 'size']) {
+        await page.locator(`[data-testid="pane-${what}"]`).click();
+        await expect.poll(() => isOver(id), { message: `${what} of ${id}` }).toBe(false);
+        await page.keyboard.press('Escape');
+      }
+    }
+    await page.locator('[data-testid="pane-move"]').click();
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect.poll(() => isOver('three')).toBe(false);
+    await page.getByRole('button', { name: 'Move left' }).click();
+    expect((await placeOf(page, 'three'))![0]).toBe(7);
+    await expect.poll(() => isOver('three')).toBe(false);
   });
 
   test('a pane that waits for a partner can go in the meantime', async ({ page }) => {
@@ -569,12 +633,15 @@ test.describe('the keyboard', () => {
     await expect(page.locator('[data-testid="canvas-says"]')).toHaveText('Moved right');
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-testid="canvas-says"]')).toHaveText('No room');
+    // Not only to a screen reader, and only for a moment.
+    await expect(page.locator('.pane-says--no')).toHaveText('No room');
     await page.keyboard.press('ArrowDown');
     // Over the header and over the full rows under it.
     expect((await placeOf(page, 'three'))![1]).toBeGreaterThan(6);
     // The run of presses is one step.
     await undo(page);
     expect(await saved(page)).toEqual(HOUSE);
+    await expect(page.locator('.pane-says--no')).toHaveCount(0);
 
     await page.locator('[data-hold="two"]').focus();
     await page.keyboard.press('Enter');

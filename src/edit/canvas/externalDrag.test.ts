@@ -125,22 +125,30 @@ describe('something from outside', () => {
     expect(places).toEqual([{ kind: 'section', before: 'H2' }]);
   });
 
-  it('Escape, no room and its own cancel all leave everything as it was', () => {
+  it('goes between two bands where a pane is in the way', () => {
+    const { places } = hold({ w: 6, h: 8 });
+    fire('pointerdown', 1500, 300, row);
+    fire('pointermove', ...cell(1, 9));
+    fire('pointerup', ...cell(1, 9));
+    expect(places).toMatchObject([{ kind: 'place', landing: { kind: 'row' } }]);
+  });
+
+  it('Escape, beside the page and its own cancel all leave everything as it was', () => {
     const before = getDashboardStore().getState().history.present;
     const escape = hold();
     fire('pointerdown', 1500, 300, row);
     fire('pointermove', ...cell(2, 2));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fire('pointerup', ...cell(2, 2));
-    const full = hold({ w: 6, h: 8 });
+    const beside = hold();
     fire('pointerdown', 1500, 300, row);
-    fire('pointermove', ...cell(1, 9));
-    fire('pointerup', ...cell(1, 9));
+    fire('pointermove', 1500, 20);
+    fire('pointerup', 1500, 20);
     const ended = hold();
     fire('pointerdown', 1500, 300, row);
     fire('pointermove', ...cell(2, 2));
     ended.end();
-    for (const { places, drag } of [escape, full, ended]) {
+    for (const { places, drag } of [escape, beside, ended]) {
       expect(places).toEqual([]);
       expect(drag.onCancel).toHaveBeenCalledTimes(1);
     }

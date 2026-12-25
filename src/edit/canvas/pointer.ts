@@ -9,7 +9,8 @@ import type { LayoutItem } from '../types';
 import { canvasStore, setCanvas, type Brought, type Busy } from './canvasStore';
 import { follow } from './follow';
 import { STEP_Y, boxOf, cellAt, stepX, type Metrics, type Point } from './geometry';
-import { dropHeld, landAt, landSection, sameLanding, type Landing } from './landing';
+import { tellWhere } from './commands';
+import { dropHeld, landAt, landSection, nearestRow, sameLanding, type Landing } from './landing';
 import { liftPanes } from './lift';
 import { isSectionHeader, sectionOf, sectionsOf } from '../../layout/sections';
 import { freeSpan, nearestSpan, offeredSpans, reachableSpans, spanName, type Edge, type Span } from './sizes';
@@ -112,23 +113,30 @@ function startPanes(
       const now = onGrid(root, at);
       const by = { x: now.x - grip.x, y: now.y - grip.y };
       lifted?.moveBy(by);
-      setLanding(
-        landAt({
-          items,
-          held: { rects, lead: lead.id },
-          at: cellAt({ x: home.left + by.x, y: home.top + by.y }, metrics),
-          pointer: cellAt(now, metrics),
-          cols: COLS,
-          stepX: stepX(metrics),
-        }),
-      );
+      const question = {
+        items,
+        held: { rects, lead: lead.id },
+        at: cellAt({ x: home.left + by.x, y: home.top + by.y }, metrics),
+        pointer: cellAt(now, metrics),
+        cols: COLS,
+        stepX: stepX(metrics),
+      };
+      setLanding(landAt(question) ?? nearestRow(question));
     },
     onDrop: () => {
+      const landing = landingNow();
       const change = drop(ids);
       if (change) lifted?.drop(change);
       else lifted?.home();
       actions().selectTiles(ids);
       setBusy(null);
+      if (landing?.kind !== 'swap' || !change) return;
+      const partner = boxOf(
+        landing.rects.find((r) => r.id === landing.with)!,
+        metrics,
+      );
+      const top = root.getBoundingClientRect().top + partner.top;
+      if (top + partner.height < COVERED.top || top > window.innerHeight) tellWhere(landing.with);
     },
     onCancel: () => {
       lifted?.home();
@@ -331,9 +339,9 @@ export function landBrought({ what, asSection, smaller, uses, id }: Bringing, at
   const items = openItems();
   const pointer = cellAt(now, metrics);
   if (asSection) return landSection(items, pointer.y, COLS);
-  const landAs = ({ w, h }: Span): Landing => {
+  const asking = ({ w, h }: Span) => {
     const box = boxOf({ x: 0, y: 0, w, h }, metrics);
-    return landAt({
+    return {
       items,
       held: { rects: [{ id, x: 0, y: 0, w, h }], lead: id },
       // Held in its middle, but never by more than a hand's width from its top: the pointer
@@ -342,16 +350,16 @@ export function landBrought({ what, asSection, smaller, uses, id }: Bringing, at
       pointer,
       cols: COLS,
       stepX: stepX(metrics),
-      uses: uses && ((one) => uses(items.find((it) => it.id === one)!)),
-    });
+      uses: uses && ((one: string) => uses(items.find((it) => it.id === one)!)),
+    };
   };
-  const landing = landAs(what);
-  if (landing.kind !== 'none') return landing;
+  const landing = landAt(asking(what));
+  if (landing) return landing;
   // Somebody points at a gap, and it is too small for the size this would like to have. In
   // a smaller one it is good at as well there may be room.
   for (const span of smaller ?? []) {
-    const small = landAs(span);
-    if (small.kind === 'free') return small;
+    const small = landAt(asking(span));
+    if (small?.kind === 'free') return small;
   }
-  return landing;
+  return nearestRow(asking(what));
 }

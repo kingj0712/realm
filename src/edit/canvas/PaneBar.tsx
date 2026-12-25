@@ -1,4 +1,4 @@
-import { useState, type FC, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type FC, type KeyboardEvent, type ReactNode } from 'react';
 import {
   mdiArrowDown,
   mdiArrowLeft,
@@ -18,7 +18,7 @@ import {
 import { Icon } from '../../components/Icon';
 import { useActiveTab, useTabs } from '../../state';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
-import { MenuBack, MenuItem, MenuLine, Popover } from '../ui/Popover';
+import { MenuBack, MenuItem, MenuLine, Popover, type Subject } from '../ui/Popover';
 import { setCanvas } from './canvasStore';
 import {
   copySelected,
@@ -202,6 +202,7 @@ type Open = 'move' | 'size' | 'more';
 // its header. It stays on screen while the pane is, also when its top is scrolled away.
 export const PaneBar: FC<{ selected: readonly LayoutItem[]; m: Metrics }> = ({ selected, m }) => {
   const [open, setOpen] = useState<{ what: Open; anchor: DOMRect } | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
   const [first] = selected;
   const isSection = selected.length === 1 && isSectionHeader(first, m.cols);
   const box = boxOf(around(selected), m);
@@ -211,6 +212,21 @@ export const PaneBar: FC<{ selected: readonly LayoutItem[]; m: Metrics }> = ({ s
     : hasRoom
       ? { top: box.top - ROOM_ABOVE, height: box.height + ROOM_ABOVE }
       : { top: box.top + HEADER_PX, height: box.height - HEADER_PX };
+
+  // Somebody presses again and looks, so the menu may not lie over what it changes.
+  const beside = (): Subject | undefined => {
+    const layer = root.current?.closest('.canvas-layer')?.getBoundingClientRect();
+    if (!layer) return undefined;
+    const page = root.current!.getRootNode() as ShadowRoot;
+    const panel = page.querySelector('.panel-place:not(.is-shut) .panel')?.getBoundingClientRect();
+    const left = layer.left + box.left;
+    return {
+      left,
+      top: layer.top + box.top,
+      right: left + box.width,
+      until: panel && panel.top < 100 ? panel.left : window.innerWidth,
+    };
+  };
 
   const button = (what: Open, label: string, icon: string): ReactNode => (
     <button
@@ -230,6 +246,7 @@ export const PaneBar: FC<{ selected: readonly LayoutItem[]; m: Metrics }> = ({ s
 
   return (
     <div
+      ref={root}
       className={`pane-bar-place${isSection ? ' pane-bar-place--header' : hasRoom ? '' : ' pane-bar-place--inside'}`}
       style={{ ...place, left: box.left, width: box.width }}
     >
@@ -252,6 +269,7 @@ export const PaneBar: FC<{ selected: readonly LayoutItem[]; m: Metrics }> = ({ s
         <Popover
           label={{ move: 'Move', size: 'Size', more: 'More' }[open.what]}
           anchor={open.anchor}
+          beside={open.what === 'more' ? undefined : beside}
           align="end"
           instead={INSTEAD}
           onClose={() => setOpen(null)}

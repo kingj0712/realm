@@ -127,6 +127,16 @@ function nextTo(
   return (order.slice(at + 1).find(isLeft) ?? order.slice(0, at).filter(isLeft).at(-1))?.id ?? null;
 }
 
+// A key that can do nothing here says so where somebody looks, or it seems to be broken.
+const REFUSED_MS = 1200;
+let quiet: number | undefined;
+function refuse(id: string, text: string): void {
+  say(text);
+  setCanvas({ refused: { id, text } });
+  window.clearTimeout(quiet);
+  quiet = window.setTimeout(() => setCanvas({ refused: null }), REFUSED_MS);
+}
+
 // ---- moving ----
 
 export function moveSelected(direction: Direction): void {
@@ -136,7 +146,7 @@ export function moveSelected(direction: Direction): void {
     if (direction === 'left' || direction === 'right') return;
     const before = stepSection(openItems(), header.id, direction === 'up' ? -1 : 1, COLS);
     if (before === undefined) {
-      say(direction === 'up' ? 'Already the first section' : 'Already the last section');
+      refuse(header.id, direction === 'up' ? 'Already the first section' : 'Already the last section');
       return;
     }
     actions.changeItems((items) => moveSection(items, header.id, before, COLS), `nudge:${header.id}`);
@@ -146,7 +156,7 @@ export function moveSelected(direction: Direction): void {
   }
   const step = stepPanes(openItems(), selectedIds, direction);
   if (step.kind === 'blocked') {
-    say('No room');
+    if (selectedIds.length > 0) refuse(selectedIds.at(-1)!, 'No room');
     return;
   }
   actions.changeItems((items) => {
@@ -161,13 +171,19 @@ export function moveSelected(direction: Direction): void {
 export function swapPanes(one: string, other: string): void {
   setCanvas({ swapping: null });
   const [a, b] = [itemOf(one), itemOf(other)];
-  const rects = a && b && swapRects(openItems(), a, b, COLS);
+  const rects = a && b && swapRects(a, b);
   if (!rects) return;
   const { actions } = store();
   actions.commitLayout(rects);
   actions.selectTile(one);
   goTo(one);
   say(`${tileDisplayName(a)} and ${tileDisplayName(b)} traded places`);
+}
+
+// The other one of two that were traded by hand went where nobody sees it.
+export function tellWhere(id: string): void {
+  const header = sectionOf(sectionsOf(openItems(), COLS), id)?.header;
+  offerUndo(`${nameOfPane(id)} is now ${header ? `under ${tileDisplayName(header)}` : 'at the top'}`);
 }
 
 export function moveSelectedToSection(headerId: string): void {
@@ -225,7 +241,7 @@ export function stepSize(direction: Direction, free: boolean): void {
   const more = direction === 'right' || direction === 'down';
   if (free) {
     const by = more ? 1 : -1;
-    if (!actions.resizeTileBy(item.id, wide ? by : 0, wide ? 0 : by)) say('No room');
+    if (!actions.resizeTileBy(item.id, wide ? by : 0, wide ? 0 : by)) refuse(item.id, 'No room');
     return;
   }
   const side = wide ? 'w' : 'h';
@@ -233,7 +249,7 @@ export function stepSize(direction: Direction, free: boolean): void {
     .filter((span) => (more ? span[side] > item[side] : span[side] < item[side]))
     .sort((a, b) => (more ? a[side] - b[side] : b[side] - a[side]))[0];
   if (!next) {
-    say(more ? 'No room' : 'It does not get smaller');
+    refuse(item.id, more ? 'No room' : 'It does not get smaller');
     return;
   }
   actions.commitLayout([{ id: item.id, x: item.x, y: item.y, ...next }]);

@@ -58,7 +58,7 @@ export function stepPanes(
       (o) => !isSectionHeader(o, cols) && collides({ ...own, x: own.x + dx, y: own.y + dy }, o),
     );
     for (const neighbor of touching) {
-      const rects = swapRects(items, own, neighbor, cols);
+      const rects = swapRects(own, neighbor);
       if (rects) return { kind: 'swapped', rects, with: neighbor.id };
     }
   }
@@ -76,9 +76,7 @@ export const swapPartners = <T extends Piece>(
 ): T[] => {
   const own = items.find((it) => it.id === id);
   if (!own) return [];
-  return readingOrder(items).filter(
-    (it) => it.id !== id && !isSectionHeader(it, cols) && swapRects(items, own, it, cols),
-  );
+  return readingOrder(items).filter((it) => it.id !== id && !isSectionHeader(it, cols) && swapRects(own, it));
 };
 
 // Put panes that are not in `items` yet into the rows from `top` to `bottom`, as they
