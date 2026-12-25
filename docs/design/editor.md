@@ -121,7 +121,7 @@ A section is what stands between two headers. There is no section in the documen
 - `buildSection(area, house)` makes a header and panes for an area. It picks **what somebody looks at**, not everything: alarms first, then climate, lights, covers and locks, doors and windows, media and machines, readings. At most eight panes are checked, the rest is in the list, unchecked.
 - **Many of a kind become one pane:** from three doors and windows a Status list, from five lights a list with switches, from four readings of one kind a Multi metric.
 - **No holes.** `packSection(panes)` places them in full-width bands. It may give a pane another size out of `sizes` to close a band. It never invents a size, and never leaves a gap: a section of three small panes becomes one band of three wider ones.
-- A section goes in after the one it is dropped on. What is below moves down, as one undo step.
+- A section goes in at the nearest edge between two sections, where the line shows: in a long section that is often the one above. What is below moves down, as one undo step.
 - A header moves its whole section: up, down, to another tab, duplicate, delete. All of it one undo step.
 
 ## 6. Starting
@@ -165,16 +165,41 @@ Several panes selected (Shift, or a drag over the empty canvas): move, size, del
 
 ## 8. The canvas
 
-visual-language.md 9.1 to 9.4. In addition:
+visual-language.md 9.1 to 9.4. `src/edit/canvas/`. In addition:
 
 - Resizing snaps to the classes a look is good at. Alt gives any size.
 - A dropped or new pane arrives selected.
-- Copy and paste of panes with Ctrl+C and Ctrl+V, also between tabs.
+- Copy and paste of panes with Ctrl+C and Ctrl+V, also between tabs. A header alone stands for its section. They are text on the clipboard, so they also go to Realm in another window.
 - Phone and tablet: the plus and Undo work everywhere. Below 900px panes are not dragged, they are moved in a list (9.3).
+
+How it is made:
+
+- **react-grid-layout only places the panes.** It can neither trade two of them nor say why a drop was refused. The gestures are ours, on pointer events: `follow.ts` follows one pointer (press or rest, edge scrolling, Escape), `pointer.ts` has the gestures, `lift.ts` moves what is held by hand on the element, so no pane is drawn again while it moves.
+- **Where something lands is one pure function**, `landAt` in `landing.ts`: a free place, a swap, a new row, a pane that can use it, or no room. `dropHeld` and `insertHeld` make the new tab out of that answer. `moves.ts` does the same for the keyboard and the Move menu.
+- **`canvasStore.ts`** knows what is held and where it would land, and nothing else does. It changes only when the answer does. `useCanvasBusy()` is true while something is held: what lies over the canvas makes way.
+- **`commands.ts`** is everything that can be done to the panes of the open tab. Each one is a single undo step, says what it did to a screen reader, and leaves the focus somewhere.
+
+For what comes from outside, such as a row of the panel:
+
+```ts
+onPointerDown={(e) =>
+  beginExternalDrag(e, {
+    label: 'Sump pump, Tank, 3 sensors',
+    w: 3, h: 8,                       // cells
+    asSection: false,                 // true for an area: it lands between two sections
+    canUse: (item) => ...,            // panes that can take it
+    onStart, onCancel,                // the panel steps aside and comes back
+    onDrop: (place) => ...,           // { kind: 'place' | 'section' | 'pane' }
+  })
+}
+onClick={() => placeNext(spec)}       // the same without a pointer
+```
+
+`placePane(spec, place.landing)` and `placeSection(panes, place.before)` put it there. The element needs the class `drag-source` and has to stay in the page while it is held: hide a panel, do not take it down.
 
 ## 9. What goes
 
-`Palette`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `EditModeBanner`, the width and height buttons, the JSON fields for limits and state words, the Welcome tab of instructions. **Remap** stays under More as "Replace devices", for a dashboard that came from another house.
+`Palette`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `EditModeBanner` (gone), the width and height buttons, the JSON fields for limits and state words, the Welcome tab of instructions. **Remap** stays under More as "Replace devices", for a dashboard that came from another house.
 
 ## 10. Proof
 
