@@ -28,6 +28,12 @@ export function createHassLink(connection: HassConnection, getHass: () => HassLi
       const phase = getHass()?.config?.state;
       return phase !== undefined && phase !== 'RUNNING';
     },
+    // Only when Home Assistant is done starting and says what it has. Anything
+    // less and the answer to realm/subscribe decides.
+    notInstalled: () => {
+      const config = getHass()?.config;
+      return config?.state === 'RUNNING' && !!config.components && !config.components.includes('realm');
+    },
     watch: ({ up, down }) => {
       connection.addEventListener?.('ready', up);
       connection.addEventListener?.('disconnected', down);

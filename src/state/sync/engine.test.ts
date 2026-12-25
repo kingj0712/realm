@@ -6,6 +6,7 @@ import {
   ANSWER_LIMIT_MS,
   RETRY_MS,
   SAVE_DELAY_MS,
+  SILENCE_LIMIT_MS,
   createSyncEngine,
   type SyncClock,
   type SyncLink,
@@ -73,6 +74,7 @@ interface Save {
 class ManualLink implements SyncLink {
   up = true;
   haStarting = false;
+  saysNotInstalled = false;
   // Null: subscribing works. Otherwise the code it is refused with.
   refuse: string | null = null;
   refuseSnapshots: string | null = null;
@@ -85,6 +87,7 @@ class ManualLink implements SyncLink {
 
   connected = () => this.up;
   starting = () => this.haStarting;
+  notInstalled = () => this.saysNotInstalled;
   watch = (on: { up: () => void; down: () => void }) => {
     this.watchers.push(on);
     return () => {
@@ -271,6 +274,38 @@ describe('before there is a dashboard', () => {
     expect(page.link.saves).toHaveLength(0);
   });
 
+  it('does not even ask when Home Assistant already says that Realm is not there', async () => {
+    const page = open({ browser: doc('mine') });
+    page.link.saysNotInstalled = true;
+    page.engine.connect(page.link);
+    // At once, not after a round trip.
+    expect(page.engine.getState()).toMatchObject({ phase: 'local', ready: true, canEdit: true });
+    await settled();
+    expect(page.link.subscriptions).toHaveLength(0);
+    page.link.saysNotInstalled = false;
+    page.engine.integrationLoaded();
+    await settled();
+    await page.link.stored(1, doc('one'));
+    expect(page.phase()).toBe('saved');
+  });
+
+  it('keeps the shared dashboard on a device that has used it when Realm was removed', async () => {
+    const before = await openSaved();
+    const page = open({ area: before.area, browser: doc('from before the move') });
+    page.link.saysNotInstalled = true;
+    page.engine.connect(page.link);
+    expect(page.screen()).toBe('one');
+    expect(page.engine.getState()).toMatchObject({ phase: 'offline', problem: 'missing' });
+    page.engine.edit(doc('two'));
+    await page.clock.pass(600_000);
+    expect(page.link.subscriptions).toHaveLength(0);
+    // Set up again a week later: the edit goes out.
+    const later = open({ area: before.area });
+    await later.connect();
+    await later.link.stored(1, doc('one'));
+    expect(nameOf(later.link.saves[0].dashboard)).toBe('two');
+  });
+
   it('gives everyone the browser when the integration is not there, administrator or not', async () => {
     const page = open();
     page.link.refuse = 'unknown_command';
@@ -325,11 +360,28 @@ describe('before there is a dashboard', () => {
     const page = open();
     page.link.refuse = 'unknown_error';
     await page.connect();
-    expect(page.engine.getState()).toMatchObject({ ready: false, problem: 'offline' });
+    // The connection is fine, so it does not blame the connection.
+    expect(page.engine.getState()).toMatchObject({ ready: false, problem: 'no-answer' });
     await page.clock.pass(RETRY_MS[0]);
     page.link.refuse = null;
     await page.clock.pass(RETRY_MS[1]);
     await page.link.stored(1, doc('one'));
+    expect(page.phase()).toBe('saved');
+  });
+});
+
+describe('a subscription that says nothing', () => {
+  it('is replaced after a while, and an ordinary one is left alone', async () => {
+    const page = open();
+    await page.connect();
+    await page.clock.pass(SILENCE_LIMIT_MS);
+    expect(page.engine.getState()).toMatchObject({ ready: false, problem: 'no-answer' });
+    expect(page.link.subscriptions[0].closed).toBe(true);
+    await page.clock.pass(RETRY_MS[0]);
+    expect(page.link.subscriptions).toHaveLength(2);
+    await page.link.stored(1, doc('one'));
+    await page.clock.pass(10 * SILENCE_LIMIT_MS);
+    expect(page.link.subscriptions).toHaveLength(2);
     expect(page.phase()).toBe('saved');
   });
 });
@@ -444,6 +496,23 @@ describe('saving', () => {
     await page.link.stored(2, doc('two'), { origin: page.pageId });
     expect(page.screen()).toBe('three');
     expect(page.phase()).toBe('saved');
+  });
+
+  it('does not go back to its own save when something newer was shown before the answer came', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    page.engine.edit(doc('two'));
+    page.engine.flush();
+    // Taken back while it was on its way, so nothing here stands against theirs.
+    page.engine.edit(doc('one'));
+    await page.link.stored(3, doc('three'), { origin: 'other' });
+    page.engine.showNewer();
+    expect(page.screen()).toBe('three');
+    await page.link.saves[0].ok(2);
+    expect(page.screen()).toBe('three');
+    page.engine.edit(doc('four'));
+    page.engine.flush();
+    expect(page.link.saves[1].base).toBe(3);
   });
 
   it('counts a save as done when it was announced, even if the answer is an error', async () => {

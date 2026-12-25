@@ -35,6 +35,9 @@ export const SAVE_DELAY_MS = 1000;
 // A dead link can swallow a request without an error. After this long the
 // answer is not coming.
 export const ANSWER_LIMIT_MS = 15_000;
+// The same for a subscription that opens and then says nothing. Longer, because
+// asking again throws away what may still be on its way.
+export const SILENCE_LIMIT_MS = 30_000;
 // Checked here as well as by the server, and not to be polite: Home Assistant
 // drops the connection on a message over 4 MB. The whole frontend would lose its
 // link, get it back, and Realm would send the same thing again.
@@ -53,6 +56,8 @@ export interface SyncLink {
   // True while Home Assistant is still starting. Realm's part of it may just
   // not be there yet.
   starting(): boolean;
+  // True when it is certain, without asking, that Realm is not set up there.
+  notInstalled(): boolean;
   watch(on: { up: () => void; down: () => void }): () => void;
   // One subscription. It is over when the link drops; the engine opens the next.
   subscribe(onMessage: (message: unknown) => void): Promise<() => void>;
@@ -227,6 +232,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   let dueAt = 0;
   let sendTimer: unknown = null;
   let reopenTimer: unknown = null;
+  let silenceTimer: unknown = null;
   // Goes up whenever the current subscription is over. A message or an answer
   // that belongs to an older one is ignored.
   let feedId = 0;
@@ -257,7 +263,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   function problemOf(): SyncProblem | null {
     if (unreadable) return 'outdated';
     if (refusal) return refusal;
-    if (feed === 'down') return 'offline';
+    if (feed === 'down') return link?.connected() ? 'no-answer' : 'offline';
     if (feed === 'absent' && place === 'shared') return 'missing';
     return trouble;
   }
@@ -402,7 +408,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   function saveAnswered(mine: Flight, answer: { revision: number }): void {
     endFlight();
-    if (!mine.confirmed) known = { revision: answer.revision, doc: mine.doc };
+    // Not when something newer has been taken over since it was sent.
+    if (!mine.confirmed && known.revision === mine.base) {
+      known = { revision: answer.revision, doc: mine.doc };
+    }
     if (theirs && theirs.revision <= known.revision) theirs = null;
     sent = [];
     trouble = null;
@@ -451,13 +460,29 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     closeSubscription = null;
     if (reopenTimer !== null) clock.clearTimeout(reopenTimer);
     reopenTimer = null;
+    heardFromFeed();
+  }
+
+  function heardFromFeed(): void {
+    if (silenceTimer !== null) clock.clearTimeout(silenceTimer);
+    silenceTimer = null;
   }
 
   function openFeed(): void {
     closeFeed();
     if (!link) return;
+    if (link.notInstalled()) {
+      // Saves the round trip, so a dashboard in the browser is painted as fast
+      // as it was before Realm knew how to ask.
+      onRefused('unknown_command');
+      return;
+    }
     const id = feedId;
     if (feed !== 'up') feed = 'connecting';
+    silenceTimer = clock.setTimeout(() => {
+      closeFeed();
+      onRefused('timeout');
+    }, SILENCE_LIMIT_MS);
     link
       .subscribe((message) => {
         if (id === feedId) onMessage(message);
@@ -486,6 +511,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   function onRefused(code: string): void {
+    heardFromFeed();
     trusted = false;
     if (code === 'unknown_command') {
       feed = 'absent';
@@ -542,6 +568,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     const message = raw as Record<string, unknown> | null;
     if (message?.type === 'snapshots') onSnapshots(message.snapshots);
     if (message?.type !== 'dashboard') return;
+    heardFromFeed();
     feed = 'up';
     trusted = true;
     if (!isUnsaved()) failures = 0;

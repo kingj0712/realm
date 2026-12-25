@@ -391,6 +391,22 @@ test.describe('without the integration', () => {
     await inHa.expectTabs(['Home', 'Showcase']);
     expect(everSaid(await inHa.frames(), /Waiting/)).toEqual([]);
   });
+
+  test('a slow connection does not hold up a dashboard that is in the browser anyway', async ({
+    browser,
+  }) => {
+    const server = new FakeRealmServer();
+    server.installed = false;
+    const phone = track(
+      await Device.open(browser, server, {
+        delay: 5000,
+        components: ['light', 'sensor'],
+        storage: { [LOCAL_KEY]: local(['Mine']) },
+      }),
+    );
+    await phone.expectTabs(['Mine']);
+    expect((await phone.frames())[0].tabs).toEqual(['Mine']);
+  });
 });
 
 test.describe('no flash', () => {

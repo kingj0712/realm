@@ -96,6 +96,9 @@ dropping an old one. Saving an id that exists replaces it.
 - **Nothing is sent on a guess.** After a dropped link, an error or no answer within 15 seconds,
   the panel first asks for the current state. Fingerprints of saves that were never answered are
   kept with the unsent edits, so a save that did arrive is recognized, also after a reload.
+- **Without the integration** the browser's dashboard is painted without a round trip:
+  `hass.config.components` already says that Realm is not there. When it turns up in that list later,
+  the panel subscribes at once.
 - **When Realm disappears from Home Assistant** on a device that has used it, the last known
   dashboard stays and edits wait on the device. It does not go back to `realm:layout:overview`,
   which is a dashboard from before the move.

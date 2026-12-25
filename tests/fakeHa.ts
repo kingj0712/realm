@@ -61,6 +61,8 @@ export interface DeviceOptions {
   storage?: Record<string, unknown>;
   // Leave the connection out of hass, like a very old Home Assistant.
   withoutConnection?: boolean;
+  // What hass.config.components says. Left out, Realm has to ask.
+  components?: string[];
 }
 
 declare global {
@@ -105,6 +107,7 @@ export class Device {
     await page.addInitScript(pretendHomeAssistant, {
       admin,
       withoutConnection: options.withoutConnection === true,
+      components: options.components,
       storage,
     });
     await page.goto('/tests/fake-ha.html#/');
@@ -204,6 +207,7 @@ export class Device {
 function pretendHomeAssistant(options: {
   admin: boolean;
   withoutConnection: boolean;
+  components?: string[];
   storage: Record<string, unknown>;
 }) {
   // Only on the first load. A reload has to find what the last page left.
@@ -255,7 +259,7 @@ function pretendHomeAssistant(options: {
   const freshHass = () => ({
     states: {},
     user: { is_admin: options.admin },
-    config: { state: 'RUNNING' },
+    config: { state: 'RUNNING', components: options.components },
     callWS: (message: unknown) => ask({ kind: 'call', message }),
     ...(options.withoutConnection ? {} : { connection }),
   });
