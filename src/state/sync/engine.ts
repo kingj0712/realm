@@ -27,6 +27,7 @@ import {
   readDocument,
   sameContent,
   sizeInBytes,
+  wellFormed,
   type DashboardContent,
 } from './content';
 import type { DeviceCache } from './deviceCache';
@@ -221,6 +222,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   // What is said while it keeps trying.
   let trouble: 'no-answer' | 'not-written' | null = null;
   let failures = 0;
+  // How many saves in a row went down with the connection, and until when the
+  // next one has to wait because of that.
+  let hangUps = 0;
+  let notBefore = 0;
   let resolving = false;
   let moving = false;
   // What Home Assistant has, and what is on screen (ahead of it for a moment
@@ -361,7 +366,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       !canMove() &&
       isUnsaved();
     if (!canSend) return;
-    const wait = dueAt - clock.now();
+    const wait = Math.max(dueAt, notBefore) - clock.now();
     if (wait <= 0) send();
     else
       sendTimer = clock.setTimeout(() => {
@@ -406,6 +411,22 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     flight = null;
   }
 
+  // The connection dropped with a save under way. Once is bad luck. Every time
+  // means Home Assistant hangs up on this document, and since it is sent as soon
+  // as the link is back, that would take the whole frontend down with it, many
+  // times a second. So each time takes longer, and then it counts as refused.
+  function lostWithTheLink(): void {
+    if (!flight || flight.confirmed) return;
+    hangUps += 1;
+    if (hangUps === 1) return;
+    if (hangUps > RETRY_MS.length + 1) {
+      refusal = 'invalid';
+      return;
+    }
+    trouble = 'no-answer';
+    notBefore = clock.now() + RETRY_MS[hangUps - 2];
+  }
+
   function saveAnswered(mine: Flight, answer: { revision: number }): void {
     endFlight();
     // Not when something newer has been taken over since it was sent.
@@ -416,6 +437,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     sent = [];
     trouble = null;
     failures = 0;
+    hangUps = 0;
     nothingStored = false;
     if (moving) deps.notify({ type: 'moved' });
     moving = false;
@@ -550,6 +572,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   function onLinkDown(): void {
+    lostWithTheLink();
     forgetConnection();
     feed = 'down';
     settle();
@@ -630,6 +653,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       if (landed) flight!.confirmed = true;
       sent = flight && !flight.confirmed ? [flight.print] : [];
       trouble = null;
+      hangUps = 0;
       remember();
       return;
     }
@@ -666,10 +690,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     state: doc,
   });
 
-  const forServer = (snapshot: LayoutSnapshot): SharedSnapshot => ({
-    ...snapshot,
-    state: contentOf(snapshot.state),
-  });
+  const forServer = (snapshot: LayoutSnapshot): SharedSnapshot =>
+    wellFormed({ ...snapshot, state: contentOf(snapshot.state) });
 
   function request(run: (link: SyncLink) => Promise<unknown>): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -767,7 +789,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       publish();
     },
 
-    edit: (doc) => {
+    edit: (edited) => {
+      const doc = wellFormed(edited);
       const changed = !current || !sameContent(current, doc);
       current = doc;
       if (!changed || place !== 'shared') return;
@@ -794,7 +817,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
             if (where !== 'shared') resetSnapshots();
           });
         } else if (old.name !== snapshot.name) {
-          request((to) => to.renameSnapshot(snapshot.id, snapshot.name)).catch(failedToChange);
+          request((to) => to.renameSnapshot(snapshot.id, wellFormed(snapshot.name))).catch(failedToChange);
         }
       }
       for (const old of before) {

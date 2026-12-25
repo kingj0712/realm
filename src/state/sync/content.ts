@@ -14,6 +14,27 @@ export function contentOf(doc: DashboardState): DashboardContent {
   return { version: doc.version, tabs: doc.tabs };
 }
 
+// Half an emoji is what a script leaves behind when it cuts a string in two.
+// JavaScript does not mind, but Home Assistant cannot parse a message with one
+// in it and drops the connection, and with it the whole frontend. So it becomes
+// the mark for an unreadable character, which is how it looks on screen anyway.
+// Returns the value itself when there is nothing to change.
+const HALF_CHARACTER = /[\ud800-\udfff]/gu; // with u, only one without its other half
+export function wellFormed<T>(value: T): T;
+export function wellFormed(value: unknown): unknown {
+  if (typeof value === 'string') return value.replace(HALF_CHARACTER, '\ufffd');
+  if (typeof value !== 'object' || value === null) return value;
+  if (Array.isArray(value)) {
+    const next = value.map((item) => wellFormed<unknown>(item));
+    return next.some((item, i) => item !== value[i]) ? next : value;
+  }
+  const entries = Object.entries(value);
+  const next = entries.map(([key, v]) => [wellFormed(key), wellFormed<unknown>(v)] as const);
+  return next.some(([key, v], i) => key !== entries[i][0] || v !== entries[i][1])
+    ? Object.fromEntries(next)
+    : value;
+}
+
 // Bring a document from outside (Home Assistant, this device's cache) up to
 // date. Null when this build cannot read it, which in practice means a newer
 // Realm wrote it. Overlaps are repaired on the way in, as at startup, and the
@@ -21,7 +42,7 @@ export function contentOf(doc: DashboardState): DashboardContent {
 // its own repair, they would all collide with each other.
 export function readDocument(raw: unknown): DashboardState | null {
   const doc = migrate(raw);
-  return doc && (repairState(doc)?.state ?? doc);
+  return doc && wellFormed(repairState(doc)?.state ?? doc);
 }
 
 // Equal the way JSON sees it: key order does not matter, and a key set to

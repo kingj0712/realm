@@ -81,7 +81,10 @@ old base, answers the current revision instead of `conflict` as long as it is th
 stored. A device is never in conflict with itself.
 
 The panel checks the size before it sends. Home Assistant closes the connection on a message over
-4 MB, so that one never gets as far as `too_large`.
+4 MB, so that one never gets as far as `too_large`. It does the same with a message its JSON parser
+refuses, and half an emoji is enough for that, so the panel sends U+FFFD in its place. For whatever
+else makes it hang up: when the link drops with a save under way twice in a row, the next one waits,
+longer each time, and after seven it counts as refused.
 
 The server checks the envelope only. Tiles are the panel's business: a tile type the server
 has never heard of is not an error.

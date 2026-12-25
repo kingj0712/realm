@@ -661,6 +661,81 @@ describe('when a save does not get through', () => {
   });
 });
 
+describe('what makes Home Assistant hang up', () => {
+  it('is never sent: half an emoji goes out as the mark for an unreadable character', async () => {
+    const page = await openSaved();
+    const odd = doc('Half \ud83d');
+    odd.tabs[0].items[0].props = { label: '\ude00 and a whole one \u{1f600}', 'key \ud83d': 1 };
+    page.engine.edit(odd);
+    page.engine.flush();
+    const sent = page.link.saves[0].dashboard;
+    // What its JSON parser refuses, and with it the whole connection.
+    expect(JSON.stringify(sent)).not.toMatch(/\\ud[89a-f]/i);
+    expect(nameOf(sent)).toBe('Half \ufffd');
+    expect(sent.tabs[0].items[0].props).toEqual({
+      label: '\ufffd and a whole one \u{1f600}',
+      'key \ufffd': 1,
+    });
+    // It is its own save when it comes back, now and on the next connection.
+    await page.link.stored(2, { ...sent, activeTabId: 't1' }, { origin: page.pageId });
+    await page.link.saves[0].ok(2);
+    page.engine.setEditing(true);
+    await page.link.drop();
+    await page.link.comeBack();
+    await page.link.stored(2, { ...sent, activeTabId: 't1' });
+    await page.clock.pass(60_000);
+    expect(page.link.saves).toHaveLength(1);
+    expect(page.engine.getState()).toMatchObject({ phase: 'saved', newerWaiting: false });
+  });
+
+  // Home Assistant drops the connection on every save, for a reason nobody has
+  // thought of yet.
+  async function hangsUp(page: Awaited<ReturnType<typeof openSaved>>) {
+    await page.link.drop();
+    await page.link.saves.at(-1)!.fail(3);
+    await page.link.comeBack();
+    await page.link.stored(1, doc('one'));
+  }
+
+  it('is tried again at once after one drop, then slower and slower, then not at all', async () => {
+    const page = await openSaved();
+    page.engine.edit(doc('poison'));
+    page.engine.flush();
+    await hangsUp(page);
+    expect(page.link.saves).toHaveLength(2);
+    for (const [i, wait] of RETRY_MS.entries()) {
+      await hangsUp(page);
+      expect(page.engine.getState()).toMatchObject({ phase: 'dirty', problem: 'no-answer' });
+      // Done does not get around it.
+      page.engine.flush();
+      await page.clock.pass(wait - 1);
+      expect(page.link.saves).toHaveLength(2 + i);
+      await page.clock.pass(1);
+      expect(page.link.saves).toHaveLength(3 + i);
+    }
+    await hangsUp(page);
+    expect(page.engine.getState()).toMatchObject({ phase: 'dirty', problem: 'invalid', unsaved: true });
+    const tried = page.link.saves.length;
+    await page.clock.pass(3_600_000);
+    page.engine.flush();
+    expect(page.link.saves).toHaveLength(tried);
+
+    // Another document gets another chance.
+    page.engine.edit(doc('healthy'));
+    await page.clock.pass(SAVE_DELAY_MS);
+    await page.link.saves.at(-1)!.ok(2);
+    expect(page.engine.getState()).toMatchObject({ phase: 'saved', problem: null });
+    // And a save that worked wipes the slate: one drop is bad luck again.
+    page.engine.edit(doc('next'));
+    page.engine.flush();
+    const before = page.link.saves.length;
+    await page.link.drop();
+    await page.link.comeBack();
+    await page.link.stored(2, doc('healthy'));
+    expect(page.link.saves).toHaveLength(before + 1);
+  });
+});
+
 describe('losing the connection', () => {
   it('keeps edits, says so, and sends them when the link is back', async () => {
     const page = await openSaved();
