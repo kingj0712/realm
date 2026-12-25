@@ -21,6 +21,16 @@ Home
     6,0 6x12    Where power goes: Where power goes
     0,12 6x8    House meter Energy: Daily bars
     6,12 6x8    Produced: Daily bars
+  Heating (only offered)
+    0,0 6x4     Boiler: Readings (Flow, Hot water, Return, System pressure)
+    6,0 3x4     Furnace: Readings (Supply, Temperature)
+    9,0 3x4     Heat pump boiler: Button
+    0,4 3x8     Oil tank: Tank
+    3,4 3x8     Propane tank: Tank
+    6,4 3x8     Hall thermostat: Thermostat
+    9,4 3x4     Living room radiator: Thermostat
+    9,8 3x4     Dining room radiator: Thermostat
+    not checked: Study radiator (Thermostat), Bedroom radiator (Thermostat), Dressing room radiator (Thermostat), Bathroom radiator (Thermostat), Emma's room radiator (Thermostat), Noah's room radiator (Thermostat), Guest room radiator (Thermostat), Loft radiator (Thermostat), Gym radiator (Thermostat), Bedroom AC (Thermostat)
   Systems
     0,0 6x8     SpeedTest: Speed test
     6,0 6x8     Servers: Homelab (adguard, gitea, grafana, immich, jellyfin, mosquitto)

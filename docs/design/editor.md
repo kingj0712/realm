@@ -154,7 +154,7 @@ A section is what stands between two headers. There is no section in the documen
 
 | Start | What happens |
 | --- | --- |
-| **Build from my home** | Choose floors and areas (all are checked). A first tab with what concerns the whole house: House status (alarms, doors and locks, who is home, notifications), Today (weather, calendar, to-do list, trash), Energy, and Systems (the line and the computers that stand in no room). Then a tab per floor, a section per area, and one for the areas without a floor. What is in no room is a last tab that is offered and not checked; where most of the house is in none (Home Assistant itself comes with three empty rooms) it is the second one, by kind, and is. Everything can be looked at before it is made, and unchecked (`buildHome`, `layOutHome`, the store's `addTabs`). |
+| **Build from my home** | Choose floors and areas (all are checked). A first tab with what concerns the whole house: House status (alarms, doors and locks, who is home, notifications), Today (weather, calendar, to-do list, trash), Energy, Heating (the boiler, the tanks and the thermostats, wherever they stand; offered and not ticked, because all of it is in the rooms already), and Systems (the line and the computers that stand in no room). Then a tab per floor, a section per area, and one for the areas without a floor. What is in no room is a last tab that is offered and not checked; where most of the house is in none (Home Assistant itself comes with three empty rooms) it is the second one, by kind, and is. Everything can be looked at before it is made, and unchecked (`buildHome`, `layOutHome`, the store's `addTabs`). |
 | **From a template** | The template with the devices of this house in it (6.1). |
 | **Empty** | Edit mode, with the keyboard on Add pane and one line that says what to do. |
 
@@ -165,7 +165,8 @@ How it is made (`src/edit/start/`):
 - **One window for both** (`StartWindow.tsx`): what goes in at the left, the page it makes at the right, what will be made in words at the bottom, one button. Under 900px they are two steps.
 - **`PageView.tsx` is the picture of a page:** the real panes, live, laid out for a page and scaled as a whole. What can be pressed lies over it at its true size. Under 900px it is the page as this very screen shows it. A part of it is only drawn when somebody has scrolled near it, because a pane asks for its history when it appears.
 - **What is ticked is kept apart from the plan** (`choice.ts`, pure). The plan is made again when something in the house gets another name, and the ticks stay.
-- **A press on a pane leaves it out**, and the section closes again. "7 more" at the end of the line of a section has everything that could be in it, with a mark on what is. A tick at the left goes to its section at the right.
+- **From everything or from nothing.** "Nothing" over the list is for somebody who wants three rooms of eleven, "As suggested" the way back. When less than four sections are left on several tabs, "All on one tab" stands under the last one.
+- **A press on a pane leaves it out**, and the section closes again. "7 more" at the end of the line of a section has everything that could be in it, with a mark on what is. The box at the left ticks, the name goes to its section at the right and is in the accent while that is in view. A tick goes there too. On a phone, where the page is the next step, all of the row is the box.
 - A section has its own `checked`, and a tab is what has a section left. `HomePlan.empty` has the rooms with nothing to show, and the window says which.
 
 ### 6.1 Templates in a real house

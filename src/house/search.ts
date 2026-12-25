@@ -29,6 +29,10 @@ const ALSO: Record<string, string> = {
   todo: 'list',
 };
 
+// What belongs to the heating without saying so: somebody who types it means the boiler
+// as well, and not only the thermostats.
+const HEATS = /\b(boiler|furnace|radiators?|heat ?pump|water heater|burner|baseboard|underfloor|hydronic)\b/i;
+
 // Where a word was found, best first. A name that begins with it, then a word of the name,
 // then the room and the device, then anywhere in the id.
 interface Entry<T> {
@@ -52,6 +56,10 @@ function indexOf(house: House): Index {
   const areaNames = new Map(house.areas.map((area) => [area.id, area.name]));
   const floorNames = new Map(house.floors.map((floor) => [floor.id, floor.name]));
   const deviceNames = new Map(house.devices.map((device) => [device.id, device.name]));
+  const heats = (thing: Thing): boolean =>
+    thing.domain === 'climate' ||
+    thing.domain === 'water_heater' ||
+    HEATS.test(`${thing.name} ${(thing.deviceId && deviceNames.get(thing.deviceId)) || ''}`);
   const placeOf = (areaId: string | undefined): string => (areaId && areaNames.get(areaId)) || '';
   const index: Index = {
     things: [...house.things.values()].map((item) => ({
@@ -64,6 +72,7 @@ function indexOf(house: House): Index {
           item.domain.replace(/_/g, ' '),
           item.deviceClass?.replace(/_/g, ' '),
           ALSO[item.domain],
+          heats(item) ? 'heating' : '',
         ].join(' '),
       ),
       id: item.id,
@@ -71,7 +80,9 @@ function indexOf(house: House): Index {
     devices: house.devices.map((item) => ({
       item,
       name: plain(item.name),
-      around: plain([placeOf(item.areaId), item.maker, item.model].join(' ')),
+      around: plain(
+        [placeOf(item.areaId), item.maker, item.model, item.things.some(heats) ? 'heating' : ''].join(' '),
+      ),
       id: '',
     })),
     areas: house.areas.map((item) => ({

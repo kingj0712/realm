@@ -200,6 +200,13 @@ describe('a large house', () => {
     expect(ids('bedroom battery')).toContain('sensor.bedroom_window_battery');
     expect(ids('garage')[0]).toMatch(/garage/);
     expect(ids('dehumidifier')[0]).toBe('humidifier.cellar_dehumidifier');
+    // What makes it warm does not say heating.
+    expect(ids('heating')).toEqual(
+      expect.arrayContaining(['sensor.boiler_flow_temperature', 'climate.living_room_radiator']),
+    );
+    expect(searchHouse(house, 'heating').devices.map((d) => d.name)).toEqual(
+      expect.arrayContaining(['Boiler', 'Furnace', 'Hall thermostat']),
+    );
   });
 
   it('finds it by a part of its id, without accents, and in any order', () => {

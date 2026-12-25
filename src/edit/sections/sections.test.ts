@@ -263,7 +263,13 @@ describe('a dashboard from the house', () => {
 
   it('starts with what concerns everybody', () => {
     const [home] = buildHome(large).tabs;
-    expect(home.sections.map((s) => s.title)).toEqual(['House status', 'Today', 'Energy', 'Systems']);
+    expect(home.sections.map((s) => s.title)).toEqual([
+      'House status',
+      'Today',
+      'Energy',
+      'Heating',
+      'Systems',
+    ]);
     expect(names(home.sections[0])).toEqual([
       'Alarms: status-list',
       'Alarm: button',
@@ -276,6 +282,18 @@ describe('a dashboard from the house', () => {
     ]);
     // Every detector is in there, not only the first few.
     expect(rowsOf(home.sections[0], 'Alarms', 'entries')).toHaveLength(16);
+  });
+
+  it('offers what makes it warm as a section, from wherever it stands', () => {
+    const heating = buildHome(large).tabs[0].sections.find((s) => s.title === 'Heating')!;
+    expect(heating).toMatchObject({ checked: false, isExtra: true });
+    const all = heating.panes.map((p) => p.name);
+    expect(all.slice(0, 2)).toEqual(['Boiler', 'Furnace']);
+    expect(all).toEqual(expect.arrayContaining(['Oil tank', 'Propane tank', 'Hall thermostat']));
+    expect(all.filter((name) => /leak|smoke|circuit|pool|model|car/i.test(name))).toEqual([]);
+    // Nothing to heat, no section.
+    const cold = smallHouse({ Hall: { Lamp: ['light | | on'] } });
+    expect(buildHome(cold).tabs[0].sections.map((s) => s.title)).not.toContain('Heating');
   });
 
   it('is closed on every tab, for any house', () => {

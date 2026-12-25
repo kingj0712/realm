@@ -30,6 +30,8 @@ export interface SectionPlan {
   // Not on the page as a whole: what is in no room, in a house that has rooms. What is
   // checked in it stays, for when somebody wants it after all.
   checked: boolean;
+  // One more on a tab whose others are: nothing is missing without it.
+  isExtra?: boolean;
   // The checked ones in the order they get, then the rest.
   panes: PlannedPane[];
 }

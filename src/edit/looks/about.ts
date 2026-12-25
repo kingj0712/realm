@@ -364,7 +364,10 @@ export function isCar(thing: Thing, house: House): boolean {
   const before = known.get(device.id);
   if (before != null) return before;
   const signs = [isRange, isOdometer, isTires].filter((sign) => device.things.some(sign)).length;
-  const answer = signs >= 2 || (signs === 1 && device.things.some((t) => CAR_MAKERS.test(t.platform ?? '')));
+  const answer =
+    device.things.some((t) => has(t, 'range_miles')) ||
+    signs >= 2 ||
+    (signs === 1 && device.things.some((t) => CAR_MAKERS.test(t.platform ?? '')));
   known.set(device.id, answer);
   return answer;
 }

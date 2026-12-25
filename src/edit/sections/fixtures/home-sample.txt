@@ -17,6 +17,16 @@ Home
   Energy
     0,0 6x8     Energy: Energy
     6,0 6x8     Used: Daily bars
+  Heating (only offered)
+    0,0 3x8     Boiler: Readings (Delta-T, Return, Supply, Pressure)
+    3,0 3x8     Water heater: Number
+    6,0 3x8     Oil tank: Tank
+    9,0 3x8     Propane tank: Tank
+    0,8 3x8     Main Thermostat: Thermostat
+    3,8 3x8     Living Room: Thermostat
+    6,8 3x8     Bedroom: Thermostat
+    9,8 3x8     Sunroom: Thermostat
+    not checked: Guest AC (Thermostat)
   Systems
     0,0 6x8     Internet: Internet
     6,0 3x8     Speedtest: Speed test

@@ -2,7 +2,18 @@
 // per floor with a section per room (docs/design/editor.md section 6). Pure.
 import { lowerFirst } from '../../format/text';
 import type { Area, House, Thing } from '../../house';
-import { all, classIs, has, interestOf, isA, isHazard, isMeter, isOpening, isWayIn } from '../looks/about';
+import {
+  all,
+  classIs,
+  has,
+  interestOf,
+  isA,
+  isCar,
+  isHazard,
+  isMeter,
+  isOpening,
+  isWayIn,
+} from '../looks/about';
 import { fillList, fillLook, firstLook } from '../looks/fill';
 import { mainOf } from '../looks/pane';
 import { lookById } from '../looks/table';
@@ -244,6 +255,47 @@ function energy(house: House): SectionPlan {
   return sectionOf('energy', 'Energy', [...drawn, ...days]);
 }
 
+// What makes it warm, wherever it stands: the boiler is in the utility room, the oil in the
+// garden, and somebody wants a page about both. All of it is in the rooms already, so this
+// one is offered and not ticked.
+const HEATS =
+  /\b(boiler|furnace|heat ?pump|water heater|burner|heizung|heizkessel|therme|w(ä|a)rmepumpe|chaudi(è|e)re|caldera|caldaia)\b/i;
+// Called after it, and about something else: the leak detector beside the boiler, its
+// circuit in the meter, the pump of the pool.
+const NO_HEATER = /\b(leak|smoke|detector|circuit|breaker|plug|room|pool|car)\b/i;
+const BURNS = /\b(oil|propane|lpg|pellets?|heating|heiz(ö|o)l|fuel)\b/i;
+function heating(house: House): SectionPlan {
+  const about = house.devices.flatMap((device) => {
+    const offer = firstLook(device, house);
+    if (!offer) return [];
+    const isTank = offer.look.id === 'tank' && BURNS.test(device.name);
+    const isHeater =
+      (HEATS.test(device.name) && !NO_HEATER.test(device.name)) ||
+      device.things.some((t) => isA(t, 'water_heater'));
+    if (!isTank && !isHeater) return [];
+    const main = offer.main ?? device.things[0];
+    if (!main.reported) return [];
+    const name = String(offer.props.label ?? device.name);
+    return [{ isTank, pane: plannedPane(offer.look, { ...offer.props, label: name }, name) }];
+  });
+  const { things, deviceOf } = everything(house);
+  const thermostats = things
+    .filter((t) => isA(t, 'climate') && !t.category)
+    .filter((t) => !HEATS.test(deviceOf(t)?.name ?? '') && !isCar(t, house))
+    // The one on the wall before the valves of twelve radiators.
+    .sort((a, b) => Number(/thermostat/i.test(b.name)) - Number(/thermostat/i.test(a.name)))
+    .flatMap((t) => single('thermostat', t, house));
+  return {
+    ...sectionOf('heating', 'Heating', [
+      ...about.filter((one) => !one.isTank).map((one) => one.pane),
+      ...about.filter((one) => one.isTank).map((one) => one.pane),
+      ...thermostats,
+    ]),
+    checked: false,
+    isExtra: true,
+  };
+}
+
 // The line and the machines everything runs on, when they are in no room. The ones that
 // are in one are in the section of it.
 function systems(house: House): SectionPlan {
@@ -316,7 +368,7 @@ function withRoom(pane: PlannedPane, area: Area, house: House): PlannedPane {
 }
 
 export function buildHome(house: House, areas: readonly Area[] = house.areas): HomePlan {
-  const first = [status(house), today(house), energy(house), systems(house)];
+  const first = [status(house), today(house), energy(house), heating(house), systems(house)];
   const nowhere = areas.filter((area) => !area.floorId);
   const all = areas.map((area): Room => ({ area, section: buildSection(area, house) }));
   const filled = all.filter(({ section }) => section.panes.length > 0);

@@ -17,6 +17,10 @@ Home
     not checked: Test Weather Daily + hourly weather (Weather), Test Weather Daily + bi-daily + hourly weather (Weather), Test Weather Hourly + bi-daily weather (Weather), Test Weather Daily + broken bi-daily weather (Weather), Demo Weather South (Weather), Demo Weather North (Weather), Calendar 1 (Calendar), Calendar 2 (Calendar)
   Energy
     0,0 12x8    Total energy 1: Daily bars
+  Heating (only offered)
+    0,0 6x8     HeatPump: Thermostat
+    6,0 3x8     Hvac: Thermostat
+    9,0 3x8     Ecobee: Thermostat
 
 Ground floor
   Living room

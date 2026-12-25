@@ -82,6 +82,56 @@
 .start-tick.is-off {
   color: var(--on-surface-muted);
 }
+/* Two presses in one row: the box, and the name that goes there. */
+.start-tick:has(> .start-tick__go) {
+  gap: 0;
+  padding: 0;
+}
+.start-tick__box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: stretch;
+  width: 36px;
+  margin-left: 26px;
+  cursor: pointer;
+}
+.start-tick--head > .start-tick__box {
+  margin-left: 2px;
+}
+.start-tick__go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0 var(--space-3) 0 var(--space-1h);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.start-tick__go:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+.start-tick.is-here .start-tick__name {
+  color: var(--accent);
+}
+.start-all {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-3) var(--space-3);
+}
+.start-foot {
+  margin: var(--space-4) 0 0;
+}
+
 .start-tick__name {
   flex: 1;
   min-width: 0;
@@ -98,8 +148,11 @@
   opacity: 0;
 }
 @media (hover: hover) {
-  .start-tick:hover {
+  .start-tick:not(:has(> .start-tick__go)):hover,
+  .start-tick__box:hover,
+  .start-tick__go:hover {
     background: var(--bg-overlay-control);
+    border-radius: var(--radius-md);
   }
 }
 .start-note {

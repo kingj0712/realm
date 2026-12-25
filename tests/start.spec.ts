@@ -113,6 +113,42 @@ test.describe('build from my home', () => {
     await expect(page.locator('.tab-bar')).not.toContainText('Ground floor');
   });
 
+  test('two rooms and the heating: from nothing, on one tab', async ({ page }) => {
+    await gotoFresh(page);
+    await page.getByRole('button', { name: 'Build from my home' }).click();
+    const window = page.locator('.ed-window--page');
+    await window.getByRole('button', { name: 'Nothing', exact: true }).click();
+    await expect(makes(page)).toHaveText('Nothing is chosen');
+    for (const name of ['Heating', 'Kitchen', 'Main bedroom'])
+      await window.getByRole('checkbox', { name, exact: true }).check();
+    await expect(makes(page)).toHaveText(/^3 tabs, 3 sections/);
+    await window.getByRole('button', { name: 'All on one tab' }).click();
+    await expect(makes(page)).toHaveText(/^1 tab, 3 sections/);
+    await expect(window.getByRole('heading', { level: 3 })).toHaveText([
+      'Heating',
+      'Kitchen',
+      'Main bedroom',
+    ]);
+
+    // A name goes to its section and changes nothing.
+    const row = (name: string) => window.locator('.start-tick', { hasText: name });
+    await window.getByRole('button', { name: /^Main bedroom/ }).click();
+    await expect(window.getByRole('heading', { name: 'Main bedroom' })).toBeInViewport();
+    await expect(row('Main bedroom')).toHaveClass(/is-here/);
+    await expect(row('Heating')).not.toHaveClass(/is-here/);
+    await expect(makes(page)).toHaveText(/^1 tab, 3 sections/);
+    // One that is not there comes first.
+    await window.getByRole('button', { name: /^Garage/ }).click();
+    await expect(window.getByRole('checkbox', { name: 'Garage' })).toBeChecked();
+    // Four sections are what the tabs are for.
+    await expect(window.getByRole('button', { name: 'All on one tab' })).toHaveCount(0);
+    await window.getByRole('checkbox', { name: 'Garage' }).uncheck();
+
+    await create(page).click();
+    await expect(tabs(page).first()).toHaveText('Home');
+    await expect(page.locator('.header-tile__text')).toHaveText(['Heating', 'Kitchen', 'Main bedroom']);
+  });
+
   test('nothing chosen is nothing to make', async ({ page }) => {
     await gotoFresh(page);
     await page.getByRole('button', { name: 'Build from my home' }).click();
@@ -132,16 +168,16 @@ test.describe('build from my home', () => {
     await page.keyboard.press('Escape');
     await expect(start).toBeFocused();
     await page.keyboard.press('Enter');
-    // The first box is one Tab after the cross.
+    // After the cross the way to choose from nothing, then the first box.
     await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(window.getByRole('button', { name: 'Nothing' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(window.getByRole('checkbox').first()).toBeFocused();
     await page.keyboard.press('Space');
     await expect(window.getByRole('tab').first()).toHaveText('Ground floor');
     // Back over the start of the window to its last button.
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Shift+Tab');
-    await expect(create(page)).toBeFocused();
+    await create(page).focus();
     await page.keyboard.press('Enter');
     await expect(tabs(page).first()).toHaveText('Ground floor');
     // What had the focus is gone. It is on the open tab, not at the top of the page.

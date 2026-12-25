@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FC } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
 import { mdiClose, mdiPlus, mdiViewDashboardOutline } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import { uid } from '../../hass/uid';
@@ -14,15 +14,19 @@ import {
 import { MenuItem, Popover } from '../ui/Popover';
 import {
   NO_CHOICE,
+  areFew,
   chosen,
   isOn,
+  onOneTab,
   panesOn,
   planWords,
   someOf,
   tickPane,
   tickSections,
   tickedOf,
+  usualOf,
 } from './choice';
+import { createHere, useIsHere, type Here } from './here';
 import { makeTabs, sayMade } from './made';
 import { PageView, fitPage, useWidth } from './PageView';
 import { StartWindow, useSteps, type Step } from './StartWindow';
@@ -42,8 +46,13 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
   // The section somebody just asked for. An object, so that it can be asked for twice.
   const [goTo, setGoTo] = useState<{ section: string } | null>(null);
   const isSteps = useSteps();
+  const [here] = useState(createHere);
 
-  const pages = now.tabs.filter((tab) => tickedOf(tab) !== 'none');
+  // Two rooms on two floors are two tabs with a section each, and somebody may want one.
+  const [wantsOne, setWantsOne] = useState(false);
+  const areTheyFew = areFew(now);
+  const made = wantsOne && areTheyFew ? onOneTab(now) : now;
+  const pages = made.tabs.filter((tab) => tickedOf(tab) !== 'none');
   const page = pages.find((tab) => tab.id === open) ?? pages[0];
 
   const tick: Tick = (sections, on) => {
@@ -54,9 +63,16 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
     setOpen(now.tabs.find((tab) => tab.sections.includes(first))?.id ?? null);
     if (on) setGoTo({ section: first.id });
   };
+  // Its name goes to it. One that is not there yet has to come first.
+  const show = (section: SectionPlan) => {
+    if (!isOn(section)) return tick([section], true);
+    setOpen(now.tabs.find((tab) => tab.sections.includes(section))?.id ?? null);
+    setGoTo({ section: section.id });
+  };
+  const sections = now.tabs.flatMap((tab) => tab.sections);
 
   const create = () => {
-    const tabs = layOutHome(now, uid);
+    const tabs = layOutHome(made, uid);
     makeTabs(tabs, house);
     onClose();
     sayMade(tabs.length === 1 ? `the tab ${tabs[0].name}` : `${tabs.length} tabs`);
@@ -70,6 +86,10 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
           tabs={now.tabs}
           empty={now.empty.map((area) => area.name)}
           onTick={tick}
+          onShow={isSteps ? undefined : show}
+          onNothing={() => setChoice((was) => tickSections(was, sections, false))}
+          onUsual={choice === NO_CHOICE ? undefined : () => setChoice(NO_CHOICE)}
+          here={here}
           rooms={house.areas.length === 0 ? 'none' : isUnsorted(house) ? 'few' : 'most'}
         />
       }
@@ -97,6 +117,14 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
               key={page.id}
               sections={page.sections.filter(isOn)}
               goTo={goTo}
+              here={here}
+              foot={
+                areTheyFew && (
+                  <button type="button" className="ed-link" onClick={() => setWantsOne(!wantsOne)}>
+                    {wantsOne ? 'A tab for each floor' : 'All on one tab'}
+                  </button>
+                )
+              }
               onTick={(section, pane, on) => setChoice((was) => tickPane(was, section, pane, on))}
             />
           ) : (
@@ -104,7 +132,7 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
           )}
         </>
       }
-      makes={pages.length > 0 ? planWords(now) : 'Nothing is chosen'}
+      makes={pages.length > 0 ? planWords(made) : 'Nothing is chosen'}
       action="Create"
       canAct={pages.length > 0}
       step={step}
@@ -123,10 +151,30 @@ interface RoomsProps {
   // How much of the house somebody has put in rooms.
   rooms: 'none' | 'few' | 'most';
   onTick: Tick;
+  // Left out where the page is not beside the list.
+  onShow?: (section: SectionPlan) => void;
+  onNothing: () => void;
+  // Left out as long as everything is as it was suggested.
+  onUsual?: () => void;
+  here: Here;
 }
 
-const Rooms: FC<RoomsProps> = ({ tabs, empty, rooms, onTick }) => (
+const Rooms: FC<RoomsProps> = ({ tabs, empty, rooms, onTick, onShow, onNothing, onUsual, here }) => (
   <>
+    {/* Somebody who wants three rooms of eleven does not take out eight. */}
+    <div className="start-all">
+      <button type="button" className="ed-link" disabled={!onUsual} onClick={onUsual}>
+        As suggested
+      </button>
+      <button
+        type="button"
+        className="ed-link"
+        disabled={tabs.every((tab) => tickedOf(tab) === 'none')}
+        onClick={onNothing}
+      >
+        Nothing
+      </button>
+    </div>
     {rooms !== 'most' && (
       <p className="start-note">
         {rooms === 'none' ? 'Home Assistant knows no rooms yet' : 'Most of your devices are in no room yet'},
@@ -141,7 +189,9 @@ const Rooms: FC<RoomsProps> = ({ tabs, empty, rooms, onTick }) => (
           isHead
           ticked={tickedOf(tab)}
           count={tab.sections.filter(isOn).reduce((sum, section) => sum + panesOn(section).length, 0)}
-          onTick={(on) => onTick(tab.sections, on)}
+          onTick={(on) => onTick(on ? usualOf(tab) : tab.sections, on)}
+          onShow={onShow && (() => onShow(tab.sections.find(isOn) ?? tab.sections[0]))}
+          here={here}
         />
         {tab.sections.map((section) => (
           <TickRow
@@ -150,6 +200,9 @@ const Rooms: FC<RoomsProps> = ({ tabs, empty, rooms, onTick }) => (
             ticked={isOn(section) ? 'all' : 'none'}
             count={panesOn(section).length}
             onTick={(on) => onTick([section], on)}
+            onShow={onShow && (() => onShow(section))}
+            section={section.id}
+            here={here}
           />
         ))}
       </div>
@@ -164,31 +217,62 @@ interface TickRowProps {
   count: number;
   isHead?: boolean;
   onTick: (on: boolean) => void;
+  // A press on the name goes there. Without one all of the row is the box.
+  onShow?: () => void;
+  section?: string;
+  here: Here;
 }
 
-const TickRow: FC<TickRowProps> = ({ name, ticked, count, isHead, onTick }) => {
+const TickRow: FC<TickRowProps> = ({ name, ticked, count, isHead, onTick, onShow, section, here }) => {
+  const isHere = useIsHere(here, section);
   const box = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     if (box.current) box.current.indeterminate = ticked === 'some';
   }, [ticked]);
+  const cls = ['start-tick'];
+  if (isHead) cls.push('start-tick--head');
+  if (ticked === 'none') cls.push('is-off');
+  if (isHere) cls.push('is-here');
+  const input = (
+    // Some of a floor are ticked: the press means the rest as well.
+    <input
+      ref={box}
+      className="ed-box"
+      type="checkbox"
+      aria-label={onShow && name}
+      checked={ticked === 'all'}
+      onChange={() => onTick(ticked !== 'all')}
+    />
+  );
+  const amount = count > 0 && (
+    <span className="start-tick__count">
+      {count}
+      <span className="sr-only"> panes</span>
+    </span>
+  );
+  if (!onShow) {
+    return (
+      <label className={cls.join(' ')}>
+        {input}
+        <span className="start-tick__name">{name}</span>
+        {amount}
+      </label>
+    );
+  }
   return (
-    <label className={`start-tick${isHead ? ' start-tick--head' : ''}${ticked === 'none' ? ' is-off' : ''}`}>
-      {/* Some of a floor are ticked: the press means the rest as well. */}
-      <input
-        ref={box}
-        className="ed-box"
-        type="checkbox"
-        checked={ticked === 'all'}
-        onChange={() => onTick(ticked !== 'all')}
-      />
-      <span className="start-tick__name">{name}</span>
-      {count > 0 && (
-        <span className="start-tick__count">
-          {count}
-          <span className="sr-only"> panes</span>
-        </span>
-      )}
-    </label>
+    <div className={cls.join(' ')}>
+      <label className="start-tick__box">{input}</label>
+      <button
+        type="button"
+        className="start-tick__go"
+        aria-current={isHere || undefined}
+        title={`Show ${name}`}
+        onClick={onShow}
+      >
+        <span className="start-tick__name">{name}</span>
+        {amount}
+      </button>
+    </div>
   );
 };
 
@@ -197,10 +281,16 @@ const TickRow: FC<TickRowProps> = ({ name, ticked, count, isHead, onTick }) => {
 interface PageProps {
   sections: readonly SectionPlan[];
   goTo: { section: string } | null;
+  here: Here;
+  // Under the last section.
+  foot: ReactNode;
   onTick: (sectionId: string, paneId: string, on: boolean) => void;
 }
 
-const Page: FC<PageProps> = ({ sections, goTo, onTick }) => {
+// How far down the page a section has to have come to be the one that is looked at.
+const READ_PX = 120;
+
+const Page: FC<PageProps> = ({ sections, goTo, here, foot, onTick }) => {
   const [ref, box] = useWidth();
   // On a phone the page of the phone, in 12 columns nobody could read a word.
   const { width, scale } = fitPage(box, useSteps() ? Math.max(box, 360) : undefined);
@@ -208,21 +298,49 @@ const Page: FC<PageProps> = ({ sections, goTo, onTick }) => {
   // Also when the page has just been opened for it: then there is nothing on it before its
   // width is known.
   const isDrawn = box > 0;
+  // The one that was asked for is the one that is looked at, also where the page ends before
+  // it gets to the top. Until somebody scrolls.
+  const asked = useRef<string | null>(null);
+  const letGo = () => {
+    asked.current = null;
+  };
   useEffect(() => {
     if (!goTo || !isDrawn) return;
+    asked.current = goTo.section;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     ref.current
       ?.querySelector(`[data-section="${CSS.escape(goTo.section)}"]`)
-      ?.scrollIntoView({ block: 'nearest', behavior: calm ? 'instant' : 'smooth' });
+      ?.scrollIntoView({ block: 'start', behavior: calm ? 'instant' : 'smooth' });
   }, [goTo, isDrawn, ref]);
 
+  const look = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const all = [...el.querySelectorAll<HTMLElement>('[data-section]')];
+    const top = el.getBoundingClientRect().top + READ_PX;
+    const isAtEnd = el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    const read = all.filter((one) => one.getBoundingClientRect().top <= top).at(-1) ?? all[0];
+    const own = all.find((one) => one.dataset.section === asked.current);
+    here.set((own ?? (isAtEnd ? all.at(-1) : read))?.dataset.section ?? null);
+  }, [here, ref]);
+  useEffect(look);
+  useEffect(() => () => here.set(null), [here]);
+
   return (
-    <div ref={ref} className="start-page">
+    <div
+      ref={ref}
+      className="start-page"
+      onScroll={look}
+      onWheel={letGo}
+      onTouchMove={letGo}
+      onPointerDown={letGo}
+    >
       <p className="start-hint">Press a pane to leave it out.</p>
       {isDrawn &&
         sections.map((section) => (
           <Section key={section.id} section={section} width={width} scale={scale} onTick={onTick} />
         ))}
+      {foot && <p className="start-foot">{foot}</p>}
     </div>
   );
 };

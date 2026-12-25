@@ -3,14 +3,17 @@ import { bigHouse } from '../../house/fixtures';
 import { buildHome, layOutHome } from '../sections';
 import {
   NO_CHOICE,
+  areFew,
   chosen,
   isOn,
+  onOneTab,
   panesOn,
   planWords,
   someOf,
   tickPane,
   tickSections,
   tickedOf,
+  usualOf,
 } from './choice';
 
 const plan = buildHome(bigHouse());
@@ -36,6 +39,39 @@ describe('what is ticked in the house', () => {
     const headers = made.flatMap((tab) => tab.items).filter((item) => item.type === 'HeaderTile').length;
     const all = made.reduce((sum, tab) => sum + tab.items.length, 0);
     expect(planWords(now)).toBe(`${made.length} tabs, ${headers} sections, ${all - headers} panes`);
+  });
+
+  it('takes nothing for missing that is only offered', () => {
+    const home = plan.tabs[0];
+    expect(home.sections.map((s) => [s.title, s.checked])).toContainEqual(['Heating', false]);
+    expect(tickedOf(home)).toBe('all');
+    // And with it, it is still all.
+    const heating = sectionNamed(plan, 'Heating');
+    expect(tickedOf(chosen(plan, tickSections(NO_CHOICE, [heating], true)).tabs[0])).toBe('all');
+    expect(usualOf(home).map((s) => s.title)).not.toContain('Heating');
+  });
+
+  it('makes one page of two rooms on two floors, if somebody wants that', () => {
+    const nothing = tickSections(
+      NO_CHOICE,
+      plan.tabs.flatMap((tab) => tab.sections),
+      false,
+    );
+    const few = ['Kitchen', 'Bedroom', 'Heating'].map((name) => sectionNamed(plan, name));
+    const now = chosen(plan, tickSections(nothing, few, true));
+    expect(areFew(now)).toBe(true);
+    expect(planWords(now)).toMatch(/^3 tabs, 3 sections/);
+    const one = onOneTab(now);
+    expect(planWords(one)).toMatch(/^1 tab, 3 sections/);
+    const [page, ...others] = layOutHome(one, () => '');
+    expect([page.name, others]).toEqual(['Home', []]);
+    expect(page.items.filter((i) => i.type === 'HeaderTile').map((i) => i.props.text)).toEqual([
+      'Heating',
+      'Kitchen',
+      'Bedroom',
+    ]);
+    // A house full of rooms is what the tabs are for.
+    expect(areFew(plan)).toBe(false);
   });
 
   it('takes out a room and a whole floor, and puts them back', () => {

@@ -55,9 +55,33 @@ export function tickSections(choice: Choice, sections: readonly SectionPlan[], o
 
 export type Ticked = 'all' | 'some' | 'none';
 
-export function tickedOf({ sections }: TabPlan): Ticked {
-  const on = sections.filter(isOn).length;
-  return on === 0 ? 'none' : on === sections.length ? 'all' : 'some';
+// The ones a tick for the whole tab is about. What is only offered beside them is not
+// missing.
+export const usualOf = ({ sections }: TabPlan): SectionPlan[] => {
+  const usual = sections.filter((section) => !section.isExtra);
+  return usual.length > 0 ? usual : sections;
+};
+
+export function tickedOf(tab: TabPlan): Ticked {
+  if (!tab.sections.some(isOn)) return 'none';
+  return usualOf(tab).every(isOn) ? 'all' : 'some';
+}
+
+// ---- few sections ----
+
+// The living room, the kitchen and the heating are one page and not two tabs, when that is
+// all somebody wants. From four on a tab each is what they are for.
+const FEW = 4;
+const tabsOn = ({ tabs }: Pick<HomePlan, 'tabs'>) => tabs.filter((tab) => tab.sections.some(isOn));
+export function areFew(plan: HomePlan): boolean {
+  const tabs = tabsOn(plan);
+  return tabs.length > 1 && tabs.reduce((sum, tab) => sum + tab.sections.filter(isOn).length, 0) < FEW;
+}
+export function onOneTab(plan: HomePlan): HomePlan {
+  const tabs = tabsOn(plan);
+  const [first] = tabs;
+  if (!first) return plan;
+  return { ...plan, tabs: [{ ...first, name: 'Home', sections: tabs.flatMap((tab) => tab.sections) }] };
 }
 
 const counted = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
