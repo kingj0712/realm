@@ -460,9 +460,8 @@ describe('SpeedTestTile', () => {
   });
 
   it('keeps its rows and the run button for an entity that has never reported', () => {
-    // The default run service presses this very entity, and a button that
-    // was never pressed reads `unknown`. A missing pane here would leave no
-    // way to start the first test.
+    // A test that was never run reads `unknown`. A missing pane here would leave no
+    // way to start the first one.
     const { q, container, store } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [
       speedtest({}, 'unknown'),
     ]);
@@ -476,6 +475,9 @@ describe('SpeedTestTile', () => {
     const run = q('.tile__footer .btn');
     expect(run).not.toBeNull();
     fireEvent.click(run!);
-    expect(callService).toHaveBeenCalledWith('button', 'press', undefined, { entity_id: 'sensor.speedtest' });
+    // A sensor cannot be pressed. Asked to update, Home Assistant's own runs a test.
+    expect(callService).toHaveBeenCalledWith('homeassistant', 'update_entity', undefined, {
+      entity_id: 'sensor.speedtest',
+    });
   });
 });

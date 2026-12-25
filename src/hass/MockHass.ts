@@ -785,23 +785,36 @@ const initialStates: Record<string, HassEntity> = {
   // Vacuum
   'vacuum.living_room': ent('vacuum.living_room', 'docked', {
     friendly_name: 'Roomba',
-    battery_level: 87,
     fan_speed: 'auto',
     fan_speed_list: ['eco', 'auto', 'performance'],
     // Start, pause, stop, return home, suction, battery, locate.
     supported_features: 12924,
   }),
+  // The battery is a sensor of its own, as in a real house.
+  'sensor.living_room_vacuum_battery': ent('sensor.living_room_vacuum_battery', '87', {
+    friendly_name: 'Roomba Battery',
+    device_class: 'battery',
+    unit_of_measurement: '%',
+  }),
+  'sensor.upstairs_vacuum_battery': ent('sensor.upstairs_vacuum_battery', '64', {
+    friendly_name: 'Upstairs Robot Battery',
+    device_class: 'battery',
+    unit_of_measurement: '%',
+  }),
+  'sensor.workshop_vacuum_battery': ent('sensor.workshop_vacuum_battery', '14', {
+    friendly_name: 'Workshop Robot Battery',
+    device_class: 'battery',
+    unit_of_measurement: '%',
+  }),
   // One at work, and one that got no further.
   'vacuum.upstairs': ent('vacuum.upstairs', 'cleaning', {
     friendly_name: 'Upstairs Robot',
-    battery_level: 64,
     fan_speed: 'performance',
     fan_speed_list: ['eco', 'auto', 'performance'],
     supported_features: 12924,
   }),
   'vacuum.workshop': ent('vacuum.workshop', 'error', {
     friendly_name: 'Workshop Robot',
-    battery_level: 14,
     fan_speed: 'auto',
     fan_speed_list: ['eco', 'auto', 'performance'],
     error: 'Brush is stuck',
@@ -1404,11 +1417,10 @@ export function createMockStore(): HassStore {
             store.setEntity(id, { attributes: { ...cur.attributes, current_tilt_position: tilt } });
           break;
         }
+        case 'homeassistant.update_entity':
+          if (id === 'sensor.speedtest') runDemoSpeedtest(store);
+          break;
         case 'button.press':
-          if (id === 'sensor.speedtest') {
-            runDemoSpeedtest(store);
-            break;
-          }
           // As in HA, the state of a button is the time of its last press.
           store.setEntity(id, { state: new Date().toISOString() });
           break;

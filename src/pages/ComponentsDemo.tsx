@@ -491,9 +491,21 @@ const Catalog: FC = () => (
         note="The ring is the battery. The brush turns while it cleans."
       >
         <DemoGrid size="M">
-          <VacuumTile entityId="vacuum.living_room" icon={<Icon path={mdiRobotVacuum} />} />
-          <VacuumTile entityId="vacuum.upstairs" icon={<Icon path={mdiRobotVacuum} />} />
-          <VacuumTile entityId="vacuum.workshop" icon={<Icon path={mdiRobotVacuum} />} />
+          <VacuumTile
+            entityId="vacuum.living_room"
+            icon={<Icon path={mdiRobotVacuum} />}
+            batteryEntityId="sensor.living_room_vacuum_battery"
+          />
+          <VacuumTile
+            entityId="vacuum.upstairs"
+            icon={<Icon path={mdiRobotVacuum} />}
+            batteryEntityId="sensor.upstairs_vacuum_battery"
+          />
+          <VacuumTile
+            entityId="vacuum.workshop"
+            icon={<Icon path={mdiRobotVacuum} />}
+            batteryEntityId="sensor.workshop_vacuum_battery"
+          />
         </DemoGrid>
       </DemoSection>
       <DemoSection

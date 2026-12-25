@@ -1090,17 +1090,28 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     description: 'What the robot is doing, its battery, when it cleaned, and what to tell it.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
-    defaultProps: { entityId: 'vacuum.living_room', icon: 'mdiRobotVacuum' },
+    defaultProps: {
+      entityId: 'vacuum.living_room',
+      icon: 'mdiRobotVacuum',
+      batteryEntityId: 'sensor.living_room_vacuum_battery',
+    },
     schema: {
       entityId: { kind: 'entity', label: 'Vacuum entity', domains: ['vacuum'] },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
+      batteryEntityId: {
+        kind: 'entity',
+        label: 'Battery sensor (found by itself for most)',
+        optional: true,
+        domains: ['sensor'],
+      },
     },
     render: (p) => (
       <VacuumTile
         entityId={p.entityId as string}
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
+        batteryEntityId={p.batteryEntityId as string | undefined}
       />
     ),
   },
@@ -1414,7 +1425,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         kind: 'json',
         label: 'Run-test service',
         optional: true,
-        hint: '{ "domain":"button", "service":"press" }',
+        hint: '{ "domain":"homeassistant", "service":"update_entity" }',
       },
       downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
       uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
@@ -1510,6 +1521,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       icon: { kind: 'icon', label: 'Icon', optional: true },
       lockEntityId: { kind: 'entity', label: 'Lock entity', optional: true, domains: ['lock'] },
       climateEntityId: { kind: 'entity', label: 'Climate entity', optional: true, domains: ['climate'] },
+      rangeEntityId: { kind: 'entity', label: 'Range sensor', optional: true, domains: ['sensor'] },
+      chargingEntityId: {
+        kind: 'entity',
+        label: 'Charging sensor',
+        optional: true,
+        domains: ['binary_sensor', 'sensor'],
+      },
+      odometerEntityId: { kind: 'entity', label: 'Odometer sensor', optional: true, domains: ['sensor'] },
+      tiresEntityId: { kind: 'entity', label: 'Tire pressure sensor', optional: true, domains: ['sensor'] },
       startEntityId: {
         kind: 'entity',
         label: 'Remote start entity',
@@ -1530,6 +1550,10 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         icon={iconEl(p.icon)}
         lockEntityId={p.lockEntityId as string | undefined}
         climateEntityId={p.climateEntityId as string | undefined}
+        rangeEntityId={p.rangeEntityId as string | undefined}
+        chargingEntityId={p.chargingEntityId as string | undefined}
+        odometerEntityId={p.odometerEntityId as string | undefined}
+        tiresEntityId={p.tiresEntityId as string | undefined}
         startEntityId={p.startEntityId as string | undefined}
         startService={p.startService as never}
       />

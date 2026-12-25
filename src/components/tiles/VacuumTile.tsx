@@ -4,7 +4,8 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { RobotVacuum } from './RobotVacuum';
 import { SUCTION, fanSpeedsOf, suctionCommand, vacuumActions, type VacuumAction } from './vacuum';
-import { useEntityDisplay, useHassEnv } from '../../hass';
+import { siblingId, useEntity, useEntityDisplay, useHass, useHassEnv } from '../../hass';
+import { parseNumber } from '../../format/value';
 import { sentenceCase, stateText } from '../../format/stateText';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
@@ -36,6 +37,8 @@ interface VacuumTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
+  // The sensor with its battery. Left out, the one of the same device is taken.
+  batteryEntityId?: string;
 }
 
 const STATES = ['docked', 'cleaning', 'returning', 'paused', 'idle', 'error'];
@@ -44,9 +47,11 @@ const LOW = 20;
 
 // A robot vacuum: what it is doing is the hero, the robot is the picture, and the
 // buttons are what can be done about it now.
-export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon }) => {
+export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon, batteryEntityId }) => {
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
+  const store = useHass();
+  const power = useEntity(batteryEntityId || siblingId(store, env, entityId, 'battery'));
   const command = useCommand(entityId);
   const { cls, w, h } = usePaneSize();
   // The robot is 96px, and beside it a figure and its label need as much again.
@@ -74,8 +79,10 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon }) => {
     activeWord: describe('cleaning'),
     quiet: 'Has not cleaned',
   });
-  const raw = entity?.attributes.battery_level;
-  const battery = typeof raw === 'number' && Number.isFinite(raw) ? Math.round(raw) : null;
+  // Home Assistant took battery_level out of the vacuum entity and made it a sensor. An
+  // integration of somebody's own can still send it.
+  const charge = parseNumber(power?.state) ?? parseNumber(entity?.attributes.battery_level);
+  const battery = charge == null ? null : Math.round(charge);
   const actions = entity ? vacuumActions(entity) : [];
   // Some integrations say what is wrong.
   const trouble = entity?.state === 'error' ? attrText(entity, 'error') : undefined;

@@ -5,6 +5,7 @@ import { MissingTile } from './MissingTile';
 import { MINUTE_MS, useEntityDisplay, useHassEnv, useStateHistory, DAY_MS } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { formatClock, formatDate, formatSince, formatWhen } from '../../format/time';
+import { stateText } from '../../format/stateText';
 import { parseNumber } from '../../format/value';
 import { isoDay } from '../../format/zone';
 import {
@@ -14,6 +15,8 @@ import {
   ListSlot,
   StateWord,
   attrText,
+  isRestState,
+  useHeld,
   useMinute,
   usePaneSize,
   useRoomFor,
@@ -61,14 +64,22 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
   const listed = cls !== 'S';
   const [open, setOpen] = useState(false);
   const segments = useStateHistory(display.missing || !(listed || open) ? '' : entityId, WEEK_MS);
+  // For a sensor that does not say when the last delivery was.
+  const { line: since } = useHeld(display.entity, segments, locale);
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
   const entity = display.entity;
 
-  const packages = parseNumber(entity.attributes.packages) ?? 0;
-  const letters = parseNumber(entity.attributes.mail) ?? 0;
-  const total = packages + letters;
+  // Packages and letters apart, when it knows them apart. Any other counter says how
+  // many with its state, and a sensor on the flap only that there is something.
+  const known = [parseNumber(entity.attributes.packages), parseNumber(entity.attributes.mail)];
+  const [packages, letters] = known.map((n) => n ?? 0);
+  const apart = known.some((n) => n != null);
+  const count = apart ? packages + letters : parseNumber(entity.state);
+  const total = count ?? (isRestState(entity.state) ? 0 : 1);
+  const word = count == null ? stateText(entity).text : 'Empty';
+  const unit = attrText(entity, 'unit_of_measurement') ?? noun(total, 'item', 'items');
   const narrow = w === 'narrow';
   // Waiting mail is something to go and get. Nothing is wrong.
   const status: TileStatus = total > 0 ? 'info' : 'idle';
@@ -89,8 +100,8 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
     .join(', ');
 
   const primary =
-    total === 0 ? (
-      <StateWord text="Empty" />
+    total === 0 || count == null ? (
+      <StateWord text={word} active={total > 0} />
     ) : both && !narrow ? (
       <HeroParts
         parts={[
@@ -112,11 +123,13 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
       <Hero
         value={String(total)}
         unit={
-          both
-            ? 'items'
-            : packages > 0
-              ? noun(packages, 'package', 'packages')
-              : noun(letters, 'letter', 'letters')
+          !apart
+            ? unit
+            : both
+              ? 'items'
+              : packages > 0
+                ? noun(packages, 'package', 'packages')
+                : noun(letters, 'letter', 'letters')
         }
       />
     );
@@ -134,7 +147,7 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
         icon={icon}
         onClick={() => setOpen(true)}
         primary={primary}
-        context={line ? <ContextLine>{line}</ContextLine> : undefined}
+        context={<ContextLine>{line || since}</ContextLine>}
         flex={
           listed && roomForLog && earlier.length > 0 ? <DeliveryLog rows={earlier} now={now} /> : undefined
         }
@@ -143,7 +156,9 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
-          pill={total === 0 ? 'Empty' : `${total} ${noun(total, 'item', 'items')}`}
+          pill={
+            total === 0 || count == null ? word : `${total} ${apart ? noun(total, 'item', 'items') : unit}`
+          }
           onClose={() => setOpen(false)}
         >
           {/* No post all week, or nothing recorded: the attributes then. */}

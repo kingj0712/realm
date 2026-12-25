@@ -23,5 +23,6 @@ export {
   type StateSegment,
 } from './historySeries';
 export { createLiveHistoryProvider } from './liveHistory';
+export { siblingId } from './sibling';
 export { getEntityDisplayState, type EntityDisplayState } from './entityDisplayState';
 export { useClassifier, useEntityDisplay } from './useEntityDisplay';

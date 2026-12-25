@@ -26,7 +26,8 @@ interface SpeedTestTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
-  // Service to call when "Run test" is pressed. Defaults to button.press.
+  // Service to call when "Run test" is pressed. Left out, a button is pressed and a
+  // sensor is asked to update, which is how Home Assistant's own Speedtest runs one.
   runService?: { domain: string; service: string };
   // Home Assistant's Speedtest integration has a sensor for each. With them the
   // pane draws the results of the last week.
@@ -46,6 +47,15 @@ const TEST_TIMEOUT_MS = 120_000;
 const RUN = 'Run test';
 // The two arrows of the hero and the gaps around them (HeroParts).
 const ARROWS_PX = 56;
+
+// Notes to self: the default was button.press for everything. Sent to a sensor it does
+// nothing and says so nowhere, and the pane waited two minutes for a result.
+const RUN_BY_DOMAIN: Record<string, { domain: string; service: string }> = {
+  button: { domain: 'button', service: 'press' },
+  input_button: { domain: 'input_button', service: 'press' },
+  script: { domain: 'script', service: 'turn_on' },
+  sensor: { domain: 'homeassistant', service: 'update_entity' },
+};
 
 const isRunning = (entity: HassEntity) => entity.state === 'running' || entity.state === 'testing';
 const lastRunOf = (entity: HassEntity) =>
@@ -113,10 +123,11 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({
   const freshness: TileStatus = Number.isNaN(runAge) ? 'idle' : runAge > STALE_AFTER_MS ? 'stale' : 'ok';
   const status: TileStatus = testing ? 'info' : freshness;
 
+  const service = runService ?? RUN_BY_DOMAIN[entityId.split('.')[0]];
   const runTest = () =>
+    service &&
     command.send({
-      domain: runService?.domain ?? 'button',
-      service: runService?.service ?? 'press',
+      ...service,
       timeoutMs: TEST_TIMEOUT_MS,
       // Done is a new result, not the press. An entity that has never reported
       // one may never do, so there the pane only says Sent.
@@ -131,7 +142,9 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({
   // Once the test reports that it runs, the header says Testing and no longer
   // PENDING. The new numbers get the green mark.
   const shown: CommandView = testing ? { phase: 'idle' } : command;
-  const run = <Button label={RUN} name={`${RUN}, ${friendly}`} busy={testing || out} onPress={runTest} />;
+  const run = service && (
+    <Button label={RUN} name={`${RUN}, ${friendly}`} busy={testing || out} onPress={runTest} />
+  );
 
   const stats: Stat[] = [...flow.stats];
   // The line took the age in its place.

@@ -457,6 +457,19 @@ describe('MailboxTile', () => {
     expect(mount(tile, [box({ packages: 1, mail: 0 })]).text('.hero')).toBe('1package');
   });
 
+  it('takes the state of a counter for the count, and a word for a word', () => {
+    const count = mount(tile, [box({ unit_of_measurement: 'pieces' })]);
+    expect(count.text('.hero')).toBe('3pieces');
+    expect(count.text('.context-line')).toBe('Since 19:47');
+    cleanup();
+    expect(mount(tile, [box({}, '1')]).text('.hero')).toBe('1item');
+    cleanup();
+    expect(mount(tile, [box({}, '0')]).text('.hero-word')).toBe('Empty');
+    cleanup();
+    const flap = entity('binary_sensor.flap', 'on', { device_class: 'opening' });
+    expect(mount(<MailboxTile entityId="binary_sensor.flap" />, [flap]).text('.hero-word')).toBe('Open');
+  });
+
   it('is quiet when empty and says when something last came', () => {
     const old = new Date(NOW - 2 * DAY_MS - 7 * HOUR_MS).toISOString();
     const { text, q } = mount(tile, [box({ packages: 0, mail: 0, last_delivery: old }, '0')]);

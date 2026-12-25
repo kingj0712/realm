@@ -474,6 +474,29 @@ describe('VacuumTile', () => {
     expect(mount(<VacuumTile entityId="vacuum.rob" />, [robot('returning')]).q('.tile--warn')).toBeNull();
   });
 
+  it('finds the battery sensor of the robot by itself', () => {
+    const cell = entity('sensor.rob_cell', '12', { device_class: 'battery', unit_of_measurement: '%' });
+    const other = entity('sensor.phone', '80', { device_class: 'battery', unit_of_measurement: '%' });
+    const bare = robot('docked', { battery_level: undefined });
+    const { text, q, store } = mount(<VacuumTile entityId="vacuum.rob" />, [bare, cell, other]);
+    expect(q('.robot__charge')).toBeNull();
+    act(() =>
+      store.setEnv({
+        entities: {
+          'sensor.phone': { entity_id: 'sensor.phone', device_id: 'phone' },
+          'vacuum.rob': { entity_id: 'vacuum.rob', device_id: 'rob' },
+          'sensor.rob_cell': { entity_id: 'sensor.rob_cell', device_id: 'rob' },
+        },
+      }),
+    );
+    expect(text('.stats')).toContain('Battery12%');
+    expect(q('.robot__charge')).not.toBeNull();
+    cleanup();
+    // Or it is told which.
+    const told = <VacuumTile entityId="vacuum.rob" batteryEntityId="sensor.phone" />;
+    expect(mount(told, [bare, cell, other]).text('.stats')).toContain('Battery80%');
+  });
+
   it('leaves the battery out when it does not know it', () => {
     for (const size of EVERY) {
       const { container } = mount(
@@ -672,6 +695,29 @@ describe('VehicleTile', () => {
     expect(shut.calls).toEqual([]);
     fireEvent.click(modal().getByRole('button', { name: 'Unlock' }));
     expect(shut.calls).toEqual([['lock.unlock', undefined, 'lock.car']]);
+  });
+
+  it('drives on the battery sensor of a real car, with its other sensors beside it', () => {
+    const own = entity('sensor.battery', '14', { friendly_name: 'Car', unit_of_measurement: '%' });
+    const km = { unit_of_measurement: 'km' };
+    const real = (charging: string) =>
+      mount(
+        <VehicleTile
+          entityId="sensor.battery"
+          rangeEntityId="sensor.range"
+          chargingEntityId="binary_sensor.charging"
+        />,
+        [own, entity('sensor.range', '71', km), entity('binary_sensor.charging', charging)],
+      );
+    const idle = real('off');
+    expect(idle.text('.context-line')).toBe('71 km range');
+    expect(idle.q('.tile--warn')).not.toBeNull();
+    // Its state is the 14 of the hero, not a word.
+    expect(idle.q('.tile__word')).toBeNull();
+    cleanup();
+    const plugged = real('on');
+    expect(plugged.q('.tile--warn')).toBeNull();
+    expect(plugged.text('.tile__word')).toBe('Charging');
   });
 
   it('asks a lock with a code for it, both ways', () => {

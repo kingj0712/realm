@@ -148,10 +148,26 @@ describe('SpeedTestTile', () => {
       ...attributes,
     });
 
+  it('presses a button, calls what it is told to, and offers nothing it cannot do', () => {
+    const run = (ui: ReactElement, id: string) => {
+      const { calls, view } = mount(ui, [entity(id, 'unknown')]);
+      const button = view.queryByRole('button', { name: /^Run test/ });
+      if (button) fireEvent.click(button);
+      cleanup();
+      return calls;
+    };
+    expect(run(<SpeedTestTile entityId="button.st" />, 'button.st')).toEqual([['button.press', undefined]]);
+    const service = { domain: 'script', service: 'speedtest' };
+    expect(run(<SpeedTestTile entityId="sensor.st" runService={service} />, 'sensor.st')).toEqual([
+      ['script.speedtest', undefined],
+    ]);
+    expect(run(<SpeedTestTile entityId="binary_sensor.st" />, 'binary_sensor.st')).toEqual([]);
+  });
+
   it('is pending until the new result is in, and takes no second press meanwhile', async () => {
     const { q, text, set, calls, view } = mount(<SpeedTestTile entityId="sensor.st" />, [test()]);
     fireEvent.click(view.getByRole('button', { name: /^Run test/ }));
-    expect(calls).toEqual([['button.press', undefined]]);
+    expect(calls).toEqual([['homeassistant.update_entity', undefined]]);
     await wait(1100);
     expect(text('.tile__tag')).toBe('Pending');
     expect(q<HTMLButtonElement>('.btn')!.disabled).toBe(true);

@@ -100,9 +100,33 @@ export const controls: PaneCase[] = [
     'LightFanTile',
     { label: 'Attic', icon: 'mdiFan', lightEntityId: 'light.no_such', fanEntityId: 'fan.no_such' },
   ],
-  ['vacuum', 'VacuumTile', { entityId: 'vacuum.living_room', icon: 'mdiRobotVacuum' }],
-  ['vacuum-busy', 'VacuumTile', { entityId: 'vacuum.upstairs', icon: 'mdiRobotVacuum' }],
-  ['vacuum-stuck', 'VacuumTile', { entityId: 'vacuum.workshop', icon: 'mdiRobotVacuum' }],
+  [
+    'vacuum',
+    'VacuumTile',
+    {
+      entityId: 'vacuum.living_room',
+      icon: 'mdiRobotVacuum',
+      batteryEntityId: 'sensor.living_room_vacuum_battery',
+    },
+  ],
+  [
+    'vacuum-busy',
+    'VacuumTile',
+    {
+      entityId: 'vacuum.upstairs',
+      icon: 'mdiRobotVacuum',
+      batteryEntityId: 'sensor.upstairs_vacuum_battery',
+    },
+  ],
+  [
+    'vacuum-stuck',
+    'VacuumTile',
+    {
+      entityId: 'vacuum.workshop',
+      icon: 'mdiRobotVacuum',
+      batteryEntityId: 'sensor.workshop_vacuum_battery',
+    },
+  ],
   ['vacuum-gone', 'VacuumTile', { entityId: 'vacuum.no_such', label: 'Attic', icon: 'mdiRobotVacuum' }],
   ['media', 'MediaPlayerTile', { entityId: 'media_player.living_room', icon: 'mdiMusic' }],
   ['media-cover', 'MediaPlayerTile', { entityId: 'media_player.den', icon: 'mdiMusic' }],

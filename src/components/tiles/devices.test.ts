@@ -352,6 +352,26 @@ describe('vehicle', () => {
     expect(readVehicle(entity('55', { unit_of_measurement: 'mi' })).level).toBeNull();
   });
 
+  it('reads the sensors of a real car, in their own units, before any attribute', () => {
+    const battery = entity('14', { unit_of_measurement: '%', range_miles: 5 });
+    const km = { unit_of_measurement: 'km' };
+    const car = readVehicle(battery, {
+      range: entity('71', km),
+      charging: entity('charging'),
+      odometer: entity('48210', km),
+      tires: entity('2.9', { unit_of_measurement: 'bar' }),
+    });
+    expect(car).toMatchObject({ level: 14, charging: true });
+    expect([car.range, car.odometer?.unit, car.tires]).toEqual([
+      { text: '71', unit: 'km' },
+      'km',
+      { text: '2.9', unit: 'bar' },
+    ]);
+    expect(readVehicle(battery, { charging: entity('on') }).charging).toBe(true);
+    expect(readVehicle(battery, { charging: entity('complete') }).charging).toBe(false);
+    expect(readVehicle(battery).range).toEqual({ text: '5', unit: 'mi' });
+  });
+
   it('knows the climate is on in any mode', () => {
     expect(climateCommand(true).done?.(entity('heat_cool'))).toBe(true);
     expect(climateCommand(false).done?.(entity('off'))).toBe(true);

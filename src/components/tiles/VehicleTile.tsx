@@ -11,9 +11,9 @@ import {
   resolveStartCall,
   type StartService,
 } from './vehicleStart';
-import { useEntity, useEntityDisplay, useHassEnv } from '../../hass';
+import { useEntities, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import { stateText } from '../../format/stateText';
-import { formatNumber } from '../../format/value';
+import { formatNumber, joinUnitText, parseNumber } from '../../format/value';
 import { ConfirmModal } from '../ConfirmModal';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { paneSizeFor } from '../../layout/paneSize';
@@ -43,6 +43,12 @@ interface VehicleTileProps {
   // Optional related entities. Wire these to actually control the vehicle.
   lockEntityId?: string;
   climateEntityId?: string;
+  // A car gives every reading a sensor of its own. Without them the attributes of the
+  // status entity are read.
+  rangeEntityId?: string;
+  chargingEntityId?: string;
+  odometerEntityId?: string;
+  tiresEntityId?: string;
   // What Start presses: a button, input_button, script or switch entity.
   startEntityId?: string;
   // Optional override for integrations with their own start service. It is
@@ -62,12 +68,22 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   icon,
   lockEntityId,
   climateEntityId,
+  rangeEntityId,
+  chargingEntityId,
+  odometerEntityId,
+  tiresEntityId,
   startEntityId,
   startService,
 }) => {
   const display = useEntityDisplay(entityId);
   const lock = useEntity(lockEntityId ?? '');
   const climate = useEntity(climateEntityId ?? '');
+  const [range, charging, odometer, tires] = useEntities([
+    rangeEntityId ?? '',
+    chargingEntityId ?? '',
+    odometerEntityId ?? '',
+    tiresEntityId ?? '',
+  ]);
   // null when no start target is configured. There is no button then.
   const startCall = resolveStartCall(entityId, startEntityId, startService);
   const locking = useCommand(lockEntityId ?? '');
@@ -91,7 +107,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   const [asking, setAsking] = useState<'start' | 'lock' | 'unlock' | null>(null);
 
   const entity = display.missing ? null : display.entity;
-  const car = entity && readVehicle(entity);
+  const car = entity && readVehicle(entity, { range, charging, odometer, tires }, env);
   const opts = { formatEntityState: env.formatEntityState, language: locale?.language };
   // The lock and climate entities come first: they are what a command changes. The
   // sensor's own locked / climate_on attributes are only for setups without those
@@ -105,16 +121,18 @@ export const VehicleTile: FC<VehicleTileProps> = ({
 
   const level = car?.level ?? null;
   const text = level == null ? '' : formatNumber(level, 0, locale);
-  const range = car?.range == null ? '' : `${formatNumber(car.range, 0, locale)} mi`;
-  const word = entity ? (car?.charging ? 'Charging' : stateText(entity, opts).text) : '';
+  const reach = car?.range == null ? '' : joinUnitText(car.range.text, car.range.unit);
+  // The battery sensor itself has a number for a state, and that is the hero.
+  const said = entity && parseNumber(entity.state) == null ? stateText(entity, opts).text : '';
+  const word = car?.charging ? 'Charging' : said;
   const short = cls === 'S' || cls === 'W';
   const line = short
-    ? sentence([range, lockWord || ''])
+    ? sentence([reach, lockWord || ''])
     : car?.kind === 'fuel'
-      ? range
-        ? `Fuel for ${range}`
+      ? reach
+        ? `Fuel for ${reach}`
         : 'Fuel'
-      : range && `${range} range`;
+      : reach && `${reach} range`;
   const roomForCar = useRoomBeside(
     level == null ? { words: [word] } : { value: text, unit: '%' },
     0,
@@ -178,10 +196,9 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   const figures: Stat[] = [];
   if (car.kind === 'battery' && car.fuel != null)
     figures.push({ label: 'Fuel', value: formatNumber(car.fuel, 0, locale), unit: '%' });
-  if (car.odometer != null)
-    figures.push({ label: 'Odometer', value: formatNumber(car.odometer, 0, locale), unit: 'mi' });
-  if (car.tires != null)
-    figures.push({ label: 'Tires', value: formatNumber(car.tires, 0, locale), unit: 'psi' });
+  const amounts = { Odometer: car.odometer, Tires: car.tires };
+  for (const [name, amount] of Object.entries(amounts))
+    if (amount) figures.push({ label: name, value: amount.text, unit: amount.unit });
   const facts = (
     <div className="vehicle-facts">
       {roomForBoth ? states : states[0]}
@@ -206,7 +223,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
         label={friendly}
         icon={icon}
         status={low ? 'warn' : car.charging || entity.state === 'driving' ? 'info' : 'idle'}
-        word={level == null ? undefined : word}
+        word={level == null ? undefined : word || undefined}
         command={busy}
         onClick={() => setOpen(true)}
         primary={
@@ -252,7 +269,9 @@ export const VehicleTile: FC<VehicleTileProps> = ({
                   ...(level == null
                     ? []
                     : [{ label: car.kind === 'fuel' ? 'Fuel' : 'Battery', value: text, unit: '%' }]),
-                  ...(car.range == null ? [] : [{ label: 'Range', value: range.slice(0, -3), unit: 'mi' }]),
+                  ...(car.range == null
+                    ? []
+                    : [{ label: 'Range', value: car.range.text, unit: car.range.unit }]),
                   ...figures,
                 ]}
                 as="cells"

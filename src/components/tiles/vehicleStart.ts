@@ -8,7 +8,11 @@
 // instead of sending a call that cannot work.
 
 import type { HassEntity } from '../../types';
+import { formatNumber } from '../../format/value';
+import type { HassEnv } from '../../hass';
 import type { CommandSpec } from '../pane/command';
+import { readingOf } from '../pane/reading';
+import { isKnownState } from '../pane/spells';
 
 export interface StartService {
   domain: string;
@@ -72,35 +76,73 @@ export function lockDisplay(lockState: string | undefined, sensorLocked: unknown
   return null;
 }
 
+// A number and what it is in.
+export interface Amount {
+  text: string;
+  unit: string;
+}
+
 export interface Vehicle {
   // How full, in percent, and of what. Null when it says neither.
   level: number | null;
   kind: 'battery' | 'fuel';
   // The tank of a hybrid, beside its battery.
   fuel: number | null;
-  // In miles, as the attribute's name says.
-  range: number | null;
+  range: Amount | null;
   charging: boolean;
-  odometer: number | null;
-  tires: number | null;
+  odometer: Amount | null;
+  tires: Amount | null;
 }
+
+// The sensors a real car has beside its battery, each an entity of its own. Every one of
+// them wins over the attribute of the same name.
+export interface VehicleSensors {
+  range?: HassEntity | null;
+  charging?: HassEntity | null;
+  odometer?: HassEntity | null;
+  tires?: HassEntity | null;
+}
+
+// A plug sensor says on, a charging sensor says charging. Complete, stopped and
+// disconnected are not.
+const CHARGING = new Set(['on', 'charging', 'starting']);
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 // What the status entity says about the car. An entity that is the battery sensor
 // itself says it with its state.
-export function readVehicle({ state, attributes: a }: HassEntity): Vehicle {
+export function readVehicle(
+  { state, attributes: a }: HassEntity,
+  sensors: VehicleSensors = {},
+  env: HassEnv = {},
+): Vehicle {
   const own = a.unit_of_measurement === '%' && state.trim() !== '' ? num(Number(state)) : null;
   const battery = num(a.battery_level) ?? own;
   const fuel = num(a.fuel_level);
+  // The attributes are in the units of whoever made the template: miles and psi.
+  // Nobody reads the tenths of a range or an odometer, unless they were asked for.
+  const amount = (
+    sensor: HassEntity | null | undefined,
+    attribute: unknown,
+    unit: string,
+    decimals?: number,
+  ): Amount | null => {
+    const set = sensor && env.entities?.[sensor.entity_id]?.display_precision;
+    const reading = sensor && readingOf(sensor, env, set ?? decimals);
+    if (reading) return { text: reading.text, unit: reading.unit };
+    const value = num(attribute);
+    return value == null ? null : { text: formatNumber(value, 0, env.locale), unit };
+  };
+  const plug = sensors.charging?.state.toLowerCase();
   return {
     level: battery ?? fuel,
     kind: battery == null && fuel != null ? 'fuel' : 'battery',
     fuel,
-    range: num(a.range_miles),
-    charging: a.charging === true || state === 'charging',
-    odometer: num(a.odometer),
-    tires: num(a.tire_pressure),
+    range: amount(sensors.range, a.range_miles, 'mi', 0),
+    charging:
+      plug != null && isKnownState(plug) ? CHARGING.has(plug) : a.charging === true || state === 'charging',
+    odometer: amount(sensors.odometer, a.odometer, 'mi', 0),
+    tires: amount(sensors.tires, a.tire_pressure, 'psi'),
   };
 }
 
