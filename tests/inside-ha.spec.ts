@@ -53,11 +53,16 @@ test('the menu button is there when the sidebar is not, and asks Home Assistant 
   await expect(page).toHaveTitle('asked');
 
   // Everything in the bar still fits.
-  const bar = await page.locator('.shell__header').evaluate((el) => ({
-    overflow: el.scrollWidth - el.clientWidth,
-    ends: [...el.children].map((child) => child.getBoundingClientRect().right),
-  }));
+  const bar = await page.locator('.shell__header').evaluate((el) => {
+    const links = el.querySelector('.shell__nav')!;
+    return {
+      overflow: el.scrollWidth - el.clientWidth,
+      linksCut: links.scrollWidth - links.clientWidth,
+      ends: [...el.children].map((child) => child.getBoundingClientRect().right),
+    };
+  });
   expect(bar.overflow).toBe(0);
+  expect(bar.linksCut).toBe(0);
   expect(Math.max(...bar.ends)).toBeLessThanOrEqual(390);
   await phone.close();
 });
@@ -79,6 +84,7 @@ test('pressing Realm in the sidebar goes back to the dashboard', async ({ browse
 
   // On the way to another panel the address is not Realm's to touch.
   await page.locator('.shell__nav-link', { hasText: 'Components' }).click();
+  await expect(link).toHaveText('Components');
   await go('/history');
   await page.waitForTimeout(300);
   expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe('/history');
