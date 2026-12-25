@@ -5,6 +5,7 @@
 // interactive. Edit-mode REMAP and BUILD FROM HA help swap these demo IDs
 // for real ones. See WIKI sections 5 and 9 for the live/demo data model.
 import type { HassEntity } from '../types';
+import { createDemoHistory } from './demoHistory';
 import { HassStore } from './HassStore';
 import { uid } from './uid';
 import { hsToRgb, rgbToHs } from '../format/color';
@@ -125,8 +126,9 @@ const TRASH_IN_DAYS = 2;
 const DENTIST_DAY = nextClockDay(15, 0, 30);
 
 // Stable 32-bit hash of a string (FNV-1a). The demo uses it wherever it wants
-// "random, but the same on every load": the default ages just below and the
-// history seeds further down.
+// "random, but the same on every load": the default ages just below.
+// (Demo history is seeded the same way, with its own copy of this hash in
+// demoHistory.ts. That file cannot import from here: this one imports it.)
 export function hashId(id: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) {
@@ -832,93 +834,6 @@ function toArray(v: string | string[] | undefined): string[] {
   return Array.isArray(v) ? v : [v];
 }
 
-// Small seeded random source (mulberry32), returns numbers in 0..1.
-// Notes to self: Math.random redrew every demo chart on each reload. Seeding
-// from the entity id (see the history provider at the bottom) keeps the demo,
-// and screenshots of it, the same from one load to the next.
-export function seededRandom(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
-
-// The range a made-up history must stay inside, from what the entity says it
-// measures. Either end can be infinite.
-export function historyLimits(current: number, attrs: Record<string, unknown>): { lo: number; hi: number } {
-  const unit = attrs.unit_of_measurement;
-  const cls = attrs.device_class;
-  let lo = -Infinity;
-  let hi = Infinity;
-  if (unit === '%' || cls === 'humidity' || cls === 'battery' || cls === 'moisture') {
-    lo = 0;
-    hi = 100;
-  } else if (unit === '°') {
-    // A bearing, like wind direction.
-    lo = 0;
-    hi = 360;
-  } else if (cls !== 'temperature' && unit !== '°F' && unit !== '°C' && current >= 0) {
-    // Power, energy, speed, pressure, weight, counts: none of them go below
-    // zero. Temperatures can, and so can anything already reading negative
-    // (battery power while charging), so those are left open.
-    lo = 0;
-  }
-  // Never fence out the reading itself.
-  return { lo: Math.min(lo, current), hi: Math.max(hi, current) };
-}
-
-// Made-up history for a demo entity: a walk that keeps getting pulled back
-// toward the current value, so it wanders without drifting away, and ends on
-// the current value without a jump.
-//
-// Notes to self: the old version was a free random walk with its last point
-// overwritten by the current value. That drew a cliff at the right edge of
-// every sparkline (it read as a sensor fault) and let a power sensor dip below
-// zero.
-//
-// This one is built backwards. It starts on the current value and steps into
-// the past, then the list is flipped. The newest points are therefore the ones
-// closest to the current value, and the last step is an ordinary step. (A
-// forward walk with the leftover gap ramped out over the last 10 points was
-// tried first. It put a visible slope on the tail whenever the walk happened
-// to end far from the reading.)
-export function fakeHistory(
-  currentValue: number,
-  totalPoints: number,
-  {
-    lo = -Infinity,
-    hi = Infinity,
-    rand = Math.random,
-  }: { lo?: number; hi?: number; rand?: () => number } = {},
-): number[] {
-  const n = Math.floor(totalPoints);
-  if (n <= 0) return [];
-
-  // Typical distance from the current value. The floor keeps a reading near
-  // zero from drawing a dead flat line.
-  const spread = Math.max(Math.abs(currentValue) * 0.05, 0.5);
-  // Share of the gap to the current value closed on each step.
-  const pull = 0.05;
-  // Size of the random step. With this pull, 0.54 makes the walk settle at a
-  // standard deviation of about one spread.
-  const kick = spread * 0.54;
-
-  const newestFirst = [currentValue];
-  let val = currentValue;
-  for (let i = 1; i < n; i++) {
-    val += pull * (currentValue - val) + (rand() * 2 - 1) * kick;
-    // Clamp the walk itself, not just the output, so it leaves a limit as
-    // soon as the next step points away from it.
-    val = Math.min(hi, Math.max(lo, val));
-    newestFirst.push(val);
-  }
-  return newestFirst.reverse();
-}
-
 export function createMockStore(): HassStore {
   const store = new HassStore(initialStates);
 
@@ -1116,22 +1031,9 @@ export function createMockStore(): HassStore {
     }
   });
 
-  const historyCache = new Map<string, number[]>();
-  store.setHistoryProvider((entityId, points) => {
-    let h = historyCache.get(entityId);
-    if (!h) {
-      const entity = store.getEntity(entityId);
-      if (!entity) return [];
-      const cur = parseFloat(entity.state);
-      if (!Number.isFinite(cur)) return [];
-      h = fakeHistory(cur, Math.max(points, 120), {
-        ...historyLimits(cur, entity.attributes),
-        rand: seededRandom(hashId(entityId)),
-      });
-      historyCache.set(entityId, h);
-    }
-    return h.slice(-points);
-  });
+  // Generated history, seeded per entity so it is the same on every read
+  // (see demoHistory.ts). The store caches it and appends later changes.
+  store.setHistoryProvider(createDemoHistory((entityId) => store.getEntity(entityId)));
 
   return store;
 }

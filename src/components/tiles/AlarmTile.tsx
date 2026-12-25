@@ -1,6 +1,7 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity } from '../../hass';
+import { MissingTile } from './MissingTile';
+import { useEntityDisplay } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 
 interface AlarmTileProps {
@@ -12,17 +13,15 @@ interface AlarmTileProps {
 }
 
 export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen = 'on' }) => {
-  const entity = useEntity(entityId);
+  const display = useEntityDisplay(entityId);
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
-  if (!entity) {
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div className="alarm-tile__state alarm-tile__state--ok">n/a</div>
-      </BaseTile>
-    );
-  }
+  // Notes to self: this check has to stay ahead of the alarmWhen comparison.
+  // Without it an unavailable smoke detector is "not on", so it rendered as a
+  // green CLEAR. Now it is an Offline pane, and a warning for safety sensors.
+  if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
+  const entity = display.entity;
 
   const isAlarm = entity.state === alarmWhen;
   const status: TileStatus = isAlarm ? 'alarm' : 'ok';

@@ -1,6 +1,8 @@
 import type { FC, ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity, useHass, getEntityDisplayState } from '../../hass';
+import { MissingTile } from './MissingTile';
+import { useEntityDisplay, useHassEnv } from '../../hass';
+import { stateText } from '../../format/stateText';
 
 interface StatusMapping {
   text: string;
@@ -11,37 +13,26 @@ interface StatusTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
-  // Override default state interpretation. Useful for sensors where 'on' means
-  // alarm (water leak) vs sensors where 'on' means good (locked).
+  // Override the wording and status for this pane. `on` applies when the
+  // state is 'on', `off` to every other state. Leave it unset and the words
+  // come from the entity's device class (a door says Open or Closed, a leak
+  // sensor Leak or Dry), see format/stateText.ts.
   states?: { on?: StatusMapping; off?: StatusMapping };
 }
 
-const DEFAULT_STATES: Required<NonNullable<StatusTileProps['states']>> = {
-  on: { text: 'ON', status: 'info' },
-  off: { text: 'OFF', status: 'idle' },
-};
+export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states }) => {
+  const display = useEntityDisplay(entityId);
+  const env = useHassEnv();
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
-export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states = DEFAULT_STATES }) => {
-  const entity = useEntity(entityId);
-  const store = useHass();
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  // Missing comes first, before any on/off mapping, so an offline sensor can
+  // never be shown as a calm Off or Closed.
+  if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
+  const entity = display.entity;
 
-  const missing = getEntityDisplayState(entityId, entity, store);
-  if (missing.kind !== 'live-ok' || !entity) {
-    return (
-      <BaseTile
-        label={friendly}
-        status={missing.kind === 'live-unavailable' ? 'stale' : 'idle'}
-        icon={icon}
-        pill={missing.pill}
-      >
-        <div className="status-tile__state status-tile__state--idle">{missing.text}</div>
-      </BaseTile>
-    );
-  }
-
-  const isOn = entity.state === 'on';
-  const cfg = (isOn ? states.on : states.off) ?? DEFAULT_STATES[isOn ? 'on' : 'off'];
+  const custom = entity.state === 'on' ? states?.on : states?.off;
+  const cfg =
+    custom ?? stateText(entity, { formatEntityState: env.formatEntityState, language: env.locale?.language });
 
   return (
     <BaseTile label={friendly} status={cfg.status} icon={icon}>

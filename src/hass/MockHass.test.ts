@@ -1,16 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  CHANGED_MINS_AGO,
-  createMockStore,
-  demoSunAt,
-  fakeHistory,
-  hashId,
-  historyLimits,
-  rel,
-  relAt,
-  relDate,
-  seededRandom,
-} from './MockHass';
+import { CHANGED_MINS_AGO, createMockStore, demoSunAt, hashId, rel, relAt, relDate } from './MockHass';
 
 // Notes to self: the demo clock starts when MockHass is imported, a moment
 // before these tests run. Comparisons against "now" allow a few seconds.
@@ -82,79 +71,10 @@ describe('demoSunAt', () => {
   });
 });
 
-describe('fakeHistory', () => {
-  const series = (current: number, seed: number, limits: { lo?: number; hi?: number } = {}) =>
-    fakeHistory(current, 120, { ...limits, rand: seededRandom(seed) });
-
-  it('returns the requested number of points and ends on the current value', () => {
-    const h = series(54.3, 1);
-    expect(h).toHaveLength(120);
-    expect(h[h.length - 1]).toBe(54.3);
-    expect(fakeHistory(5, 1)).toEqual([5]);
-    expect(fakeHistory(5, 0)).toEqual([]);
-  });
-
-  it('is the same series for the same seed', () => {
-    expect(series(2.4, 42)).toEqual(series(2.4, 42));
-    expect(series(2.4, 42)).not.toEqual(series(2.4, 43));
-  });
-
-  it('does not end in a cliff', () => {
-    // The old generator overwrote the last point, which could jump several
-    // spreads in one step. Now the last step is an ordinary one.
-    for (let seed = 1; seed <= 300; seed++) {
-      for (const current of [2.4, 54.3, 87, 0, -0.5]) {
-        const h = series(current, seed);
-        const spread = Math.max(Math.abs(current) * 0.05, 0.5);
-        expect(Math.abs(h[119] - h[118])).toBeLessThanOrEqual(spread);
-      }
-    }
-  });
-
-  it('stays near the current value instead of drifting away', () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      const h = series(100, seed);
-      // spread is 5, so this allows a little over five of them either way.
-      expect(Math.min(...h)).toBeGreaterThan(72);
-      expect(Math.max(...h)).toBeLessThan(128);
-    }
-  });
-
-  it('respects the limits it is given', () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      // A power reading close to zero must not go negative.
-      expect(Math.min(...series(0.3, seed, { lo: 0 }))).toBeGreaterThanOrEqual(0);
-      // A percentage near the top must not pass 100.
-      expect(Math.max(...series(98, seed, { lo: 0, hi: 100 }))).toBeLessThanOrEqual(100);
-    }
-  });
-});
-
-describe('historyLimits', () => {
-  it('keeps percentages inside 0 to 100', () => {
-    expect(historyLimits(47, { unit_of_measurement: '%' })).toEqual({ lo: 0, hi: 100 });
-    expect(historyLimits(78, { device_class: 'humidity' })).toEqual({ lo: 0, hi: 100 });
-  });
-
-  it('keeps a bearing inside 0 to 360', () => {
-    expect(historyLimits(247, { unit_of_measurement: '°' })).toEqual({ lo: 0, hi: 360 });
-  });
-
-  it('stops power and other one-sided readings at zero', () => {
-    expect(historyLimits(2.4, { device_class: 'power', unit_of_measurement: 'kW' })).toEqual({
-      lo: 0,
-      hi: Infinity,
-    });
-    expect(historyLimits(8.4, { unit_of_measurement: 'mph' }).lo).toBe(0);
-  });
-
-  it('leaves temperatures and negative readings open below', () => {
-    expect(historyLimits(54.3, { device_class: 'temperature' }).lo).toBe(-Infinity);
-    expect(historyLimits(13.7, { unit_of_measurement: '°F' }).lo).toBe(-Infinity);
-    // Battery power while charging.
-    expect(historyLimits(-0.5, { device_class: 'power' }).lo).toBe(-Infinity);
-  });
-});
+// Notes to self: the fakeHistory and historyLimits tests that used to sit here
+// moved to demoHistory.test.ts along with the limits themselves. There is one
+// demo history generator now, in demoHistory.ts. The 'serves demo history'
+// test further down still checks it end to end through the store.
 
 describe('hashId', () => {
   it('is stable and spreads ids apart', () => {

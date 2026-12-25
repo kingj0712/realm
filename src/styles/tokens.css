@@ -44,6 +44,22 @@
   --border-subtle: 1px solid rgba(255, 255, 255, 0.06);
   --border-strong: 1px solid rgba(255, 255, 255, 0.12);
 
+  /* Missing and empty states (src/components/MissingState.tsx).
+     Notes to self:
+     - The ghost is the dashed skeleton under the message. Keep its opacity
+       between 0.25 and 0.35: fainter and it disappears on the wall tablet,
+       stronger and an empty outline starts to read as a real zero.
+     - The hint is the smallest body text in a pane. Do not take it under
+       12px, and keep it on --on-surface-muted or brighter: the fainter grays
+       fail contrast for text on the pane surface. */
+  --missing-hint: 400 12px/1.35 var(--font-body);
+  --missing-action-tracking: 0.1em; /* same tracking as the pane label */
+  --ghost-opacity: 0.3;
+  --ghost-outline: 1px dashed var(--on-surface-muted);
+  --ghost-value-width: 84px; /* about five digits of the value face */
+  --ghost-value-height: 20px;
+  --ghost-row-height: 12px;
+
   /* Typography */
   --font-display: 'Barlow Condensed', 'Barlow', 'Roboto Condensed', system-ui, sans-serif;
   --font-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;

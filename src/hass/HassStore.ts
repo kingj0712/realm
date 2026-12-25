@@ -1,4 +1,12 @@
-import type { HassEntity, ServiceTarget } from '../types';
+import type {
+  HassEntity,
+  HassEntityRegistryEntry,
+  HassFormatEntityState,
+  HassLocale,
+  ServiceTarget,
+} from '../types';
+import { HistoryCache, type DemoHistoryProvider, type LiveHistoryProvider } from './HistoryCache';
+import { DEFAULT_HISTORY_WINDOW_MS, type HistoryPoint, type StateSegment } from './historySeries';
 import { uid } from './uid';
 
 type EntityListener = (entity: HassEntity | null) => void;
@@ -8,7 +16,6 @@ type ServiceHandler = (
   serviceData?: Record<string, unknown>,
   target?: ServiceTarget,
 ) => Promise<void> | void;
-type HistoryProvider = (entityId: string, points: number) => number[] | Promise<number[]>;
 
 // Result event surfaced by every callService() round-trip. Subscribers (e.g.
 // the global ToastHost) render UI feedback without each tile needing its own
@@ -25,15 +32,41 @@ export interface ServiceEvent {
 }
 type ServiceListener = (event: ServiceEvent) => void;
 
+// The slow-moving part of HA's `hass` object that formatting needs: the
+// user's locale, the entity registry (for display_precision) and HA's own
+// state formatter. All optional: the demo store has none of them, and the
+// formatters in src/format fall back to the browser's settings.
+export interface HassEnv {
+  locale?: HassLocale;
+  entities?: Record<string, HassEntityRegistryEntry>;
+  formatEntityState?: HassFormatEntityState;
+}
+
+// One shared object for "nothing known", so the snapshot handed to
+// useSyncExternalStore keeps its identity until something really changes.
+const EMPTY_ENV: HassEnv = Object.freeze({});
+
+// The locale is six short strings, so it is compared by value. If some HA
+// version ever rebuilds the object on each update, panes still only
+// re-render when a setting really changed.
+function sameLocale(a: HassLocale | undefined, b: HassLocale | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.language === b.language &&
+    a.number_format === b.number_format &&
+    a.time_format === b.time_format &&
+    a.date_format === b.date_format &&
+    a.time_zone === b.time_zone &&
+    a.first_weekday === b.first_weekday
+  );
+}
+
 function getTargetEntityIds(target?: ServiceTarget): string[] {
   const entityId = target?.entity_id;
   if (Array.isArray(entityId)) return entityId;
   if (typeof entityId === 'string' && entityId) return [entityId];
   return [];
-}
-
-function historyKey(entityId: string, points: number): string {
-  return `${entityId}:${points}`;
 }
 
 // Per-entity pub/sub keyed by entity_id. Designed to back useSyncExternalStore:
@@ -45,10 +78,21 @@ export class HassStore {
   private serviceHandler: ServiceHandler | null = null;
   private liveServiceHandler: ServiceHandler | null = null;
   private liveEntityIds = new Set<string>();
-  private historyProvider: HistoryProvider | null = null;
-  private liveHistoryProvider: HistoryProvider | null = null;
-  private historyCache = new Map<string, number[]>();
+  // All history state lives in the cache; the store only feeds it state
+  // changes and forwards reads. See HistoryCache.ts for the rules.
+  private history = new HistoryCache(
+    (entityId) => this.isLiveEntity(entityId),
+    // What the entity reads right now, and since when. The cache puts it on
+    // the end of a freshly loaded series, which can stop a few seconds short
+    // of the present (see HistoryCache.withCurrent).
+    (entityId) => {
+      const entity = this.states[entityId];
+      return entity ? { t: Date.parse(entity.last_changed), s: entity.state } : null;
+    },
+  );
   private serviceListeners = new Set<ServiceListener>();
+  private env: HassEnv = EMPTY_ENV;
+  private envListeners = new Set<() => void>();
 
   constructor(initialStates: Record<string, HassEntity> = {}) {
     this.states = { ...initialStates };
@@ -70,17 +114,45 @@ export class HassStore {
     return this.isLiveEntity(entityId) ? 'live' : 'demo';
   }
 
-  private clearHistoryCache(entityId: string): void {
-    for (const key of this.historyCache.keys()) {
-      if (key.startsWith(`${entityId}:`)) this.historyCache.delete(key);
+  // ---- environment (locale, registry, HA's formatter) ---------------------
+  // main.tsx calls setEnv on every `hass` update, which is on every state
+  // change. HA replaces the registry and the formatter only when they really
+  // change, so those two are compared by identity. Subscribers (useHassEnv)
+  // are only told when a pane's text could actually come out different.
+  setEnv(next: HassEnv): void {
+    const prev = this.env;
+    if (
+      sameLocale(prev.locale, next.locale) &&
+      prev.entities === next.entities &&
+      prev.formatEntityState === next.formatEntityState
+    ) {
+      return;
     }
+    this.env = {
+      locale: next.locale,
+      entities: next.entities,
+      formatEntityState: next.formatEntityState,
+    };
+    this.envListeners.forEach((l) => l());
+  }
+
+  getEnv(): HassEnv {
+    return this.env;
+  }
+
+  subscribeEnv(listener: () => void): () => void {
+    this.envListeners.add(listener);
+    return () => {
+      this.envListeners.delete(listener);
+    };
   }
 
   // Merge `partial` into the entity and notify subscribers.
   // last_changed only advances when `state` actually changes (matches HA semantics).
   setEntity(entityId: string, partial: Partial<HassEntity>): void {
     const prev = this.states[entityId];
-    const now = new Date().toISOString();
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
     const stateChanged = partial.state != null && partial.state !== prev?.state;
     const next: HassEntity = {
       entity_id: entityId,
@@ -91,7 +163,9 @@ export class HassStore {
       context: prev?.context ?? { id: uid(), user_id: null, parent_id: null },
     };
     this.states[entityId] = next;
-    if (stateChanged) this.clearHistoryCache(entityId);
+    // Append the new point to the cached series (it used to be thrown away
+    // and refetched on every change).
+    if (stateChanged) this.history.record(entityId, nowMs, next.state);
     this.listeners.get(entityId)?.forEach((l) => l(next));
   }
 
@@ -176,46 +250,56 @@ export class HassStore {
     }
   }
 
-  // History (mock: generated; real HA: WebSocket history/statistics call).
-  // Components consume via useHistory(entityId).
-  setHistoryProvider(provider: HistoryProvider): void {
-    this.historyProvider = provider;
-    this.historyCache.clear();
+  // ---- history -----------------------------------------------------------
+  // Demo entities get generated history (synchronous). Live entities get
+  // recorded history from HA (asynchronous). Components never call these
+  // directly; they use useHistory / useHistoryPoints / useStateHistory.
+  setHistoryProvider(provider: DemoHistoryProvider): void {
+    this.history.setDemoProvider(provider);
   }
 
-  setLiveHistoryProvider(provider: HistoryProvider): void {
-    this.liveHistoryProvider = provider;
-    this.historyCache.clear();
+  setLiveHistoryProvider(provider: LiveHistoryProvider): void {
+    this.history.setLiveProvider(provider);
   }
 
-  getHistory(entityId: string, points: number = 24): number[] {
-    const key = historyKey(entityId, points);
-    const cached = this.historyCache.get(key);
-    if (cached) return cached;
-    const provider =
-      this.isLiveEntity(entityId) && this.liveHistoryProvider
-        ? this.liveHistoryProvider
-        : this.historyProvider;
-    const result = provider?.(entityId, points);
-    if (Array.isArray(result)) {
-      this.historyCache.set(key, result);
-      return result;
-    }
-    return [];
+  // The three reads below are cache reads: they never start a fetch, and
+  // they hand back the same array until the data or the minute changes.
+  // `points` is how many time buckets to cut the window into.
+
+  // Numeric values only, oldest first. Buckets with no data are left out,
+  // so the list can be shorter than `points`.
+  getHistory(entityId: string, points: number = 24, windowMs: number = DEFAULT_HISTORY_WINDOW_MS): number[] {
+    return this.history.values(entityId, points, windowMs);
   }
 
-  async loadHistory(entityId: string, points: number = 24): Promise<number[]> {
-    const key = historyKey(entityId, points);
-    const cached = this.historyCache.get(key);
-    if (cached) return cached;
-    const provider =
-      this.isLiveEntity(entityId) && this.liveHistoryProvider
-        ? this.liveHistoryProvider
-        : this.historyProvider;
-    const result = await provider?.(entityId, points);
-    const history = Array.isArray(result) ? result : [];
-    this.historyCache.set(key, history);
-    return history;
+  // Same series with a timestamp per bucket, for anything drawn against time.
+  getHistoryPoints(
+    entityId: string,
+    points: number = 24,
+    windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
+  ): readonly HistoryPoint[] {
+    return this.history.points(entityId, points, windowMs);
+  }
+
+  // Runs of one state (on/off, home/away, zone names), oldest first.
+  getStateHistory(entityId: string, windowMs: number = DEFAULT_HISTORY_WINDOW_MS): readonly StateSegment[] {
+    return this.history.segments(entityId, windowMs);
+  }
+
+  // Fill the cache for the last `windowMs`. Concurrent callers share one
+  // request. Resolves when the cache is current; never rejects.
+  loadHistory(entityId: string, windowMs: number = DEFAULT_HISTORY_WINDOW_MS): Promise<void> {
+    return this.history.load(entityId, windowMs);
+  }
+
+  // Called when a history read for this entity may have changed. Subscribing
+  // also starts the load and keeps the series fresh while mounted.
+  subscribeHistory(
+    entityId: string,
+    listener: () => void,
+    windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
+  ): () => void {
+    return this.history.subscribe(entityId, listener, windowMs);
   }
 
   // Bulk update from a real HA `hass.states` snapshot. Live is authoritative,
@@ -227,7 +311,12 @@ export class HassStore {
     for (const id of Object.keys(liveStates)) {
       const live = liveStates[id];
       if (!live || !live.state) continue;
-      this.liveEntityIds.add(id);
+      if (!this.liveEntityIds.has(id)) {
+        this.liveEntityIds.add(id);
+        // First time HA owns this id: any generated demo history cached
+        // under it is fiction now.
+        this.history.reset(id);
+      }
       const prev = this.states[id];
       if (
         prev &&
@@ -246,7 +335,8 @@ export class HassStore {
         last_updated: live.last_updated ?? now,
         context: live.context ?? prev?.context ?? { id: uid(), user_id: null, parent_id: null },
       };
-      if (stateChanged) this.clearHistoryCache(id);
+      // HA's own timestamp, so the point lines up with fetched history.
+      if (stateChanged) this.history.record(id, Date.parse(this.states[id].last_changed), live.state);
       this.listeners.get(id)?.forEach((l) => l(this.states[id]));
     }
   }

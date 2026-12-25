@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from './App';
-import { createMockStore, type HassStore } from './hass';
-import type { HassEntity } from './types';
+import { createLiveHistoryProvider, createMockStore, type HassStore } from './hass';
+import type { HassLike } from './types';
 import tokensCss from './styles/tokens.css?inline';
 import componentsCss from './styles/components.css?inline';
 import { setModalPortalRoot } from './components/ModalPortal';
@@ -30,29 +30,6 @@ function ensureFonts(): void {
   document.head.appendChild(link);
 }
 
-// Minimal shape of HA's `hass` object — only the fields Realm consumes. HA
-// actually passes a much richer object (connection, language, themes…) but
-// we only need states + callService for now.
-interface HassLike {
-  states?: Record<string, HassEntity>;
-  callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
-  callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
-}
-
-interface HistoryState {
-  state?: string;
-}
-
-function sampleNumericHistory(values: number[], points: number): number[] {
-  if (values.length <= points) return values;
-  const sampled: number[] = [];
-  const step = (values.length - 1) / Math.max(1, points - 1);
-  for (let i = 0; i < points; i += 1) {
-    sampled.push(values[Math.round(i * step)]);
-  }
-  return sampled;
-}
-
 // Custom element HA mounts when the user opens the Realm panel.
 // HA assigns hass/narrow/route/panel as properties on the element. When `hass`
 // is set we sync its states into our store (live wins over mock for collisions)
@@ -71,6 +48,26 @@ class RealmPanel extends HTMLElement {
   set hass(value: HassLike | null | undefined) {
     this._hass = value ?? null;
     if (!value) return;
+    // Installed before the first state sync on purpose: entities that turn
+    // live in that sync then fetch recorded history straight away instead
+    // of briefly getting generated demo history.
+    if (!this.liveHistoryInstalled && typeof value.callApi === 'function') {
+      // The provider reads `this._hass` per request, so it always uses the
+      // freshest callApi. Request format and parsing live in liveHistory.ts.
+      this.store.setLiveHistoryProvider(createLiveHistoryProvider(() => this._hass));
+      this.liveHistoryInstalled = true;
+    }
+    // Locale, entity registry and HA's state formatter, for src/format.
+    // Before the state sync so the first render of a live entity already
+    // has the right clock format and decimals. Cheap to call on every
+    // update: the store ignores it unless one of the three was replaced.
+    // The formatter is only passed on when it really is a function (it is
+    // missing before HA 2023.9).
+    this.store.setEnv({
+      locale: value.locale,
+      entities: value.entities,
+      formatEntityState: typeof value.formatEntityState === 'function' ? value.formatEntityState : undefined,
+    });
     if (value.states) {
       this.store.syncFromLive(value.states);
     }
@@ -85,28 +82,6 @@ class RealmPanel extends HTMLElement {
         await hass.callService(domain, service, data, target as object);
       });
       this.liveHandlerInstalled = true;
-    }
-    if (!this.liveHistoryInstalled && typeof value.callApi === 'function') {
-      this.store.setLiveHistoryProvider(async (entityId, points) => {
-        const hass = this._hass;
-        if (!hass?.callApi) return [];
-        const start = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-        try {
-          const result = await hass.callApi<HistoryState[][]>('GET', `history/period/${start}`, {
-            filter_entity_id: entityId,
-            significant_changes_only: false,
-          });
-          const series = result?.[0] ?? [];
-          const numeric = series
-            .map((row) => Number.parseFloat(row.state ?? ''))
-            .filter((value) => Number.isFinite(value));
-          return sampleNumericHistory(numeric, points);
-        } catch (e) {
-          console.warn('[realm] history fetch failed:', e);
-          return [];
-        }
-      });
-      this.liveHistoryInstalled = true;
     }
   }
   get hass(): HassLike | null {
