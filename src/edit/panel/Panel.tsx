@@ -7,6 +7,12 @@ import { AddFace } from './AddFace';
 import { PaneFace } from './PaneFace';
 
 const FIRST_IN_PANE = '.panel--pane .panel__body :is(button, input, select)';
+const OUTSIDE = [
+  '.pane-over[aria-pressed="true"]',
+  '.list-row.is-open .list-row__main',
+  '[data-testid="edit-add-tile"]',
+];
+const IN_HOUSE = ['[data-testid="open-settings"]', '.panel--add [role="searchbox"]'];
 // Keys that mean something on the canvas and something else on a button in here.
 const CANVAS_KEYS = /^(Arrow|Delete$|Backspace$)/;
 
@@ -42,13 +48,13 @@ export const Panel: FC = () => {
     before.current = { isOpen, showsPane };
     if (!hadFocus.current || (was.isOpen === isOpen && was.showsPane === showsPane)) return;
     const page = root.current?.getRootNode() as Document | ShadowRoot | undefined;
-    const to = !isOpen
-      ? '.pane-over[aria-pressed="true"], .list-row.is-open .list-row__main, [data-testid="edit-add-tile"]'
-      : showsPane
-        ? FIRST_IN_PANE
-        : '[data-testid="open-settings"], .panel--add [role="searchbox"]';
+    const to = !isOpen ? OUTSIDE : showsPane ? [FIRST_IN_PANE] : IN_HOUSE;
     hadFocus.current = isOpen;
-    page?.querySelector<HTMLElement>(to)?.focus({ preventScroll: true });
+    // One after the other: a list in one selector gives the first on the page, and that is
+    // the search field, which brings up the keyboard of a tablet.
+    to.map((selector) => page?.querySelector<HTMLElement>(selector))
+      .find((el) => el != null)
+      ?.focus({ preventScroll: true });
   }, [isOpen, showsPane]);
   useEffect(() => {
     if (enter) root.current?.querySelector<HTMLElement>(FIRST_IN_PANE)?.focus({ preventScroll: true });
