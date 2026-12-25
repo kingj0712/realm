@@ -203,11 +203,12 @@ test('it fills Home Assistant’s frame, scrolls, and keeps its toolbar in sight
 
   // A long one scrolls. The top bar with Done stays, and so does the dock.
   await desk.edit();
-  await desk.more('templates');
-  await page.getByRole('radio', { name: 'Showcase' }).click();
+  await desk.more('build-from-ha');
   await page.locator('[data-testid="start-create"]').click();
   await expect(page.locator('.start-window')).toHaveCount(0);
-  await expect.poll(async () => (await page100()).tooTall).toBeGreaterThan(300);
+  // Everything this house has, by kind.
+  await desk.tab('Devices').click();
+  await expect.poll(async () => (await page100()).tooTall).toBeGreaterThan(500);
   await page.mouse.move(900, 600);
   await page.mouse.wheel(0, 500);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(500);
