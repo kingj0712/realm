@@ -25,13 +25,13 @@ function draw(history: unknown) {
 }
 
 describe('HeatmapTile', () => {
-  it('shows "no data" when the history attribute is not an array', () => {
+  it('says there is no data when the history attribute is not an array', () => {
     // Each of these used to throw "series is not iterable" while rendering.
     // On the Components page, which has no error boundary, that unmounted
     // everything.
     for (const history of [5, 'abc', { a: 1 }, null, undefined, true]) {
       const container = draw(history);
-      expect(container.textContent, String(history)).toContain('no data');
+      expect(container.textContent, String(history)).toContain('No data');
       expect(container.querySelectorAll('.heatmap-tile__cell')).toHaveLength(0);
       cleanup();
     }

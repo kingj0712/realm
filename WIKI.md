@@ -138,13 +138,13 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **DonutTile** | Visualization | Full radial percentage ring with center label. |
 | **BarTile** | Visualization | Horizontal level meter with min/max scale labels and tinted fill. |
 | **SparklineTile** | Visualization | Current value + mini trend line under it. Line draws in on mount. |
-| **PlotTile** | Visualization | Larger SVG line chart with Y-axis gridlines, axis labels, area fill. Hand-rolled (no chart lib). |
-| **HistoryBarsTile** | Visualization | Vertical bar chart for daily/aggregated history. Reads from history attribute or generated series. |
-| **HeatmapTile** | Visualization | Calendar-style grid colored by intensity (GitHub-contribution-graph style). |
+| **PlotTile** | Visualization | The last 24 hours (or `hours`) with a time axis, round numbers, limits as lines and a readout under the pointer (ECharts). A sparkline in a short pane. |
+| **HistoryBarsTile** | Visualization | A bar per day with the average as a line, today solid. From a list attribute (last value is today), else counted from the recorder. |
+| **HeatmapTile** | Visualization | Four weeks as a calendar, a row per week, today bottom right. Same two sources as HistoryBarsTile. |
 | **WeatherTile** | Info | Current condition icon + temp hero + humidity/wind/pressure strip + 3-day forecast row. |
 | **CameraTile** | Info | Camera viewport with corner brackets, REC dot pulse, live timestamp. NO-SIGNAL placeholder. |
 | **MediaPlayerTile** | Control | Album art + title/artist + progress + transport. Animated equalizer bars when playing. |
-| **EnergyFlowTile** | Visualization | Animated dashed flow lines from sources (grid/solar/battery) → home. Battery direction reverses on charging. |
+| **EnergyFlowTile** | Visualization | Home use now and the mix it comes from, with a pipe per source. Thickness is power, dashes and arrow run its way, and a word says importing, exporting, charging. |
 | **ClockTile** | Info | Big mono time + day/date. Minute-aligned by default; optional seconds. |
 | **AreaListTile** | Group | Multiple entities per row, each cell typed (`value` / `binary` / `toggle`). The bedroom-style group tile. |
 | **MultiMetricTile** | Group | Grid of label+value cells in one tile (e.g. boiler Supply/Return/Delta-T/PSI). Per-metric thresholds. |

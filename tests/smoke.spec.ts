@@ -188,7 +188,7 @@ test.describe('pane behavior', () => {
     // The Components page has every pane type, the Showcase tab adds the
     // alarm state on real dashboard panes.
     await gotoFresh(page, '#/components');
-    await expect(page.locator('.flow-line--active').first()).toBeAttached();
+    await expect(page.locator('.flow__dash').first()).toBeAttached();
     // Without the preference there are loops to find. This keeps the check
     // below honest: an empty list must mean "stopped", not "looked wrong".
     expect((await looping()).length).toBeGreaterThan(5);
@@ -198,7 +198,7 @@ test.describe('pane behavior', () => {
     await page.goto('/#/');
     await page.locator('.tab-bar__label', { hasText: 'Showcase' }).click();
     await expect(page.locator('text=ENVIRONMENT').first()).toBeVisible();
-    await expect(page.locator('.flow-line--active').first()).toBeAttached();
+    await expect(page.locator('.flow__dash').first()).toBeAttached();
     expect(await looping()).toEqual([]);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     expect((await looping()).length).toBeGreaterThan(0);

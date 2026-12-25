@@ -1,112 +1,131 @@
 import { useState, type FC, type ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity, useHistory } from '../../hass';
+import { BaseTile } from './BaseTile';
+import { ValueTile } from './ValueTile';
+import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
-import { unitClass } from '../../format/value';
+import { joinUnitText } from '../../format/value';
+import {
+  Hero,
+  NumberContext,
+  Stats,
+  TrendSlot,
+  bandOf,
+  dayRangeLine,
+  dayStats,
+  evaluateThresholds,
+  hasTrend,
+  minSpanFor,
+  readingOf,
+  useListsFigures,
+  useMicroFits,
+  usePaneSize,
+  type Thresholds,
+} from '../pane';
 
 interface SparklineTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
   precision?: number;
+  // How many points the line is drawn with: the day cut into that many averages.
+  // A wide pane draws at least one per 15 minutes.
   points?: number;
-  thresholds?: {
-    warn?: { lt?: number; gt?: number };
-    alarm?: { lt?: number; gt?: number };
-  };
+  thresholds?: Thresholds;
 }
 
-function evaluateStatus(value: number, t?: SparklineTileProps['thresholds']): TileStatus {
-  if (!t) return 'ok';
-  if (t.alarm) {
-    if (t.alarm.lt != null && value < t.alarm.lt) return 'alarm';
-    if (t.alarm.gt != null && value > t.alarm.gt) return 'alarm';
-  }
-  if (t.warn) {
-    if (t.warn.lt != null && value < t.warn.lt) return 'warn';
-    if (t.warn.gt != null && value > t.warn.gt) return 'warn';
-  }
-  return 'ok';
-}
+const WIDE_POINTS = 96; // one per 15 minutes, as every other trend
 
+// A number and its trend, where the trend is the point of the pane. From regular
+// height up that is the layout of a Value pane. In a short one the line gets all
+// the width the number leaves, not a 132px corner, and where there is no room
+// beside the number (a phone half pane) it goes under it, in place of the words.
 export const SparklineTile: FC<SparklineTileProps> = ({
   entityId,
   label,
   icon,
   precision = 1,
-  points = 30,
+  points: wanted = 30,
   thresholds,
 }) => {
-  const entity = useEntity(entityId);
-  const history = useHistory(entityId, points);
+  const display = useEntityDisplay(entityId);
+  const env = useHassEnv();
+  const { cls, w } = usePaneSize();
+  // 30 points across half a screen is a line of straight 48 minute strokes.
+  const buckets = w === 'wide' ? Math.max(wanted, WIDE_POINTS) : wanted;
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
 
-  if (!entity || history.length < 2) {
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div className="sparkline-tile">n/a</div>
-      </BaseTile>
-    );
-  }
+  const reading = display.missing ? null : readingOf(display.entity, env, precision);
+  const historyId = reading ? entityId : '';
+  const points = useHistoryPoints(historyId, buckets, DAY_MS);
+  const day = useHistorySummary(historyId);
+  const strip = bandOf(thresholds) != null;
+  const roomBeside = useMicroFits(
+    reading?.text ?? '',
+    reading?.unit,
+    reading && !strip ? dayRangeLine(day, reading.format) : '',
+  );
+  const listed = useListsFigures();
 
-  const unit = (entity.attributes.unit_of_measurement as string | undefined) ?? '';
-  const cur = parseFloat(entity.state);
-  const status: TileStatus = Number.isFinite(cur) ? evaluateStatus(cur, thresholds) : 'idle';
-  const display = Number.isFinite(cur) ? cur.toFixed(precision) : entity.state;
+  // No device, no reading, or a word: the Value pane says all of those.
+  if (display.missing || !reading) return <ValueTile entityId={entityId} label={label} icon={icon} />;
+  const entity = display.entity;
+  const friendly = label ?? (entity.attributes.friendly_name as string | undefined) ?? entityId;
 
-  const min = Math.min(...history);
-  const max = Math.max(...history);
-  const range = max - min || 1;
-  const w = 100;
-  const h = 30;
-  const pad = 2;
-  const innerH = h - pad * 2;
-
-  const pts = history
-    .map((v, i) => {
-      const x = (i / (history.length - 1)) * w;
-      const y = h - pad - ((v - min) / range) * innerH;
-      return `${x.toFixed(2)},${y.toFixed(2)}`;
-    })
-    .join(' ');
-
-  // Filled area path: same trace, closed to baseline.
-  const areaPath =
-    `M 0,${h} L ` +
-    history
-      .map((v, i) => {
-        const x = (i / (history.length - 1)) * w;
-        const y = h - pad - ((v - min) / range) * innerH;
-        return `${x.toFixed(2)},${y.toFixed(2)}`;
-      })
-      .join(' L ') +
-    ` L ${w},${h} Z`;
+  const drawn = hasTrend(points);
+  const trend = {
+    points,
+    buckets,
+    windowMs: DAY_MS,
+    format: reading.format,
+    formatLimit: reading.formatLimit,
+    thresholds,
+    minSpan: minSpanFor(reading.unit, reading.value),
+  };
+  const stats = dayStats(day, reading, env.locale, strip && (cls === 'XL' || cls === 'W'));
+  const under = cls === 'S' && drawn && !roomBeside;
 
   return (
     <>
-      <BaseTile label={friendly} status={status} icon={icon} onClick={() => setOpen(true)}>
-        <div className="sparkline-tile">
-          <div className="sparkline-tile__head">
-            <span className="sparkline-tile__num">{display}</span>
-            {unit && <span className={unitClass('sparkline-tile__unit', unit)}>{unit}</span>}
-          </div>
-          <svg
-            className={`sparkline-tile__svg sparkline-tile__svg--${status}`}
-            viewBox={`0 0 ${w} ${h}`}
-            preserveAspectRatio="none"
-            aria-hidden
-          >
-            <path className="sparkline-tile__area" d={areaPath} />
-            <polyline className="sparkline-tile__line" points={pts} />
-          </svg>
-        </div>
-      </BaseTile>
+      <BaseTile
+        entityId={entityId}
+        label={friendly}
+        icon={icon}
+        status={evaluateThresholds(reading.value, thresholds)}
+        onClick={() => setOpen(true)}
+        primary={<Hero value={reading.text} shorter={reading.shorter} unit={reading.unit} />}
+        context={
+          under ? (
+            <div className="spark-under">
+              <TrendSlot {...trend} micro />
+            </div>
+          ) : (
+            <NumberContext
+              entity={entity}
+              reading={reading}
+              thresholds={thresholds}
+              figures={listed && stats.length > 0}
+            />
+          )
+        }
+        micro={
+          roomBeside && drawn ? (
+            <div className="spark-beside">
+              <TrendSlot {...trend} micro />
+            </div>
+          ) : undefined
+        }
+        flex={
+          drawn ? (
+            <TrendSlot {...trend} range={cls === 'M' && strip && stats.length > 0 ? day : undefined} />
+          ) : undefined
+        }
+        attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}
+      />
       {open && (
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
-          pill={`${display}${unit ? ' ' + unit : ''}`}
+          pill={joinUnitText(reading.text, reading.unit)}
           onClose={() => setOpen(false)}
         />
       )}

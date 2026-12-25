@@ -433,6 +433,29 @@ const initialStates: Record<string, HassEntity> = {
     unit_of_measurement: 'kW',
     device_class: 'power',
   }),
+  // Where part of those 4.5 kW goes, for the Sankey pane. They add up to less
+  // than Home on purpose: nobody has a meter on everything, and the rest shows as
+  // Unmetered.
+  'sensor.kitchen_power': ent('sensor.kitchen_power', '1.9', {
+    friendly_name: 'Kitchen',
+    unit_of_measurement: 'kW',
+    device_class: 'power',
+  }),
+  'sensor.water_heater_power': ent('sensor.water_heater_power', '1.2', {
+    friendly_name: 'Water Heater',
+    unit_of_measurement: 'kW',
+    device_class: 'power',
+  }),
+  'sensor.laundry_power': ent('sensor.laundry_power', '0.5', {
+    friendly_name: 'Laundry',
+    unit_of_measurement: 'kW',
+    device_class: 'power',
+  }),
+  'sensor.lights_power': ent('sensor.lights_power', '0.3', {
+    friendly_name: 'Lights',
+    unit_of_measurement: 'kW',
+    device_class: 'power',
+  }),
   'media_player.living_room': ent('media_player.living_room', 'playing', {
     friendly_name: 'Living Room',
     media_title: 'Time',

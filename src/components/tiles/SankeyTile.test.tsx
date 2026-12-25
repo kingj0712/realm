@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { HassProvider, HassStore } from '../../hass';
+import { Pane } from '../../layout/PaneContext';
 import type { HassEntity } from '../../types';
 import { SankeyTile } from './SankeyTile';
 
@@ -30,11 +31,14 @@ function draw(entities: HassEntity[], sources: (typeof GRID)[], consumers: (type
   const store = new HassStore(Object.fromEntries(entities.map((e) => [e.entity_id, e])));
   const { container } = render(
     <HassProvider store={store}>
-      <SankeyTile sources={sources} consumers={consumers} />
+      {/* Half a screen wide: ribbons need the room. */}
+      <Pane initial={{ w: 680, h: 216 }}>
+        <SankeyTile sources={sources} consumers={consumers} />
+      </Pane>
     </HassProvider>,
   );
   const column = (consumerSide: boolean) =>
-    [...container.querySelectorAll('svg g')]
+    [...container.querySelectorAll('svg g:has(.sankey-tile__label)')]
       .filter((g) => (g.querySelector('.sankey-tile__node--con') !== null) === consumerSide)
       .map((g) => [
         g.querySelector('.sankey-tile__label')?.textContent,
@@ -107,11 +111,27 @@ describe('SankeyTile', () => {
   });
 
   it('says so when nothing is flowing', () => {
+    const store = new HassStore({
+      'sensor.grid': power('sensor.grid', '0'),
+      'sensor.home': power('sensor.home', '0.0'),
+    });
+    const { container } = render(
+      <HassProvider store={store}>
+        <SankeyTile sources={[GRID]} consumers={[HOME]} />
+      </HassProvider>,
+    );
+    expect(container.querySelector('.context-line')?.textContent).toBe('No power flowing');
+    expect(container.querySelector('.hero__num')?.textContent).toBe('0.0');
+  });
+
+  it('does not call a house without readings a house that uses nothing', () => {
     const { container } = render(
       <HassProvider store={new HassStore({})}>
         <SankeyTile sources={[GRID]} consumers={[HOME]} />
       </HassProvider>,
     );
-    expect(container.querySelector('.sankey-tile__empty')?.textContent).toBe('No power flowing');
+    expect(container.textContent).not.toContain('No power flowing');
+    expect(container.textContent).not.toContain('0.0');
+    expect(container.querySelector('.missing-state')).not.toBeNull();
   });
 });

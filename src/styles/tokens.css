@@ -308,6 +308,12 @@
   --strip-h: calc(16px * var(--canvas-scale)); /* range strip: exactly one context line */
   --strip-track-h: calc(8px * var(--canvas-scale));
   --state-strip-h: calc(12px * var(--canvas-scale)); /* on/off history bar */
+  --detail-plot-h: calc(
+    240px * var(--canvas-scale)
+  ); /* history in the detail window, which has no pane height to fill */
+  --spark-under-h: calc(
+    28px * var(--canvas-scale)
+  ); /* sparkline under a short hero: 32 + 4 + 28 fills the 64px body */
   --day-name-w: calc(36px * var(--canvas-scale)); /* weekday column beside a bar per day */
   /* A list row with a bar in its middle: the name and the time keep their width,
      so the bars of all rows and the axis under them start and end on one line. */

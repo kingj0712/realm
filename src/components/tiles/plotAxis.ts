@@ -1,0 +1,87 @@
+// Axis arithmetic for the plot: round numbers and round hours, and only as many
+// as there is room for. Pure. ECharts would pick its own, but it counts ticks and
+// not pixels, so a low pane got eight numbers and a wide one four.
+import { formatClock, formatDate } from '../../format/time';
+import type { FormatLocale } from '../../format/locale';
+import { DAY_MS, HOUR_MS, MINUTE_MS } from '../../hass';
+
+export interface ValueTicks {
+  values: number[];
+  decimals: number;
+}
+
+const STEPS = [1, 2, 5];
+
+// Round values inside a scale, at most `most` of them and at least one when there
+// is a round one to be had: steps of 1, 2 or 5 times a power of ten.
+// Notes to self: the scale itself is not stretched to a round number. That is what
+// ECharts does, and in a low pane it drew 49 to 61 degrees on an axis of 0 to 100:
+// round numbers beside a flat line.
+export function valueTicks(min: number, max: number, most: number): ValueTicks {
+  const span = max - min;
+  if (!(span > 0) || !Number.isFinite(span) || most < 1) return { values: [], decimals: 0 };
+  for (let power = Math.floor(Math.log10(span / most)); power < 300; power += 1) {
+    for (const lead of STEPS) {
+      const step = lead * 10 ** power;
+      const from = Math.ceil(min / step - 1e-9);
+      const to = Math.floor(max / step + 1e-9);
+      if (to - from + 1 > most) continue;
+      const decimals = Math.max(0, -power);
+      const values: number[] = [];
+      for (let i = from; i <= to; i += 1) values.push(Number((i * step).toFixed(decimals)));
+      return { values, decimals };
+    }
+  }
+  return { values: [], decimals: 0 };
+}
+
+export interface TimeTick {
+  t: number;
+  text: string;
+}
+
+const MINUTE_STEPS = [5, 10, 15, 30];
+const HOUR_STEPS = [1, 2, 3, 6, 12];
+const DAY_STEPS = [1, 2, 5, 10];
+
+// "6 AM", or "06" on a 24 hour clock: the same short hours a week of on/off
+// history prints under its days.
+export const hourText = (t: number, locale: FormatLocale | undefined) =>
+  formatClock(t, { locale }).replace(':00', '');
+
+// Ticks on whole local hours, days or minutes, at most `most` of them.
+// Notes to self: counted with Date parts and not by adding hours, so they stay on
+// the hour across a daylight saving change.
+export function timeTicks(start: number, end: number, most: number, locale?: FormatLocale): TimeTick[] {
+  const span = end - start;
+  if (!(span > 0) || most < 1) return [];
+  const first = new Date(start);
+  const [y, mo, d] = [first.getFullYear(), first.getMonth(), first.getDate()];
+  const collect = (at: (i: number) => number, text: (t: number) => string): TimeTick[] => {
+    const out: TimeTick[] = [];
+    for (let i = 0; ; i += 1) {
+      const t = at(i);
+      if (t > end) return out;
+      if (t >= start) out.push({ t, text: text(t) });
+    }
+  };
+  for (const step of MINUTE_STEPS) {
+    if (span / (step * MINUTE_MS) > most) continue;
+    return collect(
+      (i) => new Date(y, mo, d, first.getHours(), i * step).getTime(),
+      (t) => formatClock(t, { locale }),
+    );
+  }
+  for (const step of HOUR_STEPS) {
+    if (span / (step * HOUR_MS) > most) continue;
+    return collect(
+      (i) => new Date(y, mo, d, i * step).getTime(),
+      (t) => hourText(t, locale),
+    );
+  }
+  const step = DAY_STEPS.find((s) => span / (s * DAY_MS) <= most) ?? Math.ceil(span / DAY_MS / most);
+  return collect(
+    (i) => new Date(y, mo, d + i * step).getTime(),
+    (t) => formatDate(t, { locale, year: false }),
+  );
+}

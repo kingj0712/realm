@@ -10,14 +10,26 @@ async function openComponents(page: Page) {
   await page.clock.setFixedTime(FIXED_NOW);
   await page.goto('/#/components');
   await expect(page.locator('.shell__nav-link--active', { hasText: 'Components' })).toBeVisible();
-  await expect(page.locator('.sparkline-tile__line').first()).toBeVisible();
+  await expect(sparklinePanes(page).first()).toBeVisible();
 }
 
-// The `points` attribute of every sparkline polyline on the page.
+// The Sparkline section of the catalog.
+const sparklinePanes = (page: Page) =>
+  page
+    .locator('.demo-section', { has: page.locator('.demo-section__title', { hasText: /^SparklineTile$/ }) })
+    .locator('.tile');
+
+// Every line on those panes, as its corners: [x, y] in percent of the plot, 0 at
+// the top. The colored pieces past a limit are the same line again.
+const corners = (d: string) =>
+  d
+    .split(/[ML]/)
+    .slice(1)
+    .map((pair) => pair.split(',').map(Number) as [number, number]);
 async function sparklines(page: Page): Promise<string[]> {
-  return page
-    .locator('.sparkline-tile__line')
-    .evaluateAll((lines) => lines.map((line) => line.getAttribute('points') ?? ''));
+  return sparklinePanes(page)
+    .locator('.trend__line:not([class*="--"])')
+    .evaluateAll((lines) => lines.map((line) => line.getAttribute('d') ?? ''));
 }
 
 test.describe('Realm dashboard, history', () => {
@@ -26,10 +38,10 @@ test.describe('Realm dashboard, history', () => {
     const lines = await sparklines(page);
     expect(lines.length).toBeGreaterThanOrEqual(3);
     for (const line of lines) {
-      const pairs = line.trim().split(/\s+/);
+      const pairs = corners(line);
       expect(pairs).toHaveLength(30);
       // Not a flat line: the series has some shape to it.
-      expect(new Set(pairs.map((pair) => pair.split(',')[1])).size).toBeGreaterThan(5);
+      expect(new Set(pairs.map(([, y]) => y)).size).toBeGreaterThan(5);
     }
   });
 
@@ -40,18 +52,18 @@ test.describe('Realm dashboard, history', () => {
     await page.locator('.shell__nav-link', { hasText: 'Overview' }).click();
     await expect(page.locator('.overview')).toBeVisible();
     await page.locator('.shell__nav-link', { hasText: 'Components' }).click();
-    await expect(page.locator('.sparkline-tile__line').first()).toBeVisible();
+    await expect(sparklinePanes(page).first()).toBeVisible();
     expect(await sparklines(page)).toEqual(first);
 
     await page.reload();
-    await expect(page.locator('.sparkline-tile__line').first()).toBeVisible();
+    await expect(sparklinePanes(page).first()).toBeVisible();
     expect(await sparklines(page)).toEqual(first);
   });
 
   test('plot tiles and the detail modal chart draw a line', async ({ page }) => {
     await openComponents(page);
     await expect(page.locator('.plot-tile__chart svg path').first()).toBeAttached();
-    await page.locator('.sparkline-tile').first().click();
+    await sparklinePanes(page).first().click();
     await expect(page.locator('.entity-detail__chart .plot-tile__chart svg path').first()).toBeAttached();
   });
 });
@@ -160,25 +172,23 @@ async function setHass(page: Page, state: string, entityIds: string[]) {
 const historyCalls = (page: Page): Promise<RecordedCall[]> =>
   page.evaluate(() => (window as unknown as { __historyProbe?: HistoryProbe }).__historyProbe?.calls ?? []);
 
-// The y of every point on a pane's sparkline, as drawn (2 is the top of the
-// chart, 28 the bottom).
+// The y of every point on a pane's sparkline, as drawn. The trend keeps a tenth of
+// its range free on both sides, so the lowest and the highest reading sit here.
+const TOP = 8.33;
+const BOTTOM = 91.67;
 async function sparklineYs(page: Page, tileId: string): Promise<number[]> {
-  const points = await page
-    .locator(`[data-tile-id="${tileId}"] .sparkline-tile__line`)
-    .getAttribute('points');
-  return (points ?? '')
-    .trim()
-    .split(/\s+/)
-    .map((pair) => Number(pair.split(',')[1]));
+  const line = page.locator(`[data-tile-id="${tileId}"] .trend__line`);
+  if ((await line.count()) === 0) return [];
+  return corners((await line.getAttribute('d')) ?? '').map(([, y]) => y);
 }
 
 // A pane drawing the fake recorder's answer: 30 points rising steadily from
 // the lowest value to the current one.
 async function expectRecordedRise(page: Page, tileId: string) {
-  await expect.poll(async () => (await sparklineYs(page, tileId))[0]).toBe(28);
+  await expect.poll(async () => (await sparklineYs(page, tileId))[0]).toBe(BOTTOM);
   const ys = await sparklineYs(page, tileId);
   expect(ys).toHaveLength(30);
-  expect(ys[29]).toBe(2);
+  expect(ys[29]).toBe(TOP);
   for (let i = 1; i < ys.length; i += 1) expect(ys[i]).toBeLessThanOrEqual(ys[i - 1]);
 }
 
@@ -199,18 +209,18 @@ test.describe('Realm dashboard, live history', () => {
     const liveOnly = page.locator('[data-tile-id="spark-live-only"]');
     // Before HA speaks: demo history for the sensor in the demo pool, and
     // nothing to draw for the one that is not.
-    await expect(shared.locator('.sparkline-tile__line')).toBeVisible();
-    await expect(liveOnly.locator('.sparkline-tile__line')).toHaveCount(0);
+    await expect(shared.locator('.trend__line')).toBeVisible();
+    await expect(liveOnly.locator('.trend__line')).toHaveCount(0);
     expect(await historyCalls(page)).toEqual([]);
 
     // First hass: HA knows one of the two sensors.
     await setHass(page, '51', [SHARED]);
-    await expect(shared.locator('.sparkline-tile__num')).toHaveText('51.0');
+    await expect(shared.locator('.hero__num')).toHaveText('51.0');
     await expectRecordedRise(page, 'spark-shared');
     await expect(
       page.locator('[data-tile-id="plot-shared"] .plot-tile__chart svg path').first(),
     ).toBeAttached();
-    await expect(liveOnly.locator('.sparkline-tile__line')).toHaveCount(0);
+    await expect(liveOnly.locator('.trend__line')).toHaveCount(0);
 
     // One request, though two panes show that sensor. A GET with exactly two
     // arguments: a third one is a request body, which is the bug that kept
@@ -227,7 +237,7 @@ test.describe('Realm dashboard, live history', () => {
     // through the NEW object's callApi (the panel must not hold on to the
     // first hass it was given), and the sensor already loaded is left alone.
     await setHass(page, '51', [SHARED, LIVE_ONLY]);
-    await expect(liveOnly.locator('.sparkline-tile__num')).toHaveText('51.0');
+    await expect(liveOnly.locator('.hero__num')).toHaveText('51.0');
     await expectRecordedRise(page, 'spark-live-only');
     calls = await historyCalls(page);
     expect(calls).toHaveLength(2);
@@ -237,16 +247,16 @@ test.describe('Realm dashboard, live history', () => {
     // Third hass: a state change. That appends to the cached series; it
     // must not ask the recorder again.
     await setHass(page, '60', [SHARED, LIVE_ONLY]);
-    await expect(shared.locator('.sparkline-tile__num')).toHaveText('60.0');
-    await expect(liveOnly.locator('.sparkline-tile__num')).toHaveText('60.0');
+    await expect(shared.locator('.hero__num')).toHaveText('60.0');
+    await expect(liveOnly.locator('.hero__num')).toHaveText('60.0');
     for (const id of ['spark-shared', 'spark-live-only']) {
       // The trend ends on the new reading at once: 60 is the new top of the
       // chart, so the 51 before it has moved down.
-      await expect.poll(async () => (await sparklineYs(page, id))[28]).toBeGreaterThan(2);
+      await expect.poll(async () => (await sparklineYs(page, id))[28]).toBeGreaterThan(TOP);
       const ys = await sparklineYs(page, id);
       expect(ys).toHaveLength(30);
-      expect(ys[29]).toBe(2);
-      expect(ys[0]).toBe(28);
+      expect(ys[29]).toBe(TOP);
+      expect(ys[0]).toBe(BOTTOM);
     }
     expect(await historyCalls(page)).toHaveLength(2);
   });

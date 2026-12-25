@@ -333,6 +333,23 @@ const boilerGauge = () =>
     thresholds: { warn: { lt: 12, gt: 18 }, alarm: { lt: 8, gt: 25 } },
   });
 
+// The registry default sends everything to one Home node, which is what the Energy
+// pane beside it already shows. Here the house is split into its circuits.
+const whereItGoes = () =>
+  pane('SankeyTile', 'XL', {
+    sources: [
+      { entityId: 'sensor.solar_power', label: 'Solar' },
+      { entityId: 'sensor.grid_power', label: 'Grid' },
+      { entityId: 'sensor.battery_power', label: 'Battery' },
+    ],
+    consumers: [
+      { entityId: 'sensor.kitchen_power', label: 'Kitchen' },
+      { entityId: 'sensor.water_heater_power', label: 'Water heater' },
+      { entityId: 'sensor.laundry_power', label: 'Laundry' },
+      { entityId: 'sensor.lights_power', label: 'Lights' },
+    ],
+  });
+
 // All four demo zones. Two zones would fit S; four need M.
 function irrigation(): PaneSpec {
   return pane('IrrigationTile', 'M', {
@@ -520,7 +537,7 @@ export function showcaseLayout(): LayoutItem[] {
     // gauge and ring are capped at about 200px of drawing, which is M.
     section(
       'ENERGY',
-      [pane('EnergyFlowTile', 'XL'), pane('SankeyTile', 'XL')],
+      [pane('EnergyFlowTile', 'XL'), whereItGoes()],
       [pane('TankTile', 'M'), propaneTank(), boilerGauge(), pane('DonutTile', 'M')],
     ),
 

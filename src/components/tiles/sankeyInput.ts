@@ -13,15 +13,20 @@
 //    added up. Every value used to be printed with the first node's unit, so
 //    3200 W next to 1.8 kW read "3200.0 kW" and the totals were nonsense.
 import type { HassEntity } from '../../types';
+import type { PowerRole } from './powerRoles';
 
 export interface SankeyNodeSpec {
   entityId: string;
   label: string;
+  // What kind of supply it is, which decides its color. Left out, the name says
+  // (powerRoles.ts).
+  role?: PowerRole;
 }
 
 export interface SankeyReading {
   entityId: string;
   label: string;
+  role?: PowerRole;
   // Never negative. The sign has already been spent on choosing the column.
   value: number;
   // The unit to print after the value, '' for none. After a conversion this
@@ -45,6 +50,9 @@ const WATTS = new Map<string, number>([
   ['MW', 1_000_000],
 ]);
 
+// Watts in one of a power unit, or null for anything else.
+export const wattsPer = (unit: string): number | null => WATTS.get(unit) ?? null;
+
 // The part of an entity this file reads, so tests can pass plain objects.
 type EntityLike = Pick<HassEntity, 'state' | 'attributes'>;
 
@@ -55,6 +63,7 @@ function read(node: SankeyNodeSpec, ent: EntityLike | null | undefined): SankeyR
   return {
     entityId: node.entityId,
     label: node.label,
+    ...(node.role && { role: node.role }),
     value: Number.isFinite(v) ? v : 0,
     unit: typeof unit === 'string' ? unit : '',
   };

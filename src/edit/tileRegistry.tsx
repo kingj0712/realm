@@ -110,19 +110,15 @@ export interface TileRegistryEntry extends TileMeta {
 //   - The classes are the "interim default" column of the registry spec table
 //     in docs/design/pane-evaluation.md 7.10: the smallest class the type's
 //     default content fills without clipping today. Several are planned to
-//     change when the tile itself does (LightFan, Vehicle, Beehive, HistoryBars,
+//     change when the tile itself does (LightFan, Vehicle, Beehive,
 //     WeatherRadar, SpeedTest: see the table), so re-check that table before
 //     "fixing" one that looks too big or too small.
-//   - Six were corrected after measuring in the browser (the table now lists
+//   - These were corrected after measuring in the browser (the table now lists
 //     the same values, with the reason):
-//       Starlink, HistoryBars: M, not S. Their content is 7 and 15px taller
-//         than an S body (66px), so the last line or the base of the bars is
-//         cut off. M until they get a compact layout. (Network has one now. It
-//         stays M because its trend is the point of it.)
-//       Heatmap: T, not M. Its square cells follow the pane width, so at 336px
-//         wide the grid is 18px too tall for M (fourth row cut, legend
-//         hidden). T holds it at every width; back to M when the square cells
-//         go.
+//       Starlink: M, not S. Its content is 7px taller than an S body (66px),
+//         so the last line is cut off. M until it gets a compact layout.
+//         (Network and HistoryBars have one now. They stay M because the
+//         chart is the point of them.)
 //       Irrigation: S, not M. Its default content is 2 zones, and an M pane
 //         around that is three quarters blank. Same rule as PresenceList (S for
 //         2 people): a list starts at the class its default rows fill and the
@@ -412,6 +408,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
+      precision: { kind: 'number', label: 'Precision', optional: true },
       warnBelow: { kind: 'number', label: 'Warn below %', optional: true },
       alarmBelow: { kind: 'number', label: 'Alarm below %', optional: true },
     },
@@ -420,6 +417,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         entityId={p.entityId as string}
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
+        precision={p.precision as number | undefined}
         warnBelow={p.warnBelow as number | undefined}
         alarmBelow={p.alarmBelow as number | undefined}
       />
@@ -468,6 +466,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       icon: { kind: 'icon', label: 'Icon', optional: true },
       precision: { kind: 'number', label: 'Precision', optional: true },
       points: { kind: 'number', label: 'Points', optional: true },
+      thresholds: { kind: 'json', label: 'Thresholds', optional: true },
     },
     render: (p) => (
       <SparklineTile
@@ -476,6 +475,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         icon={iconEl(p.icon)}
         precision={p.precision as number | undefined}
         points={p.points as number | undefined}
+        thresholds={p.thresholds as never}
       />
     ),
   },
@@ -490,8 +490,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       entityId: 'sensor.power_consumption',
       icon: 'mdiChartLine',
       precision: 2,
-      points: 60,
-      timeRange: '60m',
+      points: 96,
     },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
@@ -499,7 +498,8 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       icon: { kind: 'icon', label: 'Icon', optional: true },
       precision: { kind: 'number', label: 'Precision', optional: true },
       points: { kind: 'number', label: 'Points', optional: true },
-      timeRange: { kind: 'string', label: 'Time range label', optional: true },
+      hours: { kind: 'number', label: 'Hours shown (24)', optional: true },
+      thresholds: { kind: 'json', label: 'Thresholds', optional: true },
     },
     render: (p) => (
       <PlotTile
@@ -508,7 +508,8 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         icon={iconEl(p.icon)}
         precision={p.precision as number | undefined}
         points={p.points as number | undefined}
-        timeRange={p.timeRange as string | undefined}
+        hours={p.hours as number | undefined}
+        thresholds={p.thresholds as never}
       />
     ),
   },
@@ -548,12 +549,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'HeatmapTile',
     name: 'Heatmap',
     category: 'Visualization',
-    description: 'Calendar-style heatmap grid colored by intensity.',
-    defaultColSpan: SIZE.T.w,
-    defaultRowSpan: SIZE.T.h,
+    description: 'Four weeks as a calendar, colored by how much each day came to.',
+    defaultColSpan: SIZE.M.w,
+    defaultRowSpan: SIZE.M.h,
     defaultProps: {
       entityId: 'sensor.daily_energy',
-      icon: 'mdiChartTimelineVariant',
+      icon: 'mdiCalendarMonth',
       cols: 7,
       historyAttribute: 'history_28d',
     },
@@ -779,11 +780,11 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'EnergyFlowTile',
     name: 'Energy Flow',
     category: 'Visualization',
-    description: 'Animated flow diagram between sources and home.',
+    description: 'What the house uses now, and a pipe to every source it comes from.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: {
-      icon: 'mdiFlashTriangle',
+      icon: 'mdiHomeLightningBolt',
       gridEntityId: 'sensor.grid_power',
       solarEntityId: 'sensor.solar_power',
       batteryEntityId: 'sensor.battery_power',
@@ -1553,18 +1554,18 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       label: 'Power flow',
       icon: 'mdiTransmissionTower',
       // These balance in the demo: 1.8 + 3.2 in, 4.5 to the home and 0.5 into
-      // the battery, the same story the Energy Flow pane tells. BATTERY is
+      // the battery, the same story the Energy Flow pane tells. Battery is
       // listed as a source on purpose: its reading is negative while it
       // charges, which moves it to the consumer column (see sankeyInput.ts).
-      // CIRCUITS (sensor.power_consumption) used to be a second consumer. It
-      // is a slice of HOME, so the load was counted twice and the pane showed
+      // Circuits (sensor.power_consumption) used to be a second consumer. It
+      // is a slice of Home, so the load was counted twice and the pane showed
       // 1.9 kW of Unmetered supply.
       sources: [
-        { entityId: 'sensor.grid_power', label: 'GRID' },
-        { entityId: 'sensor.solar_power', label: 'SOLAR' },
-        { entityId: 'sensor.battery_power', label: 'BATTERY' },
+        { entityId: 'sensor.grid_power', label: 'Grid' },
+        { entityId: 'sensor.solar_power', label: 'Solar' },
+        { entityId: 'sensor.battery_power', label: 'Battery' },
       ],
-      consumers: [{ entityId: 'sensor.home_consumption', label: 'HOME' }],
+      consumers: [{ entityId: 'sensor.home_consumption', label: 'Home' }],
     },
     schema: {
       label: { kind: 'string', label: 'Label' },
@@ -1572,12 +1573,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       sources: {
         kind: 'json',
         label: 'Sources',
-        hint: '[{ "entityId":"sensor.grid_power", "label":"GRID" }, ...]',
+        hint: '[{ "entityId":"sensor.grid_power", "label":"Grid" }, ...]. A role of solar, grid or battery sets the color when the name does not.',
       },
       consumers: {
         kind: 'json',
         label: 'Consumers',
-        hint: '[{ "entityId":"sensor.home_consumption", "label":"HOME" }, ...]',
+        hint: '[{ "entityId":"sensor.home_consumption", "label":"Home" }, ...]',
       },
     },
     render: (p) => (

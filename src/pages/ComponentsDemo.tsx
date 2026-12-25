@@ -14,7 +14,6 @@ import {
   mdiCamera,
   mdiChartBar,
   mdiChartLine,
-  mdiChartTimelineVariant,
   mdiCheckboxMultipleMarked,
   mdiClock,
   mdiCompass,
@@ -23,11 +22,11 @@ import {
   mdiFan,
   mdiFire,
   mdiFlash,
-  mdiFlashTriangle,
   mdiGarage,
   mdiGarageOpen,
   mdiGauge,
   mdiHome,
+  mdiHomeLightningBolt,
   mdiHomeThermometer,
   mdiLightbulbOn,
   mdiLockOutline,
@@ -256,26 +255,24 @@ export const ComponentsDemo: FC = () => (
         other column: the battery is listed as a source and shows as a consumer while it charges. The second
         pane lists one circuit only, so the rest of the supply shows as Unmetered.
       </p>
-      {/* Same grid as EnergyFlowTile below, so the two panes sit side by side
-          at a width a dashboard would really give them. */}
-      <DemoGrid className="--energy">
+      <DemoGrid size="L" className="demo-grid--wide">
         <SankeyTile
           icon={<Icon path={mdiTransmissionTower} />}
           sources={[
-            { entityId: 'sensor.grid_power', label: 'GRID' },
-            { entityId: 'sensor.solar_power', label: 'SOLAR' },
-            { entityId: 'sensor.battery_power', label: 'BATTERY' },
+            { entityId: 'sensor.grid_power', label: 'Grid' },
+            { entityId: 'sensor.solar_power', label: 'Solar' },
+            { entityId: 'sensor.battery_power', label: 'Battery' },
           ]}
-          consumers={[{ entityId: 'sensor.home_consumption', label: 'HOME' }]}
+          consumers={[{ entityId: 'sensor.home_consumption', label: 'Home' }]}
         />
         <SankeyTile
-          label="POWER FLOW (ONE CIRCUIT)"
+          label="Power flow, one circuit"
           icon={<Icon path={mdiTransmissionTower} />}
           sources={[
-            { entityId: 'sensor.grid_power', label: 'GRID' },
-            { entityId: 'sensor.solar_power', label: 'SOLAR' },
+            { entityId: 'sensor.grid_power', label: 'Grid' },
+            { entityId: 'sensor.solar_power', label: 'Solar' },
           ]}
-          consumers={[{ entityId: 'sensor.power_consumption', label: 'CIRCUITS' }]}
+          consumers={[{ entityId: 'sensor.power_consumption', label: 'Circuits' }]}
         />
       </DemoGrid>
     </section>
@@ -384,8 +381,8 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">HeatmapTile · HistoryBarsTile</h2>
-      <DemoGrid>
-        <HeatmapTile entityId="sensor.daily_energy" icon={<Icon path={mdiChartTimelineVariant} />} />
+      <DemoGrid size="M">
+        <HeatmapTile entityId="sensor.daily_energy" icon={<Icon path={mdiCalendarMonth} />} />
         <HistoryBarsTile
           entityId="sensor.daily_energy"
           icon={<Icon path={mdiChartBar} />}
@@ -442,9 +439,15 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">TimerTile · HVACScheduleTile</h2>
+      <h2 className="demo-section__title">TimerTile</h2>
       <DemoGrid>
         <TimerTile entityId="timer.oven" icon={<Icon path={mdiTimerOutline} />} />
+      </DemoGrid>
+    </section>
+
+    <section className="demo-section">
+      <h2 className="demo-section__title">HVACScheduleTile</h2>
+      <DemoGrid size="L" className="demo-grid--wide">
         <HVACScheduleTile
           entityId="sensor.hvac_schedule_living_room"
           icon={<Icon path={mdiCalendarClock} />}
@@ -457,11 +460,12 @@ export const ComponentsDemo: FC = () => (
     <section className="demo-section">
       <h2 className="demo-section__title">EnergyFlowTile</h2>
       <p className="demo-section__note">
-        Animated dashed flow lines toward home. Reversed direction when battery is charging.
+        A pipe per source, as thick as what runs through it. The dashes and the arrow run the way the power
+        does: here the battery is charging.
       </p>
-      <DemoGrid className="--energy">
+      <DemoGrid size="L" className="demo-grid--wide">
         <EnergyFlowTile
-          icon={<Icon path={mdiFlashTriangle} />}
+          icon={<Icon path={mdiHomeLightningBolt} />}
           gridEntityId="sensor.grid_power"
           solarEntityId="sensor.solar_power"
           batteryEntityId="sensor.battery_power"
@@ -481,23 +485,22 @@ export const ComponentsDemo: FC = () => (
     <section className="demo-section">
       <h2 className="demo-section__title">PlotTile</h2>
       <p className="demo-section__note">
-        Full chart with Y gridlines, axis labels, line + filled area. Hand-rolled SVG (no chart lib).
+        A day with round hours and round numbers on its axes, the limits as lines, and a readout under the
+        pointer.
       </p>
-      <DemoGrid className="--plot">
+      <DemoGrid size="L" className="demo-grid--wide">
         <PlotTile
           entityId="sensor.outdoor_temperature"
           icon={<Icon path={mdiChartLine} />}
           precision={1}
-          points={60}
-          timeRange="60m"
+          points={96}
         />
         <PlotTile
-          entityId="sensor.power_consumption"
-          icon={<Icon path={mdiFlash} />}
-          precision={2}
-          points={90}
-          timeRange="90m"
-          thresholds={{ warn: { gt: 4 }, alarm: { gt: 6 } }}
+          entityId="sensor.basement_humidity"
+          icon={<Icon path={mdiWaterPercent} />}
+          precision={0}
+          points={96}
+          thresholds={{ warn: { gt: 70 }, alarm: { gt: 85 } }}
         />
       </DemoGrid>
     </section>
@@ -647,7 +650,7 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">DonutTile</h2>
-      <DemoGrid className="--gauge">
+      <DemoGrid size="M" className="--gauge">
         <DonutTile entityId="sensor.ups_battery" icon={<Icon path={mdiBatteryHigh} />} />
         <DonutTile entityId="sensor.softener_salt" icon={<Icon path={mdiShakerOutline} />} />
       </DemoGrid>
@@ -681,7 +684,7 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">SparklineTile</h2>
-      <DemoGrid>
+      <DemoGrid size="S">
         <SparklineTile
           entityId="sensor.outdoor_temperature"
           icon={<Icon path={mdiThermometer} />}
@@ -763,7 +766,7 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">BarTile</h2>
-      <DemoGrid>
+      <DemoGrid size="S">
         <BarTile
           entityId="sensor.sump_pit_level"
           icon={<Icon path={mdiWater} />}

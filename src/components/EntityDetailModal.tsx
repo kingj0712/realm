@@ -1,6 +1,6 @@
 import type { FC, ReactNode } from 'react';
 import { TileModal } from './tiles/TileModal';
-import { PlotTile } from './tiles/PlotTile';
+import { EntityHistory } from './tiles/EntityHistory';
 import { StateDetail } from './StateDetail';
 import { parseNumber } from '../format/value';
 import { useEntity } from '../hass';
@@ -21,9 +21,9 @@ interface EntityDetailModalProps {
 }
 
 // Generic detail modal opened when a viewer tile (tank, gauge, donut, etc.)
-// is clicked outside edit mode. Default body is a 60-point plot of a number, or
-// the week of an on/off state, plus a scrollable attributes list; tiles that need
-// a richer view pass children.
+// is clicked outside edit mode. Default body is the last day of a number
+// (EntityHistory) or the week of an on/off state (StateDetail), plus a scrollable
+// attributes list; tiles that need a richer view pass children.
 export const EntityDetailModal: FC<EntityDetailModalProps> = ({
   entityId,
   title,
@@ -44,7 +44,7 @@ export const EntityDetailModal: FC<EntityDetailModalProps> = ({
               <StateDetail entity={entity} />
             ) : (
               <Pane className="entity-detail__chart" nominalHeight={240}>
-                <PlotTile entityId={entityId} points={60} timeRange="60m" />
+                <EntityHistory entityId={entityId} />
               </Pane>
             )}
             {entity && (

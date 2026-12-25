@@ -31,14 +31,11 @@ function useHistorySubscription(store: HassStore, entityId: string, windowMs: nu
 // can be shorter than `points` (and is empty while a live entity's first
 // load is still out).
 //
-// Known limit: plain values carry no timestamps, so a caller that places
-// them by array index (Sparkline, Plot and HistoryBars today) closes every
-// gap up. A sensor with two hours of recorded history draws those two hours
-// stretched across the full width, and a night spent unavailable joins the
-// evening to the morning with no break. Demo data never shows this (it fills
-// every bucket). Anything that needs honest gaps or a time axis uses
-// useHistoryPoints and positions by `t`; move those three tiles over when
-// they take a window prop.
+// Known limit: plain values carry no timestamps. Placed by array index they
+// close every gap up: a sensor with two hours of recorded history draws those
+// two hours stretched across the full width, and a night spent unavailable joins
+// the evening to the morning with no break. So no pane draws from this any more.
+// Anything on a time axis uses useHistoryPoints and positions by `t`.
 export function useHistory(
   entityId: string,
   points: number = 24,

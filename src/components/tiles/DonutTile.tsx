@@ -1,7 +1,26 @@
 import { useState, type FC, type ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity } from '../../hass';
+import { BaseTile } from './BaseTile';
+import { Ring } from './Ring';
+import { ValueTile } from './ValueTile';
+import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { joinUnitText } from '../../format/value';
+import {
+  Hero,
+  NumberContext,
+  Stats,
+  TrendSlot,
+  dayStats,
+  evaluateThresholds,
+  hasTrend,
+  limitsOf,
+  minSpanFor,
+  readingOf,
+  useListsFigures,
+  usePaneSize,
+  usePaneValue,
+} from '../pane';
+import { DIAL_MAX } from '../pane/dialGeometry';
 
 interface DonutTileProps {
   entityId: string;
@@ -13,9 +32,13 @@ interface DonutTileProps {
   alarmBelow?: number;
 }
 
-// Full ring at r=38, circumference = 2π × 38.
-const CIRC = 2 * Math.PI * 38; // ≈ 238.76
+const BUCKETS = 96;
+// Room for a two digit limit on each side of the ring.
+const LABEL_LANE = 20;
 
+// One part of a whole: a battery, a filter, a disk. The gauge's twin (the same
+// sizes, the same stroke, the same places for its trend and figures), but a
+// closed ring, because a percentage has no scale to print.
 export const DonutTile: FC<DonutTileProps> = ({
   entityId,
   label,
@@ -24,61 +47,84 @@ export const DonutTile: FC<DonutTileProps> = ({
   warnBelow = 25,
   alarmBelow = 10,
 }) => {
-  const entity = useEntity(entityId);
+  const display = useEntityDisplay(entityId);
+  const env = useHassEnv();
+  const { cls, w } = usePaneSize();
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const reading = display.missing ? null : readingOf(display.entity, env, precision);
+  const historyId = reading ? entityId : '';
+  const points = useHistoryPoints(historyId, BUCKETS, DAY_MS);
+  const day = useHistorySummary(historyId);
+  // The small ring takes half the width of a trend, so it fits beside its number
+  // in panes that are too narrow for one, down to the phone's.
+  const roomBeside = cls === 'S' && w !== 'narrow' && (reading?.text.length ?? 0) <= 4;
+  const listed = useListsFigures();
+  // As the gauge: 168px in a tall pane too, the rest is for the trend.
+  const size = usePaneValue((box) => {
+    const body = Math.floor(box.h) - 48;
+    const height = cls === 'T' ? 168 : cls === 'XL' ? Math.min(168, body - 96) : body;
+    return Math.floor(Math.min(DIAL_MAX, box.w - 24, height) / 2) * 2;
+  });
+  const labels = usePaneValue((box) => box.w - 24 - size >= 2 * LABEL_LANE);
 
-  if (!entity) {
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div className="donut-tile">n/a</div>
-      </BaseTile>
-    );
-  }
+  // No device, no reading, or a word. A battery that says "charging" is not at
+  // 0%, and it is not an alarm.
+  if (display.missing || !reading) return <ValueTile entityId={entityId} label={label} icon={icon} />;
+  const entity = display.entity;
+  const friendly = label ?? (entity.attributes.friendly_name as string | undefined) ?? entityId;
 
-  const unit = (entity.attributes.unit_of_measurement as string | undefined) ?? '%';
-  const raw = parseFloat(entity.state);
-  const isNumeric = Number.isFinite(raw);
-  const pct = isNumeric ? Math.max(0, Math.min(100, raw)) : 0;
-
-  let status: TileStatus = 'ok';
-  if (pct <= alarmBelow) status = 'alarm';
-  else if (pct <= warnBelow) status = 'warn';
-
-  const display = isNumeric ? raw.toFixed(precision) : entity.state;
-  const dashOffset = CIRC * (1 - pct / 100);
+  // At or under, not under: a battery that reads exactly 25 is low.
+  const thresholds = { warn: { lt: warnBelow }, alarm: { lt: alarmBelow }, inclusive: true };
+  const status = evaluateThresholds(reading.value, thresholds);
+  const ring = { value: reading.value, status, limits: limitsOf(thresholds), format: reading.formatLimit };
+  const figures = cls === 'XL' || (cls === 'W' && listed);
+  const stats = figures ? dayStats(day, reading, env.locale, cls === 'XL') : [];
+  // The limits are on the ring, so the line is about the day.
+  const line = <NumberContext entity={entity} reading={reading} figures={stats.length > 0} />;
 
   return (
     <>
-      <BaseTile label={friendly} status={status} icon={icon} onClick={() => setOpen(true)}>
-        <div className="donut-tile">
-          <svg
-            className="donut-tile__svg"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden
-          >
-            <circle cx="50" cy="50" r="38" className="donut-tile__bg" />
-            <circle
-              cx="50"
-              cy="50"
-              r="38"
-              className={`donut-tile__fg donut-tile__fg--${status}`}
-              transform="rotate(-90 50 50)"
-              style={{ strokeDasharray: CIRC, strokeDashoffset: dashOffset }}
+      <BaseTile
+        entityId={entityId}
+        label={friendly}
+        icon={icon}
+        status={status}
+        onClick={() => setOpen(true)}
+        visual={
+          <Ring
+            {...ring}
+            size={size}
+            labels={labels}
+            text={reading.text}
+            shorter={reading.shorter}
+            unit={reading.unit}
+            // XL lists the change under the ring.
+            line={cls === 'XL' && stats.length > 0 ? undefined : line}
+          />
+        }
+        primary={<Hero value={reading.text} shorter={reading.shorter} unit={reading.unit} />}
+        context={line}
+        micro={roomBeside ? <Ring {...ring} size={62} /> : undefined}
+        flex={
+          cls !== 'M' && hasTrend(points) ? (
+            <TrendSlot
+              points={points}
+              buckets={BUCKETS}
+              windowMs={DAY_MS}
+              format={reading.format}
+              formatLimit={reading.formatLimit}
+              thresholds={thresholds}
+              minSpan={minSpanFor(reading.unit, reading.value)}
             />
-          </svg>
-          <div className="donut-tile__center">
-            <div className="donut-tile__value">{display}</div>
-            <div className="donut-tile__unit">{unit}</div>
-          </div>
-        </div>
-      </BaseTile>
+          ) : undefined
+        }
+        attrs={stats.length > 0 ? <Stats items={stats} as={cls === 'XL' ? 'rows' : 'cells'} /> : undefined}
+      />
       {open && (
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
-          pill={`${display}${unit}`}
+          pill={joinUnitText(reading.text, reading.unit)}
           onClose={() => setOpen(false)}
         />
       )}
