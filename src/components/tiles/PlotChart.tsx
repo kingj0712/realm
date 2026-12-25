@@ -16,7 +16,7 @@ import { observeSize } from '../../layout/observeSize';
 import { bandOf, evaluateThresholds, limitsOf, type Thresholds } from '../pane';
 import { useMinute } from '../pane/clock';
 import { coveredSpan, labelsThatFit, spanLabel, trendScale, trendWindow } from '../pane/trend';
-import { timeTicks, valueTicks } from './plotAxis';
+import { plotLine, timeTicks, valueTicks } from './plotAxis';
 
 echarts.use([
   LineChart,
@@ -91,6 +91,13 @@ export const PlotChart: FC<PlotChartProps> = ({
   const [room, setRoom] = useState('');
   const { locale } = useHassEnv();
   const now = useMinute();
+  // The two are made anew with every render of the pane. What they write is compared
+  // instead, or every reading would draw the chart again for nothing.
+  const writes = `${format(1.23456)}|${formatLimit(1.23456)}`;
+  const write = useRef({ format, formatLimit });
+  useEffect(() => {
+    write.current = { format, formatLimit };
+  });
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -115,6 +122,7 @@ export const PlotChart: FC<PlotChartProps> = ({
     const chart = chartRef.current;
     const host = ref.current;
     if (!chart || !host || !room || points.length < 2) return;
+    const { formatLimit } = write.current;
     const [lines, hours, height] = room.split('|').map(Number);
 
     const token = (name: string, fallback: string) => readToken(host, name, fallback);
@@ -137,13 +145,7 @@ export const PlotChart: FC<PlotChartProps> = ({
     const full = trendWindow(now, windowMs, buckets);
     const start = full.end - coveredSpan(points, full);
     const { bucketMs } = full;
-    // Each average stands at the end of its stretch and the last one at now. A
-    // hole in the data is a hole in the line, never a stroke across it.
-    const data: Array<[number, number | null]> = [];
-    points.forEach((p, i) => {
-      if (i > 0 && p.t - points[i - 1].t > bucketMs * 1.5) data.push([points[i - 1].t + bucketMs + 1, null]);
-      data.push([Math.min(now, p.t + bucketMs), p.v]);
-    });
+    const data = plotLine(points, bucketMs, now);
     const last = points[points.length - 1];
     const live = last.t + bucketMs >= now;
 
@@ -216,7 +218,7 @@ export const PlotChart: FC<PlotChartProps> = ({
             // Label and unit in the display face at 11px, value in the mono at
             // 12px. The unit keeps its true case (kW stays kW).
             const quiet = `color:${tickTone};font:500 11px/16px ${displayFont}`;
-            const read = `${format(v)}<span style="${quiet}">${joinUnitText('', unit)}</span>`;
+            const read = `${write.current.format(v)}<span style="${quiet}">${joinUnitText('', unit)}</span>`;
             return `<div style="${quiet}">${formatSince(t, { locale })}</div><div>${read}</div>`;
           },
           axisPointer: { type: 'line', lineStyle: { color: lineTone, width: 1, type: 'solid' } },
@@ -317,9 +319,12 @@ export const PlotChart: FC<PlotChartProps> = ({
           },
         ],
       },
-      { notMerge: true },
+      // Only the line and its limits are put in place of the old ones, the rest is
+      // merged. A chart that starts from nothing at every reading also forgets where
+      // the pointer is, and the value somebody was reading off went out under it.
+      { replaceMerge: ['series', 'visualMap'] },
     );
-  }, [points, buckets, windowMs, format, formatLimit, unit, thresholds, minSpan, locale, now, room]);
+  }, [points, buckets, windowMs, writes, unit, thresholds, minSpan, locale, now, room]);
 
   return (
     <div className="plot-chart chart-first">

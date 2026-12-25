@@ -53,9 +53,9 @@ function overAt(e: AgendaEvent): number {
 // shows it until the list can be fetched.
 export function readAgenda(attributes: Record<string, unknown>, now: number): AgendaEvent[] {
   const list = Array.isArray(attributes.all_events)
-    ? (attributes.all_events as Array<Record<string, unknown>>).map((e) =>
-        toEvent(e, text(e.summary), iso(e.start), iso(e.end), isDateOnly(iso(e.start))),
-      )
+    ? attributes.all_events
+        .filter((e): e is Record<string, unknown> => typeof e === 'object' && e !== null)
+        .map((e) => toEvent(e, text(e.summary), iso(e.start), iso(e.end), isDateOnly(iso(e.start))))
     : [readOwn(attributes)];
   return list
     .filter((e): e is AgendaEvent => e != null && overAt(e) > now)

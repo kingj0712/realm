@@ -3,7 +3,7 @@
 // not pixels, so a low pane got eight numbers and a wide one four.
 import { formatClock, formatDate } from '../../format/time';
 import type { FormatLocale } from '../../format/locale';
-import { DAY_MS, HOUR_MS, MINUTE_MS } from '../../hass';
+import { DAY_MS, HOUR_MS, MINUTE_MS, type HistoryPoint } from '../../hass';
 
 export interface ValueTicks {
   values: number[];
@@ -33,6 +33,22 @@ export function valueTicks(min: number, max: number, most: number): ValueTicks {
     }
   }
   return { values: [], decimals: 0 };
+}
+
+// The points of the line. Each average stands at the end of its stretch and the last
+// one at now. A hole in the data is a hole in the line, never a stroke across it: a
+// null between two points is what makes ECharts lift the pen.
+export function plotLine(
+  points: readonly HistoryPoint[],
+  bucketMs: number,
+  now: number,
+): Array<[t: number, v: number | null]> {
+  const line: Array<[number, number | null]> = [];
+  points.forEach((p, i) => {
+    if (i > 0 && p.t - points[i - 1].t > bucketMs * 1.5) line.push([points[i - 1].t + bucketMs + 1, null]);
+    line.push([Math.min(now, p.t + bucketMs), p.v]);
+  });
+  return line;
 }
 
 export interface TimeTick {

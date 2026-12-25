@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DAY_MS, HOUR_MS, type StateSegment } from '../../hass/historySeries';
 import { daysFromHistory, daysFromList, summarizeDays } from './dailyValues';
 import { flowFits, flowGeometry, flowSeconds, pipeWidth } from './flowGeometry';
-import { timeTicks, valueTicks } from './plotAxis';
+import { plotLine, timeTicks, valueTicks } from './plotAxis';
 import { mixOf, mixText, roleOf } from './powerRoles';
 import type { SankeyReading } from './sankeyInput';
 import { foldSmall, spreadLabels } from './sankeyLabels';
@@ -14,6 +14,25 @@ import { blockAt, changesAfter, scheduleBlocks } from './schedule';
 const LOCALE_24 = { language: 'en', time_format: '24' as const };
 const NOW = new Date(2026, 11, 24, 20, 47).getTime();
 const midnight = (daysAgo: number) => new Date(2026, 11, 24 - daysAgo).getTime();
+
+describe('plotLine', () => {
+  const points = (...hoursAgo: number[]) => hoursAgo.map((h) => ({ t: NOW - h * HOUR_MS, v: h }));
+
+  it('stands every average at the end of its stretch, and none after now', () => {
+    expect(plotLine(points(3, 2, 0.5), HOUR_MS, NOW)).toEqual([
+      [NOW - 2 * HOUR_MS, 3],
+      [NOW - HOUR_MS, 2],
+      [NOW, 0.5],
+    ]);
+  });
+
+  it('lifts the pen over a hole in the data', () => {
+    const line = plotLine(points(9, 8, 3, 2), HOUR_MS, NOW);
+    expect(line.map(([, v]) => v)).toEqual([9, 8, null, 3, 2]);
+    // Right after the last average before it, so nothing is drawn into the hole.
+    expect(line[2][0]).toBe(NOW - 7 * HOUR_MS + 1);
+  });
+});
 
 describe('valueTicks', () => {
   it('counts in ones, twos and fives, inside the scale', () => {

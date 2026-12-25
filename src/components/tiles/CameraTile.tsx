@@ -136,9 +136,7 @@ export const CameraTile: FC<CameraTileProps> = ({
   const [open, setOpen] = useState(false);
   const segments = useStateWindow(display.missing ? '' : entityId, 1);
   const { line } = useHeld(display.entity, segments, locale);
-  const picture = display.missing
-    ? undefined
-    : (snapshotUrl ?? (display.entity.attributes.entity_picture as string | null | undefined) ?? undefined);
+  const picture = display.missing ? undefined : (snapshotUrl ?? attrText(display.entity, 'entity_picture'));
   const frame = useFrame(picture || undefined, refreshSeconds);
   const aspect = frame.aspect;
   const fit = usePaneValue((box) => {

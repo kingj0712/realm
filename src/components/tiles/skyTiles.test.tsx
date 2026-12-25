@@ -247,6 +247,11 @@ describe('CameraTile', () => {
     calm(q);
   });
 
+  it('has no picture when the address of it is no text', () => {
+    const { text } = mount(tile, [camera('idle', { entity_picture: { url: '/p.jpg' } })]);
+    expect(text('.tile')).toContain('No picture');
+  });
+
   it('says nothing about a camera at rest', () => {
     expect(mount(tile, [camera('idle', { entity_picture: '/p.jpg' })]).q('.tile__word')).toBeNull();
   });
@@ -290,6 +295,13 @@ describe('CalendarTile', () => {
   }));
   const calendar = (attributes: Record<string, unknown>, state = 'on') =>
     entity('calendar.home', state, attributes);
+
+  it('reads on past an entry that is none', () => {
+    const { text } = mount(<CalendarTile entityId="calendar.home" />, [
+      calendar({ all_events: [null, 'x', events[0]] }),
+    ]);
+    expect(text('.tile')).toContain('Event 1');
+  });
 
   it('leads with the next event and prints each day once', () => {
     const { text, all } = mount(<CalendarTile entityId="calendar.home" />, [

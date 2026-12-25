@@ -209,6 +209,17 @@ describe('Slider', () => {
     expect(commit).toHaveBeenCalledWith(50);
   });
 
+  it('sends nothing when it ends where it was', () => {
+    const { commit, row, cap } = mount();
+    fireEvent.pointerDown(row, at(126));
+    fireEvent.pointerMove(row, at(86));
+    fireEvent.pointerUp(row, at(86));
+    fireEvent.keyDown(cap, { key: 'ArrowRight' });
+    fireEvent.keyDown(cap, { key: 'ArrowLeft' });
+    fireEvent.keyUp(cap, { key: 'ArrowLeft' });
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it('stands where it was asked to be until the device agrees', () => {
     const { cap, commit } = mount({ requested: 80 });
     expect(cap.getAttribute('aria-valuenow')).toBe('80');
@@ -286,6 +297,20 @@ describe('Stepper', () => {
     act(() => void vi.advanceTimersByTime(SETTLE_MS));
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(71);
+    vi.useRealTimers();
+  });
+
+  it('counts two presses that come before it is drawn again', () => {
+    vi.useFakeTimers();
+    const commit = vi.fn();
+    const { getByRole } = render(<Target onCommit={commit} />);
+    const up = getByRole('button', { name: 'Raise target' });
+    act(() => {
+      up.click();
+      up.click();
+    });
+    act(() => void vi.advanceTimersByTime(SETTLE_MS));
+    expect(commit).toHaveBeenCalledWith(70);
     vi.useRealTimers();
   });
 
