@@ -9,14 +9,17 @@ import { EntityDetailModal } from '../EntityDetailModal';
 import {
   ContextLine,
   Lamp,
+  POWER,
   StateWord,
   Switch,
   brightnessOf,
+  isPending,
   lampIcons,
   switchCommand,
   useCommand,
   useLampLead,
   useStateStory,
+  wantsOn,
 } from '../pane';
 
 interface ToggleTileProps {
@@ -66,10 +69,8 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
 
   const on = entity.state !== 'off';
   const text = describe(entity.state);
-  const pending = command.phase === 'pending';
-  // A second press while the first is out goes back on it.
-  const wanted = command.value != null ? command.value === 'on' : on;
-  const toggle = () => command.send(switchCommand(entityId, !wanted));
+  const pending = isPending(command, POWER);
+  const toggle = () => command.send(switchCommand(entityId, !wantsOn(command, on)));
 
   return (
     <>

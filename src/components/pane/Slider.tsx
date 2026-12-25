@@ -8,8 +8,10 @@ interface SliderProps {
   label: string;
   // What the device reports. The fill of the track.
   value: number;
-  // What was asked for and not reported yet (command.value). The handle.
-  requested?: number;
+  // What was asked for and not reported yet: askedNumber(command, topic). The
+  // handle. Has to be passed: without it the handle jumps back to the old value
+  // the moment it is let go, and it looks as if nothing was sent.
+  requested: number | undefined;
   min?: number;
   max?: number;
   step?: number;

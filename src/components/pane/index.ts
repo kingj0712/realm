@@ -21,15 +21,33 @@ export { Stepper } from './Stepper';
 export { useSetpoint, type Setpoint } from './setpoint';
 export { Slider } from './Slider';
 export { useCommand, type Command } from './useCommand';
-export type { CommandSpec, CommandView } from './command';
+export { askedNumber, askedText, isPending, type CommandSpec, type CommandView } from './command';
 export {
+  COVER_ACTIONS,
+  LEVEL,
+  LOCK,
+  MOVE,
+  POWER,
+  TILT,
   brightnessOf,
+  canSwitch,
+  coverCan,
   coverCommand,
+  coverIdle,
   coverPositionCommand,
   dimCommand,
+  isTiltOnly,
   lockCommand,
+  needsCode,
   positionOf,
+  supports,
   switchCommand,
+  takesPosition,
+  takesTilt,
+  tiltCommand,
+  tiltOf,
+  wantsOn,
+  type CoverAction,
 } from './commands';
 export { isRestState, useStateStory } from './stateStory';
 export { StatusGlyph, type GlyphKind } from './StatusGlyph';

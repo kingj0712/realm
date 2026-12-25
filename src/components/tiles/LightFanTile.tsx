@@ -9,21 +9,35 @@ import { sentenceCase } from '../../format/stateText';
 import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { StateDetail } from '../StateDetail';
-import { directionCommand, fanPresetCommand, fanSpeedCommand, fanSpeedOf, fanStep, turnSeconds } from './fan';
+import {
+  DIRECTION,
+  SPEED,
+  directionCommand,
+  fanPresetCommand,
+  fanSpeedOf,
+  hasSpeeds,
+  turnSeconds,
+} from './fan';
+import { FanSlider } from './FanSlider';
 import {
   ContextLine,
   Hero,
+  LEVEL,
   Lamp,
+  POWER,
   Segmented,
   Slider,
   StateDays,
   StateStrip,
   StateWord,
   Switch,
+  askedNumber,
+  askedText,
   brightnessOf,
   dimCommand,
   hasStateHistory,
   isKnownState,
+  isPending,
   switchCommand,
   useCommand,
   useHeld,
@@ -32,6 +46,7 @@ import {
   usePaneValue,
   useStateWindow,
   useTouchPx,
+  wantsOn,
   type Command,
   type StripTone,
 } from '../pane';
@@ -51,22 +66,18 @@ const KINDS = {
   light: {
     name: 'Light',
     icons: { icon: mdiLightbulbOutline, iconOn: mdiLightbulb },
+    topic: LEVEL,
     levelOf: brightnessOf,
-    level: dimCommand,
     // A bulb that can only be on or off says so.
     dims: ({ attributes: a }: HassEntity) =>
       !Array.isArray(a.supported_color_modes) || a.supported_color_modes.some((mode) => mode !== 'onoff'),
-    step: () => 1,
-    says: 'brightness',
   },
   fan: {
     name: 'Fan',
     icons: { icon: mdiFanOff, iconOn: mdiFan },
+    topic: SPEED,
     levelOf: fanSpeedOf,
-    level: fanSpeedCommand,
-    dims: ({ attributes: a }: HassEntity) => typeof a.percentage === 'number',
-    step: fanStep,
-    says: 'speed',
+    dims: hasSpeeds,
   },
 } as const;
 
@@ -122,12 +133,12 @@ function useHalf(entityId: string, kind: keyof typeof KINDS, owner: string, room
   const on = entity.state !== 'off';
   const dims = k.dims(entity);
   const reported = k.levelOf(entity);
-  const asked = typeof command.value === 'number' ? command.value : undefined;
+  const asked = askedNumber(command, k.topic);
   const shown = draft ?? asked ?? reported;
-  const pending = command.phase === 'pending';
-  const wanted = command.value === 'on' || command.value === 'off' ? command.value === 'on' : on;
-  const toggle = () => command.send(switchCommand(entityId, !wanted));
-  const number = dims && (shown > 0 || shown !== reported);
+  const pending = isPending(command, POWER);
+  const toggle = () => command.send(switchCommand(entityId, !wantsOn(command, on)));
+  // Null: a fan a preset runs. It is on, and that is all there is to say.
+  const number = dims && shown != null && (shown > 0 || shown !== reported);
   const word = on ? 'On' : 'Off';
   const known = hasStateHistory(segments);
   return {
@@ -136,7 +147,7 @@ function useHalf(entityId: string, kind: keyof typeof KINDS, owner: string, room
     lamp: (
       <Lamp
         state={on ? 'on' : 'off'}
-        pending={pending && asked == null}
+        pending={pending}
         {...k.icons}
         color={kind === 'light' ? lampColor(entity) : undefined}
         turns={kind === 'fan' ? turnSeconds(reported) : undefined}
@@ -159,19 +170,20 @@ function useHalf(entityId: string, kind: keyof typeof KINDS, owner: string, room
     ) : (
       <StateStrip segments={segments} windowMs={DAY_MS} tone={tone} />
     ),
-    slider: dims ? (
+    slider: !dims ? null : kind === 'fan' ? (
+      <FanSlider label={`${name} speed`} entity={entity} command={command} onDraft={setDraft} />
+    ) : (
       <Slider
-        label={`${name} ${k.says}`}
-        value={reported}
+        label={`${name} brightness`}
+        value={brightnessOf(entity)}
         requested={asked}
-        step={k.step(entity)}
         format={percent}
-        pending={pending && asked != null}
+        pending={isPending(command, LEVEL)}
         onDraft={setDraft}
-        onCommit={(value) => command.send(k.level(value))}
+        onCommit={(value) => command.send(dimCommand(value))}
       />
-    ) : null,
-    toggle: <Switch on={on} word={word} label={name} pending={pending && asked == null} onChange={toggle} />,
+    ),
+    toggle: <Switch on={on} word={word} label={name} pending={pending} onChange={toggle} />,
     done: command.phase === 'confirmed',
   };
 }
@@ -304,6 +316,8 @@ const FanExtras: FC<{ entity: HassEntity; command: Command }> = ({ entity, comma
           showName
           options={presets.map((p) => ({ value: String(p), label: sentenceCase(String(p)) }))}
           value={typeof preset === 'string' ? preset : ''}
+          requested={askedText(command, SPEED)}
+          pending={isPending(command, SPEED) && askedText(command, SPEED) != null}
           onSelect={(p) => command.send(fanPresetCommand(p))}
         />
       )}
@@ -316,6 +330,8 @@ const FanExtras: FC<{ entity: HassEntity; command: Command }> = ({ entity, comma
             { value: 'reverse', label: 'Reverse' },
           ]}
           value={direction}
+          requested={askedText(command, DIRECTION)}
+          pending={isPending(command, DIRECTION)}
           onSelect={(d) => command.send(directionCommand(d))}
         />
       )}

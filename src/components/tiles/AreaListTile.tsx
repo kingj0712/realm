@@ -35,6 +35,7 @@ import {
   StatusGlyph,
   Switch,
   attrText,
+  canSwitch,
   evaluateThresholds,
   isRestState,
   readingOf,
@@ -44,6 +45,7 @@ import {
   usePaneSize,
   usePaneValue,
   useTouchPx,
+  wantsOn,
 } from '../pane';
 
 export type { AreaCell, AreaRow } from './areaTable';
@@ -102,7 +104,7 @@ function useTable(rows: readonly AreaRow[]): Table {
       return { ...known, active, status: active ? (cell.activeStatus ?? 'info') : 'idle' };
     }
     const on = !isRestState(entity.state);
-    return { ...known, active: on, status: on ? 'info' : 'idle' };
+    return { ...known, active: on, status: on ? 'info' : 'idle', switches: canSwitch(entity, !on) };
   };
   return tableOf(rows.map((r) => ({ name: r.label, cells: (r.cells ?? []).map(read) })));
 }
@@ -112,13 +114,12 @@ function useTable(rows: readonly AreaRow[]): Table {
 const CellSwitch: FC<{ cell: TableCell; room: string }> = ({ cell, room }) => {
   const { entityId } = cell.cell;
   const command = useCommand(entityId);
-  const wanted = command.value != null ? command.value === 'on' : cell.active;
   return (
     <Switch
       on={cell.active}
       label={`${room}, ${entityId.split('.')[0]}`}
       pending={command.phase === 'pending'}
-      onChange={() => command.send(switchCommand(entityId, !wanted))}
+      onChange={() => command.send(switchCommand(entityId, !wantsOn(command, cell.active)))}
     />
   );
 };
@@ -157,7 +158,7 @@ const Cell: FC<CellProps> = ({ cell, room, word = false, press }) => {
       </span>
     );
   }
-  if (type === 'toggle' && press) {
+  if (type === 'toggle' && press && cell.switches) {
     return (
       <span className={base}>
         <CellSwitch cell={cell} room={room} />

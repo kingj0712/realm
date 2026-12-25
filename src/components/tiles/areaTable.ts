@@ -62,6 +62,8 @@ export interface TableCell {
   active: boolean;
   unknown: boolean;
   status: TileStatus;
+  // It can be switched to the other side from here.
+  switches?: boolean;
 }
 
 export interface Column {

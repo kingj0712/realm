@@ -13,6 +13,8 @@ interface Toast {
   detail?: string;
   action?: ToastAction;
   expiresAt: number;
+  // What it was made from, so whoever pushed it can take it down again.
+  request: ToastRequest;
 }
 
 const DURATION_MS: Record<ToastKind, number> = {
@@ -62,6 +64,7 @@ export const ToastHost: FC = () => {
         detail: request.detail,
         action: request.action,
         expiresAt: Date.now() + (request.durationMs ?? DURATION_MS[request.kind]),
+        request,
       };
       setToasts((prev) => {
         const next = [...prev, toast];
@@ -78,7 +81,9 @@ export const ToastHost: FC = () => {
           : null;
       show(summarize(event, friendly));
     });
-    const offApp = subscribeToasts(show);
+    const offApp = subscribeToasts(show, (request) =>
+      setToasts((prev) => prev.filter((t) => t.request !== request)),
+    );
     return () => {
       offService();
       offApp();

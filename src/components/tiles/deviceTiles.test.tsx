@@ -75,6 +75,7 @@ function mount(ui: ReactElement, entities: HassEntity[], { history = {}, size = 
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const modal = () => within(document.querySelector<HTMLElement>('.confirm-modal')!);
+const details = () => within(document.querySelector<HTMLElement>('.tile-modal')!);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -191,6 +192,61 @@ describe('SetpointTile and ClimateThermostatTile', () => {
     expect(thin.q('.stepper__value')).toBeNull();
   });
 
+  it('keeps the setpoint that was asked for when the fan is changed after it', async () => {
+    const { press, view, q, text, calls } = mount(<ClimateThermostatTile entityId="climate.hall" />, [
+      heat(),
+    ]);
+    press('Raise Hall target');
+    press('Raise Hall target');
+    await wait(SETTLE_MS);
+    fireEvent.click(view.getByRole('radio', { name: 'On' }));
+    expect(text('.stepper__value')).toBe('72\u00b0');
+    expect(q('.stepper__value.is-asked')).not.toBeNull();
+    // And the next press counts on from there, not from the 70 it reports.
+    press('Raise Hall target');
+    await wait(SETTLE_MS);
+    expect(calls.map(([, data]) => data)).toEqual([
+      { temperature: 72 },
+      { fan_mode: 'on' },
+      { temperature: 73 },
+    ]);
+  });
+
+  it('changes one end of a range without taking back the other', async () => {
+    const range = { target_temp_low: 66, target_temp_high: 76, temperature: null };
+    const hall = { ...heat(range), state: 'heat_cool' };
+    const { press, calls } = mount(<ClimateThermostatTile entityId="climate.hall" />, [hall], { size: T });
+    press('Raise Hall heat to');
+    await wait(SETTLE_MS);
+    // The thermostat has not reported the 67 yet.
+    press('Lower Hall cool to');
+    await wait(SETTLE_MS);
+    expect(calls.map(([, data]) => data)).toEqual([
+      { target_temp_low: 67, target_temp_high: 76 },
+      { target_temp_low: 67, target_temp_high: 75 },
+    ]);
+  });
+
+  it('has a word for its hero, not a zero, when it reports no temperature', () => {
+    // What Home Assistant sends for an air conditioner that is off.
+    const none = { current_temperature: null, temperature: null, hvac_action: null };
+    for (const size of EVERY) {
+      const { text, q } = mount(
+        <ClimateThermostatTile entityId="climate.hall" />,
+        [{ ...heat(none), state: 'off' }],
+        { size },
+      );
+      expect(text('.hero-word')).toBe('Off');
+      expect(q('.hero')).toBeNull();
+      expect(text('.tile__body')).not.toMatch(/\b0/);
+      cleanup();
+    }
+    const range = { ...heat({ ...none, target_temp_low: 20, target_temp_high: 24.5 }), state: 'heat_cool' };
+    const small = mount(<ClimateThermostatTile entityId="climate.hall" />, [range], { size: S });
+    expect(small.text('.hero-word')).toBe('Heat/Cool');
+    expect(small.text('.context-line')).toContain('20.0 to 24.5\u00b0');
+  });
+
   it('is not a healthy thermostat while it is offline', () => {
     const { q, text } = mount(<SetpointTile entityId="climate.hall" />, [
       { ...heat(), state: 'unavailable' },
@@ -234,10 +290,31 @@ describe('BlindsTile and CurtainTile', () => {
     expect(text('.hero.is-requested')).toBe('100%');
   });
 
-  it('can stop what is moving, and only that', () => {
-    const still = mount(<BlindsTile entityId="cover.den" />, [blinds('open', { current_position: 60 })]);
-    expect(still.view.getByRole('button', { name: 'Stop Den' }).hasAttribute('disabled')).toBe(true);
-    cleanup();
+  it('greys out only the way it cannot go, and never Stop', () => {
+    const greyed = (state: string, attributes: Record<string, unknown>) => {
+      const { view } = mount(<BlindsTile entityId="cover.den" />, [blinds(state, attributes)]);
+      const names = ['Open Den', 'Stop Den', 'Close Den'];
+      const off = names.filter((name) => view.getByRole('button', { name }).hasAttribute('disabled'));
+      cleanup();
+      return off;
+    };
+    expect(greyed('open', { current_position: 100 })).toEqual(['Open Den']);
+    // Most radio shades: no position, and not a word while they move.
+    const radio = { supported_features: 11, current_position: null };
+    expect(greyed('open', radio)).toEqual([]);
+    expect(greyed('closed', radio)).toEqual(['Close Den']);
+    expect(greyed('closed', { ...radio, assumed_state: true })).toEqual([]);
+  });
+
+  it('turns the slats where there is nothing to pull up', () => {
+    const { calls, press } = mount(<BlindsTile entityId="cover.den" />, [
+      blinds('open', { supported_features: 240, current_position: null, current_tilt_position: 40 }),
+    ]);
+    press('Close Den');
+    expect(calls).toEqual([['cover.close_cover_tilt', undefined, 'cover.den']]);
+  });
+
+  it('can stop what is moving', () => {
     const moving = mount(<BlindsTile entityId="cover.den" />, [blinds('closing', { current_position: 40 })]);
     expect(moving.text('.context-line')).toBe('Closing');
     moving.press('Stop Den');
@@ -336,6 +413,31 @@ describe('LightFanTile', () => {
     fireEvent.keyDown(cap, { key: 'ArrowRight' });
     fireEvent.keyUp(cap, { key: 'ArrowRight' });
     expect(calls).toEqual([['fan.set_percentage', { percentage: 75 }, 'fan.fan']]);
+  });
+
+  it('shows the preset and the direction it was asked for', () => {
+    const six = entity('fan.fan', 'on', {
+      supported_features: 1 + 4 + 8,
+      percentage: null,
+      percentage_step: 100 / 6,
+      preset_modes: ['breeze', 'auto'],
+      preset_mode: 'auto',
+      direction: 'forward',
+    });
+    const { press, view, calls } = mount(tile, [light, six]);
+    // A preset runs it: the slider is still there, and its first stop is speed one.
+    const cap = view.getByRole('slider', { name: 'Den fan speed' });
+    fireEvent.keyDown(cap, { key: 'ArrowRight' });
+    fireEvent.keyUp(cap, { key: 'ArrowRight' });
+    expect(calls).toEqual([['fan.set_percentage', { percentage: 16 }, 'fan.fan']]);
+    press('Den, details');
+    const pick = (name: string) => {
+      fireEvent.click(details().getByRole('radio', { name }));
+      return details().getByRole('radio', { name }).className;
+    };
+    expect(pick('Reverse')).toContain('is-requested');
+    expect(pick('Breeze')).toContain('is-requested');
+    expect(details().getByRole('radio', { name: 'Reverse' }).className).toContain('is-requested');
   });
 
   it('works on with one of them missing, and says which', () => {
@@ -445,6 +547,37 @@ describe('MediaPlayerTile', () => {
     expect(q('.record')).not.toBeNull();
   });
 
+  it('shows the source and the place in the song it was asked for', () => {
+    const tv = player('playing', { ...song, source: 'TV', source_list: ['TV', 'Radio'] });
+    const { press } = mount(<MediaPlayerTile entityId="media_player.den" />, [tv]);
+    press('Den, details');
+    fireEvent.click(details().getByRole('radio', { name: 'Radio' }));
+    expect(details().getByRole('radio', { name: 'Radio' }).className).toContain('is-requested');
+    const place = details().getByRole('slider', { name: 'Position' });
+    fireEvent.keyDown(place, { key: 'End' });
+    fireEvent.keyUp(place, { key: 'End' });
+    expect(place.getAttribute('aria-valuetext')).toBe('6:52');
+    expect(document.querySelector('.tile-modal .media-progress .is-asked')?.textContent).toBe('6:52');
+    // The source is still out as well.
+    expect(details().getByRole('radio', { name: 'Radio' }).className).toContain('is-requested');
+  });
+
+  it('is a power button for something that cannot play', () => {
+    // Volume, sources, on and off: a receiver.
+    const receiver = entity('media_player.amp', 'on', {
+      friendly_name: 'Amp',
+      supported_features: 4 + 2048 + 128 + 256,
+      volume_level: 0.4,
+    });
+    const small = mount(<MediaPlayerTile entityId="media_player.amp" />, [receiver], { size: S });
+    expect(small.q('.lamp--on')).not.toBeNull();
+    small.press('Amp');
+    expect(small.calls).toEqual([['media_player.turn_off', undefined, 'media_player.amp']]);
+    cleanup();
+    const { view } = mount(<MediaPlayerTile entityId="media_player.amp" />, [receiver], { size: M });
+    expect(view.queryByRole('button', { name: /^Play/ })).toBeNull();
+  });
+
   it('has no line to drag for a station without a length', () => {
     const { q } = mount(<MediaPlayerTile entityId="media_player.den" />, [
       player('playing', { media_title: 'Radio Five' }),
@@ -539,6 +672,15 @@ describe('VehicleTile', () => {
     expect(shut.calls).toEqual([]);
     fireEvent.click(modal().getByRole('button', { name: 'Unlock' }));
     expect(shut.calls).toEqual([['lock.unlock', undefined, 'lock.car']]);
+  });
+
+  it('asks a lock with a code for it, both ways', () => {
+    const coded = entity('lock.car', 'unlocked', { code_format: '^\\d{4}$' });
+    const { calls, press } = mount(tile, [car, coded]);
+    press('Lock Car');
+    fireEvent.change(modal().getByLabelText(/^Code/), { target: { value: '1234' } });
+    fireEvent.click(modal().getByRole('button', { name: 'Lock' }));
+    expect(calls).toEqual([['lock.lock', { code: '1234' }, 'lock.car']]);
   });
 
   it('asks before it starts, and sends nothing on Cancel', () => {

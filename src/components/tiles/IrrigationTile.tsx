@@ -54,7 +54,7 @@ import {
   usePaneValue,
   useRoomBeside,
   useTouchPx,
-  type Command,
+  wantsOn,
   type StripTone,
 } from '../pane';
 
@@ -124,8 +124,6 @@ const sayWater = (state: string) => (isWatering(state) ? 'Running' : 'Off');
 
 // The switch and its hit area at the end of a row, for the axis under the strips.
 const SWITCH_PX = 52;
-
-const wantsOn = (command: Command, on: boolean) => (command.value != null ? command.value === 'on' : on);
 
 interface ZoneRowProps {
   zone: Zone;

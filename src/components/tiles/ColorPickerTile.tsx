@@ -4,6 +4,7 @@ import { MissingTile } from './MissingTile';
 import { Named } from './Named';
 import { ColorChart } from './ColorChart';
 import {
+  COLOR,
   askedNumbers,
   chartFor,
   colorCommand,
@@ -20,12 +21,17 @@ import { EntityDetailModal } from '../EntityDetailModal';
 import {
   ContextLine,
   Hero,
+  LEVEL,
   Lamp,
+  POWER,
   Slider,
   StateWord,
   Switch,
+  askedNumber,
+  askedText,
   brightnessOf,
   dimCommand,
+  isPending,
   lampIcons,
   switchCommand,
   useCommand,
@@ -34,6 +40,7 @@ import {
   usePaneValue,
   useStateStory,
   useTouchPx,
+  wantsOn,
 } from '../pane';
 import { paneSizeFor } from '../../layout/paneSize';
 
@@ -106,29 +113,28 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
   const skills = skillsOf(attributes);
   const kelvin = on ? readKelvin(attributes) : null;
   const color = on ? readColor(attributes) : null;
-  const pending = command.phase === 'pending';
 
   // ---- brightness ----
   const reported = brightnessOf(entity);
-  const asked = typeof command.value === 'number' ? command.value : undefined;
+  const asked = askedNumber(command, LEVEL);
   const shown = level ?? asked ?? reported;
-  const wanted = command.value === 'on' || command.value === 'off' ? command.value === 'on' : on;
-  const toggle = () => command.send(switchCommand(entityId, !wanted));
+  const toggle = () => command.send(switchCommand(entityId, !wantsOn(command, on)));
   const slider = (
     <Slider
       label={`${friendly} brightness`}
       value={reported}
       requested={asked}
       format={percent}
-      pending={pending && asked != null}
+      pending={isPending(command, LEVEL)}
       onDraft={setLevel}
       onCommit={(value) => command.send(dimCommand(value))}
     />
   );
 
   // ---- color ----
-  const askedColor = askedNumbers(command.value, 'color') as Hs | null;
-  const askedKelvin = askedNumbers(command.value, 'white')?.[0];
+  const wantedColor = askedText(command, COLOR);
+  const askedColor = askedNumbers(wantedColor, 'color') as Hs | null;
+  const askedKelvin = askedNumbers(wantedColor, 'white')?.[0];
   const chart = (across: number, down: number) => (
     <ColorChart
       label={`${friendly} colors`}
@@ -136,7 +142,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
       columns={across}
       hs={kelvin == null ? (color?.hs ?? null) : null}
       kelvin={kelvin}
-      requested={command.value}
+      requested={wantedColor}
       dim={!on}
       onPick={(swatch) => command.send(swatch.spec)}
     />
@@ -154,6 +160,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
           max={index === 0 ? 359 : 100}
           format={(v) => (index === 0 ? colorName([v, 100]) : percent(v))}
           track={background}
+          pending={isPending(command, COLOR)}
           onDraft={(v) => setTint(v == null ? null : index === 0 ? [v, hs[1]] : [hs[0], v])}
           // At 0% every hue is white. Choosing one means wanting to see it.
           onCommit={(v) =>
@@ -175,7 +182,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
         nudge={250}
         format={kelvins}
         track={whites(skills.white.min, skills.white.max)}
-        pending={pending && askedKelvin != null}
+        pending={isPending(command, COLOR)}
         onDraft={setWarmth}
         onCommit={(value) => command.send(whiteCommand(value))}
       />
@@ -215,7 +222,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
           <>
             <Lamp
               state={on ? 'on' : 'off'}
-              pending={pending && (command.value === 'on' || command.value === 'off')}
+              pending={isPending(command, POWER)}
               {...lampIcons(icon, entityId)}
               color={lampColor(entity)}
               label={friendly}

@@ -24,6 +24,7 @@ import {
   ListSlot,
   Row,
   StateWord,
+  askedText,
   useCommand,
   useMinute,
   usePaneSize,
@@ -44,16 +45,16 @@ interface TodoListTileProps {
 
 const EMPTY: TodoItem[] = [];
 
-// What was asked of the list, as one value: which task, and done or not.
-const asked = (item: TodoItem, status: TodoItem['status']) => `${status}|${item.uid}`;
-
 function tick(command: Command, item: TodoItem) {
   const status = isDone(item) ? 'needs_action' : 'completed';
   command.send({
     domain: 'todo',
     service: 'update_item',
     data: { item: item.uid, status },
-    value: asked(item, status),
+    // Every task is a request of its own: two ticked one after the other stay
+    // ticked, and each is reported when it goes wrong.
+    topic: item.uid,
+    value: status,
     done: (entity) => readTasks(entity)?.find((i) => i.uid === item.uid)?.status === status,
   });
 }
@@ -70,7 +71,7 @@ const Task: FC<TaskProps> = ({ item, command, now, low = false }) => {
   const { locale } = useHassEnv();
   const done = isDone(item);
   // On its way: the box shows what was asked for, in the color of a request.
-  const wanted = command.value === asked(item, done ? 'needs_action' : 'completed');
+  const wanted = askedText(command, item.uid) === (done ? 'needs_action' : 'completed');
   const late = isLate(item, now);
   return (
     <div

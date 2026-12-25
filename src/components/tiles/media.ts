@@ -13,6 +13,7 @@ const FEATURES = {
   turnOn: 128,
   turnOff: 256,
   source: 2048,
+  stop: 4096,
   play: 16384,
   shuffle: 32768,
   repeat: 262144,
@@ -86,56 +87,66 @@ export function volumeOf({ attributes: a }: HassEntity): number | null {
 
 // ---- commands -------------------------------------------------------------------
 
-const media = (service: string, rest: Partial<CommandSpec> = {}): CommandSpec => ({
+// Things a player can be asked for side by side.
+export const PLAY = 'play';
+export const SEEK = 'seek';
+export const VOLUME = 'volume';
+export const SOURCE = 'source';
+
+const media = (service: string, topic: string, rest: Partial<CommandSpec> = {}): CommandSpec => ({
   domain: 'media_player',
   service,
-  value: service,
+  topic,
   ...rest,
 });
 
-// Play or pause, by name where the player knows the two apart. Asking for the state
-// you want is safer than asking for the other one (see switchCommand).
-export function playCommand(entity: HassEntity): CommandSpec {
-  const stop = isPlaying(entity.state);
-  const apart = mediaCan(entity, 'play') && mediaCan(entity, 'pause');
-  return media(apart ? (stop ? 'media_pause' : 'media_play') : 'media_play_pause', {
-    value: 'play',
-    done: (e) => isPlaying(e.state) !== stop,
-  });
+export type PlayVerb = 'play' | 'pause' | 'stop';
+
+// What its play button can do now. Null when nothing: a receiver has a volume and
+// sources, and a radio stream can often only be stopped.
+// Notes to self: not media_play_pause for a player that has just one of the two.
+// Home Assistant wants both for that service and refused it every time.
+export function playVerb(entity: HassEntity): PlayVerb | null {
+  if (!isPlaying(entity.state)) return mediaCan(entity, 'play') ? 'play' : null;
+  return mediaCan(entity, 'pause') ? 'pause' : mediaCan(entity, 'stop') ? 'stop' : null;
 }
+
+export const playCommand = (verb: PlayVerb): CommandSpec =>
+  media(`media_${verb}`, PLAY, { done: (e) => isPlaying(e.state) === (verb === 'play') });
 
 // These two change what is playing, or start it over. Nothing says for sure that it
 // has happened, so the pane says Sent.
 export const skipCommand = (forward: boolean): CommandSpec =>
-  media(forward ? 'media_next_track' : 'media_previous_track');
+  media(forward ? 'media_next_track' : 'media_previous_track', 'skip');
 
 export const seekCommand = (seconds: number): CommandSpec =>
-  media('media_seek', {
+  media('media_seek', SEEK, {
     data: { seek_position: seconds },
-    value: `seek:${seconds}`,
+    value: seconds,
     done: (e) => {
       const at = num(e.attributes.media_position);
       return at != null && Math.abs(at - seconds) < 5;
     },
+    reads: (e) => e.attributes.media_position_updated_at ?? e.attributes.media_position,
   });
 
 export const volumeCommand = (percent: number): CommandSpec =>
-  media('volume_set', {
+  media('volume_set', VOLUME, {
     data: { volume_level: percent / 100 },
     value: percent,
     done: (e) => Math.abs((num(e.attributes.volume_level) ?? -1) * 100 - percent) <= 2,
+    reads: (e) => e.attributes.volume_level,
   });
 
 export const muteCommand = (mute: boolean): CommandSpec =>
-  media('volume_mute', {
+  media('volume_mute', 'mute', {
     data: { is_volume_muted: mute },
-    value: 'mute',
     done: (e) => (e.attributes.is_volume_muted === true) === mute,
   });
 
 export const sourceCommand = (source: string): CommandSpec =>
-  media('select_source', {
+  media('select_source', SOURCE, {
     data: { source },
-    value: `source:${source}`,
+    value: source,
     done: (e) => e.attributes.source === source,
   });

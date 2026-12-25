@@ -72,7 +72,7 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
               <EntityPicker
                 value={r.entityId}
                 onChange={(v) => replace(i, { ...r, entityId: v })}
-                domains={['switch']}
+                domains={['switch', 'valve']}
               />
               <div className="row-editor__row-actions">
                 <button type="button" onClick={() => move(i, -1)}>

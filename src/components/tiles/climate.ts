@@ -2,7 +2,7 @@
 // climatePane.tsx.
 import { stateText } from '../../format/stateText';
 import type { HassEntity } from '../../types';
-import type { CommandSpec, CommandView } from '../pane/command';
+import type { CommandSpec } from '../pane/command';
 
 export interface Climate {
   mode: string;
@@ -45,8 +45,9 @@ export function readClimate({ state, attributes: a }: HassEntity, step?: number)
     target: both ? null : num(a.temperature),
     range: both ? range : null,
     humidity: num(a.current_humidity),
-    // Live climate entities carry no unit. A bare degree sign is not a guess.
-    unit: text(a.unit_of_measurement) || '\u00b0',
+    // A thermostat says its unit under a name of its own, and older ones do not say
+    // it at all. A bare degree sign is not a guess.
+    unit: text(a.temperature_unit) || text(a.unit_of_measurement) || '\u00b0',
     min: num(a.min_temp) ?? 45,
     max: num(a.max_temp) ?? 95,
     step: step || num(a.target_temp_step) || 1,
@@ -99,54 +100,54 @@ export function marksOf(min: number, max: number): number[] {
 
 // ---- commands ----------------------------------------------------------------
 
-// Everything about a thermostat goes to one entity, so one command is out at a
-// time. Its value starts with what it is about ("mode:heat"): that is how each
-// control knows whether the request is its own. A single setpoint is sent as the
-// plain number, because a device may round that one (CommandTracker.timedOut).
-export type ClimateTopic = 'range' | 'mode' | 'fan' | 'preset';
-export function askedOf(command: CommandView, topic: ClimateTopic): string | undefined {
-  const { value } = command;
-  return typeof value === 'string' && value.startsWith(`${topic}:`)
-    ? value.slice(topic.length + 1)
-    : undefined;
-}
+// What a thermostat can be asked for side by side. One setpoint or the two of a range
+// are the same topic: it has one or the other.
+export const SETPOINT = 'setpoint';
+export type ClimateTopic = 'mode' | 'fan' | 'preset';
 
-export const setpointCommand = (temperature: number): CommandSpec => ({
+// Has a setpoint arrived? A thermostat that thinks in half degrees Celsius answers 69
+// with 68.9, so anything within a step of it counts, once it has moved. Before that
+// only the number itself does: from 68.6 to 69 the old value is "close" already.
+const arrived = (now: unknown, before: unknown, asked: number, step: number): boolean =>
+  typeof now === 'number' &&
+  (Math.abs(now - asked) < 0.05 || (now !== before && Math.abs(now - asked) < step));
+
+export const setpointCommand = (temperature: number, step: number = 1): CommandSpec => ({
   domain: 'climate',
   service: 'set_temperature',
   data: { temperature },
+  topic: SETPOINT,
   value: temperature,
-  done: (e) => e.attributes.temperature === temperature,
+  done: (e, before) => arrived(e.attributes.temperature, before?.attributes.temperature, temperature, step),
+  reads: (e) => e.attributes.temperature,
 });
 
-export const rangeCommand = (low: number, high: number): CommandSpec => ({
+export const rangeCommand = (low: number, high: number, step: number = 1): CommandSpec => ({
   domain: 'climate',
   service: 'set_temperature',
   data: { target_temp_low: low, target_temp_high: high },
-  value: `range:${low}/${high}`,
-  done: (e) => e.attributes.target_temp_low === low && e.attributes.target_temp_high === high,
+  topic: SETPOINT,
+  value: `${low}/${high}`,
+  done: ({ attributes: now }, before) =>
+    arrived(now.target_temp_low, before?.attributes.target_temp_low, low, step) &&
+    arrived(now.target_temp_high, before?.attributes.target_temp_high, high, step),
+  reads: ({ attributes: a }) => `${a.target_temp_low}/${a.target_temp_high}`,
 });
 
-export const modeCommand = (mode: string): CommandSpec => ({
-  domain: 'climate',
-  service: 'set_hvac_mode',
-  data: { hvac_mode: mode },
-  value: `mode:${mode}`,
-  done: (e) => e.state === mode,
-});
+// The two ends of a range that was asked for: askedText(command, SETPOINT).
+export function askedRange(value: string | undefined): [low?: number, high?: number] {
+  const [low, high] = value?.split('/').map(Number) ?? [];
+  return [low, high];
+}
 
-export const fanModeCommand = (mode: string): CommandSpec => ({
+const choose = (topic: ClimateTopic, service: string, attribute: string, value: string): CommandSpec => ({
   domain: 'climate',
-  service: 'set_fan_mode',
-  data: { fan_mode: mode },
-  value: `fan:${mode}`,
-  done: (e) => e.attributes.fan_mode === mode,
+  service,
+  data: { [attribute]: value },
+  topic,
+  value,
+  done: (e) => (topic === 'mode' ? e.state : e.attributes[attribute]) === value,
 });
-
-export const presetCommand = (preset: string): CommandSpec => ({
-  domain: 'climate',
-  service: 'set_preset_mode',
-  data: { preset_mode: preset },
-  value: `preset:${preset}`,
-  done: (e) => e.attributes.preset_mode === preset,
-});
+export const modeCommand = (mode: string) => choose('mode', 'set_hvac_mode', 'hvac_mode', mode);
+export const fanModeCommand = (mode: string) => choose('fan', 'set_fan_mode', 'fan_mode', mode);
+export const presetCommand = (preset: string) => choose('preset', 'set_preset_mode', 'preset_mode', preset);

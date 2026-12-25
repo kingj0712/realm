@@ -10,8 +10,8 @@ interface ColorChartProps {
   // What the light shows, one of the two. Neither: nothing is marked.
   hs: Hs | null;
   kelvin: number | null;
-  // command.value, for the one that was asked for.
-  requested?: string | number;
+  // askedText(command, COLOR): the one that was asked for.
+  requested: string | undefined;
   // The light is off. Picking a color turns it on.
   dim?: boolean;
   onPick: (swatch: Swatch) => void;

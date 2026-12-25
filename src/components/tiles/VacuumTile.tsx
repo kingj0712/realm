@@ -3,7 +3,7 @@ import { mdiRobotVacuum } from '@mdi/js';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { RobotVacuum } from './RobotVacuum';
-import { fanSpeedsOf, suctionCommand, vacuumActions, type VacuumAction } from './vacuum';
+import { SUCTION, fanSpeedsOf, suctionCommand, vacuumActions, type VacuumAction } from './vacuum';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { sentenceCase, stateText } from '../../format/stateText';
 import { EntityDetailModal } from '../EntityDetailModal';
@@ -17,8 +17,10 @@ import {
   StateWord,
   Stats,
   TagRow,
+  askedText,
   attrText,
   buttonsWidth,
+  isPending,
   isRestState,
   useCommand,
   useLampLead,
@@ -89,32 +91,27 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon }) => {
   const active = !isRestState(state) && state !== 'paused';
   const wrong = state === 'error';
   const low = battery != null && battery < LOW;
-  const pending = command.phase === 'pending';
   const send = ({ spec }: VacuumAction) => command.send(spec);
   const button = (action: VacuumAction) => (
     <Button
       key={action.label}
       label={action.label}
       name={`${action.label}, ${friendly}`}
-      pending={pending && command.value === action.spec.value}
+      pending={isPending(command, action.spec.topic!, action.spec.value)}
       onPress={() => send(action)}
     />
   );
 
   const speeds = fanSpeedsOf(entity);
   const speed = attrText(entity, 'fan_speed') ?? '';
-  const askedSpeed =
-    typeof command.value === 'string' && command.value.startsWith('speed:')
-      ? command.value.slice(6)
-      : undefined;
   const suction = (named = false) =>
     speeds.length > 1 && (
       <Segmented
         label="Suction"
         options={speeds.map((s) => ({ value: s, label: sentenceCase(s) }))}
         value={speed}
-        requested={askedSpeed}
-        pending={pending && askedSpeed != null}
+        requested={askedText(command, SUCTION)}
+        pending={isPending(command, SUCTION)}
         showName={named}
         onSelect={(s) => command.send(suctionCommand(s))}
       />

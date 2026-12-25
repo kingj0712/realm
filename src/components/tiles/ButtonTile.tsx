@@ -15,6 +15,7 @@ import {
   Lamp,
   StateWord,
   buttonsWidth,
+  isPending,
   isRestState,
   lampIcons,
   useCommand,
@@ -22,6 +23,7 @@ import {
   usePaneSize,
   useRoomBeside,
   useStateStory,
+  type CommandSpec,
 } from '../pane';
 
 interface StateConfig {
@@ -53,6 +55,7 @@ interface ButtonTileProps {
 // worth counting.
 const STATES: Record<string, { all: readonly string[]; active: string }> = {
   cover: { all: ['open', 'closed', 'opening', 'closing'], active: 'open' },
+  valve: { all: ['open', 'closed', 'opening', 'closing'], active: 'open' },
   lock: { all: ['unlocked', 'locked'], active: 'unlocked' },
 };
 const ON_OFF = { all: ['on', 'off'], active: 'on' } as const;
@@ -137,17 +140,18 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   const icons = lampIcons(icon, entityId);
 
   // The service stands in for a value: it says which of two buttons is waiting.
-  const send = ({ spec }: ButtonAction) => command.send({ ...spec, value: spec.service });
+  const send = (spec: CommandSpec) => command.send({ ...spec, value: spec.service });
   const press = (action: ButtonAction) => {
-    if (confirmBeforeAction && !action.always) setAsking(action);
-    else send(action);
+    const asks = confirmBeforeAction || action.asks || action.withCode;
+    if (asks && !action.always) setAsking(action);
+    else send(action.spec);
   };
   const button = (action: ButtonAction) => (
     <Button
       key={action.spec.service}
       label={action.label}
       name={`${action.label} ${friendly}`}
-      pending={pending && command.value === action.spec.service}
+      pending={isPending(command, action.spec.topic ?? '', action.spec.service)}
       onPress={() => press(action)}
     />
   );
@@ -160,13 +164,14 @@ export const ButtonTile: FC<ButtonTileProps> = ({
         status={now.status}
         since={live.last_changed}
         // Without a button the square is the button, and a lamp carries no mark.
-        indicator={roomForButton ? 'body' : 'header'}
+        indicator={roomForButton || actions.length === 0 ? 'body' : 'header'}
         meta={story.held || undefined}
-        command={command}
+        command={actions.length > 0 ? command : undefined}
         onClick={() => setOpen(true)}
         primary={
           <>
-            {roomForButton ? (
+            {/* A sensor has nothing to press: then it is a window, too. */}
+            {roomForButton || actions.length === 0 ? (
               <Annunciator
                 status={wrong ?? (active ? 'active' : 'rest')}
                 icon={<Icon path={active ? icons.iconOn : icons.icon} />}
@@ -186,7 +191,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
         context={line ? <ContextLine>{line}</ContextLine> : undefined}
         flex={story.flex}
         attrs={story.attrs}
-        footer={roomForButton ? <>{shown.map(button)}</> : undefined}
+        footer={roomForButton && shown.length > 0 ? <>{shown.map(button)}</> : undefined}
       />
       {open && (
         <EntityDetailModal
@@ -194,7 +199,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
           title={friendly}
           pill={now.text}
           onClose={() => setOpen(false)}
-          controls={<>{actions.map(button)}</>}
+          controls={actions.length > 0 ? <>{actions.map(button)}</> : undefined}
         />
       )}
       {asking && (
@@ -203,10 +208,11 @@ export const ButtonTile: FC<ButtonTileProps> = ({
           message={confirmMessage || `${asking.label} ${friendly}?`}
           confirmText={asking.label}
           tone="caution"
+          askCode={asking.withCode != null}
           onCancel={() => setAsking(null)}
-          onConfirm={() => {
+          onConfirm={(code) => {
             setAsking(null);
-            send(asking);
+            send(asking.withCode?.(code) ?? asking.spec);
           }}
         />
       )}

@@ -41,6 +41,57 @@ describe('buttonActions', () => {
     expect(act('cover.blinds', 'open', { attributes: { current_position: 100 } })).toHaveLength(1);
   });
 
+  it('has both ways for a cover whose state is a guess', () => {
+    const guess = { attributes: { assumed_state: true } };
+    expect(act('cover.garage', 'closed', guess)).toEqual([
+      'Open: cover.open_cover',
+      'Close: cover.close_cover',
+    ]);
+    expect(act('cover.garage', 'open', guess)).toEqual([
+      'Close: cover.close_cover',
+      'Open: cover.open_cover',
+    ]);
+  });
+
+  it('calls only what Home Assistant has for the domain', () => {
+    expect(act('group.downstairs', 'on')).toEqual(['Turn off: homeassistant.turn_off']);
+    expect(act('valve.garden', 'closed')).toEqual(['Open: valve.open_valve']);
+    expect(act('vacuum.den', 'cleaning')).toEqual(['Pause: vacuum.pause', 'Dock: vacuum.return_to_base']);
+    expect(act('lawn_mower.lawn', 'docked')).toEqual(['Mow: lawn_mower.start_mowing']);
+    expect(act('lawn_mower.lawn', 'error')).toEqual(['Dock: lawn_mower.dock']);
+    expect(act('alarm_control_panel.h', 'armed_away')).toEqual(['Disarm: alarm_control_panel.alarm_disarm']);
+    expect(act('alarm_control_panel.h', 'disarmed', { attributes: { supported_features: 2 } })).toEqual([
+      'Arm away: alarm_control_panel.alarm_arm_away',
+    ]);
+    expect(act('update.core', 'on', { attributes: { supported_features: 1 } })).toEqual([
+      'Install: update.install',
+    ]);
+    expect(act('media_player.den', 'playing')).toEqual(['Turn off: media_player.turn_off']);
+    expect(act('climate.den', 'heat', { attributes: { supported_features: 385 } })).toEqual([
+      'Turn off: climate.turn_off',
+    ]);
+  });
+
+  it('offers nothing where there is nothing to do', () => {
+    expect(act('binary_sensor.front_door', 'on')).toEqual([]);
+    expect(act('sensor.temperature', '21')).toEqual([]);
+    expect(act('person.jo', 'home')).toEqual([]);
+    expect(act('group.family', 'home')).toEqual([]);
+    expect(act('update.core', 'off')).toEqual([]);
+    expect(act('climate.den', 'heat', { attributes: { supported_features: 1 } })).toEqual([]);
+  });
+
+  it('asks for a code where one is wanted, and always before an update', () => {
+    const coded = (id: string, state: string, more: Record<string, unknown> = {}) =>
+      buttonActions({ entity: entity(id, state, { code_format: 'number', ...more }) })[0];
+    expect(coded('lock.front', 'locked').withCode?.('12').data).toEqual({ code: '12' });
+    // Left empty: Home Assistant may have it saved.
+    expect(coded('lock.front', 'locked').withCode?.(undefined).data).toBeUndefined();
+    expect(coded('alarm_control_panel.h', 'armed_away').withCode).toBeDefined();
+    expect(coded('alarm_control_panel.h', 'disarmed', { code_arm_required: false }).withCode).toBeUndefined();
+    expect(buttonActions({ entity: entity('update.core', 'on') })[0].asks).toBe(true);
+  });
+
   it("keeps the owner's words, but not the old defaults", () => {
     expect(act('cover.garage', 'closed', { buttonText: 'OPERATE' })).toEqual(['Open: cover.open_cover']);
     expect(act('light.hall', 'on', { buttonText: 'Toggle' })).toEqual(['Turn off: light.turn_off']);

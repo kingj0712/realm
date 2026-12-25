@@ -219,6 +219,25 @@ describe('IrrigationTile', () => {
     expect(getByRole('switch', { name: 'Beds' }).getAttribute('aria-checked')).toBe('false');
   });
 
+  it('waters through a valve, and waits for it to move', async () => {
+    const beds = [{ entityId: 'valve.beds', label: 'Beds' }];
+    const { calls, store, getByRole, q } = mount(<IrrigationTile zones={beds} />, [
+      entity('valve.beds', 'closed'),
+    ]);
+    fireEvent.click(getByRole('button', { name: 'Start Beds' }));
+    expect(calls).toHaveBeenLastCalledWith('valve', 'open_valve', undefined, { entity_id: 'valve.beds' });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    // Closed is not off, and it used to count as open.
+    expect(q('.tile.is-confirmed')).toBeNull();
+    act(() => store.setEntity('valve.beds', { state: 'opening' }));
+    expect(q('.tile.is-confirmed')).not.toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    fireEvent.click(getByRole('button', { name: 'Stop Beds' }));
+    expect(calls).toHaveBeenLastCalledWith('valve', 'close_valve', undefined, { entity_id: 'valve.beds' });
+    act(() => store.setEntity('valve.beds', { state: 'closed' }));
+    expect(q('.tile.is-confirmed')).not.toBeNull();
+  });
+
   it('keeps quiet about the past it has not seen', () => {
     const { text, all, q } = mount(<IrrigationTile zones={zones} />, [lawn('off'), beds('off')], {
       size: XL,
@@ -278,6 +297,18 @@ describe('TodoListTile', () => {
       { entity_id: 'todo.chores' },
     );
     expect(queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps a task ticked when the next one is ticked before the list has answered', async () => {
+    const items = ['a', 'b', 'c'].map((uid) => ({ uid, summary: `Task ${uid}`, status: 'needs_action' }));
+    const { container } = mount(<TodoListTile entityId="todo.x" />, [entity('todo.x', '3', { items })], {
+      size: [336, 328],
+    });
+    const boxes = [...container.querySelectorAll('[role=checkbox]')];
+    fireEvent.click(boxes[0]);
+    fireEvent.click(boxes[1]);
+    const asked = [...container.querySelectorAll('.task')].map((t) => t.classList.contains('is-asked'));
+    expect(asked).toEqual([true, true, false]);
   });
 
   it("shows the count of a list that keeps its items to itself (Home Assistant's own do)", () => {
@@ -403,6 +434,24 @@ describe('AreaListTile', () => {
     act(() => fireEvent.click(getByRole('switch', { name: 'loft, light' })));
     expect(calls).toHaveBeenCalledWith('light', 'turn_on', undefined, { entity_id: 'light.loft' });
     expect(queryByRole('dialog')).toBeNull();
+  });
+
+  it('has a switch only for what can be switched', () => {
+    const rows = [
+      {
+        label: 'Hall',
+        cells: [
+          { type: 'toggle' as const, entityId: 'binary_sensor.hall' },
+          { type: 'toggle' as const, entityId: 'light.hall' },
+        ],
+      },
+    ];
+    const { container } = mount(
+      <AreaListTile label="Rooms" rows={rows} />,
+      [entity('binary_sensor.hall', 'on'), entity('light.hall', 'on')],
+      { size: [680, 216] },
+    );
+    expect(container.querySelectorAll('[role=switch]')).toHaveLength(1);
   });
 
   it('shows the reading that matters on a phone', () => {

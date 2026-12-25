@@ -5,6 +5,7 @@ import {
   mdiPower,
   mdiSkipNext,
   mdiSkipPrevious,
+  mdiStop,
   mdiVolumeHigh,
   mdiVolumeMedium,
   mdiVolumeOff,
@@ -13,22 +14,28 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { MediaArt } from './MediaArt';
 import {
+  PLAY,
+  SEEK,
+  SOURCE,
+  VOLUME,
   clockTime,
   isPlaying,
   mediaCan,
   muteCommand,
   nowPlaying,
   playCommand,
+  playVerb,
   positionAt,
   seekCommand,
   skipCommand,
   sourceCommand,
   volumeCommand,
   volumeOf,
+  type PlayVerb,
 } from './media';
 import { useSecond } from './useSecond';
 import { useEntityDisplay, useHassEnv } from '../../hass';
-import { stateText } from '../../format/stateText';
+import { sentenceCase, stateText } from '../../format/stateText';
 import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
@@ -36,10 +43,14 @@ import {
   Button,
   ContextLine,
   Lamp,
+  POWER,
   Segmented,
   Slider,
   StateWord,
+  askedNumber,
+  askedText,
   attrText,
+  isPending,
   switchCommand,
   useCommand,
   useHeld,
@@ -47,6 +58,7 @@ import {
   usePaneSize,
   usePaneValue,
   useRoomOver,
+  type Command,
 } from '../pane';
 
 interface MediaPlayerTileProps {
@@ -56,6 +68,7 @@ interface MediaPlayerTileProps {
 }
 
 const NONE: readonly never[] = [];
+const PLAY_ICONS: Record<PlayVerb, string> = { play: mdiPlay, pause: mdiPause, stop: mdiStop };
 const percent = (v: number) => `${v}%`;
 
 // An icon everybody knows from every remote. The one kind of button without a word.
@@ -83,26 +96,30 @@ const Square: FC<{
 
 // Where the song is, on the track it is played on. It counts by itself, so only
 // this line is drawn again every second and not the whole pane.
-const Progress: FC<{ entity: HassEntity; duration: number; onSeek?: (seconds: number) => void }> = ({
+const Progress: FC<{ entity: HassEntity; duration: number; command?: Command }> = ({
   entity,
   duration,
-  onSeek,
+  command,
 }) => {
   const now = useSecond(entity.state === 'playing');
-  const [draft, setDraft] = useState<number | null>(null);
+  const [held, setDraft] = useState<number | null>(null);
+  const asked = command && askedNumber(command, SEEK);
+  const draft = held ?? asked;
   const at = Math.floor(positionAt(entity, now) ?? 0);
   return (
     <div className="media-progress">
       <span className={draft == null ? undefined : 'is-asked'}>{clockTime(draft ?? at)}</span>
-      {onSeek ? (
+      {command ? (
         <Slider
           label="Position"
           value={at}
+          requested={asked}
+          pending={isPending(command, SEEK)}
           max={Math.floor(duration)}
           nudge={10}
           format={clockTime}
           onDraft={setDraft}
-          onCommit={onSeek}
+          onCommit={(seconds) => command.send(seekCommand(seconds))}
         />
       ) : (
         <span className="media-progress__bar">
@@ -164,7 +181,6 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
 
   const { state } = entity;
   const playing = isPlaying(state);
-  const pending = command.phase === 'pending';
   const word = stateText(entity, {
     formatEntityState: env.formatEntityState,
     language: env.locale?.language,
@@ -173,13 +189,15 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
   const source = attrText(entity, 'source') ?? '';
 
   // ---- controls ----
-  const play = () => command.send(playCommand(entity));
-  const turnOn = () => command.send(switchCommand(entityId, true));
-  const playButton = (
+  const verb = playVerb(entity);
+  const play = verb && (() => command.send(playCommand(verb)));
+  const turn = (on: boolean) =>
+    mediaCan(entity, on ? 'turnOn' : 'turnOff') ? () => command.send(switchCommand(entityId, on)) : undefined;
+  const playButton = verb && play && (
     <Square
-      icon={playing ? mdiPause : mdiPlay}
-      name={`${playing ? 'Pause' : 'Play'} ${friendly}`}
-      pending={pending && command.value === 'play'}
+      icon={PLAY_ICONS[verb]}
+      name={`${sentenceCase(verb)} ${friendly}`}
+      pending={isPending(command, PLAY)}
       wide
       onPress={play}
     />
@@ -194,7 +212,6 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
       />
     );
   const level = volumeOf(entity);
-  const askedLevel = typeof command.value === 'number' ? command.value : undefined;
   const muted = level === 0;
   const volume = level != null && mediaCan(entity, 'volume') && (
     <div className="media-volume">
@@ -208,9 +225,9 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
       <Slider
         label={`${friendly} volume`}
         value={level}
-        requested={askedLevel}
+        requested={askedNumber(command, VOLUME)}
         format={percent}
-        pending={pending && askedLevel != null}
+        pending={isPending(command, VOLUME)}
         onCommit={(v) => command.send(volumeCommand(v))}
       />
     </div>
@@ -225,21 +242,23 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
       {withVolume && volume}
     </div>
   );
-  const seekable = mediaCan(entity, 'seek');
   const progress = track?.duration ? (
     <Progress
       entity={entity}
       duration={track.duration}
-      onSeek={seekable ? (s) => command.send(seekCommand(s)) : undefined}
+      command={mediaCan(entity, 'seek') ? command : undefined}
     />
   ) : null;
-  const power = off && mediaCan(entity, 'turnOn') && (
+  const turnOn = turn(true);
+  const power = off && turnOn && (
     <Button label="Turn on" name={`Turn on ${friendly}`} icon={mdiPower} onPress={turnOn} />
   );
+  const turnOff = turn(false);
 
-  const sources = (named = false) => (
-    <Sources entity={entity} showName={named} onSelect={(s) => command.send(sourceCommand(s))} />
-  );
+  const sources = (named = false) => <Sources entity={entity} showName={named} command={command} />;
+  // The lamp of a short pane plays and pauses. Off, or with nothing to play, it is the
+  // power button.
+  const powers = off || !play;
 
   // ---- layout ----
   let rows: ReactNode[];
@@ -283,12 +302,11 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
           <>
             {short && (
               <Lamp
-                state={playing ? 'on' : 'off'}
-                pending={pending && (command.value === 'play' || command.value === 'on')}
-                icon={off ? mdiPower : mdiPlay}
-                iconOn={mdiPause}
-                label={off ? `Turn on ${friendly}` : `${playing ? 'Pause' : 'Play'} ${friendly}`}
-                onPress={off ? (mediaCan(entity, 'turnOn') ? turnOn : undefined) : play}
+                state={powers ? (off ? 'off' : 'on') : playing ? 'on' : 'off'}
+                pending={isPending(command, powers ? POWER : PLAY)}
+                icon={powers ? mdiPower : PLAY_ICONS[verb!]}
+                label={powers ? friendly : `${sentenceCase(verb!)} ${friendly}`}
+                onPress={powers ? turn(off) : play}
               />
             )}
             {track ? (
@@ -342,13 +360,9 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
               {!off && progress}
               {!off && volume}
               {hasSources(entity) && sources(true)}
-              {!off && mediaCan(entity, 'turnOff') && (
+              {!off && turnOff && (
                 <div className="control-row">
-                  <Button
-                    label="Turn off"
-                    icon={mdiPower}
-                    onPress={() => command.send(switchCommand(entityId, false))}
-                  />
+                  <Button label="Turn off" icon={mdiPower} onPress={turnOff} />
                 </div>
               )}
             </>
@@ -363,16 +377,18 @@ const sourcesOf = ({ attributes }: HassEntity): unknown[] =>
   Array.isArray(attributes.source_list) ? attributes.source_list : [];
 const hasSources = (entity: HassEntity) => mediaCan(entity, 'source') && sourcesOf(entity).length > 1;
 
-const Sources: FC<{ entity: HassEntity; showName: boolean; onSelect: (source: string) => void }> = ({
+const Sources: FC<{ entity: HassEntity; showName: boolean; command: Command }> = ({
   entity,
   showName,
-  onSelect,
+  command,
 }) => (
   <Segmented
     label="Source"
     showName={showName}
     options={sourcesOf(entity).map((s) => ({ value: String(s), label: String(s) }))}
     value={attrText(entity, 'source') ?? ''}
-    onSelect={onSelect}
+    requested={askedText(command, SOURCE)}
+    pending={isPending(command, SOURCE)}
+    onSelect={(source) => command.send(sourceCommand(source))}
   />
 );

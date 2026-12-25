@@ -8,19 +8,24 @@ import { EntityDetailModal } from '../EntityDetailModal';
 import {
   ContextLine,
   Hero,
+  LEVEL,
   Lamp,
+  POWER,
   Segmented,
   Slider,
   StateWord,
   Switch,
+  askedNumber,
   brightnessOf,
   dimCommand,
+  isPending,
   lampIcons,
   switchCommand,
   useCommand,
   useLampLead,
   usePaneSize,
   useStateStory,
+  wantsOn,
 } from '../pane';
 
 interface SliderTileProps {
@@ -68,13 +73,11 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
 
   const on = entity.state !== 'off';
   const reported = brightnessOf(entity);
-  const asked = typeof command.value === 'number' ? command.value : undefined;
+  const asked = askedNumber(command, LEVEL);
   const shown = draft ?? asked ?? reported;
-  const pending = command.phase === 'pending';
   const dims = canDim(entity);
 
-  const wanted = command.value === 'on' || command.value === 'off' ? command.value === 'on' : on;
-  const toggle = () => command.send(switchCommand(entityId, !wanted));
+  const toggle = () => command.send(switchCommand(entityId, !wantsOn(command, on)));
   const dim = (value: number) => command.send(dimCommand(value));
 
   const slider = (
@@ -86,7 +89,7 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
       max={max}
       step={step}
       format={percent}
-      pending={pending && asked != null}
+      pending={isPending(command, LEVEL)}
       onDraft={setDraft}
       onCommit={dim}
     />
@@ -114,7 +117,7 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
           <>
             <Lamp
               state={on ? 'on' : 'off'}
-              pending={pending && asked == null}
+              pending={isPending(command, POWER)}
               {...lampIcons(icon, entityId)}
               color={lampColor(entity)}
               label={friendly}

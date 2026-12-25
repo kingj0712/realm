@@ -2,6 +2,7 @@
 // change it. Pure. Hue is 0 to 360, saturation 0 to 100, as in Home Assistant.
 import { hsToRgb, kelvinToRgb, rgbToHs, type Hs, type Rgb } from '../../format/color';
 import type { CommandSpec } from '../pane/command';
+import { POWER } from '../pane/commands';
 
 type Attributes = Record<string, unknown>;
 
@@ -77,12 +78,18 @@ export const whiteName = (kelvin: number): string =>
 
 // ---- commands ------------------------------------------------------------------
 
+// A color and a white take each other's place, so they are one topic. The value
+// says which of the two it is.
+export const COLOR = 'color';
+const about = { topic: COLOR, replaces: [POWER] };
+
 export function colorCommand([hue, saturation]: Hs): CommandSpec {
   const hs: Hs = [Math.round(hue) % 360, Math.round(saturation)];
   return {
     domain: 'light',
     service: 'turn_on',
     data: { hs_color: hs },
+    ...about,
     value: `color:${hs.join('/')}`,
     done: (e) => {
       const now = readColor(e.attributes);
@@ -99,6 +106,7 @@ export function whiteCommand(kelvin: number): CommandSpec {
     domain: 'light',
     service: 'turn_on',
     data: { color_temp_kelvin: kelvin },
+    ...about,
     value: `white:${kelvin}`,
     done: (e) => {
       const now = readKelvin(e.attributes);
@@ -108,10 +116,10 @@ export function whiteCommand(kelvin: number): CommandSpec {
 }
 
 // The part of a command's value after "color:" or "white:", as numbers.
-export function askedNumbers(value: number | string | undefined, topic: 'color' | 'white'): number[] | null {
-  if (typeof value !== 'string' || !value.startsWith(`${topic}:`)) return null;
+export function askedNumbers(value: string | undefined, kind: 'color' | 'white'): number[] | null {
+  if (!value?.startsWith(`${kind}:`)) return null;
   return value
-    .slice(topic.length + 1)
+    .slice(kind.length + 1)
     .split('/')
     .map(Number);
 }

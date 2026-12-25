@@ -135,6 +135,7 @@ describe('Slider', () => {
       <Slider
         label="Level"
         value={40}
+        requested={undefined}
         format={(v) => `${v}%`}
         onCommit={commit}
         onDraft={draft}
@@ -225,7 +226,7 @@ describe('Segmented', () => {
     const open = vi.fn();
     const view = render(
       <div onClick={open}>
-        <Segmented label="Fan" options={options} value="low" onSelect={select} />
+        <Segmented label="Fan" options={options} value="low" requested={undefined} onSelect={select} />
       </div>,
     );
     return { ...view, select, open };

@@ -122,7 +122,7 @@ export const ControlsDemo: FC = () => {
 
         <Kind name="Segmented">
           <State name="Works">
-            <Segmented label="Fan" options={FAN} value={fan} onSelect={setFan} />
+            <Segmented label="Fan" options={FAN} value={fan} requested={undefined} onSelect={setFan} />
           </State>
           <State name="Asked for High">
             <Segmented label="Fan" options={FAN} value="low" requested="high" onSelect={noop} />
@@ -131,10 +131,10 @@ export const ControlsDemo: FC = () => {
             <Segmented label="Fan" options={FAN} value="low" requested="high" pending onSelect={noop} />
           </State>
           <State name="Too many to show">
-            <Segmented label="Mode" options={MODES} value={mode} onSelect={setMode} />
+            <Segmented label="Mode" options={MODES} value={mode} requested={undefined} onSelect={setMode} />
           </State>
           <State name="Disabled">
-            <Segmented label="Fan" options={FAN} value="low" disabled onSelect={noop} />
+            <Segmented label="Fan" options={FAN} value="low" requested={undefined} disabled onSelect={noop} />
           </State>
         </Kind>
 
@@ -158,7 +158,13 @@ export const ControlsDemo: FC = () => {
 
         <Kind name="Slider">
           <State name="Works">
-            <Slider label="Brightness" value={level} format={percent} onCommit={setLevel} />
+            <Slider
+              label="Brightness"
+              value={level}
+              requested={undefined}
+              format={percent}
+              onCommit={setLevel}
+            />
           </State>
           <State name="Asked for more, asked for less">
             <Slider label="More" value={30} requested={70} format={percent} onCommit={noop} />
@@ -171,6 +177,7 @@ export const ControlsDemo: FC = () => {
             <Slider
               label="Color temperature"
               value={3000}
+              requested={undefined}
               min={2200}
               max={6500}
               step={50}
@@ -180,7 +187,14 @@ export const ControlsDemo: FC = () => {
             />
           </State>
           <State name="Disabled">
-            <Slider label="Disabled" value={40} disabled format={percent} onCommit={noop} />
+            <Slider
+              label="Disabled"
+              value={40}
+              requested={undefined}
+              disabled
+              format={percent}
+              onCommit={noop}
+            />
           </State>
         </Kind>
 

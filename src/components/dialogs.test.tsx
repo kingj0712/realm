@@ -1,12 +1,19 @@
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HassProvider, HassStore } from '../hass';
+import type { HassEntity } from '../types';
 import { ConfirmModal } from './ConfirmModal';
+import { ToastHost } from './ToastHost';
 import { TileModal } from './tiles/TileModal';
+import { ToggleTile } from './tiles/ToggleTile';
 
-// What a keyboard and a screen reader meet when something opens over the dashboard.
+// What a keyboard and a screen reader meet when something opens over the dashboard,
+// and who tells the operator that a command went wrong.
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 const dialogs = () => [...document.querySelectorAll<HTMLElement>('[role=dialog]')];
@@ -80,5 +87,67 @@ describe('a window', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(dialogs()).toHaveLength(1);
     expect(document.activeElement).toBe(unlock);
+  });
+});
+
+describe('a command that goes wrong', () => {
+  const light = (state: string): HassEntity => ({
+    entity_id: 'light.den',
+    state,
+    attributes: { friendly_name: 'Den' },
+    last_changed: new Date().toISOString(),
+    last_updated: new Date().toISOString(),
+    context: { id: 'c', user_id: null, parent_id: null },
+  });
+  const toasts = () => [...document.querySelectorAll('.toast__detail')].map((t) => t.textContent);
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  let answer: { ok: () => void; no: (e: unknown) => void };
+  const mount = () => {
+    const store = new HassStore({ 'light.den': light('off') });
+    store.setServiceHandler(() => new Promise<void>((ok, no) => (answer = { ok, no })));
+    const view = render(
+      <HassProvider store={store}>
+        <ToggleTile entityId="light.den" />
+        <ToastHost />
+      </HassProvider>,
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Den' }));
+    return store;
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('is told once, by the pane that sent it', async () => {
+    mount();
+    answer.no({ message: 'Refused' });
+    await wait(0);
+    expect(toasts()).toEqual(['Turning on: Refused']);
+  });
+
+  it('is told once when Home Assistant gives up after the pane has', async () => {
+    mount();
+    await wait(11_500);
+    answer.no({ message: 'Failed to deliver message' });
+    await wait(10);
+    expect(toasts()).toEqual(['Turning on: No response']);
+  });
+
+  it('is taken back when the lamp comes on after all', async () => {
+    const store = mount();
+    await wait(10_600);
+    expect(toasts()).toHaveLength(1);
+    act(() => store.setEntity('light.den', { state: 'on' }));
+    expect(toasts()).toEqual([]);
+    expect(document.querySelector('.request-line--failed')).toBeNull();
+  });
+
+  it('says nothing about a call that worked', async () => {
+    const store = mount();
+    act(() => store.setEntity('light.den', { state: 'on' }));
+    answer.ok();
+    await wait(1000);
+    expect(document.querySelectorAll('.toast')).toHaveLength(0);
   });
 });

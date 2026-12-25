@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { HassEntity } from '../../types';
 import { gradeOf, PM25_LIMITS } from './airQuality';
-import { climateLine, marksOf, readClimate, setpointCommand } from './climate';
-import { fanSpeedCommand, fanSpeedOf, turnSeconds } from './fan';
+import { climateLine, marksOf, rangeCommand, readClimate, setpointCommand } from './climate';
+import {
+  fanSpeedCommand,
+  fanSpeedOf,
+  hasSpeeds,
+  percentOfSpeed,
+  speedOfPercent,
+  speedsOf,
+  turnSeconds,
+} from './fan';
 import {
   chartFor,
   closestTo,
@@ -13,7 +21,7 @@ import {
   skillsOf,
   whiteName,
 } from './lightColor';
-import { clockTime, nowPlaying, playCommand, positionAt, volumeOf } from './media';
+import { clockTime, nowPlaying, playCommand, playVerb, positionAt, volumeOf } from './media';
 import { durationSeconds, readTimer } from './timer';
 import { vacuumActions } from './vacuum';
 import { climateCommand, readVehicle } from './vehicleStart';
@@ -70,7 +78,8 @@ describe('climate', () => {
     expect(read('heat', { temperature: 70 })).toMatchObject({ target: 70, range: null });
   });
 
-  it('prints a bare degree sign for a live entity, which has no unit', () => {
+  it('takes the unit a thermostat sends, and a bare degree sign from one that has none', () => {
+    expect(read('heat', { temperature_unit: '\u00b0C' }).unit).toBe('\u00b0C');
     expect(read('heat', {}).unit).toBe('\u00b0');
   });
 
@@ -79,6 +88,22 @@ describe('climate', () => {
     expect(data).toEqual({ temperature: 71 });
     expect(done?.(entity('heat', { temperature: 70 }))).toBe(false);
     expect(done?.(entity('heat', { temperature: 71 }))).toBe(true);
+  });
+
+  it('takes a setpoint the device rounded, but not the one it had before', () => {
+    // 69 in half degrees Celsius is 68.9.
+    const { done } = setpointCommand(69, 1);
+    const before = entity('heat', { temperature: 68.6 });
+    expect(done?.(before, before)).toBe(false);
+    expect(done?.(entity('heat', { temperature: 68.9 }), before)).toBe(true);
+    expect(done?.(entity('heat', { temperature: 70 }), before)).toBe(false);
+    const range = rangeCommand(69, 76, 1);
+    const at = (low: number, high: number) =>
+      entity('heat_cool', { target_temp_low: low, target_temp_high: high });
+    const was = at(68, 76.1);
+    expect(range.done?.(was, was)).toBe(false);
+    expect(range.done?.(at(68.9, 76), was)).toBe(true);
+    expect(range.done?.(at(68.9, 74), was)).toBe(false);
   });
 
   it('marks its scale in fives, or in ones for a narrow range', () => {
@@ -156,6 +181,25 @@ describe('fan', () => {
     expect(fanSpeedCommand(50)).toMatchObject({ service: 'set_percentage', data: { percentage: 50 } });
   });
 
+  it('chooses every speed it has, by the numbers Home Assistant reports for them', () => {
+    // What an integration makes of a percentage (util/percentage.py): rounded up.
+    const speedFor = (percent: number, n: number) => Math.ceil((percent * n) / 100);
+    for (const n of [3, 4, 6, 8, 100]) {
+      const speeds = Array.from({ length: n }, (_, i) => i + 1);
+      expect(speeds.map((k) => speedFor(percentOfSpeed(k, n), n))).toEqual(speeds);
+      expect(speeds.map((k) => speedOfPercent(percentOfSpeed(k, n), n))).toEqual(speeds);
+    }
+    expect([1, 2, 3, 4, 5, 6].map((k) => percentOfSpeed(k, 6))).toEqual([16, 33, 50, 66, 83, 100]);
+    expect(speedsOf(entity('on', { percentage_step: 16.666666666666668 }))).toBe(6);
+  });
+
+  it('still has its speeds while a preset runs it and nobody knows how fast', () => {
+    const fan = entity('on', { supported_features: 1 + 8, percentage: null, preset_mode: 'auto' });
+    expect(hasSpeeds(fan)).toBe(true);
+    expect(fanSpeedOf(fan)).toBeNull();
+    expect(hasSpeeds(entity('on', { supported_features: 8, percentage: 100 }))).toBe(false);
+  });
+
   it('never turns faster than once in two seconds', () => {
     expect(turnSeconds(100)).toBe(2);
     expect(turnSeconds(400)).toBe(2);
@@ -219,9 +263,19 @@ describe('media', () => {
   });
 
   it('asks for the state it wants, by name where the player has both', () => {
-    expect(playCommand(entity('playing', { supported_features: 1 + 16384 })).service).toBe('media_pause');
-    expect(playCommand(entity('paused', { supported_features: 1 + 16384 })).service).toBe('media_play');
-    expect(playCommand(entity('playing', { supported_features: 1 })).service).toBe('media_play_pause');
+    expect(playVerb(entity('playing', { supported_features: 1 + 16384 }))).toBe('pause');
+    expect(playVerb(entity('paused', { supported_features: 1 + 16384 }))).toBe('play');
+    expect(playCommand('pause').service).toBe('media_pause');
+    expect(playCommand('stop').service).toBe('media_stop');
+  });
+
+  it('offers nothing a player would refuse', () => {
+    // Home Assistant wants Play AND Pause for media_play_pause, so that is never it.
+    expect(playVerb(entity('playing', { supported_features: 1 }))).toBe('pause');
+    expect(playVerb(entity('paused', { supported_features: 1 }))).toBeNull();
+    expect(playVerb(entity('playing', { supported_features: 4096 }))).toBe('stop');
+    // A receiver: volume and sources.
+    expect(playVerb(entity('on', { supported_features: 4 + 2048 }))).toBeNull();
   });
 
   it('is silent when muted and says nothing about a volume it does not know', () => {

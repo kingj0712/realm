@@ -4,7 +4,7 @@ import { clampToStep } from './sliderMath';
 interface SetpointInput {
   // What the device reports.
   value: number;
-  // What was asked for and not reported yet (command.value).
+  // What was asked for and not reported yet (askedNumber).
   requested?: number;
   min: number;
   max: number;

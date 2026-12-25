@@ -4,7 +4,8 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { Named } from './Named';
 import { FILTER_DUE, GRADE_WORDS, PM25_LIMITS, gradeOf } from './airQuality';
-import { fanPresetCommand, fanSpeedCommand, fanSpeedOf, fanStep, turnSeconds } from './fan';
+import { SPEED, fanPresetCommand, fanSpeedOf, hasSpeeds, turnSeconds } from './fan';
+import { FanSlider } from './FanSlider';
 import { DAY_MS, useEntity, useEntityDisplay, useHassEnv, useHistoryPoints } from '../../hass';
 import { sentenceCase } from '../../format/stateText';
 import type { HassEntity } from '../../types';
@@ -14,14 +15,16 @@ import {
   Hero,
   Lamp,
   Meter,
+  POWER,
   Segmented,
-  Slider,
   StateWord,
   Stats,
   Switch,
   TrendSlot,
+  askedText,
   evaluateThresholds,
   hasTrend,
+  isPending,
   minSpanFor,
   readingOf,
   switchCommand,
@@ -31,6 +34,7 @@ import {
   usePaneValue,
   useRoomAfter,
   useRoomBeside,
+  wantsOn,
   type Stat,
 } from '../pane';
 
@@ -52,7 +56,8 @@ function fanText(fan: HassEntity): string {
   if (fan.state === 'off') return 'Purifier off';
   const preset = fan.attributes.preset_mode;
   const mode = typeof preset === 'string' && preset ? sentenceCase(preset) : 'Fan';
-  return typeof fan.attributes.percentage === 'number' ? `${mode} at ${fanSpeedOf(fan)}%` : mode;
+  const speed = hasSpeeds(fan) ? fanSpeedOf(fan) : null;
+  return speed == null ? mode : `${mode} at ${speed}%`;
 }
 
 // The air, and the machine that cleans it. The number and its word are the air; the
@@ -99,29 +104,13 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
   const status = reading ? evaluateThresholds(reading.value, PM25_LIMITS) : 'idle';
 
   // ---- the machine ----
-  const speed = fan ? fanSpeedOf(fan) : 0;
-  const asked = typeof command.value === 'number' ? command.value : undefined;
-  const pending = command.phase === 'pending';
-  const wanted = command.value === 'on' || command.value === 'off' ? command.value === 'on' : on;
-  const toggle = () => command.send(switchCommand(fanEntityId, !wanted));
-  const slider = fan && typeof fan.attributes.percentage === 'number' && (
-    <Slider
-      label={`${label} speed`}
-      value={speed}
-      requested={asked}
-      step={fanStep(fan)}
-      format={percent}
-      pending={pending && asked != null}
-      onDraft={setDraft}
-      onCommit={(v) => command.send(fanSpeedCommand(v))}
-    />
+  const toggle = () => command.send(switchCommand(fanEntityId, !wantsOn(command, on)));
+  const slider = fan && hasSpeeds(fan) && (
+    <FanSlider label={`${label} speed`} entity={fan} command={command} onDraft={setDraft} />
   );
   const presets =
     fan && Array.isArray(fan.attributes.preset_modes) ? fan.attributes.preset_modes.map(String) : [];
-  const askedPreset =
-    typeof command.value === 'string' && command.value.startsWith('preset:')
-      ? command.value.slice(7)
-      : undefined;
+  const askedPreset = askedText(command, SPEED);
   const modes = (named = false) =>
     presets.length > 0 && (
       <Segmented
@@ -129,7 +118,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
         options={presets.map((p) => ({ value: p, label: sentenceCase(p) }))}
         value={on && typeof fan?.attributes.preset_mode === 'string' ? fan.attributes.preset_mode : ''}
         requested={askedPreset}
-        pending={pending && askedPreset != null}
+        pending={askedPreset != null && isPending(command, SPEED)}
         showName={named}
         onSelect={(p) => command.send(fanPresetCommand(p))}
       />
@@ -183,10 +172,10 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
             {fan && (
               <Lamp
                 state={on ? 'on' : 'off'}
-                pending={pending && (command.value === 'on' || command.value === 'off')}
+                pending={isPending(command, POWER)}
                 icon={mdiFanOff}
                 iconOn={mdiFan}
-                turns={turnSeconds(speed)}
+                turns={turnSeconds(fan && fanSpeedOf(fan))}
                 label={label}
                 onPress={toggle}
               />
@@ -240,7 +229,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
                       word={on ? 'On' : 'Off'}
                       label={label}
                       onChange={toggle}
-                      pending={pending}
+                      pending={isPending(command, POWER)}
                     />
                   }
                 >

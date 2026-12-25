@@ -7,8 +7,9 @@ import { Named } from './Named';
 import { ClimateDial, DIAL_LEAST, LEAD_L, dialSize } from './ClimateDial';
 import { ClimateScale } from './ClimateScale';
 import {
+  SETPOINT,
   actionWord,
-  askedOf,
+  askedRange,
   climateLine,
   fanModeCommand,
   modeCommand,
@@ -38,19 +39,25 @@ import {
   ContextLine,
   Hero,
   Segmented,
+  StateWord,
   Stats,
   Stepper,
   TrendSlot,
+  askedNumber,
+  askedText,
   dayStats,
   hasTrend,
+  isPending,
   minSpanFor,
   readingOf,
   useCommand,
+  useHeld,
   usePaneSize,
   usePaneValue,
   useRoomBeside,
   useRoomFor,
   useSetpoint,
+  useStateWindow,
   useTouchPx,
   type Setpoint,
   type Stat,
@@ -131,17 +138,17 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   const c = display.missing ? NOTHING : readClimate(display.entity, step);
   const degrees = (key: string, value: number, ...others: Array<number | null>) =>
     formatNumber(value, decimalsOf(`${entityId}|${key}`, value, ...others), locale);
-  const pending = command.phase === 'pending';
+  const pending = isPending(command, SETPOINT);
 
   const single = useSetpoint({
     value: c.target ?? 0,
-    requested: typeof command.value === 'number' ? command.value : undefined,
+    requested: askedNumber(command, SETPOINT),
     min: c.min,
     max: c.max,
     step: c.step,
-    onCommit: (value) => command.send(setpointCommand(value)),
+    onCommit: (value) => command.send(setpointCommand(value, c.step)),
   });
-  const [askedLow, askedHigh] = (askedOf(command, 'range') ?? '').split('/').filter(Boolean).map(Number);
+  const [askedLow, askedHigh] = askedRange(askedText(command, SETPOINT));
   const low = useSetpoint({
     value: c.range?.low ?? 0,
     requested: askedLow,
@@ -149,7 +156,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
     // They may not cross. One step is the least the two ever stand apart.
     max: (askedHigh ?? c.range?.high ?? 0) - c.step,
     step: c.step,
-    onCommit: (value) => command.send(rangeCommand(value, askedHigh ?? c.range!.high)),
+    onCommit: (value) => command.send(rangeCommand(value, askedHigh ?? c.range!.high, c.step)),
   });
   const high = useSetpoint({
     value: c.range?.high ?? 0,
@@ -157,7 +164,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
     min: (askedLow ?? c.range?.low ?? 0) + c.step,
     max: c.max,
     step: c.step,
-    onCommit: (value) => command.send(rangeCommand(askedLow ?? c.range!.low, value)),
+    onCommit: (value) => command.send(rangeCommand(askedLow ?? c.range!.low, value, c.step)),
   });
 
   const sensor = useEntity(historyId);
@@ -168,7 +175,15 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   // then it is the hero.
   const roomText = c.current == null ? null : degrees('room', c.current);
   const targetText = degrees('target', single.value, c.step);
+  // With neither (an air conditioner that is off, one with no sensor in Heat/Cool)
+  // there is no number at all, and a zero would be a freezing room. The mode is the
+  // hero then, and how long it has been in it the line.
+  const wordy = roomText == null && c.target == null;
+  const word = wordOf(c.mode);
   const heroText = roomText ?? targetText;
+  const hero = wordy ? { words: [word, ...c.modes.map(wordOf)] } : { value: heroText, unit: c.unit };
+  const changed = wordy ? display.entity : null;
+  const { line: since } = useHeld(changed, useStateWindow(changed?.entity_id ?? ''), locale);
   // MODE HEAT and FAN CIRCULATE side by side; two steppers of a range too.
   const halves = usePaneValue((box) => controlsPx(box) >= 272);
   // Where there is no room for the two steppers of a range the line has the numbers,
@@ -177,17 +192,19 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   const split = cls !== 'S' && (halves || roomForBoth);
   const keeps =
     !split && c.range
-      ? `, ${degrees('target', c.range.low, c.step)} to ${degrees('target', c.range.high, c.step)}\u00b0`
+      ? `, ${degrees('target', c.range.low, c.step, c.range.high)} to ${degrees('target', c.range.high, c.step)}\u00b0`
       : '';
-  const line = `${
-    showAction ? climateLine(c, (v) => degrees('gap', v, c.current, c.target)) : wordOf(c.mode)
-  }${keeps}`;
+  const doing = showAction ? climateLine(c, (v) => degrees('gap', v, c.current, c.target)) : word;
+  // The hero has said the mode.
+  const line = !wordy
+    ? `${doing}${keeps}`
+    : [c.action && showAction && c.mode !== 'off' ? doing : since, keeps.slice(2)].filter(Boolean).join(', ');
   // Two buttons, the number between them, and the gaps.
   const stepperPx = 2 * (touch > 32 ? 40 : 32) + 16 + 56;
   // The glyph in front of the line is as wide as three digits.
-  const beside = useRoomBeside({ value: heroText, unit: c.unit }, 0, stepperPx, `${line}000`);
+  const beside = useRoomBeside(hero, 0, stepperPx, `${line}000`);
   // Where the buttons have taken the line's place, it moves up beside the number.
-  const lineBeside = useRoomBeside({ value: heroText, unit: c.unit }, 0, line.length * 6 + 18);
+  const lineBeside = useRoomBeside(hero, 0, line.length * 6 + 18);
   const roomForScale = useRoomFor(32, 1);
   const hasMode = showMode && c.modes.length > 1;
   const hasFan = showFan && c.fanModes.length > 1;
@@ -201,28 +218,24 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
 
   // ---- controls ----
   const settable = c.target != null;
-  const stepperOf = (name: string, setpoint: Setpoint, text: string | undefined, asked: boolean) => (
+  const stepperOf = (name: string, setpoint: Setpoint, text: string | undefined) => (
     <Stepper
       key={name}
       label={`${friendly} ${name}`}
       setpoint={setpoint}
       text={text}
       unit={c.unit}
-      pending={pending && asked}
+      pending={pending}
     />
   );
-  const stepper =
-    settable &&
-    stepperOf('target', single, roomText == null ? undefined : targetText, typeof command.value === 'number');
+  const stepper = settable && stepperOf('target', single, roomText == null ? undefined : targetText);
   // The lower one of the two first: left, or on top.
   const both =
     c.range &&
     [
       { name: 'heat to', setpoint: low },
       { name: 'cool to', setpoint: high },
-    ].map(({ name, setpoint }) =>
-      stepperOf(name, setpoint, degrees('target', setpoint.value, c.step), askedLow != null),
-    );
+    ].map(({ name, setpoint }) => stepperOf(name, setpoint, degrees('target', setpoint.value, c.step)));
   const setters: ReactNode[] = both
     ? !split
       ? []
@@ -239,15 +252,14 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
     send: (value: string) => void,
     showName = false,
   ) => {
-    const asked = askedOf(command, topic);
     return (
       <Segmented
         key={topic}
         label={name}
         options={options(values)}
         value={value}
-        requested={asked}
-        pending={pending && asked != null}
+        requested={askedText(command, topic)}
+        pending={isPending(command, topic)}
         showName={showName}
         onSelect={send}
       />
@@ -287,7 +299,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   const wide = cls === 'L' || cls === 'XL';
   const tall = wide || cls === 'T';
   const dialed = !trend && known && tall && size >= DIAL_LEAST;
-  const tight = cls === 'S' && !beside;
+  const tight = cls === 'S' && !beside && settable;
 
   let rows: ReactNode[];
   if (cls === 'S')
@@ -308,7 +320,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
         format={plain}
         target={settable ? targetText : undefined}
         asked={single.asked}
-        controls={settable && stepperOf('target', single, undefined, typeof command.value === 'number')}
+        controls={settable && stepperOf('target', single, undefined)}
         size={size}
       />
     );
@@ -329,7 +341,11 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
         onClick={() => setOpen(true)}
         primary={
           <>
-            <Hero value={heroText} unit={c.unit} requested={roomText == null && single.asked} />
+            {wordy ? (
+              <StateWord text={word} words={hero.words} active={c.mode !== 'off'} />
+            ) : (
+              <Hero value={heroText} unit={c.unit} requested={roomText == null && single.asked} />
+            )}
             {/* The line below has given its place to the buttons. */}
             {tight && lineBeside ? (
               <span className="climate-aside climate-line">
@@ -369,7 +385,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
-          pill={c.action ? actionWord(c.action) : wordOf(c.mode)}
+          pill={c.action ? actionWord(c.action) : word}
           onClose={() => setOpen(false)}
           controls={
             <>

@@ -3,8 +3,18 @@ import { HassStore } from '../../hass';
 import type { ServiceEvent } from '../../hass/HassStore';
 import type { HassEntity } from '../../types';
 import { subscribeToasts, type ToastRequest } from '../toasts';
-import { CommandTracker, answeredByPane } from './command';
-import { coverCommand, dimCommand, lockCommand, switchCommand } from './commands';
+import { modeCommand, rangeCommand, setpointCommand } from '../tiles/climate';
+import { colorCommand } from '../tiles/lightColor';
+import { CommandTracker, answeredByPane, askedNumber, askedText, isPending } from './command';
+import {
+  canSwitch,
+  coverCan,
+  coverCommand,
+  coverIdle,
+  dimCommand,
+  lockCommand,
+  switchCommand,
+} from './commands';
 
 const LIGHT = 'light.hall';
 
@@ -25,11 +35,17 @@ function setup(handler: Handler, first = entity(LIGHT, 'off')) {
   const events: ServiceEvent[] = [];
   store.subscribeServiceEvents((e) => events.push(e));
   const toasts: ToastRequest[] = [];
-  offs.push(subscribeToasts((t) => toasts.push(t)));
+  const withdrawn: ToastRequest[] = [];
+  offs.push(
+    subscribeToasts(
+      (t) => toasts.push(t),
+      (t) => withdrawn.push(t),
+    ),
+  );
   const tracker = new CommandTracker(store, first.entity_id);
   const phases: string[] = [];
   const leave = tracker.subscribe(() => phases.push(tracker.get().phase));
-  return { store, tracker, phases, events, toasts, leave };
+  return { store, tracker, phases, events, toasts, withdrawn, leave };
 }
 
 let offs: Array<() => void> = [];
@@ -48,11 +64,12 @@ describe('a command on its way', () => {
   it('says what was asked at once, PENDING after a second, and confirms when the device reports', async () => {
     const { store, tracker } = setup(() => {});
     tracker.send(switchCommand(LIGHT, true));
-    expect(tracker.get()).toEqual({ phase: 'asked', says: 'Turning on', value: 'on' });
+    const on = (pending: boolean) => [{ topic: 'power', value: 'on', pending }];
+    expect(tracker.get()).toEqual({ phase: 'asked', says: 'Turning on', requests: on(false) });
     await vi.advanceTimersByTimeAsync(999);
     expect(tracker.get().phase).toBe('asked');
     await vi.advanceTimersByTimeAsync(1);
-    expect(tracker.get()).toEqual({ phase: 'pending', says: 'Turning on', value: 'on' });
+    expect(tracker.get()).toEqual({ phase: 'pending', says: 'Turning on', requests: on(true) });
     // The call has long been accepted. Only the device's own report counts.
     await vi.advanceTimersByTimeAsync(3000);
     expect(tracker.get().phase).toBe('pending');
@@ -131,7 +148,8 @@ describe('a command on its way', () => {
     const { tracker, toasts } = setup(() => new Promise<void>((_ok, fail) => answers.push(fail)));
     tracker.send(switchCommand(LIGHT, true));
     tracker.send(switchCommand(LIGHT, false));
-    expect(tracker.get()).toEqual({ phase: 'asked', says: 'Turning off', value: 'off' });
+    expect(tracker.get()).toMatchObject({ phase: 'asked', says: 'Turning off' });
+    expect(askedText(tracker.get(), 'power')).toBe('off');
     // The first one's refusal is no longer news.
     answers[0]({ message: 'Too late' });
     await vi.advanceTimersByTimeAsync(0);
@@ -158,11 +176,162 @@ describe('a command on its way', () => {
   });
 });
 
+describe('more than one thing at a time', () => {
+  const thermostat = () => entity('climate.den', 'heat', { temperature: 68, fan_mode: 'auto' });
+  const fan = (mode: string) => ({
+    domain: 'climate',
+    service: 'set_fan_mode',
+    topic: 'fan',
+    value: mode,
+    done: (e: HassEntity) => e.attributes.fan_mode === mode,
+  });
+
+  it('keeps the setpoint that is out when a fan mode is picked after it', async () => {
+    const { store, tracker, toasts } = setup(() => {}, thermostat());
+    tracker.send(setpointCommand(72));
+    await vi.advanceTimersByTimeAsync(1200);
+    tracker.send(fan('on'));
+    expect(askedNumber(tracker.get(), 'setpoint')).toBe(72);
+    expect(askedText(tracker.get(), 'fan')).toBe('on');
+    expect(isPending(tracker.get(), 'setpoint')).toBe(true);
+    expect(isPending(tracker.get(), 'fan')).toBe(false);
+    // Each is answered by itself.
+    store.setEntity('climate.den', { attributes: { fan_mode: 'on' } });
+    expect(tracker.get().phase).toBe('confirmed');
+    expect(askedNumber(tracker.get(), 'setpoint')).toBe(72);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(tracker.get().phase).toBe('pending');
+    store.setEntity('climate.den', { attributes: { temperature: 72 } });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(tracker.get()).toEqual({ phase: 'idle' });
+    expect(toasts).toEqual([]);
+  });
+
+  it('reports the refusal of a setpoint although something else was asked for since', async () => {
+    const answers: Array<(e: unknown) => void> = [];
+    const { tracker, toasts } = setup(() => new Promise<void>((_ok, no) => answers.push(no)), thermostat());
+    tracker.send(setpointCommand(72));
+    await vi.advanceTimersByTimeAsync(400);
+    tracker.send(modeCommand('off'));
+    answers[0]({ message: 'Setpoint out of range' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tracker.get().reason).toBe('Setpoint out of range');
+    expect(toasts.map((t) => t.detail)).toEqual(['Setpoint out of range']);
+    expect(askedText(tracker.get(), 'mode')).toBe('off');
+  });
+
+  it('starts the clock again for a command that takes the place of another', async () => {
+    const { tracker, toasts } = setup(() => {}, entity(LIGHT, 'on', { brightness: 26 }));
+    tracker.send(dimCommand(50));
+    await vi.advanceTimersByTimeAsync(900);
+    tracker.send(dimCommand(80));
+    // One second after the first press the second one is a tenth old.
+    await vi.advanceTimersByTimeAsync(200);
+    expect(tracker.get().phase).toBe('asked');
+    // And its own ten seconds are not over with those of the first.
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(tracker.get().phase).toBe('pending');
+    await vi.advanceTimersByTimeAsync(800);
+    expect(toasts).toHaveLength(1);
+  });
+
+  it('forgets what a light will never report once it is turned off', async () => {
+    const { store, tracker, toasts } = setup(() => {}, entity(LIGHT, 'on', { brightness: 128 }));
+    tracker.send(colorCommand([120, 100]));
+    tracker.send(dimCommand(80));
+    expect(tracker.get().requests).toHaveLength(2);
+    tracker.send(switchCommand(LIGHT, false));
+    expect(tracker.get().requests).toHaveLength(1);
+    store.setEntity(LIGHT, { state: 'off' });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(toasts).toEqual([]);
+  });
+});
+
+describe('an answer that comes late', () => {
+  it('takes "No response" off the pane, and the toast with it', async () => {
+    const { store, tracker, withdrawn, toasts } = setup(() => {});
+    tracker.send(switchCommand(LIGHT, true));
+    await vi.advanceTimersByTimeAsync(10_600);
+    expect(tracker.get().phase).toBe('failed');
+    store.setEntity(LIGHT, { state: 'on' });
+    expect(tracker.get()).toEqual({ phase: 'confirmed' });
+    expect(withdrawn).toEqual(toasts);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(tracker.get().phase).toBe('idle');
+  });
+
+  it('takes the toast down also when the pane has stopped talking about it', async () => {
+    const { store, tracker, withdrawn, phases } = setup(() => {});
+    tracker.send(switchCommand(LIGHT, true));
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(tracker.get().phase).toBe('idle');
+    const before = phases.length;
+    store.setEntity(LIGHT, { state: 'on' });
+    expect(withdrawn).toHaveLength(1);
+    expect(phases).toHaveLength(before);
+  });
+
+  it('is not told twice when the refusal comes after the time was up', async () => {
+    let refuse: (e: unknown) => void = () => {};
+    const { tracker, toasts } = setup(() => new Promise<void>((_ok, no) => (refuse = no)));
+    tracker.send(switchCommand(LIGHT, true));
+    await vi.advanceTimersByTimeAsync(12_000);
+    refuse({ message: 'Failed to send request: device did not respond' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toasts).toHaveLength(1);
+  });
+
+  it('does not make a failure of what the device has already done', async () => {
+    let refuse: (e: unknown) => void = () => {};
+    const { store, tracker, toasts } = setup(() => new Promise<void>((_ok, no) => (refuse = no)));
+    tracker.send(switchCommand(LIGHT, true));
+    store.setEntity(LIGHT, { state: 'on' });
+    await vi.advanceTimersByTimeAsync(5000);
+    refuse({ message: 'Timed out' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toasts).toEqual([]);
+    expect(tracker.get().phase).toBe('idle');
+  });
+});
+
+describe('what counts as done', () => {
+  it('is not dropping off the network', async () => {
+    const { store, tracker, toasts } = setup(() => {});
+    tracker.send(switchCommand(LIGHT, true));
+    store.setEntity(LIGHT, { state: 'unavailable' });
+    expect(tracker.get().phase).toBe('asked');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(toasts).toHaveLength(1);
+  });
+
+  it('is a range the thermostat rounded, or held to its own limits', async () => {
+    const first = entity('climate.den', 'heat_cool', { target_temp_low: 68, target_temp_high: 76 });
+    const { store, tracker, toasts } = setup(() => {}, first);
+    tracker.send(rangeCommand(69, 76));
+    store.setEntity('climate.den', { attributes: { target_temp_low: 68.9, target_temp_high: 76.1 } });
+    expect(tracker.get().phase).toBe('confirmed');
+    await vi.advanceTimersByTimeAsync(600);
+    // It does not go under 75.
+    tracker.send(rangeCommand(69, 72));
+    store.setEntity('climate.den', { attributes: { target_temp_high: 75 } });
+    expect(tracker.get().phase).toBe('asked');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(tracker.get().phase).toBe('idle');
+    expect(toasts).toEqual([]);
+  });
+});
+
 describe('the ready-made commands', () => {
   it('ask for a state, not for the other one', () => {
     expect(switchCommand('fan.attic', false)).toMatchObject({ domain: 'fan', service: 'turn_off' });
-    // No turn_on to call.
-    expect(switchCommand('valve.garden', true)).toMatchObject({ domain: 'valve', service: 'toggle' });
+    // By the names they have. None of these has a toggle of its own.
+    expect(switchCommand('valve.garden', true)).toMatchObject({ domain: 'valve', service: 'open_valve' });
+    expect(switchCommand('lock.shed', false)).toMatchObject({ domain: 'lock', service: 'lock' });
+    expect(switchCommand('group.downstairs', false)).toMatchObject({
+      domain: 'homeassistant',
+      service: 'turn_off',
+    });
   });
 
   it('turn a light off at 0 and allow for its rounding', () => {
@@ -180,6 +349,51 @@ describe('the ready-made commands', () => {
     expect(close.done!({ ...blinds, attributes: { current_position: 40 } })).toBe(true);
     expect(close.done!({ ...blinds, state: 'closing' })).toBe(true);
     expect(close.done!({ ...blinds, state: 'opening' })).toBe(false);
+  });
+
+  it('press a cover the way Home Assistant does', () => {
+    const cover = (state: string, attributes: Record<string, unknown> = {}) =>
+      entity('cover.den', state, attributes);
+    const idle = (e: HassEntity) => (['open', 'stop', 'close'] as const).map((a) => coverIdle(e, a));
+    // Says open and has no position: it may be half open. Stop works always.
+    expect(idle(cover('open', { supported_features: 11 }))).toEqual([false, false, false]);
+    expect(idle(cover('closed', { supported_features: 11 }))).toEqual([false, false, true]);
+    expect(idle(cover('open', { current_position: 100 }))).toEqual([true, false, false]);
+    expect(idle(cover('closed', { current_position: 0 }))).toEqual([false, false, true]);
+    // A guess is never sure.
+    expect(idle(cover('closed', { assumed_state: true }))).toEqual([false, false, false]);
+    expect(coverCan(cover('open', { supported_features: 3 }), 'stop')).toBe(false);
+  });
+
+  it('do not wait for a cover that has nothing to report', async () => {
+    const shade = entity('cover.shade', 'open', { supported_features: 11 });
+    const { tracker, toasts } = setup(() => {}, shade);
+    // It does not say that it moves, so standing still is no news.
+    tracker.send(coverCommand('stop', shade));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tracker.get().phase).toBe('delivered');
+    // Half open, as far as anybody knows, and still open afterwards.
+    tracker.send(coverCommand('open', shade));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(toasts).toEqual([]);
+    expect(coverCommand('stop', { ...shade, state: 'opening' }).done).toBeDefined();
+  });
+
+  it('turn the slats of a cover that has nothing else', () => {
+    const slats = entity('cover.slats', 'open', { supported_features: 240, current_tilt_position: 40 });
+    const close = coverCommand('close', slats);
+    expect(close.service).toBe('close_cover_tilt');
+    expect(close.done!({ ...slats, attributes: { current_tilt_position: 0 } })).toBe(true);
+    expect(coverCommand('close', entity('valve.garden', 'open')).service).toBe('close_valve');
+  });
+
+  it('are not offered to something that cannot be switched', () => {
+    expect(canSwitch(entity(LIGHT, 'off'), true)).toBe(true);
+    expect(canSwitch(entity('group.downstairs', 'on'), false)).toBe(true);
+    expect(canSwitch(entity('group.family', 'home'), false)).toBe(false);
+    expect(canSwitch(entity('binary_sensor.door', 'on'), false)).toBe(false);
+    expect(canSwitch(entity('vacuum.den', 'cleaning'), false)).toBe(false);
+    expect(canSwitch(entity('lock.front', 'locked', { code_format: '^\\d{4}$' }), true)).toBe(false);
   });
 
   it('take a lock on its way for an answer', () => {

@@ -20,15 +20,23 @@ export interface ToastRequest {
 }
 
 type Listener = (toast: ToastRequest) => void;
-const listeners = new Set<Listener>();
+interface Host {
+  show: Listener;
+  withdraw?: Listener;
+}
+const hosts = new Set<Host>();
 
-export function pushToast(toast: ToastRequest): void {
-  listeners.forEach((listener) => listener(toast));
+// The answer takes the toast down again, for something that has put itself right:
+// a device that did what it was told after all. Safe to call when it is long gone.
+export function pushToast(toast: ToastRequest): () => void {
+  hosts.forEach((host) => host.show(toast));
+  return () => hosts.forEach((host) => host.withdraw?.(toast));
 }
 
-export function subscribeToasts(listener: Listener): () => void {
-  listeners.add(listener);
+export function subscribeToasts(show: Listener, withdraw?: Listener): () => void {
+  const host: Host = { show, withdraw };
+  hosts.add(host);
   return () => {
-    listeners.delete(listener);
+    hosts.delete(host);
   };
 }

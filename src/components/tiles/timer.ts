@@ -37,9 +37,12 @@ export function readTimer({ state, attributes: a }: HassEntity, now: number): Co
   return { state: 'idle', left: total, total, ends: null, over: false };
 }
 
+export const RUN = 'run';
+
 const call = (service: string, says: string, state: string): CommandSpec => ({
   domain: 'timer',
   service,
+  topic: RUN,
   says,
   value: service,
   done: (e) => e.state === state,

@@ -4,47 +4,39 @@ import { MissingTile } from './MissingTile';
 import { Named } from './Named';
 import { useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import { stateText } from '../../format/stateText';
-import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
 import {
   Button,
   ContextLine,
   Hero,
+  MOVE,
   Slider,
   StateWord,
+  TILT,
+  askedNumber,
   buttonsWidth,
+  coverCan,
   coverCommand,
+  coverIdle,
   coverPositionCommand,
+  isPending,
   isRestState,
   positionOf,
+  takesPosition,
+  takesTilt,
+  tiltCommand,
+  tiltOf,
   useCommand,
   useLampLead,
   usePaneSize,
   usePaneValue,
   useRoomBeside,
   useStateStory,
-  type CommandSpec,
+  type CoverAction,
 } from '../pane';
 
-// CoverEntityFeature. A cover that does not say what it can do is taken for one
-// that can do all of it.
-const SET_POSITION = 4;
-const STOP = 8;
-const SET_TILT = 128;
-const can = (entity: HassEntity, feature: number): boolean => {
-  const features = entity.attributes.supported_features;
-  return typeof features !== 'number' || (features & feature) !== 0;
-};
-
 const open = (position: number) => `${position}% open`;
-
-const tiltCommand = (tilt: number): CommandSpec => ({
-  domain: 'cover',
-  service: 'set_cover_tilt_position',
-  data: { tilt_position: tilt },
-  value: `tilt:${tilt}`,
-  done: (e) => Math.abs(Number(e.attributes.current_tilt_position) - tilt) <= 2,
-});
+const VERBS: Record<CoverAction, string> = { open: 'Open', stop: 'Stop', close: 'Close' };
 
 export interface CoverPaneProps {
   entityId: string;
@@ -97,11 +89,10 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
   const moving = state === 'opening' || state === 'closing';
   const reported = positionOf(entity);
   const at = reported ?? (isRestState(state) ? 0 : 100);
-  const asked = typeof command.value === 'number' ? command.value : undefined;
+  const asked = askedNumber(command, MOVE);
   const wanted = draft ?? asked;
   const shown = wanted ?? at;
-  const slides = reported != null && can(entity, SET_POSITION);
-  const pending = command.phase === 'pending';
+  const slides = takesPosition(entity);
 
   // At both ends the word says it better than the number.
   const word = !moving && wanted == null && (at === 0 || at === 100);
@@ -134,35 +125,36 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
       value={at}
       requested={asked}
       format={open}
-      pending={pending && asked != null}
+      pending={asked != null && isPending(command, MOVE)}
       onDraft={setDraft}
       onCommit={(position) => command.send(coverPositionCommand(position))}
     />
   );
-  const press = (action: 'open' | 'close' | 'stop') =>
-    command.send({ ...coverCommand(action, entity), value: action });
-  const button = (action: 'open' | 'stop' | 'close', verb: string, idle: boolean) => (
-    <Button
-      key={action}
-      label={verb}
-      name={`${verb} ${friendly}`}
-      pending={pending && command.value === action}
-      disabled={idle}
-      onPress={() => press(action)}
-    />
-  );
-  const opener = button('open', 'Open', !moving && at === 100);
-  const closer = button('close', 'Close', !moving && at === 0);
-  const stopper = can(entity, STOP) && button('stop', 'Stop', !moving);
+  const button = (action: CoverAction) => {
+    const spec = coverCommand(action, entity);
+    return coverCan(entity, action) ? (
+      <Button
+        key={action}
+        label={VERBS[action]}
+        name={`${VERBS[action]} ${friendly}`}
+        pending={isPending(command, spec.topic!, action)}
+        disabled={coverIdle(entity, action)}
+        onPress={() => command.send(spec)}
+      />
+    ) : null;
+  };
+  const opener = button('open');
+  const closer = button('close');
+  const stopper = button('stop');
   const three = [opener, stopper, closer].filter(Boolean);
   // Two fit in half a phone: the two there are, or the one that stops it.
-  const buttons = w !== 'narrow' ? three : moving && stopper ? [stopper] : [opener, closer];
+  const buttons = w !== 'narrow' ? three : moving && stopper ? [stopper] : [opener, closer].filter(Boolean);
 
   const short = cls === 'S' || cls === 'W';
   const wide = cls === 'L' || cls === 'XL';
   // In a short pane the slider has the whole second line. A cover that has none gets
   // the one button that changes something, or both where only that line is left.
-  const one = moving && stopper ? stopper : at === 0 ? opener : closer;
+  const one = moving && stopper ? stopper : at === 0 ? (opener ?? closer) : (closer ?? opener);
   const tight = slides || !beside;
   const footer =
     cls === 'S'
@@ -228,11 +220,13 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
           controls={
             <>
               {slides && <Named name="Position">{slider}</Named>}
-              {can(entity, SET_TILT) && typeof entity.attributes.current_tilt_position === 'number' && (
+              {takesTilt(entity) && (
                 <Named name="Slats">
                   <Slider
                     label={`${friendly} slats`}
-                    value={entity.attributes.current_tilt_position}
+                    value={tiltOf(entity) ?? 0}
+                    requested={askedNumber(command, TILT)}
+                    pending={isPending(command, TILT)}
                     format={open}
                     onCommit={(tilt) => command.send(tiltCommand(tilt))}
                   />

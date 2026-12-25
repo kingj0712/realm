@@ -13,8 +13,9 @@ interface SegmentedProps {
   // The option the device reports. Something that is not in the list (a preset
   // set in another app) lights none of them.
   value: string;
-  // The option asked for, while the device has not reported it.
-  requested?: string;
+  // The option asked for, while the device has not reported it: askedText(command,
+  // topic). Has to be passed, or a pick looks as if it did nothing.
+  requested: string | undefined;
   onSelect: (value: string) => void;
   // Print the name over it, in both forms: for the details, where "Auto, On,
   // Circulate" among four other controls does not say that it is about the fan.

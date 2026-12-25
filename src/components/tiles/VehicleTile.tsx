@@ -27,6 +27,7 @@ import {
   StateWord,
   Stats,
   lockCommand,
+  needsCode,
   useCommand,
   usePaneSize,
   usePaneValue,
@@ -51,6 +52,7 @@ interface VehicleTileProps {
 
 const LOW = 20;
 const CAR_PX = 132;
+const LOCK_VERBS = { lock: 'Lock', unlock: 'Unlock' } as const;
 
 // A car: how far it will go is the hero, the car itself the picture, and under it
 // what can be done from here. Unlocking and starting it ask first.
@@ -86,7 +88,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   const touch = useTouchPx();
   const roomForBoth = usePaneValue((box) => box.h >= 280 || box.h - 48 - 64 - 16 - (16 + touch) >= 40);
   const [open, setOpen] = useState(false);
-  const [asking, setAsking] = useState<'start' | 'unlock' | null>(null);
+  const [asking, setAsking] = useState<'start' | 'lock' | 'unlock' | null>(null);
 
   const entity = display.missing ? null : display.entity;
   const car = entity && readVehicle(entity);
@@ -126,7 +128,8 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   // ---- commands ----
   const busy = [locking, cooling, starting].find((c) => c.phase !== 'idle') ?? locking;
   const locked = lockShown === 'locked';
-  const lockIt = (on: boolean) => locking.send(lockCommand(on));
+  // Locking asks only for the code.
+  const coded = lock != null && needsCode(lock);
   const lockButton = (on: boolean) => (
     <Button
       key={on ? 'lock' : 'unlock'}
@@ -134,7 +137,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
       name={`${on ? 'Lock' : 'Unlock'} ${friendly}`}
       icon={plainKeys ? undefined : on ? mdiLock : mdiLockOpenVariant}
       pending={locking.phase === 'pending'}
-      onPress={() => (on ? lockIt(true) : setAsking('unlock'))}
+      onPress={() => (on && !coded ? locking.send(lockCommand(true)) : setAsking(on ? 'lock' : 'unlock'))}
     />
   );
   const climateButton = climateEntityId && climate && (
@@ -269,14 +272,17 @@ export const VehicleTile: FC<VehicleTileProps> = ({
       )}
       {asking && (
         <ConfirmModal
-          title={asking === 'start' ? 'Remote start' : 'Unlock'}
-          message={asking === 'start' ? `Start ${friendly} engine remotely?` : `Unlock ${friendly}?`}
-          confirmText={asking === 'start' ? 'Start' : 'Unlock'}
+          title={asking === 'start' ? 'Remote start' : LOCK_VERBS[asking]}
+          message={
+            asking === 'start' ? `Start ${friendly} engine remotely?` : `${LOCK_VERBS[asking]} ${friendly}?`
+          }
+          confirmText={asking === 'start' ? 'Start' : LOCK_VERBS[asking]}
           tone="caution"
+          askCode={asking !== 'start' && coded}
           onCancel={() => setAsking(null)}
-          onConfirm={() => {
+          onConfirm={(code) => {
             setAsking(null);
-            if (asking === 'unlock') lockIt(false);
+            if (asking !== 'start') locking.send(lockCommand(asking === 'lock', code));
             else if (startCall)
               starting.send({ domain: startCall.domain, service: startCall.service, says: 'Starting' });
           }}

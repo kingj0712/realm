@@ -6,6 +6,7 @@ import { HassProvider, HassStore } from '../../hass';
 import { DAY_MS, HOUR_MS, MINUTE_MS, type RawPoint } from '../../hass/historySeries';
 import { Pane } from '../../layout/PaneContext';
 import type { HassEntity } from '../../types';
+import { subscribeToasts, type ToastRequest } from '../toasts';
 import { ButtonTile } from './ButtonTile';
 import { ServerStatsTile } from './ServerStatsTile';
 import { SliderTile } from './SliderTile';
@@ -224,6 +225,36 @@ describe('ButtonTile', () => {
     await wait(1000);
     expect(view.getByRole('button', { name: 'Close Blinds' }).className).toContain('is-pending');
     expect(view.getByRole('button', { name: 'Open Blinds' }).className).not.toContain('is-pending');
+  });
+
+  it('asks for the code of a lock that wants one, and offers no Retry with a wrong one', async () => {
+    const front = entity('lock.front', 'locked', { friendly_name: 'Front', code_format: '^\\d{4}$' });
+    const toasts: ToastRequest[] = [];
+    const off = subscribeToasts((t) => toasts.push(t));
+    const { calls, view, store } = mount(<ButtonTile entityId="lock.front" />, [front]);
+    store.setServiceHandler((_domain, service, data) => {
+      calls.push([service, data]);
+      return Promise.reject({ message: 'Wrong code' });
+    });
+    fireEvent.click(view.getByRole('button', { name: 'Unlock Front' }));
+    const field = document.querySelector<HTMLInputElement>('.confirm-modal__code input')!;
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: '0000' } });
+    fireEvent.submit(field.form!);
+    await wait(0);
+    expect(calls).toEqual([['unlock', { code: '0000' }]]);
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].action).toBeUndefined();
+    off();
+  });
+
+  it('has no button for something nobody can operate', () => {
+    const sensor = entity('binary_sensor.door', 'on', { friendly_name: 'Door', device_class: 'door' });
+    const { container, q, text } = mount(<ButtonTile entityId="binary_sensor.door" />, [sensor]);
+    expect(text('.hero-word')).toBe('Open');
+    expect(container.querySelectorAll('button')).toHaveLength(0);
+    // Without a control inside, the pane itself is what opens the details.
+    expect(q('.tile')?.getAttribute('role')).toBe('button');
   });
 
   it('makes the square the button where there is no room for one', () => {

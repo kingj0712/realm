@@ -4,7 +4,7 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { TimerDial } from './TimerDial';
 import { clockTime } from './media';
-import { TIMER_COMMANDS, readTimer } from './timer';
+import { RUN, TIMER_COMMANDS, readTimer } from './timer';
 import { useSecond } from './useSecond';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { formatClock, formatDuration } from '../../format/time';
@@ -16,6 +16,7 @@ import {
   Lamp,
   StateWord,
   Stats,
+  isPending,
   useCommand,
   useLampLead,
   usePaneSize,
@@ -61,14 +62,13 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
 
   const { state, left, total, ends } = timer;
   const running = state === 'active';
-  const pending = command.phase === 'pending';
   const send = (what: keyof typeof TIMER_COMMANDS) => command.send(TIMER_COMMANDS[what]);
   const button = (what: keyof typeof TIMER_COMMANDS, verb: string) => (
     <Button
       key={what}
       label={verb}
       name={`${verb} ${friendly}`}
-      pending={pending && command.value === what}
+      pending={isPending(command, RUN, what)}
       onPress={() => send(what)}
     />
   );
@@ -122,7 +122,7 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
             {short && (
               <Lamp
                 state={running ? 'on' : 'off'}
-                pending={pending}
+                pending={isPending(command, RUN)}
                 icon={mdiPlay}
                 iconOn={mdiPause}
                 label={`${running ? 'Pause' : state === 'paused' ? 'Resume' : 'Start'} ${friendly}`}
