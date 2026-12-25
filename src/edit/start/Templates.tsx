@@ -2,10 +2,9 @@ import { useMemo, useState, type FC, type KeyboardEvent } from 'react';
 import { useHouse } from '../../house';
 import { uid } from '../../hass/uid';
 import { HEADER_TYPE } from '../../layout/sections';
-import { useDashboardActions } from '../../state';
 import { madeWords } from './choice';
 import { templatesFor, type FittedTemplate } from './fitted';
-import { sayMade } from './made';
+import { makeTabs, sayMade } from './made';
 import { PageView, fitPage, useWidth } from './PageView';
 import { StartWindow, useSteps, type Step } from './StartWindow';
 
@@ -18,7 +17,6 @@ const foundWords = ({ panes, of }: { panes: number; of: number }): string =>
 // "From a template": three finished pages with the devices of this house in them.
 export const Templates: FC<{ onClose: () => void }> = ({ onClose }) => {
   const house = useHouse();
-  const { addTabs } = useDashboardActions();
   const templates = useMemo(() => templatesFor(house), [house]);
   const [id, setId] = useState(templates[0].id);
   const [step, setStep] = useState<Step>('choose');
@@ -37,7 +35,7 @@ export const Templates: FC<{ onClose: () => void }> = ({ onClose }) => {
 
   const create = () => {
     // Ids of its own, so the same one can be made twice.
-    addTabs([{ name: chosen.name, items: chosen.items.map((item) => ({ ...item, id: uid() })) }]);
+    makeTabs([{ name: chosen.name, items: chosen.items.map((item) => ({ ...item, id: uid() })) }], house);
     onClose();
     sayMade(`the tab ${chosen.name}`);
   };

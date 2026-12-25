@@ -172,7 +172,7 @@ How it is made (`src/edit/start/`):
 
 A template is full of sample devices. On a real installation that made a page of placeholders. `fitTemplate(items, house)` finds a real one for every pane: same domain and device class, then the likeness of the name, then what the look needs. The best pairs go first, not the first panes. Each device is used once. A pane nothing fits is left out, and its section is packed again (one band alone would stretch what is left of it over the page). A pane that needs no device stays; one that needs an address to be typed (radar, digest) goes. The preview says how it went: "23 of 31 panes found a device", and what was left out. Without Home Assistant the templates show their samples and say nothing.
 
-A tab that is still full of samples in a real house (half of its panes or more, `isStillSamples`) offers the same with one button, once and over its first section. The panes themselves only say that they show a sample.
+A tab that is still full of samples in a real house (half of its panes or more, `isStillSamples`) offers the same with one button, once and over its first section. The panes themselves only say that they show a sample. What somebody has made on that page in the meantime is not a sample: it stays as it is and where it is, and what it is about is not used a second time. Outside edit mode, where nothing keeps the old page, a snapshot "Before filling" does.
 
 ### 6.2 Replace devices
 
@@ -185,7 +185,7 @@ For a tab that came from another house, or a template somebody has already chang
 
 ### 6.3 What a new installation has
 
-An empty tab called Home and the Showcase (`src/state/defaults.ts`). An untouched default of any version counts as no dashboard: it is replaced without a question, by the shared one of Home Assistant or by the default of today, because the instructions on the old Welcome tab are not true any more.
+In Home Assistant an empty tab called Home and nothing else (`src/state/defaults.ts`). The demo has the Showcase beside it, an example of a finished page. In somebody's house that was a second tab of forty boxes that said "Sample data"; there it is one of the templates, with their devices in it. Where it is left from before and nobody has touched it, the first pages that are made take its place in the same step. An untouched default of any version counts as no dashboard: it is replaced without a question, by the shared one of Home Assistant or by the default of today, because the instructions on the old Welcome tab are not true any more.
 
 ## 7. The panel
 

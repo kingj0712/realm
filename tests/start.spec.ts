@@ -229,15 +229,28 @@ test.describe('the other two ways', () => {
   });
 
   test('somebody who may not edit gets one quiet sentence', async ({ browser }) => {
-    const guest = await Device.open(browser, new FakeRealmServer(), { admin: false });
-    await guest.expectTabs(['Home', 'Showcase']);
+    const server = new FakeRealmServer();
+    const guest = await Device.open(browser, server, { admin: false });
+    // In somebody's house there is no page of samples.
+    await guest.expectTabs(['Home']);
     await expect(guest.page.locator('.start-quiet')).toHaveText(
       'There is nothing here yet. An administrator can set up this dashboard.',
     );
     await expect(guest.page.locator('.start')).toHaveCount(0);
+    // One that has it from before gets no offer either.
+    const samples = ['boiler_pressure', 'fuel_oil_level', 'ups_battery', 'nas_cpu'].map((id, i) => ({
+      id,
+      type: 'ValueTile',
+      x: i * 3,
+      y: 0,
+      w: 3,
+      h: 4,
+      props: { entityId: `sensor.${id}` },
+    }));
+    server.storeFromElsewhere({ version: 5, tabs: [{ id: 's', name: 'Showcase', items: samples }] });
+    await guest.expectTabs(['Showcase']);
     await moveIn(guest.page);
-    await guest.tab('Showcase').click();
-    await expect(panes(guest.page).first()).toBeVisible();
+    await expect(guest.page.locator('[data-missing="demo"]').first()).toBeVisible();
     await expect(guest.page.locator('.start-offer')).toHaveCount(0);
     await guest.close();
   });
@@ -262,6 +275,18 @@ test.describe('in a house with devices of its own', () => {
     await expect(window.locator('.start-left')).toContainText('Left out');
   });
 
+  test('the first pages out of the house take the place of the samples too', async ({ page }) => {
+    await gotoFresh(page);
+    await moveIn(page);
+    await expect(tabs(page)).toHaveText(['Home', 'Showcase']);
+    await page.getByRole('button', { name: 'Build from my home' }).click();
+    await create(page).click();
+    await expect(tabs(page).first()).toHaveText('Home');
+    await expect(tabs(page).filter({ hasText: 'Showcase' })).toHaveCount(0);
+    await page.locator('.toast__action', { hasText: 'Undo' }).click();
+    await expect(tabs(page)).toHaveText(['Home', 'Showcase']);
+  });
+
   test('a page of samples offers once to be filled', async ({ page }) => {
     await gotoFresh(page);
     await tabs(page).nth(1).click();
@@ -284,6 +309,49 @@ test.describe('in a house with devices of its own', () => {
     await expect(page.locator('[data-missing="demo"]')).toHaveCount(0);
     await page.locator('.toast__action', { hasText: 'Undo' }).click();
     await expect(offer).toBeVisible();
+  });
+
+  test('and leaves what somebody made on it alone, with a way back', async ({ page }) => {
+    const pane = (id: string, x: number, y: number, type: string, props: object) => ({
+      id,
+      type,
+      x,
+      y,
+      w: 3,
+      h: 4,
+      props,
+    });
+    const mine = [
+      pane('lamp', 0, 0, 'ToggleTile', { entityId: 'light.floor_lamp', label: 'The good lamp' }),
+      pane('desk', 3, 0, 'ValueTile', {
+        entityId: 'sensor.study_climate_temperature',
+        label: 'By my desk',
+        thresholds: { alarm: { lt: 15 } },
+      }),
+      pane('old', 6, 0, 'NoLongerThere', { what: 'nobody knows' }),
+    ];
+    const samples = ['sensor.boiler_pressure', 'sensor.fuel_oil_level', 'sensor.ups_battery'].map(
+      (entityId, i) => pane(`sample ${i}`, i * 3, 4, 'ValueTile', { entityId }),
+    );
+    await gotoFresh(page);
+    await page.evaluate(
+      (items) => {
+        const tabs = [{ id: 't', name: 'Mine', items, alarmEntities: [] }];
+        localStorage.setItem('realm:layout:overview', JSON.stringify({ version: 5, activeTabId: 't', tabs }));
+      },
+      [...mine, ...samples],
+    );
+    await page.reload();
+    await moveIn(page);
+    await page.getByRole('button', { name: 'Fill with my devices' }).click();
+    await expect(page.locator('.toast')).toContainText(/\d of 3 panes found a device/);
+    const kept = (key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key);
+    const { items } = (await kept('realm:layout:overview')).tabs[0];
+    expect(items).toEqual(expect.arrayContaining(mine));
+    // The message is gone in six seconds, and this was not in edit mode.
+    const [snapshot] = await kept('realm:layout:snapshots');
+    expect(snapshot.name).toBe('Before filling');
+    expect(snapshot.state.tabs[0].items).toHaveLength(6);
   });
 
   test('Replace devices has the best one beside each, and is one step', async ({ page }) => {

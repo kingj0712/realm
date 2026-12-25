@@ -432,20 +432,20 @@ test.describe('replacing the dashboard on every device', () => {
     expect(names(server)).toEqual(['Home', 'Garage']);
     await phone.more('reset');
     await reset.getByRole('button', { name: 'Reset dashboard' }).click();
-    await wall.expectTabs(['Home', 'Showcase']);
+    await wall.expectTabs(['Home']);
     expect(server.snapshots.map((s) => s.name)).toEqual(['Before reset']);
     expect(JSON.stringify(server.snapshots[0].state)).toContain('"name":"Garage"');
-    // Looking around first does not cost anyone the way back.
-    await phone.tab('Showcase').click();
     await undo.click();
     await wall.expectTabs(['Home', 'Garage']);
 
-    await phone.importFile(JSON.stringify(dashboard(['From a file'])));
+    await phone.importFile(JSON.stringify(dashboard(['From a file', 'And another'])));
     const imports = phone.question('Import this file?');
     await expect(imports).toContainText(EVERYWHERE);
     await imports.getByRole('button', { name: 'Import' }).click();
-    await wall.expectTabs(['From a file']);
+    await wall.expectTabs(['From a file', 'And another']);
     expect(server.snapshots.map((s) => s.name)).toEqual(['Before import', 'Before reset']);
+    // Looking around first does not cost anyone the way back.
+    await phone.tab('And another').click();
     await undo.click();
     await wall.expectTabs(['Home', 'Garage']);
 
@@ -486,16 +486,16 @@ test.describe('the first save', () => {
   test('a new install just saves its first edit', async ({ browser }) => {
     const server = new FakeRealmServer();
     const desk = track(await Device.open(browser, server));
-    await desk.expectTabs(['Home', 'Showcase']);
+    await desk.expectTabs(['Home']);
     await expect(desk.bar).toHaveCount(0);
     await desk.edit();
     await desk.renameOpenTab('Kitchen');
     await expect(desk.status).toHaveText('Saved');
-    expect(names(server)).toEqual(['Kitchen', 'Showcase']);
+    expect(names(server)).toEqual(['Kitchen']);
     // Nothing of it in the browser's own keys.
     expect(await desk.stored(LOCAL_KEY)).toBeNull();
     const wall = track(await Device.open(browser, server));
-    await wall.expectTabs(['Kitchen', 'Showcase']);
+    await wall.expectTabs(['Kitchen']);
   });
 
   test('a dashboard in this browser moves with one button and stays where it was', async ({ browser }) => {
@@ -647,7 +647,9 @@ test.describe('without the integration', () => {
   async function look(page: Page) {
     await page.waitForTimeout(400);
     const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('fake-ha')));
-    return { keys: keys.sort(), text: await page.locator('.shell').innerText() };
+    const text = await page.locator('.shell').innerText();
+    // The demo has a page of samples as well. In a house there would be nothing on it.
+    return { keys: keys.sort(), text: text.replace(/\s+showcase(?=\s)/i, '') };
   }
 
   test('nothing is different, and nothing is said about it', async ({ browser, page: devPage }) => {
@@ -660,7 +662,9 @@ test.describe('without the integration', () => {
     await devPage.goto('/#/');
 
     for (const page of [inHa.page, oldHa.page, devPage]) {
-      await expect(page.locator('.tab-bar__label')).toHaveText(['Home', 'Showcase']);
+      await expect(page.locator('.tab-bar__label')).toHaveText(
+        page === devPage ? ['Home', 'Showcase'] : ['Home'],
+      );
       await page.locator('[data-testid="edit-start"]').click();
       await page.getByRole('button', { name: 'rename', exact: true }).click();
       await page.getByRole('textbox', { name: 'rename tab' }).fill('House');
@@ -681,7 +685,7 @@ test.describe('without the integration', () => {
     expect(await height(inHa.page)).toBe(await height(devPage));
 
     await inHa.page.reload();
-    await inHa.expectTabs(['House', 'Showcase']);
+    await inHa.expectTabs(['House']);
     expect(everSaid(await inHa.frames(), /Waiting/)).toEqual([]);
     // The connection is none of its business either.
     await inHa.disconnect();

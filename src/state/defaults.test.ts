@@ -1,9 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { freshDefault, isShippedDefault, withoutOldDefaults } from './defaults';
+import { freshDefault, isShippedDefault, isUntouchedShowcase, withoutOldDefaults } from './defaults';
 import { memoryDashboardStorage } from './storage';
 import { shapeFingerprint, type DashboardContent } from './sync/content';
 
 describe('telling a default dashboard from one of your own', () => {
+  it('knows the one of a real house, which has no page of samples', () => {
+    const doc = freshDefault(true);
+    expect(doc.tabs.map((tab) => tab.name)).toEqual(['Home']);
+    expect(
+      isShippedDefault(doc),
+      `The default in Home Assistant changed. Add '${shapeFingerprint(doc)}' to SHIPPED_DEFAULTS in defaults.ts and keep the lines above it.`,
+    ).toBe(true);
+  });
+
+  it('knows a Showcase that nobody has touched', () => {
+    const [home, showcase] = freshDefault(false).tabs;
+    expect(isUntouchedShowcase(showcase)).toBe(true);
+    expect(isUntouchedShowcase({ ...showcase, items: showcase.items.slice(1) })).toBe(false);
+    expect(isUntouchedShowcase({ ...showcase, name: 'My showcase' })).toBe(false);
+    expect(isUntouchedShowcase(home)).toBe(false);
+  });
+
   it('knows the current default, whatever its ids and open tab', () => {
     const doc = freshDefault();
     expect(
@@ -24,7 +41,7 @@ describe('telling a default dashboard from one of your own', () => {
     expect(isShippedDefault(moved)).toBe(false);
 
     const fewer = freshDefault();
-    fewer.tabs.pop();
+    fewer.tabs.shift();
     expect(isShippedDefault(fewer)).toBe(false);
 
     const alarms = freshDefault();

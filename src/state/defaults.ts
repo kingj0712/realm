@@ -2,18 +2,37 @@
 // because it pulls in the sample layouts and, through them, the tile registry.
 
 import { showcaseLayout } from '../edit/sampleLayouts';
+import { insideHomeAssistant } from '../hass/insideHomeAssistant';
 import { uid } from '../hass/uid';
 import { LAYOUT_VERSION, migrate, type DashboardState, type Tab } from './model';
 import type { DashboardStorage } from './storage';
 import { shapeFingerprint, type DashboardContent } from './sync/content';
 
-export function freshDefault(): DashboardState {
+const showcaseTab = (): Tab => ({
+  id: uid(),
+  name: 'Showcase',
+  items: showcaseLayout(),
+  alarmEntities: [],
+});
+
+export function freshDefault(isHome = insideHomeAssistant()): DashboardState {
   // Nothing on the first tab: there the three ways to begin stand (edit/start/StartPage),
-  // and what somebody makes takes its place. The Showcase is an example of a finished one.
+  // and what somebody makes takes its place. The Showcase is an example of a finished one
+  // where the devices in it exist, which is the demo. In somebody's house it was a second
+  // tab of forty empty boxes; there it is one of the templates.
   const home: Tab = { id: uid(), name: 'Home', items: [], alarmEntities: [] };
-  const showcase: Tab = { id: uid(), name: 'Showcase', items: showcaseLayout(), alarmEntities: [] };
-  return { version: LAYOUT_VERSION, tabs: [home, showcase], activeTabId: home.id };
+  return {
+    version: LAYOUT_VERSION,
+    tabs: isHome ? [home] : [home, showcaseTab()],
+    activeTabId: home.id,
+  };
 }
+
+// The Showcase as it came, which nobody has touched. It makes way for the first pages
+// somebody makes out of their own house.
+export const isUntouchedShowcase = (tab: Tab): boolean =>
+  shapeFingerprint({ version: LAYOUT_VERSION, tabs: [tab] }) ===
+  shapeFingerprint({ version: LAYOUT_VERSION, tabs: [showcaseTab()] });
 
 // Every default dashboard Realm has ever shipped, oldest first (rebuilt from
 // git history, v0.9 up to now). This is how "nobody has changed anything here"
@@ -39,6 +58,7 @@ const SHIPPED = [
   'q9hlzcjir7', // all panes on the new design
   '3ue6yy3l5m', // live data, notifications without a sensor
   'li9usr6o2y', // three ways to start instead of instructions
+  'djh6km6rfs', // the same without the Showcase, in Home Assistant
 ];
 const SHIPPED_DEFAULTS: ReadonlySet<string> = new Set(SHIPPED);
 
@@ -59,7 +79,7 @@ export function withoutOldDefaults(
       const raw = storage.loadState();
       const doc = migrate(raw);
       const print = doc && printOf(doc);
-      return print && SHIPPED_DEFAULTS.has(print) && print !== SHIPPED.at(-1) ? null : raw;
+      return print && SHIPPED_DEFAULTS.has(print) && print !== printOf(freshDefault()) ? null : raw;
     },
   };
 }

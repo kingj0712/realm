@@ -57,8 +57,8 @@ export interface DashboardActions {
   addTab(name?: string): void;
   // One or several with panes in them, as one undo step: a dashboard made from the house, a
   // template. Opens the first. They take the place of the open tab when there is nothing on
-  // it: that is where somebody asked for them.
-  addTabs(tabs: ReadonlyArray<Pick<Tab, 'name' | 'items'>>): void;
+  // it: that is where somebody asked for them. A tab that is `inTheWay` goes with it.
+  addTabs(tabs: ReadonlyArray<Pick<Tab, 'name' | 'items'>>, inTheWay?: (tab: Tab) => boolean): void;
   renameTab(id: string, name: string): void;
   deleteTab(id: string): void;
   switchTab(id: string): void;
@@ -271,19 +271,22 @@ export function createDashboardStore({
         set(pick([]));
       },
 
-      addTabs: (tabs) => {
+      addTabs: (tabs, inTheWay = () => false) => {
         if (tabs.length === 0) return;
         edit((doc) => {
           const open = activeTabOf(doc);
           const isBlank = open.items.length === 0 && !open.alarmEntities?.length;
-          const before = doc.tabs.filter((tab) => !isBlank || tab !== open);
+          const before = doc.tabs.filter((tab) => (!isBlank || tab !== open) && !inTheWay(tab));
           const names = before.map((tab) => tab.name);
           const added = tabs.map(({ name, items }): Tab => {
             const own = freeName(name, names);
             names.push(own);
             return { id: uid(), name: own, items, alarmEntities: [] };
           });
-          const at = isBlank ? doc.tabs.indexOf(open) : doc.tabs.length;
+          // Where the open one was, among the ones that stay.
+          const at = isBlank
+            ? before.filter((tab) => doc.tabs.indexOf(tab) < doc.tabs.indexOf(open)).length
+            : before.length;
           return {
             ...doc,
             tabs: [...before.slice(0, at), ...added, ...before.slice(at)],

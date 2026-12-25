@@ -434,4 +434,20 @@ describe('tabs that were made', () => {
     actions.addTabs(made);
     expect(names()).toEqual(['Home', 'Showcase', 'Home 2', 'Upstairs']);
   });
+
+  it('takes a tab out that is in the way, in the same step', () => {
+    const rest = [
+      { id: 't2', name: 'Showcase', items: page() },
+      { id: 't3', name: 'Mine', items: page() },
+    ];
+    const { actions, store } = setup(doc([], rest));
+    const names = () => store.getState().history.present.tabs.map((t) => t.name);
+    const made = [{ name: 'Showcase', items: [tile('x', 0, 0, 12, 4)] }];
+    actions.addTabs(made, (tab) => tab.id === 't2');
+    // And its name is free again.
+    expect(names()).toEqual(['Showcase', 'Mine']);
+    expect(activeTabOf(store.getState().history.present).items.map((i) => i.id)).toEqual(['x']);
+    actions.undo();
+    expect(names()).toEqual(['Home', 'Showcase', 'Mine']);
+  });
 });

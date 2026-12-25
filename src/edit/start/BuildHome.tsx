@@ -3,7 +3,6 @@ import { mdiClose, mdiPlus, mdiViewDashboardOutline } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import { useHouse } from '../../house';
 import { uid } from '../../hass/uid';
-import { useDashboardActions } from '../../state';
 import { resolveIcon } from '../iconLookup';
 import {
   buildHome,
@@ -25,7 +24,7 @@ import {
   tickSections,
   tickedOf,
 } from './choice';
-import { sayMade } from './made';
+import { makeTabs, sayMade } from './made';
 import { PageView, fitPage, useWidth } from './PageView';
 import { StartWindow, useSteps, type Step } from './StartWindow';
 
@@ -35,7 +34,6 @@ type Tick = (sections: readonly SectionPlan[], on: boolean) => void;
 // Everything is ticked, so somebody in a hurry presses one button.
 export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
   const house = useHouse();
-  const { addTabs } = useDashboardActions();
   const plan = useMemo(() => buildHome(house), [house]);
   const [choice, setChoice] = useState(NO_CHOICE);
   const now = useMemo(() => chosen(plan, choice), [plan, choice]);
@@ -59,7 +57,7 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
 
   const create = () => {
     const tabs = layOutHome(now, uid);
-    addTabs(tabs);
+    makeTabs(tabs, house);
     onClose();
     sayMade(tabs.length === 1 ? `the tab ${tabs[0].name}` : `${tabs.length} tabs`);
   };

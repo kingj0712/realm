@@ -13,7 +13,7 @@ const LOCAL_KEY = 'realm:layout:overview';
 test('the first save, and what is on disk after it', async ({ open }) => {
   await forgetDashboard();
   const desk = await open();
-  await desk.expectTabs(['Home', 'Showcase']);
+  await desk.expectTabs(['Home']);
   await expect(desk.bar).toHaveCount(0);
   await desk.edit();
   await desk.renameOpenTab('Kitchen');
@@ -31,10 +31,7 @@ test('the first save, and what is on disk after it', async ({ open }) => {
   });
   const data = file.data as { revision: number; dashboard: Record<string, unknown>; snapshots: unknown[] };
   expect(Object.keys(data.dashboard).sort()).toEqual(['tabs', 'version']);
-  expect((data.dashboard.tabs as Array<{ name: string }>).map((tab) => tab.name)).toEqual([
-    'Kitchen',
-    'Showcase',
-  ]);
+  expect((data.dashboard.tabs as Array<{ name: string }>).map((tab) => tab.name)).toEqual(['Kitchen']);
   expect(data.revision).toBeGreaterThanOrEqual(1);
   // The dashboard as it was before that edit. Nobody asked for it, so it has to be there.
   expect(data.snapshots.map(({ name }: { name: string }) => name)).toEqual(['Before edit']);
@@ -43,7 +40,7 @@ test('the first save, and what is on disk after it', async ({ open }) => {
   expect(await desk.stored(LOCAL_KEY)).toBeNull();
 
   const wall = await open();
-  await wall.expectTabs(['Kitchen', 'Showcase']);
+  await wall.expectTabs(['Kitchen']);
 });
 
 test('somebody with nothing has a dashboard of the house in two presses', async ({ open }) => {
@@ -54,8 +51,8 @@ test('somebody with nothing has a dashboard of the house in two presses', async 
   await desk.shot('01-build-from-my-home');
   await desk.page.locator('[data-testid="start-create"]').click();
   // It comes with three rooms that are empty, so the devices are sorted by kind.
-  await desk.expectTabs(['Home', 'Devices', 'Showcase']);
-  await expect.poll(sharedTabs).toEqual(['Home', 'Devices', 'Showcase']);
+  await desk.expectTabs(['Home', 'Devices']);
+  await expect.poll(sharedTabs).toEqual(['Home', 'Devices']);
   for (const name of ['Devices', 'Home']) {
     await desk.tab(name).click();
     await expect(desk.page.locator('.grid-tile').first()).toBeVisible();
@@ -65,7 +62,7 @@ test('somebody with nothing has a dashboard of the house in two presses', async 
   await desk.shot('01-made');
   // And on the other devices as well.
   const wall = await open();
-  await wall.expectTabs(['Home', 'Devices', 'Showcase']);
+  await wall.expectTabs(['Home', 'Devices']);
 });
 
 test('a room somebody fills in Home Assistant is there to add at once', async ({ open }) => {

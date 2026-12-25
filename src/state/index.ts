@@ -75,6 +75,7 @@ export function useSyncState<T>(selector: (state: SyncState) => T): T {
 }
 export const useCanEdit = (): boolean => useSyncState((s) => s.canEdit);
 
+export { isUntouchedShowcase } from './defaults';
 export { activeTabOf, serialize, LAYOUT_VERSION } from './model';
 export type { DashboardState, LayoutSnapshot, Tab } from './model';
 export type { DashboardActions, DashboardStore, NewTileSpec, TilePatch } from './dashboardStore';

@@ -25,6 +25,7 @@ import startCss from './styles/editor/start.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
 import { noteSidebar } from './hass/haSidebar';
+import { insideHomeAssistant } from './hass/insideHomeAssistant';
 import { inWords } from './hass/refusal';
 import { dashboardSync } from './state';
 // react-grid-layout ships its own stylesheet; as ?inline it lands inside our Shadow DOM along with the rest of Realm's CSS.
@@ -45,13 +46,6 @@ function ensureFonts(): void {
   link.rel = 'stylesheet';
   link.href = fontRequestUrl(tokensCss);
   document.head.appendChild(link);
-}
-
-// Is this page Home Assistant's own? Then a hass object is coming, even if it
-// was not set yet when the element was attached, and the dashboard waits for it
-// instead of flashing the browser's copy. False on `npm run dev`.
-function insideHomeAssistant(): boolean {
-  return document.querySelector('home-assistant') !== null;
 }
 
 // Custom element HA mounts when the user opens the Realm panel.
