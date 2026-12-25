@@ -6,7 +6,7 @@ import { StatusGlyph, type GlyphKind } from './StatusGlyph';
 const GLYPH_PX = 28; // the mark and its gap
 
 // A step under the numerals of its class, in whole steps, like a state word.
-const STEPS = { short: [24, 20], regular: [32, 24, 20], tall: [44, 32, 24, 20] } as const;
+const STEPS = { short: [24, 20, 16], regular: [32, 24, 20], tall: [44, 32, 24, 20] } as const;
 
 interface HeadlineProps {
   children: string;

@@ -1,4 +1,7 @@
 // Which form the hosts of the Homelab pane take. Pure, in px of the pane's body.
+import { lineWidth } from '../pane/fit';
+import { columnsThatFit } from '../pane/rows';
+
 //
 // Notes to self: the richest form in which every host fits. Three hosts in a
 // regular pane get a block each, eight get a line each, and only when even lines
@@ -95,4 +98,65 @@ export function planHosts({ width, height, count, disks }: HostRoom): HostPlan {
   }
   const rowPx = count * 24 <= height ? 24 : LINE;
   return { form: 'line', columns: 1, metrics: 2, trendPx: 0, beside: false, rowPx };
+}
+
+// ---- names ------------------------------------------------------------------------
+
+// A name is 14px in the label face, and lineWidth counts at 12.
+const namePx = (name: string): number => Math.ceil((lineWidth(name) * 14) / 12) + 2;
+// A meter in a line: its label, 16px of bar, its value. The bar gives way before the name
+// does: the number beside it says the same, and nothing else says who is down.
+const METER_MIN = 80;
+const SLIM_METER = 72;
+const NAME_MIN = 56;
+export const LINE_COLUMN = 220;
+
+// Px of the name column of the lines: what the longest name needs, up to what the meters
+// leave and to half of the row.
+export function lineNames(names: readonly string[], { width, count }: HostRoom, meters: number): number {
+  const across = Math.min(columnsThatFit(width, LINE_COLUMN, HOST_COLUMN_GAP), count);
+  const row = (width - (across - 1) * HOST_COLUMN_GAP) / across;
+  // In half a phone a meter is its label and its value, and there is no bar to give way.
+  const room =
+    width < BLOCK_MIN ? row - SLIM_METER : Math.min(row / 2, row - meters * (METER_MIN + HOST_GAP));
+  return Math.floor(Math.max(NAME_MIN, Math.min(room, Math.max(0, ...names.map(namePx)))));
+}
+
+// The same beside a block of meters, where a name has two lines.
+export function blockNames(names: readonly string[], width: number): number {
+  const need = names.map((name) =>
+    Math.max(namePx(name) * 0.6, ...name.split(' ').map((word) => namePx(word))),
+  );
+  return Math.floor(Math.max(NAME_MIN, Math.min(width * 0.45, Math.max(0, ...need))));
+}
+
+const cutTo = (name: string, px: number): string => {
+  let n = name.length;
+  while (n > 1 && namePx(`${name.slice(0, n)}\u2026`) > px) n -= 1;
+  return name.slice(0, n).trimEnd();
+};
+
+// The end of a name, where the number is: "node 4".
+function tailOf(name: string): string {
+  const words = name.split(' ');
+  let tail = words.pop() ?? '';
+  while (tail.length < 4 && words.length > 0) tail = `${words.pop()} ${tail}`;
+  return tail.length > 7 ? tail.slice(-5) : tail;
+}
+
+// The names as they are printed in `px`. Two that would end up as the same letters
+// (Home Assistant, Home Assistant node 4): the longer one is cut in the middle instead
+// of at the end.
+export function printNames(names: readonly string[], px: number): string[] {
+  const cut = names.map((name) => (namePx(name) <= px ? name : cutTo(name, px)));
+  return names.map((name, i) => {
+    if (cut[i] === name) return name;
+    const twin = names.some(
+      (other, j) =>
+        j !== i && other.startsWith(cut[i]) && (other.length < name.length || (other !== name && j < i)),
+    );
+    if (!twin) return `${cut[i]}\u2026`;
+    const tail = tailOf(name);
+    return `${cutTo(name, px - namePx(tail))}\u2026${tail}`;
+  });
 }

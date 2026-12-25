@@ -7,6 +7,7 @@ import {
   clockText,
   isDay,
   lastDay,
+  leadOf,
   planFeed,
   readFeed,
   readFeedPlan,
@@ -18,6 +19,7 @@ import {
 import { DAY_MS, MINUTE_MS, useEntityDisplay, useHassEnv } from '../../hass';
 import { describeMissing } from '../../format/missing';
 import { uses12HourClock } from '../../format/time';
+import { pickRows } from '../pane/rows';
 import { ContextLine, Headline, ListSlot, StatusGlyph, useMinute, usePaneSize, usePaneValue } from '../pane';
 
 interface NotificationFeedTileProps {
@@ -27,6 +29,8 @@ interface NotificationFeedTileProps {
   // At most this many. Left out, as many as the pane has room for.
   max?: number;
 }
+
+const isSerious = (event: FeedEvent) => event.level !== 'info';
 
 // When, how serious, what. Nothing serious is a small dim dot: the eye runs down
 // the column and stops at the marks.
@@ -84,21 +88,24 @@ const DayTicks: FC<{ events: readonly FeedEvent[]; now: number }> = ({ events, n
   </div>
 );
 
-// What happened in the house, newest first. The newest is the hero.
+// What happened in the house, newest first, and the most serious of the last day as the
+// hero.
 // Notes to self: the pane itself never goes amber or red. A log knows that there
 // was a leak at 15:31, not whether there still is one, and the leak has a pane of
 // its own for that. Here severity is the mark on the line.
 export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({ entityId, label, icon, max }) => {
   const display = useEntityDisplay(entityId);
   const { locale } = useHassEnv();
-  const { cls } = usePaneSize();
+  const { cls, w } = usePaneSize();
   const now = useMinute() - MINUTE_MS;
   const [open, setOpen] = useState(false);
   const all = readFeed(display.entity);
-  const events = max && max > 0 ? all.slice(0, max) : all;
-  const [newest, ...rest] = events;
-  const lines = byDay(rest, now, locale, newest);
-  const summary = lastDay(events, now, newest);
+  const lead = leadOf(all, now);
+  const others = all.filter((e) => e !== lead);
+  // What is serious is not what is cut first, by the setting or by the pane.
+  const rest = max && max > 0 ? pickRows(others, max - 1, isSerious) : others;
+  const lines = byDay(rest, now, locale, lead);
+  const summary = lastDay(all, now, lead);
   const { rowPx, time, columns, strip } = readFeedPlan(
     usePaneValue((box) => planFeed(box, lines.length, summary.events.length)),
   );
@@ -106,7 +113,7 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({ entityId, 
   if (display.missing && display.missing.kind !== 'no-data') {
     return <MissingTile label={friendly} icon={icon} state={display.missing} ghost="rows" />;
   }
-  if (!newest) {
+  if (!lead) {
     return (
       <MissingTile
         label={friendly}
@@ -128,6 +135,7 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({ entityId, 
         rowPx={rowPx}
         columnPx={columns > 1 ? 260 : undefined}
         heading={isDay}
+        first={(line) => !isDay(line) && isSerious(line.event)}
         render={(line) => <Line key={line.key} line={line} time={time} />}
       />
     </div>
@@ -139,15 +147,20 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({ entityId, 
         entityId={entityId}
         label={friendly}
         icon={icon}
-        word={summary.serious || undefined}
+        // Half a phone has no room for the count beside the name of the pane.
+        word={(w !== 'narrow' && summary.serious) || undefined}
         meta={!summary.serious && summary.events.length > 1 ? `${summary.events.length} in 24 h` : undefined}
         onClick={() => setOpen(true)}
         primary={
-          <Headline split={lines.length > 0} glyph={newest.level === 'info' ? null : newest.level}>
-            {newest.text}
+          <Headline split={lines.length > 0} glyph={lead.level === 'info' ? null : lead.level}>
+            {lead.text}
           </Headline>
         }
-        context={<ContextLine>{whenText(newest, now, locale)}</ContextLine>}
+        context={
+          <ContextLine>
+            {[whenText(lead, now, locale), w === 'narrow' && summary.serious].filter(Boolean).join(', ')}
+          </ContextLine>
+        }
         flex={lines.length > 0 && cls !== 'S' ? list : undefined}
         attrs={cls === 'L' ? ticks : undefined}
       />

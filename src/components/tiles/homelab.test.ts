@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planHosts } from './homelab';
+import { lineNames, planHosts, printNames } from './homelab';
 
 // Bodies of the pane sizes at 1440: S, M, T, W, L, XL, and a phone half pane.
 const S = [312, 64] as const;
@@ -67,5 +67,27 @@ describe('planHosts', () => {
         expect(rows * (px + gap) - gap, `${count} in ${width}x${height}`).toBeLessThanOrEqual(height);
       }
     }
+  });
+});
+
+describe('the names of the hosts', () => {
+  const NAMES = ['Home Assistant', 'NAS', 'Docker', 'Home Assistant node 4'];
+  const room = (width: number) => ({ width, height: 168, count: 4, disks: true });
+
+  it('have the width the longest one needs, and the meters give way first', () => {
+    // Two meters of 80px and their gaps leave 120 of a cell.
+    expect(lineNames(NAMES, room(312), 2)).toBe(120);
+    expect(lineNames(['NAS', 'Docker'], room(312), 2)).toBeLessThan(72);
+    // Never more than half the row.
+    expect(lineNames(NAMES, room(218), 1)).toBe(109);
+  });
+
+  it('are never cut to the same letters', () => {
+    const printed = printNames(NAMES, 100);
+    expect(printed.slice(1, 3)).toEqual(['NAS', 'Docker']);
+    expect(new Set(printed).size).toBe(4);
+    expect(printed[0]).toBe('Home Assistant');
+    expect(printed[3]).toMatch(/^Home.*\u2026node 4$/);
+    expect(printNames(['Raspberry Pi in the attic'], 80)[0]).toMatch(/^Raspberry.*\u2026$/);
   });
 });

@@ -134,7 +134,7 @@ describe('demo pool', () => {
   it('keeps the notification feed and the entities it names on one timeline', () => {
     const items = get('sensor.notifications').attributes.items as Array<{ time: string; text: string }>;
     const leak = items.find((n) => n.text === 'Basement water leak');
-    const sump = items.find((n) => n.text === 'Sump high water alarm');
+    const sump = items.find((n) => n.text === 'Sump high water');
     expect(ms(leak?.time)).toBe(ms(get('binary_sensor.water_leak_basement').last_changed));
     expect(ms(sump?.time)).toBe(ms(get('binary_sensor.sump_high_water').last_changed));
     // Newest first, all in the past.
@@ -306,7 +306,7 @@ describe('demo pool at a pinned time of day', () => {
     // 7:00 is after the 5:38 leak and before the 7:03 front door.
     expect(p.feed.map((n) => n.text)).toEqual([
       'Garage door opened',
-      'Sump high water alarm',
+      'Sump high water',
       'Front door unlocked',
       'Good Morning scene activated',
       'Basement water leak',

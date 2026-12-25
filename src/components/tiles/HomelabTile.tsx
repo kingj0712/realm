@@ -4,7 +4,16 @@ import { HOST_LIMITS, type HostMetric } from './hostLimits';
 import { HostTrend } from './HostTrend';
 import { MissingTile } from './MissingTile';
 import { TileModal } from './TileModal';
-import { WIDE_LINE, planHosts, type HostForm, type HostPlan } from './homelab';
+import {
+  LINE_COLUMN,
+  WIDE_LINE,
+  blockNames,
+  lineNames,
+  planHosts,
+  printNames,
+  type HostForm,
+  type HostPlan,
+} from './homelab';
 import {
   DAY_MS,
   useEntities,
@@ -183,10 +192,10 @@ const Silence: FC<{ host: Host }> = ({ host }) => (
   </span>
 );
 
-const HostName: FC<{ host: Host; aside?: boolean }> = ({ host, aside }) => (
+const HostName: FC<{ host: Host; short?: string; aside?: boolean }> = ({ host, short, aside }) => (
   <span className="host__head">
     <span className="host__name" title={host.name}>
-      {host.name}
+      {short ?? host.name}
     </span>
     {aside && host.uptime && <span className="host__meta">up {host.uptime}</span>}
   </span>
@@ -263,12 +272,12 @@ const HostView: FC<HostViewProps> = ({ host, form, metrics, trendPx = 0, beside 
   );
 };
 
-const HostLine: FC<{ host: Host; wide: boolean }> = ({ host, wide }) => {
+const HostLine: FC<{ host: Host; name: string; wide: boolean }> = ({ host, name, wide }) => {
   const pair = host.loads.filter((l) => l.key !== 'disk');
   const loads = wide && !(host.busy && pair.every((l) => l.status !== 'warn')) ? pair : tightest(host.loads);
   return (
     <div className="host host--line">
-      <HostName host={host} />
+      <HostName host={host} short={name} />
       {loads.length === 0 ? (
         <Silence host={host} />
       ) : (
@@ -283,19 +292,22 @@ export const HomelabTile: FC<HomelabTileProps> = ({ label = 'Homelab', icon, hos
   const [open, setOpen] = useState(false);
   const all = useHosts(hosts);
   const disks = all.some((h) => h.loads.some((l) => l.key === 'disk'));
+  const names = all.map((h) => h.name);
   // One string, so a resize re-renders the pane only when the plan changes.
-  const answer = usePaneValue((box) =>
-    JSON.stringify(
-      planHosts({
-        width: box.w - 2 * INSET_X,
-        height: Math.floor(box.h) - (box.h < 150 ? FRAME_SHORT : FRAME),
-        count: hosts.length,
-        disks,
-      }),
-    ),
-  );
-  const wideLine = usePaneValue((box) => box.w - 2 * INSET_X >= WIDE_LINE);
-  const plan = JSON.parse(answer) as HostPlan;
+  const answer = usePaneValue((box) => {
+    const room = {
+      width: box.w - 2 * INSET_X,
+      height: Math.floor(box.h) - (box.h < 150 ? FRAME_SHORT : FRAME),
+      count: hosts.length,
+      disks,
+    };
+    const plan = planHosts(room);
+    const wideLine = room.width >= WIDE_LINE;
+    const namePx =
+      plan.form === 'line' ? lineNames(names, room, wideLine ? 2 : 1) : blockNames(names, room.width);
+    return JSON.stringify({ ...plan, wideLine, namePx });
+  });
+  const plan = JSON.parse(answer) as Plan;
 
   if (hosts.length === 0) {
     return (
@@ -328,32 +340,44 @@ export const HomelabTile: FC<HomelabTileProps> = ({ label = 'Homelab', icon, hos
         meta={tally}
         onClick={() => setOpen(true)}
         primary={null}
-        flex={<HostList hosts={all} plan={plan} wideLine={wideLine} />}
+        flex={<HostList hosts={all} plan={plan} />}
       />
       {open && <HomelabWindow title={label} tally={tally} hosts={hosts} onClose={() => setOpen(false)} />}
     </>
   );
 };
 
-const HostList: FC<{ hosts: readonly Host[]; plan: HostPlan; wideLine: boolean }> = ({
-  hosts,
-  plan,
-  wideLine,
-}) => {
-  if (plan.form === 'line') {
+interface Plan extends HostPlan {
+  // Processor and memory in a line, or the one that is nearest to its limit.
+  wideLine: boolean;
+  namePx: number;
+}
+
+const HostList: FC<{ hosts: readonly Host[]; plan: Plan }> = ({ hosts, plan }) => {
+  const { form, namePx } = plan;
+  if (form === 'line') {
+    const printed = printNames(
+      hosts.map((h) => h.name),
+      namePx,
+    );
+    const short = new Map(hosts.map((h, i) => [h.id, printed[i]]));
     return (
-      <ListSlot
-        rows={hosts}
-        rowPx={plan.rowPx}
-        columnPx={220}
-        first={(h) => h.down || h.silent || h.busy}
-        render={(h) => <HostLine key={h.id} host={h} wide={wideLine} />}
-      />
+      <div className="host-lines" style={{ '--host-name-w': `${namePx}px` } as CSSProperties}>
+        <ListSlot
+          rows={hosts}
+          rowPx={plan.rowPx}
+          columnPx={LINE_COLUMN}
+          first={(h) => h.down || h.silent || h.busy}
+          render={(h) => <HostLine key={h.id} host={h} name={short.get(h.id)!} wide={plan.wideLine} />}
+        />
+      </div>
     );
   }
-  const form = plan.form;
   return (
-    <div className={`hosts hosts--${form}`} style={{ '--host-cols': plan.columns } as CSSProperties}>
+    <div
+      className={`hosts hosts--${form}`}
+      style={{ '--host-cols': plan.columns, '--host-name-w': `${namePx}px` } as CSSProperties}
+    >
       {hosts.map((h) => (
         <HostView key={h.id} host={h} {...plan} form={form} />
       ))}

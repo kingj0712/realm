@@ -79,20 +79,33 @@ export interface FeedSummary {
   serious: string;
 }
 
-// What the header says about the last day. `shown` is the event that is already
-// the hero, mark and all: an alarm is not counted next to itself.
+const RANK: Record<FeedEvent['level'], number> = { alarm: 2, warn: 1, info: 0 };
+const recentOnes = (events: readonly FeedEvent[], now: number) =>
+  events.filter((e) => e.at != null && now - e.at < DAY_MS);
+
+// The one event a pane shows big: the most serious of the last day, the newest of those.
+// It used to be the newest whatever it was, and "Garage door opened" stood in 32px over
+// a leak in the last row. After a day it is a log again.
+export function leadOf(events: readonly FeedEvent[], now: number): FeedEvent | undefined {
+  return recentOnes(events, now).reduce(
+    (best, e) => (RANK[e.level] > RANK[best.level] ? e : best),
+    events[0],
+  );
+}
+
+// What the header says about the last day. `shown` is the event that is already the
+// hero, mark and all. One alarm is not counted next to itself; two are two.
 export function lastDay(events: readonly FeedEvent[], now: number, shown?: FeedEvent): FeedSummary {
-  const recent = events.filter((e) => e.at != null && now - e.at < DAY_MS);
-  const count = (level: FeedEvent['level']) => recent.filter((e) => e.level === level && e !== shown).length;
-  const alarms = count('alarm');
-  const warnings = count('warn');
-  const serious =
-    alarms > 0
-      ? `${alarms} ${alarms === 1 ? 'alarm' : 'alarms'}`
-      : warnings > 0
-        ? `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`
-        : '';
-  return { events: recent, serious };
+  const recent = recentOnes(events, now);
+  const say = (level: 'alarm' | 'warn', one: string, more: string): string => {
+    const all = recent.filter((e) => e.level === level);
+    if (all.length === 0 || (all.length === 1 && all[0] === shown)) return '';
+    return `${all.length} ${all.length === 1 ? one : more}`;
+  };
+  return {
+    events: recent,
+    serious: say('alarm', 'alarm', 'alarms') || say('warn', 'warning', 'warnings'),
+  };
 }
 
 export interface FeedPlan {

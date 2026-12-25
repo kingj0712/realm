@@ -199,6 +199,25 @@
 }
 
 /* One line for everything. */
+.host-lines {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+/* Half a phone holds the name and that it is down, and not for how long. */
+.pane[data-pane-w='narrow'] .host--line .host__meta {
+  display: none;
+}
+.pane[data-pane-w='narrow'] .host--line {
+  gap: var(--space-2);
+}
+.pane[data-pane-w='narrow'] .host--line .meter__bar {
+  display: none;
+}
+.pane[data-pane-w='narrow'] .host--line .meter {
+  justify-content: space-between;
+}
 .host--line {
   display: flex;
   align-items: center;

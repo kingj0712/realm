@@ -339,15 +339,28 @@ describe('NotificationFeedTile', () => {
     { time: iso(2 * HOUR_MS), level: 'alarm', text: 'Basement water leak' },
   ];
 
-  it('leads with the newest, whatever order they come in', () => {
+  it('leads with the most serious of the last day, and has the rest newest first', () => {
     const { text, all, q } = mount(<NotificationFeedTile entityId="sensor.log" />, [log(items)], { size: L });
-    expect(text('.headline')).toBe('Garage door opened');
-    expect(text('.context-line')).toBe('12 min ago');
-    expect(all('.feed__text')).toEqual(['Basement water leak', 'Dryer finished']);
+    expect(text('.headline')).toBe('Basement water leak');
+    expect(text('.context-line')).toBe('2 h ago');
+    expect(all('.feed__text')).toEqual(['Garage door opened', 'Dryer finished']);
     expect(all('.feed__day')).toEqual(['Yesterday']);
-    expect(text('.tile__word')).toBe('1 alarm');
+    // It says so itself, with its mark.
+    expect(text('.tile__word')).toBe('');
     // A log is not an alarm: it does not know whether the leak is still there.
     expect(q('.tile')!.className).toContain('tile--idle');
+  });
+
+  it('counts a second alarm, the newer one big, and is a log again after a day', () => {
+    const more = [...items, { time: iso(3 * HOUR_MS), level: 'alarm', text: 'Smoke' }];
+    const two = mount(<NotificationFeedTile entityId="sensor.log" />, [log(more)]);
+    expect(two.text('.headline')).toBe('Basement water leak');
+    expect(two.text('.tile__word')).toBe('2 alarms');
+    cleanup();
+    const old = [items[1], { ...items[2], time: iso(25 * HOUR_MS) }];
+    expect(mount(<NotificationFeedTile entityId="sensor.log" />, [log(old)]).text('.headline')).toBe(
+      'Garage door opened',
+    );
   });
 
   it('does not count an alarm next to itself', () => {
@@ -359,7 +372,9 @@ describe('NotificationFeedTile', () => {
 
   it('keeps to the most it was asked for', () => {
     const { all } = mount(<NotificationFeedTile entityId="sensor.log" max={2} />, [log(items)], { size: L });
-    expect(all('.feed__text')).toEqual(['Basement water leak']);
+    expect(all('.feed__text')).toEqual(['Garage door opened']);
+    // The leak is third, and it is not what a limit of two leaves out.
+    expect(all('.headline')).toEqual(['Basement water leak']);
   });
 
   it('copes with entries that make no sense', () => {

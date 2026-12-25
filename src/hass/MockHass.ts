@@ -696,7 +696,7 @@ const initialStates: Record<string, HassEntity> = {
     // time is a rel() string (UTC ISO), and those sort as text.
     items: [
       { time: rel(-STORY.garageOpened), level: 'info', text: 'Garage door opened' },
-      { time: rel(-STORY.sumpHigh), level: 'warn', text: 'Sump high water alarm' },
+      { time: rel(-STORY.sumpHigh), level: 'alarm', text: 'Sump high water' },
       { time: rel(-STORY.frontDoorUnlocked), level: 'info', text: 'Front door unlocked' },
       { time: rel(-STORY.leak), level: 'alarm', text: 'Basement water leak' },
       { time: rel(-STORY.goodMorning), level: 'info', text: 'Good Morning scene activated' },
