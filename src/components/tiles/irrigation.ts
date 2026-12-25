@@ -56,8 +56,8 @@ export function zoneText(zone: Zone, now: number, locale?: FormatLocale, short: 
   const run = lastRun(zone.segments);
   if (!run) return '';
   if (short) return formatAge(run.end, { locale, now });
-  if (run.cut) return `Ran until ${formatSince(run.end, { locale })}`;
-  return `Ran ${formatSince(run.start, { locale })}, ${formatElapsed(run.end - run.start, { locale })}`;
+  if (run.cut) return `Ran until ${formatSince(run.end, { locale, now })}`;
+  return `Ran ${formatSince(run.start, { locale, now })}, ${formatElapsed(run.end - run.start, { locale })}`;
 }
 
 // The answer for all of them. One zone at a time is how sprinklers work, so the

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DAY_MS, HOUR_MS, MINUTE_MS, type StateSegment } from '../../hass/historySeries';
 import type { HassEntity } from '../../types';
 import {
@@ -22,6 +22,10 @@ import { dueText, isLate, planTodo, readTasks, readTodoPlan, type TodoItem } fro
 // listTiles.test.tsx.
 const NOW = new Date(2026, 11, 24, 18, 0).getTime();
 const en = { language: 'en', time_format: '24' } as const;
+// What happened today is written without its day, so today has to be the 24th. These
+// tests passed on that day only.
+beforeAll(() => void vi.setSystemTime(NOW));
+afterAll(() => void vi.useRealTimers());
 
 // A history from [state, hours] pairs, oldest first, ending now.
 function story(...parts: Array<[state: string, hours: number]>): StateSegment[] {

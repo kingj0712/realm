@@ -179,9 +179,13 @@ test.describe('pane type', () => {
         pane(page, id)
           .locator('.hero-word')
           .evaluate((el) => getComputedStyle(el).fontSize);
-      const closed = await size('status');
-      expect(await size('alarm'), `leak, ${w}x${h} at ${screen}`).toBe(closed);
-      expect(await size('clear'), `clear, ${w}x${h} at ${screen}`).toBe(closed);
+      // Until the fonts are in, a word is measured in another one and may come out a
+      // size larger or smaller, so not at the first look.
+      await expect(async () => {
+        const closed = await size('status');
+        expect(await size('alarm'), `leak, ${w}x${h} at ${screen}`).toBe(closed);
+        expect(await size('clear'), `clear, ${w}x${h} at ${screen}`).toBe(closed);
+      }).toPass({ timeout: 5000 });
     }
   });
 
