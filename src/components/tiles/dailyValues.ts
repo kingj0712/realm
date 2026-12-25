@@ -220,7 +220,7 @@ export function dayFormats(days: readonly DayValue[], input: DigitsInput): DayFo
   }
   // A meter of whole litres has days of whole litres.
   const isWhole = values.every((v) => Math.abs(v - Math.round(v)) < 1e-6);
-  const most = precision ?? displayPrecision ?? (isWhole ? 0 : Infinity);
+  const most = precision ?? (isWhole ? 0 : (displayPrecision ?? Infinity));
   const figures = precision ?? Math.min(most, highest >= 100 ? 0 : highest >= 10 ? 1 : 2);
   const marks = Math.min(most, highest >= 10 ? 0 : highest >= 1 ? 1 : 2);
   const onBar = highest >= COMPACT_FROM ? short(2) : write(marks);

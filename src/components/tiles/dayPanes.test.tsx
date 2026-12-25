@@ -287,6 +287,24 @@ describe('the digits', () => {
     expect(printed(week(6, 4))).toEqual({ hero: '6', cells: ['6', '4'] });
   });
 
+  it('are never more than Home Assistant shows, which is a limit and not a wish', () => {
+    const at = (days: number[], display_precision: number) => {
+      const store = new HassStore({ 'sensor.list': list(days) });
+      store.setEnv({
+        locale: { language: 'en' },
+        entities: { 'sensor.list': { entity_id: 'sensor.list', display_precision } },
+      });
+      const { text, all } = look(store, map('sensor.list'), L);
+      const found = [text('.hero__num'), all('.heatmap-tile__cell b')[0]];
+      cleanup();
+      return found;
+    };
+    expect(at(week(12.41, 19.99), 2)).toEqual(['12.4', '12']);
+    expect(at(week(6.02, 4.5), 1)).toEqual(['6.0', '6.0']);
+    // It was 9.00 every day.
+    expect(at(week(9, 8), 2)).toEqual(['9', '9']);
+  });
+
   it('leave a day of nothing without a number', () => {
     const { all } = mount(map('sensor.list'), list([0, 0, 0.54, 0, 0, 0, 0, 0.2]), []);
     expect(all('.heatmap-tile__cell b')).toEqual(['0.54', '0.20']);
