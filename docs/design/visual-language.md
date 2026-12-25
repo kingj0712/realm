@@ -1504,6 +1504,7 @@ Before: the banner pushed the grid down about 68px, and opening the 440px inspec
 - **Three sizes of picture:** two beside each other in the gallery (197px, where the numbers can be read), four in the settings and at the foot of the house (95px, where the shape can). On a phone the same number, narrower.
 - The gallery draws a picture when it comes near and keeps it. Sample data, also in a real house: it is a catalog.
 - A new pane goes to the first free place that fits after the selected pane, or to the end of the tab, and is brought into view above the dock. It arrives selected, and the selection outline is the highlight. No timed flash: one that starts after a scroll is over before the eye arrives.
+- On a screen under 600px high (a phone on its side, a browser at 200%, the keyboard of a tablet) the card of the selected pane is its name and Settings, without its looks: the list needs three rows, or nothing more can be added.
 - One hint, at the foot of the house, until the first thing was added: "Drag a row onto the page, or press +".
 
 ### 9.7 First run

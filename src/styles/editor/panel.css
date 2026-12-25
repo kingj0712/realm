@@ -367,6 +367,31 @@
   color: var(--on-surface-variant);
 }
 
+/* A low screen: a phone on its side, a browser at 200%, the keyboard of a tablet. What was
+   just added arrives selected, and with its looks under it there was no list left to add the
+   next thing from. They are in the settings as well. */
+@media (max-height: 600px) {
+  .panel__hint,
+  .sel-card .look-grid {
+    display: none;
+  }
+  .sel-card {
+    padding-block: var(--space-2);
+  }
+  .panel--add {
+    overflow-y: auto;
+  }
+  .panel--add .row-list {
+    /* About three rows, and then the panel scrolls. */
+    flex: 1 0 112px;
+  }
+}
+@media (max-height: 440px) {
+  .sel-card__place {
+    display: none;
+  }
+}
+
 /* ---- sizes ---- */
 
 .sizes {

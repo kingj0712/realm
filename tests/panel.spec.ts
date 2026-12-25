@@ -79,6 +79,16 @@ async function drag(page: Page, from: Locator, to: [number, number]) {
   await page.mouse.move(x - 8, y + 2);
   await page.mouse.move(...to, { steps: 8 });
 }
+// How many of them can be seen whole, and not cut off by a list or by the screen.
+const seenOf = (what: Locator) =>
+  what.evaluateAll(
+    (all) =>
+      all.filter((el) => {
+        const { left, top, bottom } = el.getBoundingClientRect();
+        const root = el.getRootNode() as ShadowRoot;
+        return [top + 2, bottom - 2].every((y) => el.contains(root.elementFromPoint(left + 60, y)));
+      }).length,
+  );
 const undo = (page: Page) => page.locator('[data-testid="edit-undo"]').click();
 
 test('a device is dropped, gets another look, and a limit', async ({ page }) => {
@@ -529,6 +539,28 @@ test('no word ends edit mode, wherever the keyboard is', async ({ page }) => {
   await page.keyboard.press('e');
   await expect(dock).toBeVisible();
 });
+
+// A phone on its side, a browser at 200%, the keyboard of a phone.
+for (const [width, height] of [
+  [844, 390],
+  [720, 450],
+  [1024, 420],
+  [390, 480],
+]) {
+  test(`on a low screen one thing after the other can be added (${width}x${height})`, async ({ page }) => {
+    await open(page, PAGE, width, height);
+    await page.locator('[data-testid="edit-add-tile"]').click();
+    await search(page).fill('oil');
+    const list = page.locator('.panel--add .row-list');
+    for (let i = 1; i <= 2; i++) {
+      await list.getByRole('button', { name: /^Add / }).first().click();
+      await expect.poll(async () => (await fresh(page)).length).toBe(i);
+      // What was added is selected, and its card may not take the list away.
+      await expect.poll(() => seenOf(list.locator('.hrow'))).toBeGreaterThanOrEqual(1);
+    }
+    await expect(page.locator('[data-testid="open-settings"]')).toBeVisible();
+  });
+}
 
 test('a new section is on top of the house, and gets its name at once', async ({ page }) => {
   await open(page);
