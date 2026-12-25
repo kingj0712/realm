@@ -18,8 +18,28 @@ Commands:
 - `npm run build` — type-check + Vite library build → `dist/realm.js` (single ES module, CSS inlined).
 - `npm run deploy` — build, then copy to the HA share. Idempotent.
 - `npm run deploy:only` — skip build, just copy the existing `dist/realm.js`.
+- `npm run build:integration`: build, then copy the bundle into `custom_components/realm/frontend/` (git-ignored).
+- `npm run deploy:integration`: the same, then copy the whole integration to the HA share. See the next section.
 
 After the first deploy, HA needs a full restart (not just YAML reload) for `panel_custom` to register. Subsequent bundle updates only need a hard browser refresh — in devtools, tick **Disable cache** then refresh, or use an incognito tab. Plain Ctrl+Shift+R doesn't always invalidate the ES module cache for `panel_custom` modules.
+
+## The Home Assistant integration (`custom_components/realm/`)
+
+Stores the dashboard for every device and serves the panel, instead of `www/` plus `panel_custom:`. The contract with the panel is `docs/design/dashboard-storage.md`: change that first, then both sides.
+
+- `storage.py`: every rule (revisions, conflicts, limits, snapshots) in `RealmStorage`, which knows nothing about Home Assistant. `HomeAssistantDisk` below it wraps `Store` and reads each save back, because `Store` logs a failed write and returns as if it worked.
+- `websocket_api.py`: the five commands. Thin. Commands and the static path are registered once per run in `async_setup`, because Home Assistant cannot take them back. So `RealmStorage` lives as long as the run and only closes when the entry is unloaded.
+- `panel.py`: the bundle's URL with its hash, the sidebar entry, the YAML panel check and its repair.
+- `strings.json` and `translations/en.json` must be the same text, and the version in `manifest.json` the one in `package.json`. A test checks both.
+- A GitHub release builds and attaches `realm.zip` (`.github/workflows/release.yml`), which is what HACS installs. The tag has to be the version.
+
+The tests (`tests_integration/`) need Linux, so on Windows run them in Docker. From PowerShell, in the repo:
+
+```powershell
+docker run --rm --name realm-pytest -v "${PWD}:/repo:ro" -v realm-pip-cache:/root/.cache/pip -w /repo python:3.14-slim sh -c "pip install -q --root-user-action=ignore -r tests_integration/requirements.txt && ruff check --no-cache custom_components tests_integration && ruff format --no-cache --check custom_components tests_integration && python -B -m pytest -p no:cacheprovider"
+```
+
+The same with `requirements-oldest.txt` (and without the two `ruff` commands) runs them on the oldest Home Assistant that `hacs.json` promises. CI runs both, plus hassfest.
 
 ## Architecture (current state, v0.14.4 / phase 14)
 
