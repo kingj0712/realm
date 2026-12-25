@@ -3,9 +3,8 @@
 // moment.
 //
 // Notes to self: this is not about tidiness. Home Assistant reads its database in Python
-// threads that keep taking the lock from each other: ten days of ten sensors, asked for
-// at once, took it 2 seconds, and in one request a tenth of that (measured, 2026.12.3 on
-// SQLite). The old page of ten long trends was at it for 17 seconds.
+// threads that keep taking the lock from each other. A day of ten sensors took it two
+// seconds in ten requests at once, and a fifth of a second in one (2026.12.3 on SQLite).
 export function batched<Q, A>(
   // Questions with another key are asked separately.
   keyOf: (question: Q) => string,

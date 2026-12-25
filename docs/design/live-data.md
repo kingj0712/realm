@@ -71,14 +71,19 @@ The pane becomes useful without a template sensor. Its feed is made of two thing
 
 ### 3.5 Long history
 
-- `{ type: 'recorder/statistics_during_period', start_time, end_time?, statistic_ids: [entity_id], period: 'hour' | 'day', types: [...] }`, answer `{ [id]: [{ start, end, mean, min, max, change, state, sum }] }`, times in ms.
-- Only for entities with a `state_class`. For the others, and when the answer has no rows for the entity, the raw history stays the source, with what the recorder still has.
-- **Windows of more than three days** read hourly statistics for the past and raw history for the last 24 hours. A point carries the mean as its value and the real minimum and maximum, which the band behind a line already knows how to draw.
-- **Bars and the calendar map** read daily statistics: `change` for something that is counted, `mean` for something that is measured. Days are cut by Home Assistant in the time zone of the house.
-- **Today** is not finished, and the last hour is not in the statistics yet. For a counter, today is what the statistics say plus what the meter counted since the end of their last row (`counted`, through a reset). For a reading it is the mean of the hours and the raw points after them, weighted by time.
-- Statistics are refreshed at 12 minutes past the hour (Home Assistant writes them at about ten past) and not at every change of the state.
-- Units: the rows come in the unit the entity shows. Check it against the state, and convert or refuse. Never print a number in the wrong unit.
-- A pane that asks for 28 days and gets 9 says so, as it does now.
+- `{ type: 'recorder/statistics_during_period', start_time, end_time?, statistic_ids: [entity_id], period: 'hour', types: [...] }`, answer `{ [id]: [{ start, end, mean, min, max, change, state, sum }] }`, times in ms. A field that was asked for and that the entity does not have is `null`, an entity without rows is left out.
+- Only for entities with a `state_class` of `measurement`, `total` or `total_increasing`. `measurement_angle` (wind direction) has an average and no extremes, so it stays with the readings. For the others, and when the answer has no rows for the entity, the raw history stays the source, with what the recorder still has.
+- **Windows of more than three days** read hourly statistics for the past and raw history for the last 24 hours. A point carries the mean as its value and the real minimum and maximum, which the band behind a line already knows how to draw. Both are stored in one go: a day on the axis of a month, and the month a moment later, is a chart that jumps. A timeline (on and off, zones) of a week is raw history, the statistics know nothing of it.
+- **The seam.** The hour in which the readings begin is taken from the statistics, and the readings count from its end. So no hour is there twice and none is missing, and the hour that is not compiled yet never matters.
+- **Bars and the calendar map** are made of the same hours: `change` for something that is counted, `mean` for something that is measured, cut at the midnights of the house. Not `period: 'day'`, for two reasons found on a real install. A row of a day does not say how much of the day it knows: a thermometer that was offline from five in the morning got a day of 2.6 degrees between days of 10. And yesterday lacks its last hour until ten past midnight. Home Assistant reads the same rows from its database either way (50 ms and 30 ms for ten entities over 30 days).
+- A finished day that is known for less than three quarters is a gap. A viewer in another zone sees the days of the house.
+- **Today** is the hours up to where the readings begin, and then the readings: `counted` for a counter, through a reset, from what the meter showed at the end of the last hour, and weighted by time for a reading.
+- The statistics are asked for again **every 12 hours**. The readings cover the last 24, so nothing is missing in between. A refusal is tried again after 1, 2, 4, 8 and then every 10 minutes, like the raw history, and the readings of the whole window stand in for as long.
+- **Statistics younger than the recorder's ten days** (a `state_class` that was added last week) have less than the readings do. Then the readings are asked for over the whole window as well, and the hours are only used for what comes before them.
+- Units: the rows come in the unit the entity shows, if Home Assistant can convert. If it cannot, they come in the old unit and the answer does not say so. `display_unit_of_measurement` of `recorder/get_statistics_metadata` does: rows in any other unit than that of the state are not used. When the unit of an entity changes, everything held for it is dropped.
+- The raw history has the same trap: the recorder keeps what was recorded, 15 (°C) and then 60 (°F). The first row comes with its unit (`minimal_response` without `no_attributes`, which costs nothing). When that is another one, the history is asked for again with the unit in every row, and the part in the old unit is left out.
+- **What is asked for in one go is one question**, for the statistics and for the raw history. This matters more than the number of rows: Home Assistant took two seconds for a day of ten sensors in ten requests, and 0.2 in one.
+- A pane that asks for 28 days and gets 9 says so, as it does now. While they are on their way it shows its number, and says "History not available" when it was refused.
 
 ## 4. Shape of the code
 
@@ -92,8 +97,9 @@ src/hass/live/
   calendar.ts        Pure: both shapes of an event in, AgendaEvent[] out
   todo.ts            Pure
   events.ts          Pure: notifications and logbook rows in, FeedEvent[] out
-  statistics.ts      Pure: rows in, points and days out, today put together
-  use*.ts            One hook each: useForecast, useAgenda, useTodoItems, useHouseEvents, useDays
+  statistics.ts      Rows in, hours out, and how they are asked for. For HistoryCache only.
+  batched.ts         What is asked for in one go, as one question
+  use*.ts            One hook each: useForecast, useAgenda, useTodoItems, useHouseEvents
 ```
 
 - A hook returns `{ data, phase }` with `phase: 'waiting' | 'ready' | 'none' | 'error'`. `none` is "this entity does not have it". `data` is there exactly when the phase is `ready`: as long as there is something to show, older or not, there is no error to speak of.
@@ -119,7 +125,7 @@ export const useTodoItems = (entityId: string) => useLive(useMemo(() => todoQuer
 - Without an `entityId` it is about the house: live on a real install, a sample in the demo and in the catalog.
 - The store has them all in `HassStore.liveData`, and the link is private to the store. The command layer can use `liveData.watch` and `read` without React.
 - The pure part is tested with messages recorded from a real Home Assistant, kept as fixtures.
-- `HistoryCache` stays the only owner of series over time. Statistics are a second provider inside it, not a second cache.
+- `HistoryCache` stays the only owner of series over time. Statistics are a second provider inside it, not a second cache. So the hook for days is with the other history hooks: `useHistoryDays` in `useHistory.ts`, `{ data, phase }` like the rest. The arithmetic (`resample`, `summarize`, `daysOf`) is in `historySeries.ts`.
 
 ## 5. Proof
 
