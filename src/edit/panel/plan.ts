@@ -4,7 +4,7 @@
 // and which places it has, the schema says what kind each prop is, and everything that is
 // left goes under More. So a new prop is in the panel as soon as it is in the schema, and
 // plan.test.ts fails when one would be in two places or in none.
-import { lookOfType } from '../looks';
+import { lookOfType, type Props } from '../looks';
 import { TILE_BY_TYPE } from '../tileRegistry';
 
 export interface FieldPlan {
@@ -46,6 +46,13 @@ export function planOf(type: string): FieldPlan {
     else plan.more.push(prop);
   }
   return plan;
+}
+
+// The settings of a pane without the entity in this place. A pane that cannot do without
+// one gets an empty id, which is how it knows that somebody still has to choose.
+export function withoutEntity(type: string, props: Props, prop: string): Props {
+  const { [prop]: _gone, ...rest } = props;
+  return TILE_BY_TYPE[type]?.schema[prop]?.optional ? rest : { ...rest, [prop]: '' };
 }
 
 // Every prop that has a place in it.

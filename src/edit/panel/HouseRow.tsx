@@ -96,6 +96,11 @@ export const HouseRow: FC<HouseRowProps> = ({
           <span className="hrow__text">
             <span className="hrow__line">
               <span className="hrow__name">{name}</span>
+              {isChosen && (
+                <span className="hrow__used">
+                  <Icon path={mdiCheck} size={16} />
+                </span>
+              )}
               {isUsed && (
                 <span className="hrow__used" title="On this page">
                   <Icon path={mdiCheck} size={14} />

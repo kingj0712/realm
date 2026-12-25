@@ -85,13 +85,15 @@ function plain(look: Look): Offer | undefined {
 // With nothing in it yet. The pane says what it waits for, and the settings are where
 // that is chosen.
 export function emptyOffer(look: Look): Offer {
-  const { icon } = TILE_BY_TYPE[look.type].defaultProps;
-  const list = look.members && { [look.members.prop]: [], label: look.name };
-  return {
-    look,
-    props: { ...(icon != null && { icon }), ...list },
-    parts: [],
-    size: look.sizes[0],
-    score: 0,
+  const { schema, defaultProps } = TILE_BY_TYPE[look.type];
+  const needed = Object.keys(schema).filter((prop) => !schema[prop].optional);
+  const lists = needed.filter((prop) => schema[prop].kind === 'rows');
+  const entities = needed.filter((prop) => schema[prop].kind === 'entity');
+  const props = {
+    ...(defaultProps.icon != null && { icon: defaultProps.icon }),
+    ...(lists.length > 0 && { label: look.name }),
+    ...Object.fromEntries(lists.map((prop) => [prop, []])),
+    ...Object.fromEntries(entities.map((prop) => [prop, ''])),
   };
+  return { look, props, parts: [], size: look.sizes[0], score: 0 };
 }

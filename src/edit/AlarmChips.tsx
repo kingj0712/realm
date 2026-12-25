@@ -1,7 +1,8 @@
 import { useState, type FC } from 'react';
 import { useActiveTab, useDashboardActions } from '../state';
 import { useEntity } from '../hass';
-import { EntityPicker } from './EntityPicker';
+import type { Thing } from '../house';
+import { ThingPicker } from './panel/ThingPicker';
 import { mdiClose } from '@mdi/js';
 import { Icon } from '../components/Icon';
 import { TileModal } from '../components/tiles/TileModal';
@@ -43,37 +44,27 @@ export const AlarmChips: FC<AlarmChipsProps> = ({ entityIds }) => {
   );
 };
 
-// The window to choose the active tab's alarm entity list. Picker is
-// inline so users see what entities exist instead of typing IDs blind.
+// What a chip can be about: something that is on, or reports a problem.
+const canWarn = ({ domain, deviceClass, numeric }: Thing): boolean =>
+  /^(binary_sensor|sensor|alarm_control_panel)$/.test(domain) && !numeric && deviceClass !== 'timestamp';
+
+// The window to choose the devices the open tab has an eye on.
 export const AlarmsConfig: FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const activeTab = useActiveTab();
   const { setActiveTabAlarmEntities } = useDashboardActions();
-  const [adding, setAdding] = useState(false);
-  const [draftId, setDraftId] = useState('');
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const entities = activeTab.alarmEntities ?? [];
 
   if (!open) return null;
 
-  const cancelAdd = () => {
-    setAdding(false);
-    setDraftId('');
-  };
-  const commitAdd = () => {
-    const id = draftId.trim();
-    if (id && !entities.includes(id)) {
-      setActiveTabAlarmEntities([...entities, id]);
-    }
-    cancelAdd();
-  };
   const onRemove = (id: string) => setActiveTabAlarmEntities(entities.filter((x) => x !== id));
-
   return (
     <TileModal title="Alarms of this tab" subtitle={activeTab.name} onClose={onClose}>
       <p className="ed-note">
         A device in this list gets a chip at the top of the page while it is on, or reports a problem or an
         alarm.
       </p>
-      {entities.length === 0 && !adding ? (
+      {entities.length === 0 ? (
         <p className="ed-empty">No devices yet.</p>
       ) : (
         <ul className="ed-rows">
@@ -82,29 +73,30 @@ export const AlarmsConfig: FC<{ open: boolean; onClose: () => void }> = ({ open,
           ))}
         </ul>
       )}
-      {adding && (
-        <EntityPicker
-          value={draftId}
-          onChange={setDraftId}
-          domains={['binary_sensor', 'sensor', 'alarm_control_panel']}
+      <div className="ed-actions alarms-actions">
+        <button
+          type="button"
+          className="btn"
+          aria-haspopup="dialog"
+          onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
+        >
+          Add devices
+        </button>
+      </div>
+      {anchor && (
+        <ThingPicker
+          label="Add devices"
+          anchor={anchor}
+          chosen={new Set(entities)}
+          fits={canWarn}
+          stay
+          // Pressed again it goes out again.
+          onPick={(id) =>
+            entities.includes(id) ? onRemove(id) : setActiveTabAlarmEntities([...entities, id])
+          }
+          onClose={() => setAnchor(null)}
         />
       )}
-      <div className="ed-actions alarms-actions">
-        {adding ? (
-          <>
-            <button type="button" className="btn" onClick={cancelAdd}>
-              Cancel
-            </button>
-            <button type="button" className="btn btn--primary" onClick={commitAdd} disabled={!draftId}>
-              Add
-            </button>
-          </>
-        ) : (
-          <button type="button" className="btn" onClick={() => setAdding(true)}>
-            Add a device
-          </button>
-        )}
-      </div>
     </TileModal>
   );
 };

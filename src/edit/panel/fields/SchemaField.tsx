@@ -57,13 +57,13 @@ export const SchemaField: FC<SchemaFieldProps> = ({
   switch (kind) {
     case 'string':
       return (
-        <Field label={label} note={note}>
+        <Field label={label} note={note} isHalf={descriptor.half}>
           {(id) => <TextField id={id} value={value as string | undefined} empty={empty} onChange={set} />}
         </Field>
       );
     case 'number':
       return (
-        <Field label={label} note={note}>
+        <Field label={label} note={note} isHalf={descriptor.half}>
           {(id) => (
             <NumberField
               id={id}
@@ -77,7 +77,7 @@ export const SchemaField: FC<SchemaFieldProps> = ({
       );
     case 'select':
       return (
-        <Field label={label} note={note}>
+        <Field label={label} note={note} isHalf={descriptor.half}>
           {(id) => <SelectField id={id} value={value} options={options} empty={empty} onChange={set} />}
         </Field>
       );
@@ -95,7 +95,7 @@ export const SchemaField: FC<SchemaFieldProps> = ({
     }
     case 'icon':
       return (
-        <Field label={label} note={note}>
+        <Field label={label} note={note} isHalf={descriptor.half}>
           {() => (
             <IconField value={value as string | undefined} usual={thing && iconFor(thing)} onChange={set} />
           )}

@@ -135,7 +135,7 @@ Active development. The author posts incremental rounds of work. See `WIKI.md` s
 ## Keyboard shortcuts
 
 - `E` — toggle edit mode
-- `/` — open the tile palette (autofocuses its search box)
+- `/`: add a pane (the search over your home has the focus)
 - `Esc` — deselect the active tile (modals own their own Esc)
 
 Shortcuts are skipped while typing in any input.

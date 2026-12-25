@@ -64,7 +64,13 @@
   }
 }
 
-/* 8px of bar in every browser, so that what stands beside it can be worked out. */
+/* 8px of bar in every browser, so that what stands beside it can be worked out. Home
+   Assistant gives its page bars of its own color, and with one of those the browser no
+   longer listens to these rules. */
+.panel,
+.ed-popover {
+  scrollbar-color: auto;
+}
 .panel ::-webkit-scrollbar,
 .ed-popover ::-webkit-scrollbar {
   width: 8px;
@@ -217,7 +223,7 @@
   background: var(--accent-bg);
 }
 @media (hover: hover) {
-  .hrow:hover {
+  .hrow:not(.is-chosen):hover {
     background: var(--bg-overlay-control);
   }
   .hrow:hover .hrow__add {

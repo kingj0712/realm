@@ -1474,22 +1474,27 @@ Before: the banner pushed the grid down about 68px, and opening the 440px inspec
 - A badge at the handle reads, for example, "Medium, 336 x 216" in 12px mono, "No room for Large" when a neighbor is in the way, and with Alt "Too small for this pane" below the minimum. With a finger it stands above the corner.
 - Pixels appear only in that transient badge and on the place of something new. The inspector uses words (Small, Medium, Tall, Wide, Large, Extra large, plus Full width for 12-column panes) with small proportional thumbnails and a Recommended button. The Size menu of the action bar has the same words and pictures. A size chosen there is always given: what is in the way moves to the next free place.
 
-### 9.5 The inspector
+### 9.5 The panel
 
-- **It overlays; it never reflows the canvas.** A 440px drawer from 900 to 1855px of container width; docked beside the canvas (the canvas is translated, not resized) from 1856px (24 + 1368 + 24 + 440; at 1800 a docked inspector would overlap the grid); a bottom sheet at 60% height below 900px with a visible close button and system back. The drawer starts under the 48px top bar, so Done stays visible. If it would cover the selected pane, the canvas translates left by the overlap plus 16px (transform only, 200ms, back on close), so the focused pane is never hidden ([WCAG 2.4.11][wcag-obscured]). Panes never resize. The selected pane always shows at true size, which is the preview.
-- **Fields by dependency and frequency:** Entity (friendly name, area, current value, then the id in 12px mono, with a LIVE or DEMO tag); Label and icon (the placeholder shows the effective default; the icon is a picture with a plain name); Look; Size; Behavior (confirm, thresholds, alarm) collapsed; Per-device visibility collapsed.
-- **Metrics:** 16px side padding; section heads 14 / 20 caps; fields 36px tall (48 on touch); label 12px above its field with 8px between, 16px between fields, 24px between groups.
-- Edits apply within 100ms. Text commits on Enter, blur or 300ms idle, with a small Saved tick.
-- Delete is never an equal neighbor of Duplicate: it moves to the header overflow and keeps its Undo toast instead of a confirm.
+- **It overlays; it never reflows the canvas.** 440px wide on the overlay tone, under the 48px top bar, so Done stays visible. If it would cover the selected pane, the canvas translates left by the overlap plus 16px (transform only, 200ms, back on close), so the focused pane is never hidden ([WCAG 2.4.11][wcag-obscured]). Where the whole canvas fits beside it (24 + 1368 + 24 + 440 = 1856px of container), the canvas translates once and stands there, whatever is selected, and the panel stays while something is dragged. Panes never resize. The selected pane always shows at true size, which is the preview.
+- **Below 900px it comes from below.** The settings take 62% of the height and the pane they are about goes to the top of what is left, so it is seen while it changes. The house takes the whole screen: there is nothing to drag it onto. Both have a visible close button. (System back does not close them yet: the address belongs to Home Assistant.)
+- **It is no window.** The canvas goes on working beside it and nothing is inert. The keyboard goes in with Add pane, `/`, or a second Enter on a pane; Escape takes one step back, and the focus goes to the pane or the button it came from. The arrow keys and Delete mean the panel while the focus is in it.
+- **Two faces.** Add has two tabs, My home and Gallery, like the tabs of the page: nav type and the 2px accent bar. The settings slide over it and have "Add" as the way back.
+- **Groups, in the order of what somebody came for:** what it shows, Look, Limits, Also shown, Name and icon, Size, what is left of the device, More (closed). What a pane does by itself stands in the empty field, muted, so nobody has to fill in what is right already.
+- **Metrics:** 16px side padding (the scroll bar has 8 of them at all times, so nothing jumps), group heads 14 / 20 caps, fields 36px tall (48 on touch), a label 12px over its field with 8px between, 16px between fields, 24px between groups. White space separates the groups and no line does. In the lists of a pane 1px `--line-divider` is between the rows.
+- **The accent and nothing else.** The switch of a setting is accent when it is on, not the sky of a lamp. The ruler of the limits is neutral, with the normal band in `--ink-band` and ticks in `--ink-limit`; warn and alarm are told apart by their glyphs in a muted tone. The pictures of panes keep their colors: they are panes.
+- Letters change the pane as they are typed, numbers after 450ms, at Enter or on blur. One field is one undo step. There is no Saved tick: the dock says what is saved.
+- Duplicate and Delete are in the action bar of the pane (9.2) and not here a second time.
 
-### 9.6 The palette
+### 9.6 The house and the gallery
 
 - The UI says "pane", as the docs do.
-- Two doors. **By entity** (the default when Home Assistant is connected): pick an entity and see three to six suggested panes rendered with its live value. **By pane**: the catalogue.
-- Catalogue cards are live renders at true S size, 336 x 104. Two do not fit beside today's 180px category rail (646px of card area against about 728 needed), so the rail becomes a chip row under the search field: an 842px card area holds two 417px cards with a 336px preview at 100% inside 12px padding. M and L previews scale to 50%. Previews mount lazily, use demo data and pause their loops.
-- Under each preview: the name in sentence case, a description that starts with a verb ("See a tank level and gallons left"), and chips for the sizes that type offers.
-- Click or tap selects and shows an Add button on the card (a sticky Add pane bar at the bottom on phones). Enter and double click are accelerators only: touch has no Enter key, and double tap is banned elsewhere. The new pane goes to the first free slot that fits after the currently selected pane, or to the end of the tab. It arrives selected with the inspector open, and the persistent selection outline is the highlight. No timed flash: one that starts after a scroll is over before the eye arrives.
-- On phones the palette is a full-screen sheet with one preview per row.
+- **Rows** are 36px, 48 with a second line for where it stands, 48 and 56 on touch. Names stand on two lines down the list, rooms on the first and what is in them on the second. What a thing says now ends at one edge at the right: numbers in 14px mono, words in body, `--on-surface-variant`, muted when it says nothing. A tick in the accent after the name: it is on this page. The plus is in a column of its own and shows on hover, on focus, and always on touch.
+- **A picture of a pane** is the pane itself, live, scaled and inert, with its loops paused, on the page tone with a 4px radius. Medium in one frame of 336:216, because then all of them fill it; a look without that size stands in the middle. Chosen: a 2px accent line on its edge. Hover: 1px `--line-required`.
+- **Three sizes of picture:** two beside each other in the gallery (197px, where the numbers can be read), four in the settings and at the foot of the house (95px, where the shape can). On a phone the same number, narrower.
+- The gallery draws a picture when it comes near and keeps it. Sample data, also in a real house: it is a catalog.
+- A new pane goes to the first free place that fits after the selected pane, or to the end of the tab, and is brought into view above the dock. It arrives selected, and the selection outline is the highlight. No timed flash: one that starts after a scroll is over before the eye arrives.
+- One hint, at the foot of the house, until the first thing was added: "Drag a row onto the page, or press +".
 
 ### 9.7 First run
 

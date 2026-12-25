@@ -24,18 +24,20 @@ export interface RowSpec {
   schema: PropsSchema;
 }
 
-const DECIMALS: PropDescriptor = { kind: 'number', label: 'Decimals', empty: 'As Home Assistant' };
-const UNIT: PropDescriptor = { kind: 'string', label: 'Unit', empty: 'As Home Assistant' };
+const DECIMALS: PropDescriptor = { kind: 'number', label: 'Decimals', empty: 'Automatic', half: true };
+const UNIT: PropDescriptor = { kind: 'string', label: 'Unit', empty: 'Automatic', half: true };
 const LIMITS: PropDescriptor = { kind: 'limits', label: 'Limits' };
 const COUNTS: PropDescriptor = {
   kind: 'select',
   label: 'It counts when it is',
+  half: true,
   empty: 'On or open',
   options: [{ value: 'off', label: 'Off or closed' }],
 };
 const MEANS: PropDescriptor = {
   kind: 'select',
   label: 'Then it is',
+  half: true,
   empty: 'Only brighter',
   options: [
     { value: 'warn', label: 'Worth a look' },

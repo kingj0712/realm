@@ -33,7 +33,7 @@ import { TextField } from './fields/TextField';
 import { holdSubject } from './holdRow';
 import { HouseRow } from './HouseRow';
 import { LookGrid, useLookChoices } from './LookGrid';
-import { planOf } from './plan';
+import { planOf, withoutEntity } from './plan';
 import { withField } from './rowKinds';
 import { sectionLeft } from './sectionLeft';
 import type { Row } from './tree';
@@ -143,14 +143,16 @@ const Parts: FC<{ item: LayoutItem; parts: readonly string[]; house: House }> = 
               note={thing && fromOf(thing, main, house)}
               empty={place && place.options.length > 0 ? 'Choose' : 'Nothing yet'}
               onChange={(next) => update(item, withField(item.props, prop, next), prop)}
-              onClear={() => update(item, withField(item.props, prop, undefined), prop)}
+              onClear={() => update(item, withoutEntity(item.type, item.props, prop), prop)}
             />
           </FieldSet>
         );
       })}
       {shown.length < parts.length && (
         <button type="button" className="ed-link" onClick={() => setIsAll(true)}>
-          {`Show ${parts.length - shown.length} empty places`}
+          {parts.length - shown.length === 1
+            ? 'Show the empty place'
+            : `Show ${parts.length - shown.length} empty places`}
         </button>
       )}
     </div>

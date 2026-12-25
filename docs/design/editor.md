@@ -164,28 +164,40 @@ A template is full of sample devices. On a real installation that made a page of
 
 ## 7. The panel
 
-One panel at the right (visual-language.md 9.5 for its frame), with two faces:
+One panel at the right (visual-language.md 9.5 for its frame), with two faces. `src/edit/panel/`. The settings of a pane lie over the house, so going back finds it as it was left: what was searched, which rooms are open, how far it was scrolled.
 
 **Add**
 
-- A search field over names, areas, devices and ids. Typing "bed light" finds the light in the bedroom.
-- Chips: Everything, Not on this dashboard, Sensors, Controls.
-- The house as a tree: floor, area, device, entity. Areas start closed, except the only one. A row has a name, its value now, a mark when it is already on this tab, and a plus that shows on hover and always on touch.
-- Dragging a row: the panel steps aside so the whole canvas is free, the grid shows where it will land at its true size, and a chip under the pointer says what it becomes ("Model Y, Vehicle, 7 sensors").
-- Dropping on a pane that can take it: "Use here". The pane keeps its look and size.
-- Second tab, **Gallery:** every look rendered live at its S or M size with sample data, by what it is for. Choosing one asks for the device last, with the ones that fit it already listed.
+- A search field over names, areas, devices and ids. Typing "bed light" finds the light in the bedroom. What it finds says where it stands.
+- Chips: Everything, Not on a page yet, Sensors, Controls. A page, because a dashboard has several: it asks all tabs, the tick in a row only this one.
+- The house as a tree: floor, area, device, entity. Areas start closed, except the only one. A row has a name, its value now, a tick when it is already on this tab, and a plus that shows on hover and always on touch. Settings and diagnostics are one row, "12 more".
+- A press opens a row that has something in it, and adds one that has not. The plus always adds.
+- Dragging a row: the panel steps aside so the whole canvas is free, the grid shows where it will land at its true size, and a chip under the pointer says what it becomes ("Model Y, Vehicle, 7 sensors", "Kitchen, 8 panes"). Beside a canvas that is docked nothing has to step aside.
+- Dropping on a pane that can take it: "Use here". The pane keeps its look and size. A name, a scale and limits were about the old entity and go with it.
+- **What was just added stands at the foot of the panel**, with four other looks to press and the way to its settings. Notes to self: the settings do not open by themselves. Somebody who fills a page drags one thing after the other, and would have to come back every time.
+- Second tab, **Gallery:** every look rendered live at M size with sample data, by what it is for. Choosing one asks for the device last, with the ones that fit it already listed: a few suggestions, then room by room. One that finds what it needs by itself is one press. Dragged out of the gallery it comes with the best guess in it.
 
 **Pane** (something is selected)
 
-- Its entity: name, area, value now, change. The id is there in small mono.
-- **Look:** the ones that fit, as small live pictures.
-- **Parts:** one row per slot, filled or empty. An empty one offers what the device has. Then "Also on this device".
-- **Size:** the classes this look is good at, as small rectangles in proportion, and Fit, which takes the recommended one.
+- **What it shows:** its entity with area and value now. A press chooses another one: what is on the same device first, then everything this look can show, room by room. "Show everything" and an id that is typed go further, also to what is hidden in Home Assistant. The id is there in small mono. For a list the list itself stands here.
+- **Look:** the ones that fit, as small live pictures of this very pane. After them the looks of what else stands on the device, with its name under them: somebody drops the sump pump, gets its high water alarm, and wants a dial of the pit level. A pane nobody has given a size gets the one its new look is made for, if there is room.
+- **Limits:** warn and alarm, below and above, as four number fields under a ruler with the value of now on it and what the limits say about it ("a warning now"). The ends of a dial or a bar are the fields at the ends of the ruler. A number counts when nobody has typed for half a second, or at Enter: 14 is not a limit of 1 on the way.
+- **Also shown:** one row per slot, and where it came from ("Same device"). What nothing in the house fits is folded away.
 - **Name and icon.** Empty follows Home Assistant and shows what that gives.
-- **Limits:** warn and alarm, above and below, as four number fields on a small scale with the value of now on it. No JSON.
-- **More**, closed: the remaining fields of the schema, each in words. JSON is left only for a service of one's own.
+- **Size:** the classes this look is good at, as small rectangles in proportion, and Best fit, which takes the recommended one and is only there when it is another one. A pane that has its rows to itself moves what is below it; otherwise neighbors in the way go to the next free place.
+- **Also on this device,** and for the header of a room **Also in this room**: what is on no page of this tab yet, with a plus. The pane stays selected, so the next one is where the last one was.
+- **More**, closed: the remaining fields of the schema, each in words, with what the pane does by itself in the empty field. JSON is left only for the data of an action of one's own.
 
 Several panes selected (Shift, or a drag over the empty canvas): move, size, delete, to another tab. No fields.
+
+How it is made:
+
+- **`plan.ts`** gives every prop of every type its place, out of the look and the schema. Nothing is listed by hand per type, and a test fails for a prop with two places or none. A new kind of prop is a `PropKind` and a field in `panel/fields/`, a new kind of list a row in `rowKinds.ts`.
+- **`tree.ts`** makes rows out of the house: the tree, what a search finds, the lists to choose from. Pure. `RowList` draws the ones on screen and no others: the heights are known beforehand and nothing is measured.
+- **`bring.ts`** is the way onto the page, the same for a drag, a press and a key: `bringOf(subject, house)` says what it becomes, `putAt` and `putNext` put it there. A name that would repeat the room is shortened in the section of that room and nowhere else (rule 3).
+- **`lookChoices.ts`** has the looks with the pane each would be (`carry`), and holds on to what a switch could not take along.
+- **`EntityPicker`** is the field for one entity, here and in the windows. It opens `ThingPicker`.
+- Measured in a house with 2,400 entities (production build): a key in the search 10 ms to the next picture, 30 on a machine four times slower; a room opens in under 20; scrolling keeps every frame.
 
 ## 8. The canvas
 
@@ -195,6 +207,7 @@ visual-language.md 9.1 to 9.4. `src/edit/canvas/`. In addition:
 - A dropped or new pane arrives selected.
 - Copy and paste of panes with Ctrl+C and Ctrl+V, also between tabs. A header alone stands for its section. They are text on the clipboard, so they also go to Realm in another window.
 - Phone and tablet: the plus and Undo work everywhere. Below 900px panes are not dragged, they are moved in a list (9.3).
+- Enter selects a pane, and once more goes to its settings. Escape comes back from there, one step at a time.
 
 How it is made:
 
@@ -216,14 +229,14 @@ onPointerDown={(e) =>
     onDrop: (place) => ...,           // { kind: 'place' | 'section' | 'pane' }
   })
 }
-onClick={() => placeNext(spec)}       // the same without a pointer
+onClick={() => placeNext(spec, true)} // the same without a pointer; true: the keyboard stays
 ```
 
 `placePane(spec, place.landing)` and `placeSection(panes, place.before)` put it there. Without a pointer an area goes to `placeSection(panes, edgeAfterSelected())`. The element needs the class `drag-source` and has to stay in the page while it is held: hide a panel, do not take it down.
 
 ## 9. What goes
 
-`Palette`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `EditModeBanner` (gone), the width and height buttons, the JSON fields for limits and state words, the Welcome tab of instructions. **Remap** stays under More as "Replace devices", for a dashboard that came from another house.
+`StarterFromLiveModal`, `SampleBrowser`, the Welcome tab of instructions. Gone already: `EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, the width and height buttons, and every JSON field. One prop lost its field, because it has done nothing for a long time: the color of a scene. A saved one keeps it. **Remap** stays under More as "Replace devices", for a dashboard that came from another house.
 
 ## 10. Proof
 

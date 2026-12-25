@@ -75,6 +75,8 @@ export interface PropDescriptor {
   // Where the panel shows it, when that is not where its kind would go (panel/plan.ts):
   // first, because the pane is about nothing without it, or under More.
   place?: 'first' | 'more';
+  // Short enough to share a line with the next one.
+  half?: boolean;
   // Saying this takes back another one: with an address of its own a pane is no sample.
   unsets?: string;
 }

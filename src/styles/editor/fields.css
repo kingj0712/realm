@@ -447,13 +447,21 @@
   transform: rotate(180deg);
 }
 .frow__fields {
-  padding: var(--space-1) 0 var(--space-4) 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-2);
+  padding: var(--space-1) 0 var(--space-3) 28px;
 }
-.frow__fields > * + * {
-  margin-top: var(--space-4);
+.frow__fields > * {
+  grid-column: 1 / -1;
+}
+/* Two short ones share a line. */
+.frow__fields > .field--half {
+  grid-column: auto;
 }
 .frow__fields > .ed-link {
-  margin-bottom: 0;
+  justify-self: start;
+  margin-block: 0;
 }
 .rows__add {
   display: flex;
