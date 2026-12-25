@@ -49,7 +49,7 @@ Subscriptions go through `hass.connection.subscribeMessage(callback, message, { 
 - `{ type: 'calendar/event/subscribe', entity_id, start, end }`, events `{ events: [...] | null }`. `null` is an error of the service behind it: keep what there was.
 - Fallback for `unknown_command`: `GET calendars/<entity_id>?start=&end=` through `hass.callApi`, with everything in the query string (`liveHistory.ts` says why), every 15 minutes and whenever the entity changes. Its `start` and `end` are objects, `{ dateTime }` or `{ date }`, where the subscription sends plain text.
 - The window starts at the beginning of today and is 28 days long. It is asked for again when the day changes.
-- Events have `summary`, `start`, `end`, and maybe `description`, `location`, `uid`, `recurrence_id`. An all-day event ends on the day after its last.
+- Events have `summary`, `start`, `end`, and maybe `description`, `location`, `uid`, `recurrence_id`, `rrule`. The subscription leaves out what there is not and adds `all_day`, REST says `null` and has no `all_day`. An all-day event ends on the day after its last.
 
 ### 3.3 To-do
 
@@ -64,7 +64,7 @@ Subscriptions go through `hass.connection.subscribeMessage(callback, message, { 
 The pane becomes useful without a template sensor. Its feed is made of two things:
 
 - **Notifications of Home Assistant:** `{ type: 'persistent_notification/subscribe' }`, events `{ type: 'current' | 'added' | 'updated' | 'removed', notifications: { id: { notification_id, title, message, created_at } } }`. Each can be dismissed in the details window (`persistent_notification.dismiss`, `{ notification_id }`). Level: warning when the text of the title says failed, error, invalid or problem, otherwise info. The message is Markdown: show it as plain text, never as HTML.
-- **What happened:** `{ type: 'logbook/event_stream', start_time, entity_ids }`, events `{ events: [{ when, entity_id, state, ... }], partial? }`, `when` in seconds. The first message is the past, `partial` says that more of it follows. Changes to and from `unavailable` and `unknown` are left out. The words and the level come from `stateText`, so the feed says "Front door opened" the way the pane beside it does.
+- **What happened:** `{ type: 'logbook/event_stream', start_time, entity_ids }`, events `{ events: [{ when, entity_id, state, ... }], partial? }`, `when` in seconds. The first message is the past and has `partial`, the second is the rest of it, often empty, and can take some seconds when the recorder is busy. Changes to and from `unavailable` and `unknown` are left out. A row only says what it became, so that takes a look at the row before it of the same entity. A lock also reports `locking` and `unlocking`. The words and the level come from `stateText`, so the feed says "Front door opened" the way the pane beside it does.
 - `entityIds` (new, optional) picks what is watched. Left out, it is everything that can matter: safety detectors, doors, garage and entry covers, locks, alarm panels, at most 40, in that order. Someone who chose entities gets only those.
 - The window is 24 hours, as the pane says.
 - `entityId` stays: a sensor with an `items` list works as before and then nothing else is asked.
