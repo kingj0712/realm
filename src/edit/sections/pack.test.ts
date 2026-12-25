@@ -36,6 +36,18 @@ describe('packing a section', () => {
     expect(second.panes[0]).toMatchObject({ x: 6 });
   });
 
+  it('gives the height to a light before it gives it to a word', () => {
+    // Two lamps, a window and a coffee machine: a band of eight rows, or one of four.
+    const lamp = { sizes: S };
+    const word = { sizes: S, isWord: true };
+    const tall = packSection([word, lamp, lamp, word, { sizes: M }, { sizes: M }]);
+    const sizes = tall.panes.map((p) => p.size);
+    expect([sizes[0], sizes[3]]).toEqual(['S', 'S']);
+    const five = packSection([lamp, word, word, lamp, { sizes: M }]);
+    expect(five.panes.filter((p) => p.size === 'M' && p.h === 8).length).toBeGreaterThan(0);
+    expect([five.panes[1].h, five.panes[2].h]).toEqual([4, 4]);
+  });
+
   it('puts a wide one at the left', () => {
     const chart = pack(M, ['L', 'BANNER'], M);
     expect(chart.panes[1]).toMatchObject({ size: 'L', x: 0 });

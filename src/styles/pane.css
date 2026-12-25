@@ -417,6 +417,23 @@
   margin-bottom: 8px;
 }
 
+/* Under a finger the only row of a short pane: the lamp, and how bright beside it. */
+.tile__primary:has(> .lamp-slider) {
+  align-items: center;
+  height: var(--touch-min);
+  /* In the middle of the 64px. */
+  margin-top: var(--space-2);
+}
+.tile__primary:has(> .lamp-slider) > .lamp {
+  align-self: center;
+  margin: 0 var(--col-gap) 0 0;
+}
+.lamp-slider {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
 /* A dimmer says 50% and then OFF, and the word stands lower than the number. Its lamp
    stays where it is, between the two: under a finger it must not move. */
 .pane[data-pane-h='regular'] .tile__primary > .lamp--level {
@@ -2068,6 +2085,10 @@
 }
 .pane[data-pane='S'] .has-under .lamp::after {
   bottom: 0;
+}
+.pane[data-pane='S'] .tile__primary:has(> .lamp-slider) > .lamp::after {
+  top: calc((var(--lamp-size) - var(--touch-min)) / 2);
+  bottom: calc((var(--lamp-size) - var(--touch-min)) / 2);
 }
 @media (hover: hover) {
   .lamp--off:hover {

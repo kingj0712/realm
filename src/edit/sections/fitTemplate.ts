@@ -14,7 +14,7 @@ import { closeRows } from '../canvas/sections';
 import { houseMeter } from './buildHome';
 import { isPartOfMachine } from './buildSection';
 import { packSection } from './pack';
-import { namesInHouse } from './plan';
+import { isWordLook, namesInHouse } from './plan';
 
 export interface Fitted {
   items: LayoutItem[];
@@ -299,8 +299,12 @@ function packed(items: readonly LayoutItem[]): LayoutItem[] {
   const { panes: places } = packSection(
     panes.map(({ type, props, w, h }) => {
       const own = (Object.keys(SIZE) as SizeClass[]).find((size) => SIZE[size].w === w && SIZE[size].h === h);
-      const sizes = sizesOf(lookOfType(type)!, props);
-      return { sizes: own ? [own, ...sizes.filter((size) => size !== own)] : sizes };
+      const look = lookOfType(type)!;
+      const sizes = sizesOf(look, props);
+      return {
+        isWord: isWordLook(look),
+        sizes: own ? [own, ...sizes.filter((size) => size !== own)] : sizes,
+      };
     }),
   );
   return [

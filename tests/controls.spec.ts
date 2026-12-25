@@ -208,6 +208,25 @@ test.describe('on a touch screen', () => {
     await expect(page.locator('.tile-modal')).toHaveCount(0);
   });
 
+  test('a short light can be dimmed too, with the handle beside the lamp', async ({ page }) => {
+    // A wall tablet: a quarter of 1280px.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, [
+      ['short', 'SliderTile', 3, 4, { entityId: 'light.living_room_dimmer', label: 'Counter lights' }],
+    ]);
+    const light = pane(page, 'short');
+    const cap = light.getByRole('slider', { name: 'Counter lights brightness' });
+    await expect(light.locator('.tile__word')).toHaveText('50%');
+    const b = (await cap.boundingBox())!;
+    await swipe(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, 40, 2);
+    await expect(light.locator('.tile__word')).not.toHaveText('50%');
+    // And the lamp is still a press of its own.
+    const lamp = (await light.locator('.lamp').boundingBox())!;
+    await page.touchscreen.tap(lamp.x - 4, lamp.y + lamp.height + 6);
+    await expect(light.locator('.tile__word')).toHaveText('Off');
+    await expect(page.locator('.tile-modal')).toHaveCount(0);
+  });
+
   test('one tap never opens the garage, wherever on the pane it lands', async ({ page }) => {
     await open(page, [['garage', 'ButtonTile', 3, 4, { entityId: 'cover.garage_door' }]]);
     const box = await boxOf(page, 'garage');

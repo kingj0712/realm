@@ -36,6 +36,7 @@ import {
   switchCommand,
   useCommand,
   useLampLead,
+  useSliderBesideLamp,
   usePaneSize,
   usePaneValue,
   useStateStory,
@@ -70,6 +71,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
   const display = useEntityDisplay(entityId);
   const command = useCommand(entityId);
   const lead = useLampLead();
+  const isRow = useSliderBesideLamp();
   const touch = useTouchPx();
   const { cls, w } = usePaneSize();
   const [level, setLevel] = useState<number | null>(null);
@@ -222,7 +224,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
   const short = cls === 'S' || cls === 'W';
   // At M there is one block between the line and the slider: the chart, or the
   // whites of a light that has nothing else.
-  // A short pane has no room for a finger to take the handle, see SliderTile.
+  // A short pane has one row for a finger, see SliderTile.
   const rows = cls === 'S' && touch > 32 ? [] : stacked ? [slider(true), warm(true)] : [slider()];
   const field = !short || (cls === 'W' && columns > 0) ? skills.color && chart(columns, rowsDown) : null;
   return (
@@ -231,7 +233,8 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
         entityId={entityId}
         label={friendly}
         status={on ? 'info' : 'idle'}
-        meta={story.held}
+        meta={isRow ? undefined : story.held}
+        word={isRow ? (shown > 0 ? percent(shown) : 'Off') : undefined}
         command={command}
         onClick={() => setOpen(true)}
         primary={
@@ -245,15 +248,17 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
               label={friendly}
               onPress={toggle}
             />
-            {shown > 0 || shown !== reported ? (
+            {isRow ? (
+              <div className="lamp-slider">{slider()}</div>
+            ) : shown > 0 || shown !== reported ? (
               <Hero value={String(shown)} unit="%" requested={shown !== reported} lead={lead} />
             ) : (
               <StateWord text={on ? 'On' : 'Off'} words={['On', 'Off']} active={on} lead={lead} />
             )}
-            {cls === 'S' && columns > 0 && chart(columns, 1)}
+            {cls === 'S' && !isRow && columns > 0 && chart(columns, 1)}
           </>
         }
-        context={<ContextLine>{line}</ContextLine>}
+        context={isRow ? undefined : <ContextLine>{line}</ContextLine>}
         flex={
           (cls === 'W' && field ? <div className="chart-line">{field}</div> : field) ||
           (short ? undefined : story.flex)

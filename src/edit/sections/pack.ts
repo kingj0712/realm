@@ -13,6 +13,9 @@ import { SIZE, type SizeClass } from '../types';
 export interface ToPack {
   // Best first. The first one is what it should be.
   sizes: readonly SizeClass[];
+  // All it has is a word: Closed, On. Higher than one cell it is three quarters empty, and
+  // a light beside it could use the height.
+  isWord?: boolean;
 }
 
 export interface Packed {
@@ -37,6 +40,11 @@ const MOST = 12;
 
 // A size that is not the best one costs, and more the further down its list it is.
 const sizeCost = (at: number): number => (at === 0 ? 0 : 1 + at);
+// Only who gets the height, and not whether the band is that high: a car beside the garage
+// door needs it all the same.
+const EMPTY = 0.25;
+const costOf = ({ sizes, isWord }: ToPack, at: number): number =>
+  sizeCost(at) + (isWord && at > 0 && SIZE[sizes[at]].h > 4 ? EMPTY : 0);
 // Every band is a line across the page, and a high one is a lot of page. Without a pane
 // that asks for the height (a camera, a flow) it is only emptiness.
 const BAND_COST: Record<number, number> = { 4: 1.25, 8: 1.5, 12: 2 };
@@ -109,11 +117,11 @@ function bandsFrom(panes: readonly ToPack[], from: number): Map<number, Band> {
       { count: { full: 0, half: 0, quarter: { 4: 0, 8: 0, 12: 0 } }, cost: 0, picks: [] },
     ];
     for (let n = 0; n < MOST && from + n < panes.length && states.length > 0; n++) {
-      const { sizes } = panes[from + n];
+      const pane = panes[from + n];
       const next = new Map<string, State>();
       for (const state of states) {
-        sizes.forEach((size, i) => {
-          const grown = add(state, size, sizeCost(i), n, h);
+        pane.sizes.forEach((size, i) => {
+          const grown = add(state, size, costOf(pane, i), n, h);
           if (!grown) return;
           const key = keyOf(grown.count);
           const known = next.get(key);
@@ -172,8 +180,10 @@ function place({ h, picks }: Band, y: number): Packed[] {
 
 // A pane of a type from before the looks says nothing about its sizes. Every pane can be
 // drawn across the page.
-const withWay = ({ sizes }: ToPack): ToPack =>
-  sizes.some((size) => SIZE[size].w === 12 && size !== 'HEADER') ? { sizes } : { sizes: [...sizes, 'BAND'] };
+const withWay = (pane: ToPack): ToPack =>
+  pane.sizes.some((size) => SIZE[size].w === 12 && size !== 'HEADER')
+    ? pane
+    : { ...pane, sizes: [...pane.sizes, 'BAND'] };
 
 // Small panes in between the others make bands that do not close, and then a high one with
 // everything in steps. So the page is also tried with the small ones at its end, all but

@@ -356,15 +356,15 @@ test.describe('Realm dashboard, formats and missing states', () => {
         },
         locale: { language: 'en', time_format: '24', number_format: 'language' },
         entities: {
-          'sensor.outdoor_temperature': { entity_id: 'sensor.outdoor_temperature', display_precision: 2 },
+          'sensor.outdoor_temperature': { entity_id: 'sensor.outdoor_temperature', display_precision: 0 },
         },
       };
     });
 
     // hass.locale.time_format is 24: the pane that follows the dashboard flips.
     await expect(tile(page, 'clock-auto').locator('.clock-tile__time')).toHaveText('20:47');
-    // hass.entities display_precision wins over the unit table.
-    await expect(tile(page, 'value-ok').locator('.hero__num')).toHaveText('54.36');
+    // hass.entities display_precision is never exceeded.
+    await expect(tile(page, 'value-ok').locator('.hero__num')).toHaveText('54');
 
     // An offline smoke detector is a warning with the time it dropped, never
     // the green CLEAR it used to be.

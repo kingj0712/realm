@@ -24,6 +24,7 @@ import {
   switchCommand,
   useCommand,
   useLampLead,
+  useSliderBesideLamp,
   usePaneSize,
   useStateStory,
   useTouchPx,
@@ -57,6 +58,7 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
   const command = useCommand(entityId);
   const lead = useLampLead();
   const { cls } = usePaneSize();
+  const isBeside = useSliderBesideLamp();
   const touch = useTouchPx();
   const [draft, setDraft] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
@@ -83,6 +85,7 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
   const toggle = () => command.send(switchCommand(entityId, !wantsOn(command, on)));
   const dim = (value: number) => command.send(dimCommand(value));
 
+  const isRow = isBeside && dims;
   const slider = (
     <Slider
       label={`${friendly} brightness`}
@@ -113,7 +116,8 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
         entityId={entityId}
         label={friendly}
         status={on ? 'info' : 'idle'}
-        meta={story.held}
+        meta={isRow ? undefined : story.held}
+        word={isRow ? (shown > 0 ? percent(shown) : 'Off') : undefined}
         command={command}
         onClick={() => setOpen(true)}
         primary={
@@ -127,20 +131,23 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
               label={friendly}
               onPress={toggle}
             />
-            {dims && (shown > 0 || shown !== reported) ? (
+            {isRow ? (
+              <div className="lamp-slider">{slider}</div>
+            ) : dims && (shown > 0 || shown !== reported) ? (
               <Hero value={String(shown)} unit="%" requested={shown !== reported} lead={lead} />
             ) : (
               <StateWord text={on ? 'On' : 'Off'} words={['On', 'Off']} active={on} lead={lead} />
             )}
           </>
         }
-        context={<ContextLine>{story.line}</ContextLine>}
+        context={isRow ? undefined : <ContextLine>{story.line}</ContextLine>}
         // W has one row of 64px: the slider takes the place of the history.
         flex={cls === 'W' ? undefined : story.flex}
         attrs={cls === 'W' ? undefined : story.attrs}
         footerAtS="under"
-        // For a finger the slider of a short pane is in the details: under the lamp there
-        // are 32px, and a thumb that wants the light took hold of the handle instead.
+        // Under the lamp of a short pane there are 32px, and a thumb that wanted the light
+        // took hold of the handle instead. So for a finger it stands beside the lamp, or in
+        // the details where that is too narrow.
         footer={!dims || (cls === 'S' && touch > 32) ? undefined : [slider, levels]}
       />
       {open && (

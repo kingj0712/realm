@@ -17,6 +17,7 @@ export interface PlannedPane {
   props: Props;
   // Best first.
   sizes: readonly SizeClass[];
+  isWord: boolean;
   // What to call it in that list.
   name: string;
   checked: boolean;
@@ -32,6 +33,10 @@ export interface SectionPlan {
   panes: PlannedPane[];
 }
 
+// The looks that say a word and no more, for the packing.
+const WORDS: ReadonlySet<string> = new Set(['status', 'alarm', 'toggle', 'button', 'scene', 'person']);
+export const isWordLook = ({ id }: Look): boolean => WORDS.has(id);
+
 // More than this is not looked at, it is searched (docs/design/editor.md section 5).
 export const MOST_CHECKED = 8;
 
@@ -42,7 +47,8 @@ export function plannedPane(
   sizes: readonly SizeClass[] = sizesOf(look, props),
 ): PlannedPane {
   const about = findEntityIds(props);
-  return { id: [look.id, ...about.slice(0, 3)].join(' '), look, props, sizes, name, checked: true };
+  const id = [look.id, ...about.slice(0, 3)].join(' ');
+  return { id, look, props, sizes, isWord: isWordLook(look), name, checked: true };
 }
 
 // The same pane, small when there is room for a small one.
