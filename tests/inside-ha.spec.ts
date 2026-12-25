@@ -97,6 +97,44 @@ for (const width of [1366, 1600, 1920, 2400]) {
   });
 }
 
+// What another device did is said over the dock. On a small laptop its button lay under the
+// panel, and it is the only way to the question which of two versions to keep.
+for (const [width, height] of [
+  [1024, 768],
+  [1180, 820],
+  [1280, 720],
+]) {
+  test(`the notice of a conflict can be read and pressed beside the panel (${width}px)`, async ({
+    browser,
+  }) => {
+    const desk = await openDevice(browser, { width, height });
+    const { page } = desk;
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('home-assistant')!.style.cssText =
+        'display: block; box-sizing: border-box; padding-left: 256px';
+    });
+    await desk.edit();
+    await desk.disconnect();
+    await desk.renameOpenTab('Mine');
+    await page.locator('[data-testid="edit-add-tile"]').click();
+    await expect(page.locator('.panel--add')).toBeVisible();
+    desk.server.storeFromElsewhere(dashboard(['Theirs']));
+    await desk.reconnect();
+    await expect(desk.bar).toContainText('Your changes are not saved yet');
+    const panel = (await page.locator('.panel--add').boundingBox())!;
+    for (const what of [desk.bar, desk.dock]) {
+      const box = (await what.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(256);
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x);
+      // Nothing in it hangs out of it.
+      expect(await what.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    await desk.bar.getByRole('button', { name: 'Choose' }).click();
+    await expect(desk.dialog).toBeVisible();
+    await desk.close();
+  });
+}
+
 test('pressing Realm in the sidebar goes back to the dashboard', async ({ browser }) => {
   const desk = await openDevice(browser);
   const { page } = desk;

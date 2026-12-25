@@ -158,14 +158,39 @@
   padding: 0 var(--space-3);
 }
 
-/* What needs a decision stands on the dock. */
+/* What needs a decision stands on the dock, in what the panel and the sidebar of Home
+   Assistant leave of the page. Notes to self: of the page and not of the screen. It was as
+   wide as the screen allows, so on a small laptop its button lay under the panel, and that
+   button is the only way to the question which of two versions to keep. */
+.edit-dock-place {
+  container-type: inline-size;
+}
 .storage-bar--dock {
   position: absolute;
   bottom: calc(100% + var(--space-2));
   left: 50%;
-  width: min(640px, 100vw - 2 * var(--page-margin));
+  width: min(640px, 100cqw);
   transform: translateX(-50%);
   box-shadow: var(--shadow-overlay);
+}
+
+/* Between a sidebar and the panel a small laptop leaves it as much as a phone. */
+@container (max-width: 440px) {
+  .edit-dock:has(.save-status) {
+    flex-wrap: wrap;
+  }
+  .edit-dock .save-status {
+    order: -1;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    height: var(--lh-24);
+  }
+  .dock-btn--primary {
+    flex: 1;
+  }
+  .dock-btn--help {
+    display: none;
+  }
 }
 
 /* A phone: the whole width, down to the edge, with the status in a line of its own over
@@ -190,6 +215,9 @@
     justify-content: flex-start;
     height: var(--lh-24);
     padding: 0 var(--space-1);
+  }
+  .storage-bar--dock {
+    width: calc(100cqw - 2 * var(--page-margin));
   }
   .dock-btn--primary {
     flex: 1;
