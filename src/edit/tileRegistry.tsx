@@ -520,7 +520,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'HistoryBarsTile',
     name: 'History Bars',
     category: 'Visualization',
-    description: 'Vertical bar chart for daily/aggregated history.',
+    description: 'What each day came to, a bar per day, with the average as a line.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {

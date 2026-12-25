@@ -21,6 +21,7 @@ import {
   useListsFigures,
   usePaneSize,
   usePaneValue,
+  useRoomFor,
   useMinute,
   type Stat,
 } from '../pane';
@@ -111,9 +112,11 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   const coming = agenda.phase === 'waiting' || agenda.phase === 'error';
   const split = rest.length > 0 || (coming && max !== 1);
   // Alone in its pane, the event has room for all there is to know about it.
-  // A low L pane has no height for them, and then the place goes in the line.
-  const roomForFacts = useListsFigures();
-  const listed = cls === 'L' ? roomForFacts : cls === 'XL' || (!split && (cls === 'M' || cls === 'T'));
+  // All three facts or none: the place is one of them, and in a pane without the height
+  // it goes in the line.
+  const listsFacts = useListsFigures();
+  const roomForFacts = useRoomFor(3 * ROW_PX);
+  const listed = cls === 'M' || cls === 'T' ? !split && roomForFacts : listsFacts;
   // An address that does not fit is left out whole, here and in the line. The sheet
   // has it.
   const where = next?.where ?? '';

@@ -81,7 +81,6 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   const now = useMinute() - MINUTE_MS;
   const listed = useListsFigures();
   const roomForDays = useRoomFor(FORECAST_MIN);
-  // One row of figures under the number is a leftover. The header has room for two.
   const roomForRows = useRoomFor(2 * ROW_PX);
 
   const entity = display.missing ? null : display.entity;
@@ -110,7 +109,6 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
       locale,
     );
   const stats = entity ? weatherStats(entity, decimals) : [];
-  const figures = listed || (cls === 'M' && roomForRows && !(split && roomForDays));
   const inWords = (what: string) => {
     const stat = stats.find((s) => s.label === what);
     // A whole space before the unit, as in the line under a number.
@@ -134,11 +132,14 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   const name = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   const extra = [inWords('Wind'), inWords('Humidity')].filter((p): p is string => Boolean(p));
   // Behind the icon and the name of the pane.
-  const more = usePaneValue((box) => {
+  const inHeader = usePaneValue((box) => {
     const room = box.w - 24 - 22 - capsWidth(name) - 12;
-    const said = cls === 'S' || figures ? '' : fitLine(extra, room);
+    const said = fitLine(extra, room);
     return lineWidth(said) <= room ? said : '';
   });
+  // One row of them under the number is a leftover, when the header has room for two.
+  const figures = listed || (cls === 'M' && !(split && roomForDays) && (roomForRows || inHeader === ''));
+  const more = cls === 'S' || figures ? '' : inHeader;
   const line = usePaneValue((box) => fitLine(pieces, heroRoom(box, { graphic: false, micro: false, split })));
 
   if (display.missing || !entity) return <MissingTile label={name} icon={icon} state={display.missing!} />;

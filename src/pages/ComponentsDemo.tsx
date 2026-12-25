@@ -570,7 +570,11 @@ const Catalog: FC = () => (
           />
         </DemoGrid>
       </DemoSection>
-      <DemoSection title="HeatmapTile · HistoryBarsTile" cells={2}>
+      <DemoSection
+        title="HeatmapTile · HistoryBarsTile"
+        cells={2}
+        note="What each day came to. A sensor with a state_class goes back as far as asked, any other as far as the recorder does (ten days)."
+      >
         <DemoGrid size="M">
           <HeatmapTile entityId="sensor.daily_energy" icon={<Icon path={mdiCalendarMonth} />} />
           <HistoryBarsTile
@@ -636,7 +640,7 @@ const Catalog: FC = () => (
       <DemoSection
         title="WeatherTile · WeeklyDigestTile"
         cells={4}
-        note="Now, and as many days as the pane has room for."
+        note="Now, and as many days as the pane has room for. Press it for the next 24 hours."
       >
         <DemoGrid size="L">
           <WeatherTile entityId="weather.home" icon={<Icon path={mdiWeatherPartlyCloudy} />} />
@@ -684,7 +688,11 @@ const Catalog: FC = () => (
           <WeatherRadarTile icon={<Icon path={mdiWeatherPouring} />} />
         </DemoGrid>
       </DemoSection>
-      <DemoSection title="CalendarTile · MailboxTile" cells={3}>
+      <DemoSection
+        title="CalendarTile · MailboxTile"
+        cells={3}
+        note="The calendar leads with what is next. Something that has been on for days, like a holiday, comes after the rest of today."
+      >
         <DemoGrid size="M">
           <CalendarTile entityId="calendar.home" icon={<Icon path={mdiCalendarMonth} />} />
           <MailboxTile entityId="sensor.mailbox" icon={<Icon path={mdiMailbox} />} />
@@ -826,11 +834,11 @@ const Catalog: FC = () => (
       <DemoSection
         title="TodoListTile · NotificationFeedTile"
         cells={2}
-        note="Press a task to tick it off. In the feed the newest is the headline, and the serious ones carry the mark."
+        note="Press a task to tick it off. The feed needs no entity: it has the notifications of Home Assistant and what the doors, locks and detectors did. The most serious of the last day is the headline."
       >
         <DemoGrid size="M">
           <TodoListTile entityId="todo.house_chores" icon={<Icon path={mdiCheckboxMultipleMarked} />} />
-          <NotificationFeedTile entityId="sensor.notifications" icon={<Icon path={mdiBell} />} />
+          <NotificationFeedTile icon={<Icon path={mdiBell} />} />
         </DemoGrid>
       </DemoSection>
       <DemoSection

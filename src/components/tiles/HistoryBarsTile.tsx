@@ -67,8 +67,8 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
   const sum = summarizeDays(days);
   const format = reading?.format ?? ((v: number) => String(Math.round(v)));
   let line = phase === 'error' ? notAvailable('History') : '';
-  // One day has no average, it is the number above it.
-  if (sum && sum.count > 1)
+  // One day has no average, it is a bar in the chart.
+  if (sum && sum.averaged > 1)
     line = `Average ${format(sum.average)} ${amount ? 'a day' : `in ${sum.averaged} d`}`;
   const roomBeside = useMicroFits(reading?.text ?? '', reading?.unit, line);
   const roomForAxis = useRoomFor(WELL_MIN);

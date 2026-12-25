@@ -13,7 +13,7 @@ import {
 import { every, type EntitySource, type LiveQuery, type LiveView } from './shared';
 import { useLive } from './useLive';
 
-export const AGENDA_DAYS = 28;
+const AGENDA_DAYS = 28;
 
 // Every sample, and an entity that is no calendar but has a list of events in it.
 const fromEntity: EntitySource<CalendarEntry[]> = {
