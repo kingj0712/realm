@@ -143,7 +143,7 @@ A section is what stands between two headers. There is no section in the documen
 - `buildSection(area, house)` makes a header and panes for an area. It picks **what somebody looks at**, not everything: alarms first, then climate, lights, covers and locks, doors and windows, media and machines, readings. At most eight panes are checked, the rest is in the list, unchecked. A thing is said once: where a thermostat shows how warm it is, the readings are about the rest.
 - **Many of a kind become one pane:** from two doors and windows a Status list, from three lights a Table with a switch each (up to eight that are alone in their section get a pane each: one list across the page would be a column of names and a lot of nothing), from two readings of one kind Readings, from three servers a Homelab, from three circuits their power side by side.
 - **A machine is one pane.** The doors of a car are not doors of the garage, and what a radiator thinks of the window is not a window.
-- **No holes.** `packSection(panes)` places them in full-width bands, in the grammar of the templates. It may give a pane another size out of `sizes` to close a band, and takes the page that costs the least of that. It never invents a size, and never leaves a gap: of three small panes one gets half the page, and a lone one all of it. (Three panes of a third each would be against R22: they do not survive a tablet.)
+- **No holes.** `packSection(panes)` places them in full-width bands, in the grammar of the templates. It may give a pane another size out of `sizes` to close a band, and takes the page that costs the least of that. Small panes between the others can make bands that do not close, so it also tries them at the end, all but the first few (alarms stay where they are). It never invents a size, and never leaves a gap: of three small panes one gets half the page, and a lone one all of it. (Three panes of a third each would be against R22: they do not survive a tablet.)
 - A pane that would only fill (somebody moved, a second speaker) is taken in when it closes a band, and left out when it would open one.
 - **Rooms with a single thing share a section** at the end of their floor ("Den and Sunroom", from three on "More rooms"), and there a pane says its room. A header and a pane across the whole page for the one lamp of the hallway, and again for the one of the landing, is a page of headers. A room alone in that has its own.
 - The order is Home Assistant's: rooms as somebody arranged them on its areas page. Floors come from the ground up and then down, so that a dashboard does not open on the cellar.
@@ -178,7 +178,7 @@ A tab that is still full of samples in a real house (half of its panes or more, 
 
 For a tab that came from another house, or a template somebody has already changed. One list of what is not in this house, the best thing here beside each, one press, one undo step (`replace.ts`).
 
-- **A row is a device and not an entity.** A pane is about one thing and takes the rest from the same device, so choosing another car brings its lock and its charger along, exactly as dropping it on the pane would (`dropOn`). Only in a list every line has its own row.
+- **A row is a device and not an entity.** A pane is about one thing and takes the rest from the same device, so choosing another car brings its lock and its charger along, exactly as dropping it on the pane would (`dropOn`). Only in a list every line has its own row, and a pane that finds everything by itself (energy, servers, the readings of a boiler) is one row as a whole: filled with what this house has for it, or not.
 - For a sample it is known what it was. Of a thing from another house there is only the id, so its words have to do: `sensor.wine_cellar_humidity` finds the humidity in the wine cellar. Where that would be a guess (any of twenty windows) nothing is suggested, and the row stands under "Nothing like it here" with everything that would fit behind it.
 - Each thing is suggested once, and not when it is on the tab already.
 
@@ -255,7 +255,7 @@ onClick={() => placeNext(spec)}       // the same without a pointer
 - `buildSection` and `packSection` over a few thousand random areas: no overlap, no hole, no size a look does not have.
 - Every template in an empty house, a small one and a large one.
 - In a browser: a pane from drop to finished without the keyboard, in under ten seconds. The same without a mouse. The same on a tablet.
-- In a real Home Assistant: a person with nothing gets a dashboard of their house in four presses.
+- In a real Home Assistant: a person with nothing gets a dashboard of their house in four presses. It takes two, three on a phone (`tests_ha/dashboard.spec.ts`).
 
 ## 11. In this order
 
