@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { mdiAlert, mdiAlertBox } from '@mdi/js';
 import { Icon } from '../../../components/Icon';
+import { Unit } from '../../../components/pane';
 import { readingOf } from '../../../components/pane/reading';
 import { useEntity, useHassEnv } from '../../../hass';
 import type { Thing } from '../../../house';
@@ -66,7 +67,7 @@ export const LimitsField: FC<LimitsFieldProps> = ({ props, kind, hasScale = fals
           <span className={`ruler__now${at > 70 ? ' ruler__now--left' : ''}`} style={{ left: `${at}%` }}>
             <span className="ruler__value">
               {reading.text}
-              {unit && <span className="ruler__unit">{unit}</span>}
+              <Unit>{unit}</Unit>
             </span>
             <span className="ruler__says">{verdict(reading.value, marks, isInclusive)}</span>
           </span>

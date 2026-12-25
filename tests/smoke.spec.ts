@@ -37,9 +37,11 @@ test.describe('Realm dashboard — smoke', () => {
   test('Components route renders the static tile catalog', async ({ page }) => {
     await gotoFresh(page);
     await page.locator('.shell__nav-link', { hasText: 'Components' }).click();
-    // The components page lists tile sections with headings; just confirm
-    // we're no longer on Overview by checking the active nav link.
-    await expect(page.locator('.shell__nav-link--active', { hasText: 'Components' })).toBeVisible();
+    // Every pane there is at several sizes, all drawn before the link says where it is. A
+    // second here, and more than five on a machine that has other things to do.
+    await expect(page.locator('.shell__nav-link--active', { hasText: 'Components' })).toBeVisible({
+      timeout: 20_000,
+    });
   });
 
   test('entering edit mode shows the dock, and More has everything else', async ({ page }) => {

@@ -282,11 +282,6 @@
 .ruler__value {
   font: var(--type-value-sm);
 }
-.ruler__unit {
-  margin-left: var(--unit-gap);
-  font: var(--type-meta);
-  color: var(--on-surface-variant);
-}
 .ruler__says {
   font: var(--type-meta);
   color: var(--on-surface-muted);
