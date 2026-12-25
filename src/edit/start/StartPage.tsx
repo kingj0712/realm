@@ -1,7 +1,9 @@
 import { useMemo, type FC, type ReactNode } from 'react';
 import { isSampled, useHouse, type House } from '../../house';
 import { useActiveTab, useCanEdit, useDashboard, useDashboardActions } from '../../state';
+import { setCanvas } from '../canvas/canvasStore';
 import { buildHome, layOutHome } from '../sections';
+import { useMedia } from '../ui/useMedia';
 import { templatesFor } from './fitted';
 import { PageView, fitPage, useWidth } from './PageView';
 import { someOf } from './choice';
@@ -44,6 +46,7 @@ const PICTURE_PX = 372; // what start.css leaves of the picture inside its margi
 const ThreeWays: FC<StartPageProps> = ({ onBuild, onTemplates }) => {
   const house = useHouse();
   const { setEditing } = useDashboardActions();
+  const isDesk = useMedia('(min-width: 900px) and (pointer: fine)');
   const home = useMemo(() => {
     let n = 0;
     return layOutHome(buildHome(house), () => `home ${n++}`)[0]?.items ?? [];
@@ -76,14 +79,15 @@ const ThreeWays: FC<StartPageProps> = ({ onBuild, onTemplates }) => {
           about="One pane after the other, as you like it."
           action="Start"
           onChoose={(button) => {
-            // This page goes, and the next thing to press is in the dock.
+            // This page goes. With a mouse the house stands beside the empty one at once;
+            // where it covers all of it, the place of the first pane is what to see first.
             const root = button.getRootNode() as ShadowRoot;
             setEditing(true);
-            requestAnimationFrame(() =>
-              root
-                .querySelector<HTMLElement>('[data-testid="edit-add-tile"]')
-                ?.focus({ preventScroll: true }),
-            );
+            if (isDesk) setCanvas({ add: { from: 'house' }, panel: false });
+            else
+              requestAnimationFrame(() =>
+                root.querySelector<HTMLElement>('.empty-page__first')?.focus({ preventScroll: true }),
+              );
           }}
           picture={<EmptyGrid />}
         />

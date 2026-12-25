@@ -170,7 +170,17 @@
   outline-offset: calc(-1 * var(--focus-ring-w));
 }
 @media (pointer: coarse) {
+  /* As high as the bar it is in. */
+  .shell__edit-toggle {
+    position: relative;
+  }
+  .shell__edit-toggle::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
   .tab-bar__label {
+    min-height: 48px;
     padding-block: var(--space-3);
   }
   /* Under 16px Safari zooms the page in. */

@@ -80,7 +80,9 @@ test('from an empty page to a finished one, and every step back and forth again'
   test.slow();
   await open(page);
   await page.getByRole('button', { name: 'Start empty' }).click();
-  await expect(page.locator('[data-testid="edit-add-tile"]')).toBeFocused();
+  // The house is there at once, with the keyboard in it.
+  await expect(search(page)).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Add the first pane' })).toBeVisible();
 
   // What was saved after every step, to compare with on the way back.
   const states = [await saved(page)];
@@ -90,7 +92,6 @@ test('from an empty page to a finished one, and every step back and forth again'
     states.push(await saved(page));
   };
 
-  await page.keyboard.press('Enter');
   await search(page).fill('sump pump');
   await step('a device', () => page.getByRole('button', { name: 'Add Sump pump', exact: true }).click());
   const [pump] = await itemsOf(page);

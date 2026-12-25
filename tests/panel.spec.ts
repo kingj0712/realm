@@ -534,6 +534,39 @@ test('on a wide screen the panel stands beside the page, and stays there while s
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true });
 
+  test('everything to press is 48px for a finger, and the house has the focus and the screen', async ({
+    page,
+  }) => {
+    await open(page, PAGE, 390, 844);
+    // By what a finger hits, which can be more than what is drawn.
+    const low = (selector: string) =>
+      page.locator(selector).evaluateAll((els) =>
+        els.flatMap((el) => {
+          const box = el.getBoundingClientRect();
+          const root = el.getRootNode() as ShadowRoot;
+          const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+          if (box.width === 0 || x > innerWidth) return [];
+          const hits = [-23.5, 23.5].map((by) => root.elementFromPoint(x, y + by));
+          return hits.every((hit) => hit && el.contains(hit)) ? [] : [el.textContent || el.ariaLabel];
+        }),
+      );
+    expect(await low('.shell__edit-toggle, .tab-bar__label, .tab-bar__tools button')).toEqual([]);
+    await page.locator('[data-testid="edit-add-tile"]').tap();
+    const house = page.getByRole('region', { name: 'Add to the page' });
+    await expect(house).toBeFocused();
+    // Nothing behind it can be reached, by a finger or by a screen reader.
+    await expect(page.locator('.canvas-stage')).toHaveAttribute('inert', '');
+    await row(page, 'New section').locator('.hrow__add').tap();
+    await expect(page.locator('.canvas-stage')).not.toHaveAttribute('inert', '');
+    await settings(page).getByRole('button', { name: 'Add', exact: true }).tap();
+    await expect(house).toBeFocused();
+    expect(
+      await low('.panel--add .ed-chip, .panel--add .ed-tab, .sel-card .btn, .sel-card .ed-link'),
+    ).toEqual([]);
+    await house.getByRole('button', { name: 'Close' }).tap();
+    await expect(page.locator('.canvas-stage')).not.toHaveAttribute('inert', '');
+  });
+
   test('a plus adds, and the pane is seen above its settings', async ({ page }) => {
     await open(page, PAGE, 390, 844);
     await page.locator('[data-testid="edit-add-tile"]').tap();

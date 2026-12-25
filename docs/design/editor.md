@@ -156,7 +156,7 @@ A section is what stands between two headers. There is no section in the documen
 | --- | --- |
 | **Build from my home** | Choose floors and areas (all are checked). A first tab with what concerns the whole house: House status (alarms, doors and locks, who is home, notifications), Today (weather, calendar, to-do list, trash), Energy, Heating (the boiler, the tanks and the thermostats, wherever they stand; offered and not ticked, because all of it is in the rooms already), and Systems (the line and the computers that stand in no room). Then a tab per floor, a section per area, and one for the areas without a floor. What is in no room is a last tab that is offered and not checked; where most of the house is in none (Home Assistant itself comes with three empty rooms) it is the second one, by kind, and is. Everything can be looked at before it is made, and unchecked (`buildHome`, `layOutHome`, the store's `addTabs`). |
 | **From a template** | The template with the devices of this house in it (6.1). |
-| **Empty** | Edit mode, with the keyboard on Add pane and one line that says what to do. |
+| **Empty** | Edit mode, with the grid, the place of the first pane to press, and the house open beside it. |
 
 They are the three cards on a tab with nothing on it (visual-language.md 9.7), which is what the first tab of a new installation is. The first two also stand in the dock under More. What is made takes the place of the open tab when that is empty, else it comes at the end, and a name that is taken gets a number.
 

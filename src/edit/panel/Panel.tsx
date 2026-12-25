@@ -1,7 +1,9 @@
 import { useEffect, useRef, type FC, type KeyboardEvent } from 'react';
+import { useTouchPx } from '../../components/pane';
 import { isWindowOpen } from '../../components/useDialogFocus';
 import { useActiveTab, useDashboard, useIsEditing } from '../../state';
 import { setCanvas, useCanvas, useCanvasBusy } from '../canvas/canvasStore';
+import { useMedia } from '../ui/useMedia';
 import { stepBack } from '../useEditorShortcuts';
 import { AddFace } from './AddFace';
 import { PaneFace } from './PaneFace';
@@ -43,9 +45,30 @@ export const Panel: FC = () => {
   // canvas has the keyboard there, and it stays there.
   const hadFocus = useRef(false);
   const before = useRef({ isOpen: false, showsPane: false });
+  // Below 900px the house covers the page (panel.css). A screen reader read on behind it.
+  const isNarrow = useMedia('(max-width: 899px)');
+  const covers = isOpen && !showsPane && isNarrow;
+  useEffect(() => {
+    const own = root.current;
+    if (!covers || !own?.parentElement) return;
+    const behind = [...own.parentElement.children].filter((el) => el !== own && !el.hasAttribute('inert'));
+    behind.forEach((el) => el.toggleAttribute('inert', true));
+    return () => behind.forEach((el) => el.toggleAttribute('inert', false));
+  }, [covers]);
+
+  const isFinger = useTouchPx() > 32;
   useEffect(() => {
     const was = before.current;
     before.current = { isOpen, showsPane };
+    // With a finger the focus goes to the panel and not into a field, which would bring up
+    // the keyboard of the screen. Its name is what is read out.
+    if (isFinger && isOpen && (was.isOpen !== isOpen || was.showsPane !== showsPane)) {
+      hadFocus.current = true;
+      root.current
+        ?.querySelector<HTMLElement>(showsPane ? '.panel--pane' : '.panel--add')
+        ?.focus({ preventScroll: true });
+      return;
+    }
     if (!hadFocus.current || (was.isOpen === isOpen && was.showsPane === showsPane)) return;
     const page = root.current?.getRootNode() as Document | ShadowRoot | undefined;
     const to = !isOpen ? OUTSIDE : showsPane ? [FIRST_IN_PANE] : IN_HOUSE;
@@ -55,7 +78,7 @@ export const Panel: FC = () => {
     to.map((selector) => page?.querySelector<HTMLElement>(selector))
       .find((el) => el != null)
       ?.focus({ preventScroll: true });
-  }, [isOpen, showsPane]);
+  }, [isOpen, showsPane, isFinger]);
   useEffect(() => {
     if (!enter) return;
     const first = root.current?.querySelector<HTMLElement>(FIRST_IN_PANE);
@@ -89,12 +112,17 @@ export const Panel: FC = () => {
       }}
     >
       {isEditing && add && (
-        <section className="panel panel--add" aria-label="Add to the page" inert={showsPane}>
+        <section className="panel panel--add" aria-label="Add to the page" tabIndex={-1} inert={showsPane}>
           <AddFace onClose={() => setCanvas({ add: null })} />
         </section>
       )}
       {showsPane && (
-        <section className="panel panel--pane" aria-label="Settings of the pane" data-testid="pane-panel">
+        <section
+          className="panel panel--pane"
+          aria-label="Settings of the pane"
+          tabIndex={-1}
+          data-testid="pane-panel"
+        >
           <PaneFace
             key={selected.id}
             item={selected}

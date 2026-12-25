@@ -26,11 +26,59 @@
   transition-timing-function: var(--ease-standard);
 }
 
-.canvas-empty {
-  margin: var(--space-6) 0;
+/* Nothing on it yet: twelve places of a small pane, the first one to press. */
+.empty-page {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 104px;
+  gap: var(--grid-gutter);
+}
+.empty-page.is-away {
+  visibility: hidden;
+}
+.empty-page__place {
+  background: var(--bg-pane);
+  border: 1px solid var(--line-edge);
+  border-radius: var(--radius-md);
+}
+/* It goes on, and nobody has to fill all of it. */
+.empty-page__place:nth-child(n + 5) {
+  opacity: 0.6;
+}
+.empty-page__place:nth-child(n + 9) {
+  opacity: 0.3;
+}
+.empty-page__first {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  background: var(--accent-bg);
+  border: 2px solid var(--edit);
+  border-radius: var(--radius-md);
+  color: var(--on-surface);
   font: var(--type-body);
-  color: var(--on-surface-variant);
-  text-align: center;
+  cursor: pointer;
+}
+.empty-page__first > svg {
+  color: var(--edit);
+}
+@media (hover: hover) {
+  .empty-page__first:hover {
+    background: color-mix(in srgb, var(--accent-bg), var(--edit) 8%);
+  }
+}
+@media (max-width: 899px) {
+  .empty-page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .empty-page__first {
+    grid-column: 1 / -1;
+  }
+  .empty-page__place:nth-child(n + 8) {
+    display: none;
+  }
 }
 /* What is brought into view stops short of the bar at the top and the dock. */
 .dashboard-canvas--editing .grid-tile,

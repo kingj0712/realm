@@ -19,6 +19,7 @@ import { leaveCanvas, setCanvas, useCanvas, useCanvasBusy } from './canvasStore'
 import { CanvasLayer } from './CanvasLayer';
 import { CanvasList } from './CanvasList';
 import { around, boxOf } from './geometry';
+import { EmptyCanvas } from './EmptyCanvas';
 import { swapPartners } from './moves';
 import { letGo } from './follow';
 import { PaneOver } from './PaneOver';
@@ -271,9 +272,7 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
       }}
     >
       <DashboardGrid items={items} editor={editor} renderTile={renderTile} />
-      {isEditing && items.length === 0 && (
-        <p className="canvas-empty">Nothing here yet. Press Add pane to begin.</p>
-      )}
+      {isEditing && items.length === 0 && <EmptyCanvas />}
     </div>
   );
 };

@@ -368,9 +368,21 @@
   .ed-search__clear {
     right: 0;
   }
+  /* Drawn 40px high and 48 to press. The row scrolls sideways and clips, so it has the
+     room for that. */
+  .ed-chips {
+    margin-block: calc(-1 * var(--space-1));
+    padding-block: var(--space-1);
+  }
   .ed-chip {
+    position: relative;
     height: 40px;
     border-radius: 20px;
+  }
+  .ed-chip::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
   }
   .icon-cell {
     height: 48px;

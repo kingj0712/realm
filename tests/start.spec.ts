@@ -253,15 +253,40 @@ test.describe('the other two ways', () => {
     await expect(panes(page)).toHaveCount(headers + count);
   });
 
-  test('empty: edit mode, with the keyboard on Add pane', async ({ page }) => {
+  test('empty: the grid with a first place, and the house beside it', async ({ page, browser }) => {
     await gotoFresh(page);
     await page.getByRole('button', { name: 'Start empty' }).click();
-    await expect(page.locator('.start')).toHaveCount(0);
-    await expect(page.locator('.canvas-empty')).toBeVisible();
-    await expect(page.locator('[data-testid="edit-add-tile"]')).toBeFocused();
+    const first = page.getByRole('button', { name: 'Add the first pane' });
+    await expect(first).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search your home' })).toBeFocused();
+    // Closed again, the place opens it.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.panel--add')).toHaveCount(0);
+    await first.click();
+    await expect(page.locator('.panel--add')).toBeVisible();
+    // A room that is held over it says what it will be, and the place makes way.
+    const kitchen = (await page.locator('.hrow--area', { hasText: 'Kitchen' }).boundingBox())!;
+    await page.mouse.move(kitchen.x + 60, kitchen.y + 18);
+    await page.mouse.down();
+    await page.mouse.move(kitchen.x + 40, kitchen.y + 22);
+    await page.mouse.move(400, 300, { steps: 6 });
+    await expect(page.locator('.drag-chip')).toContainText('First section');
+    await expect(first).toBeHidden();
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
     // Done with nothing on it: the three ways are there again.
     await page.locator('[data-testid="edit-done"]').click();
     await expect(page.locator('.start')).toBeVisible();
+
+    // On a phone the house covers all of it, so the place comes first.
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const phone = await context.newPage();
+    await gotoFresh(phone);
+    await phone.getByRole('button', { name: 'Start empty' }).tap();
+    await expect(phone.locator('.panel--add')).toHaveCount(0);
+    await phone.getByRole('button', { name: 'Add the first pane' }).tap();
+    await expect(phone.locator('.panel--add')).toBeVisible();
+    await context.close();
   });
 
   test('somebody who may not edit gets one quiet sentence', async ({ browser }) => {

@@ -22,6 +22,10 @@
     transform var(--motion-base) var(--ease-standard),
     visibility var(--motion-base);
 }
+/* It has the focus for a finger, and it is all of what is on screen. */
+.panel:focus {
+  outline: none;
+}
 /* The house stands still under the settings, which slide over it. */
 .panel--pane {
   z-index: 56;
@@ -357,7 +361,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-top: var(--space-3);
+  /* Two presses under each other, each 48px for a finger. */
+  margin-top: var(--space-4);
   font: var(--type-body);
   color: var(--on-surface-variant);
 }
@@ -422,6 +427,8 @@
     height: auto;
     top: calc(var(--notch-top) + var(--topbar-h));
     border-radius: 0;
+    /* At once: what is still hidden cannot have the focus when the settings go. */
+    transition: transform var(--motion-base) var(--ease-standard);
   }
   .panel-place.is-away .panel {
     transform: translateY(100%);

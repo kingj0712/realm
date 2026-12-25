@@ -306,10 +306,12 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
 
   return (
     <div className={`canvas-list${hasPanel ? ' has-sheet' : ''}`}>
-      <p className="canvas-list__head">
-        <span className="canvas-list__says">{SAYS[bp]}</span>
-        <span>The layout on a larger screen stays as it is.</span>
-      </p>
+      {order.length > 0 && (
+        <p className="canvas-list__head">
+          <span className="canvas-list__says">{SAYS[bp]}</span>
+          <span>The layout on a larger screen stays as it is.</span>
+        </p>
+      )}
       <ol ref={ref} className="canvas-list__rows">
         {order.map((item, i) => {
           const isOpen = item.id === openId;
