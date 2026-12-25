@@ -253,7 +253,10 @@ export class HassStore {
     target?: ServiceTarget,
   ): Promise<void> {
     const targetedIds = getTargetEntityIds(target);
-    const shouldUseLive = targetedIds.length > 0 && targetedIds.some((id) => this.isLiveEntity(id));
+    // A service without a target is about the house, and that is the real one when there
+    // is one.
+    const shouldUseLive =
+      targetedIds.length > 0 ? targetedIds.some((id) => this.isLiveEntity(id)) : this.live;
     const handler = shouldUseLive ? this.liveServiceHandler : this.serviceHandler;
     if (!handler) {
       this.emitServiceEvent({

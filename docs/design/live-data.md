@@ -117,7 +117,8 @@ export const useTodoItems = (entityId: string) => useLive(useMemo(() => todoQuer
 - `read` answers `{ data }`, `'none'` or `'failed'` (a `null` that means trouble at the other end: what was there stays). A source that sends changes gets what it has so far as the second argument, and says `more: true` for a part that is not to be shown yet.
 - The key says everything about the question. A window of days is in it, and `family` (the key without the window) lets a new day show the answer of the day before until it has its own.
 - Without an `entityId` it is about the house: live on a real install, a sample in the demo and in the catalog.
-- The store has them all in `HassStore.liveData`, and the link is private to the store. The command layer can use `liveData.watch` and `read` without React.
+- The store has them all in `HassStore.liveData`, and the link is private to the store.
+- A command that is about something in there says so with `follows: { watch, done }` in its `CommandSpec`, in place of `done`. `watch` is that of `useLiveSource(query)`, and `done` looks at its `read()`. A command about the house itself (dismissing a notification) is `useCommand('')`: it goes out without a target.
 - The pure part is tested with messages recorded from a real Home Assistant, kept as fixtures.
 - `HistoryCache` stays the only owner of series over time. Statistics are a second provider inside it, not a second cache.
 
