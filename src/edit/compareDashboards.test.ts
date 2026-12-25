@@ -24,7 +24,7 @@ describe('what is different', () => {
     expect(since((d) => (d.tabs[0].name = 'Our house'))).toEqual(['Tab "Our house" instead of "Home"']);
   });
 
-  it('counts tiles per tab, each once', () => {
+  it('counts panes per tab, each once', () => {
     const lines = since((d) => {
       d.tabs[0].items = [
         tile('a', 9),
@@ -34,7 +34,7 @@ describe('what is different', () => {
       ];
       d.tabs[1].items[0].h = 8;
     });
-    expect(lines).toEqual(['Home: 2 tiles added, 1 removed, 1 moved, 1 changed', 'Garage: 1 tile moved']);
+    expect(lines).toEqual(['Home: 2 panes added, 1 removed, 1 moved, 1 changed', 'Garage: 1 pane moved']);
   });
 
   it('sees tabs come, go and change places', () => {
@@ -65,7 +65,7 @@ describe('what is different', () => {
       }),
       'against',
     );
-    expect(lines).toEqual(['Tab "Barn" only here', 'Tab "Garage" missing', 'Home: 1 tile missing']);
+    expect(lines).toEqual(['Tab "Barn" only here', 'Tab "Garage" missing', 'Home: 1 pane missing']);
   });
 
   it('stops at a few lines and says how many there are', () => {

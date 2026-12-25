@@ -41,7 +41,7 @@ const PreviewPane = memo<{ item: LayoutItem; box: Box }>(
         style={{ transform: `translate(${box.left}px, ${box.top}px)`, width: box.width, height: box.height }}
       >
         <Pane initial={{ w: box.width, h: box.height }}>
-          <TileErrorBoundary tileType={item.type} isEditing={false} settings={item.props}>
+          <TileErrorBoundary tileType={item.type} settings={item.props}>
             {meta?.render(item.props)}
           </TileErrorBoundary>
         </Pane>

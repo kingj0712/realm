@@ -248,7 +248,6 @@ export function removeTiles(ids: readonly string[], { headerOnly = false } = {})
   goTo(neighborOf(openItems(), first));
 }
 export const removeSelected = (): void => removeTiles(store().selectedIds);
-export const removeTileWithUndo = (id: string): void => removeTiles([id]);
 
 // ---- something new ----
 

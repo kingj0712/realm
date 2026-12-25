@@ -150,7 +150,7 @@ function loadInitial(storage: DashboardStorage, makeDefault: () => DashboardStat
   const plural = repaired.moved === 1 ? '' : 's';
   const backup: LayoutSnapshot = {
     id: uid(),
-    name: `Before overlap repair (${repaired.moved} tile${plural} moved)`,
+    name: `Before overlap repair (${repaired.moved} pane${plural} moved)`,
     createdAt: new Date(now).toISOString(),
     state: structuredClone(base),
   };

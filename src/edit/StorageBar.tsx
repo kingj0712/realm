@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FC } from 'react';
 import { mdiClose } from '@mdi/js';
 import { Icon } from '../components/Icon';
 import { dashboardSync, useDashboard, useSyncState } from '../state';
-import { downloadDashboard } from './download';
+import { downloadSnapshot } from './download';
 import { storageMessage } from './storageCopy';
 
 interface StorageBarProps {
@@ -62,7 +62,7 @@ export const StorageBar: FC<StorageBarProps> = ({ place, onChoose, onOpenSnapsho
       choose: onChoose,
       reload: () => window.location.reload(),
       snapshots: onOpenSnapshots,
-      export: () => copy && downloadDashboard(copy.name, copy.state),
+      export: () => copy && downloadSnapshot(copy.name, copy.state),
     }[message.action];
 
   const bar = (

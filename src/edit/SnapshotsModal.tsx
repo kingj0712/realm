@@ -9,7 +9,7 @@ import {
   useSyncState,
   type LayoutSnapshot,
 } from '../state';
-import { downloadDashboard } from './download';
+import { downloadSnapshot } from './download';
 import { restoreQuestion } from './storageCopy';
 import { EditorWindow } from './ui/EditorWindow';
 import { MenuItem, MenuLine, Popover } from './ui/Popover';
@@ -150,7 +150,7 @@ const SnapshotRow: FC<SnapshotRowProps> = ({
       });
     }
   };
-  const exportIt = () => downloadDashboard(name, state);
+  const exportIt = () => downloadSnapshot(name, state);
   const button = (label: string, run: () => void) => (
     <button type="button" className="btn" onClick={run} aria-label={`${label} ${name}`}>
       {label}

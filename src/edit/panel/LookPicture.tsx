@@ -37,7 +37,7 @@ export const LookPicture: FC<LookPictureProps> = ({ type, props, width }) => {
         className="look-picture__pane"
         style={{ width: box.width, height: box.height, transform: `scale(${scale})` }}
       >
-        <TileErrorBoundary tileType={type} isEditing={false} settings={props}>
+        <TileErrorBoundary tileType={type} settings={props}>
           <Pane initial={{ w: box.width, h: box.height }} height={box.height} inert>
             {TILE_BY_TYPE[type]?.render(props)}
           </Pane>

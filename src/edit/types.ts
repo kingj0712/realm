@@ -1,10 +1,7 @@
-// Edit-mode schema. Tile configs are JSON-serializable so the whole layout
-// can persist to localStorage (or HA frontend.set_user_data later) and be
-// re-rendered from config alone.
+// What a dashboard is made of, as it is saved: every pane is JSON and is drawn from that
+// alone.
 
-// Breakpoint keys mirror Overview's RGL breakpoints. Keep this in sync with
-// BREAKPOINTS/COLS in src/pages/Overview.tsx — values are not stored here
-// because RGL needs them at render time, not in saved layouts.
+// The widths of src/layout/grid.ts.
 export type Breakpoint = 'lg' | 'md' | 'sm' | 'xs';
 
 export interface BreakpointSlot {
@@ -17,23 +14,14 @@ export interface BreakpointSlot {
 export interface LayoutItem {
   id: string;
   type: string;
-  // iOS-style explicit grid coordinates. (x, y) is the top-left cell; (w, h)
-  // is the span in cells. These act as the canonical fallback and are what
-  // gets edited in "all breakpoints" mode (the default).
+  // The top left cell and the span, on the 12 columns of a desktop. That is the layout
+  // that is saved; narrower screens are worked out from it.
   x: number;
   y: number;
   w: number;
   h: number;
-  // Optional per-breakpoint overrides. When the active breakpoint has a
-  // matching slot, RGL uses it; otherwise the canonical x/y/w/h above apply.
-  // Layouts written before this field existed simply omit it and behave as
-  // they always did. Editing in "current breakpoint only" mode (future UI)
-  // will populate the matching slot here.
+  // The order somebody gave the panes on a narrow screen (src/layout/phoneOrder.ts).
   layouts?: Partial<Record<Breakpoint, BreakpointSlot>>;
-  // Legacy aliases (still readable from old saved configs during transition,
-  // but new code uses w/h above).
-  colSpan?: number;
-  rowSpan?: number;
   props: Record<string, unknown>;
 }
 
@@ -88,16 +76,11 @@ export interface TileMeta {
   name: string;
   description: string;
   defaultColSpan: number;
-  // Rows a new pane of this type gets. Every registry entry sets it to one of
-  // the SIZE classes below (the interim defaults of docs/design/pane-evaluation.md
-  // 7.10). Optional only so a type added without it still lands somewhere sane
-  // (DEFAULT_FALLBACK_ROW_SPAN).
-  defaultRowSpan?: number;
+  // The size a new pane of this type gets, one of the classes below.
+  defaultRowSpan: number;
   defaultProps: Record<string, unknown>;
   schema: PropsSchema;
 }
-
-export const DEFAULT_FALLBACK_ROW_SPAN = 7; // 188px when defaultRowSpan is unset
 
 // ---- Size classes (layout grammar, docs/design/pane-evaluation.md 5.2) -----
 //

@@ -74,7 +74,7 @@ describe('loading', () => {
     const { items, store, mem } = setup(doc([tile('a', 0, 0, 6, 4), tile('b', 0, 0, 6, 4)]));
     expect(hasOverlaps(items())).toBe(false);
     const snaps = store.getState().snapshots;
-    expect(snaps[0].name).toMatch(/Before overlap repair \(1 tile moved\)/);
+    expect(snaps[0].name).toMatch(/Before overlap repair \(1 pane moved\)/);
     expect(snaps[0].state.tabs[0].items[1]).toMatchObject({ x: 0, y: 0 });
     expect(mem.saved.snapshots).toEqual(snaps);
   });

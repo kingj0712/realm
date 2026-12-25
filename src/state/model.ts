@@ -70,7 +70,7 @@ function normalizeTabs(rawTabs: unknown[], strict: boolean): Tab[] {
       return;
     }
     if (strict && !tab.items.every(isLayoutItem)) {
-      throw new Error(`Tab ${tab.name} contains an invalid tile.`);
+      throw new Error(`Tab ${tab.name} contains an invalid pane.`);
     }
     tabs.push({
       id: tab.id,

@@ -799,60 +799,26 @@
   flex: 1;
 }
 
-/* ===== Tile render error placeholder ===== */
+/* ===== A pane that cannot be drawn ===== */
 .tile-error {
-  display: flex;
-  flex-direction: column;
   height: 100%;
 }
-/* Keeps justify-content: center on purpose, unlike the base .tile__body. The
-   message shrinks to nothing before this body overflows, so the only thing left
-   to clip is the button row, and centering keeps part of RETRY / DELETE in view
-   in a tiny pane where a bottom-only cut would hide the buttons completely. */
 .tile-error .tile__body {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
-  justify-content: center;
 }
 .tile-error__msg {
-  font-size: 11px;
-  color: var(--status-alarm);
-  font-family: var(--font-mono);
-  word-break: break-word;
-  max-height: 80px;
-  overflow: auto;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  font: var(--type-stamp);
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
 }
-.tile-error__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: var(--space-1);
-}
-.tile-error__btn {
-  background: var(--surface-container);
-  border: 1px solid var(--line-required);
-  border-radius: var(--radius-sm);
-  color: var(--on-surface);
-  font: var(--type-label-sm);
-  padding: 4px 8px;
-  cursor: pointer;
-  letter-spacing: var(--track-caps-sm);
-}
-@media (hover: hover) {
-  .tile-error__btn:hover {
-    border-color: var(--line-required);
-    background: var(--bg-control-hover);
-  }
-}
-.tile-error__btn--danger {
-  color: var(--status-alarm);
-  border-color: rgba(248, 113, 113, 0.3);
-}
-@media (hover: hover) {
-  .tile-error__btn--danger:hover {
-    background: var(--status-alarm-bg, rgba(248, 113, 113, 0.1));
-  }
+.tile-error .btn {
+  flex: none;
 }
 
 /* ===== MissingState =====

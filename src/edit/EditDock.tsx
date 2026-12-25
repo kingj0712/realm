@@ -15,10 +15,11 @@ import {
   mdiViewDashboardOutline,
 } from '@mdi/js';
 import { Icon } from '../components/Icon';
-import { getDashboardStore, serialize, useCanEdit, useDashboard, useDashboardActions } from '../state';
+import { getDashboardStore, useCanEdit, useDashboard, useDashboardActions } from '../state';
 import { setCanvas, useCanvas, useCanvasBusy } from './canvas/canvasStore';
 import { clipboard } from './canvas/clipboard';
 import { nameOfPane, pastePanes } from './canvas/commands';
+import { downloadDashboard } from './download';
 import { importDashboard, replaceDashboard } from './replaceDashboard';
 import { SaveStatus } from './SaveStatus';
 import { StorageBar } from './StorageBar';
@@ -35,18 +36,7 @@ export interface EditDockProps {
   onChooseVersion: () => void;
 }
 
-function exportDashboard(): void {
-  const blob = new Blob([serialize(getDashboardStore().getState().history.present)], {
-    type: 'application/json',
-  });
-  const url = URL.createObjectURL(blob);
-  const stamp = new Date().toISOString().slice(0, 10);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `realm-layout-${stamp}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+const exportDashboard = () => downloadDashboard(getDashboardStore().getState().history.present);
 
 type MoreProps = Omit<EditDockProps, 'onAddPane' | 'onOpenHelp' | 'onChooseVersion'> & {
   onImport: () => void;
