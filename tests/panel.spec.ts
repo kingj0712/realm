@@ -540,6 +540,10 @@ test.describe('on a phone', () => {
     await expect(page.locator('.panel__hint')).toHaveText('Press + to put something on the page');
     await page.getByRole('button', { name: 'Add Kitchen', exact: true }).tap();
     await expect(page.locator('.sel-card')).toContainText('Kitchen');
+    // It went to the end of the list, and there is a way to the top right here.
+    await expect(page.locator('.sel-card__place')).toContainText('in Home');
+    await page.locator('.sel-card__place').getByRole('button', { name: 'To the top' }).tap();
+    await expect(page.locator('.sel-card__place')).toHaveText('At the top of Home');
     // Every target is as large as a finger.
     for (const part of ['.panel--add .hrow__add', '.panel--add .hrow__main', '.panel__head .ed-icon-btn']) {
       const box = (await page.locator(part).first().boundingBox())!;

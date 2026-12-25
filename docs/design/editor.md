@@ -235,7 +235,7 @@ visual-language.md 9.1 to 9.4. `src/edit/canvas/`. In addition:
 - Resizing snaps to the classes a look is good at. Alt gives any size.
 - A dropped or new pane arrives selected.
 - Copy and paste of panes with Ctrl+C and Ctrl+V, also between tabs. A header alone stands for its section. They are text on the clipboard, so they also go to Realm in another window.
-- Phone and tablet: the plus and Undo work everywhere. Below 900px panes are not dragged, they are moved in a list (9.3).
+- Phone and tablet: the plus and Undo work everywhere. Below 900px panes are moved in a list, by a finger, by the buttons of a row or by its menu (9.3, `rowDrag.ts`).
 - Enter selects a pane, and once more goes to its settings. Escape comes back from there, one step at a time.
 
 How it is made:

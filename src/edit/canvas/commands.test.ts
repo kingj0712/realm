@@ -7,6 +7,7 @@ import type { LayoutItem } from '../types';
 import { canvasStore } from './canvasStore';
 import {
   copySelected,
+  droppedOrder,
   duplicateSelected,
   edgeAfterSelected,
   moveInOrder,
@@ -24,6 +25,7 @@ import {
   stepSize,
   undoLast,
 } from './commands';
+import { edgesFor } from './rowDrag';
 import { panes } from './testPanes';
 
 const store = getDashboardStore();
@@ -271,4 +273,17 @@ describe('the order on a phone', () => {
     expect(items().map(({ x, y, w, h }) => [x, y, w, h])).toEqual(before);
     expect(said()).toMatch(/place 2 of 8$/);
   });
+});
+
+it('a row goes before any other, a header with its section and only between two', () => {
+  const order = asItems('H', 'ab..', 'H', 'c...');
+  expect(droppedOrder(order, 'c', 0)).toEqual(['c', 'H1', 'a', 'b', 'H2']);
+  expect(droppedOrder(order, 'a', 5)).toEqual(['H1', 'b', 'H2', 'c', 'a']);
+  expect(droppedOrder(order, 'H2', 0)).toEqual(['H2', 'c', 'H1', 'a', 'b']);
+  expect(droppedOrder(order, 'H1', 5)).toEqual(['H2', 'c', 'H1', 'a', 'b']);
+  // On either side of itself it stays.
+  expect([1, 2].map((at) => droppedOrder(order, 'a', at))).toEqual([null, null]);
+  expect([0, 1, 3].map((at) => droppedOrder(order, 'H1', at))).toEqual([null, null, null]);
+  expect(edgesFor(order, 'a')).toEqual([0, 1, 2, 3, 4, 5]);
+  expect(edgesFor(order, 'H1')).toEqual([0, 3, 5]);
 });

@@ -100,6 +100,21 @@ const says = (page: Page) => page.locator('.pane-says');
 const settled = (page: Page) => expect(page.locator('[data-lifted]')).toHaveCount(0);
 const undo = async (page: Page) => page.keyboard.press('Control+z');
 
+// A real finger, by way of the browser's own input.
+const touch = (client: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', at?: [number, number]) =>
+  client.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: at ? [{ x: at[0], y: at[1] }] : [],
+  });
+async function slide(client: CDPSession, from: [number, number], to: [number, number]) {
+  for (let i = 1; i <= 10; i++) {
+    await touch(client, 'touchMove', [
+      from[0] + ((to[0] - from[0]) * i) / 10,
+      from[1] + ((to[1] - from[1]) * i) / 10,
+    ]);
+  }
+}
+
 test.describe('edit mode starts', () => {
   for (const [name, width, sidebar] of [
     ['on a desktop', 1440, 0],
@@ -693,20 +708,6 @@ test('a size for several panes at once', async ({ page }) => {
 test.describe('with a finger', () => {
   test.use({ hasTouch: true });
 
-  const touch = (client: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', at?: [number, number]) =>
-    client.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: at ? [{ x: at[0], y: at[1] }] : [],
-    });
-  async function slide(client: CDPSession, from: [number, number], to: [number, number]) {
-    for (let i = 1; i <= 10; i++) {
-      await touch(client, 'touchMove', [
-        from[0] + ((to[0] - from[0]) * i) / 10,
-        from[1] + ((to[1] - from[1]) * i) / 10,
-      ]);
-    }
-  }
-
   test('a swipe over a pane scrolls, a finger that rests picks it up', async ({ page }) => {
     await open(page, { width: 1100, height: 600 });
     await edit(page);
@@ -830,6 +831,98 @@ test.describe('on a phone', () => {
     // The desktop is as it was.
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect.poll(async () => (await y('one')) < (await y('tall'))).toBe(true);
+  });
+
+  test('a finger that rests on a row takes it anywhere, a header with its section', async ({
+    page,
+    browser,
+  }) => {
+    await page.close();
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const phone = await context.newPage();
+    const client = await context.newCDPSession(phone);
+    await open(phone, { width: 390, height: 844 });
+    await edit(phone);
+    const row = (name: string) => phone.locator('.list-row__main', { hasText: name });
+    const names = () => rows(phone).allTextContents();
+    const middleOf = async (name: string): Promise<[number, number]> => {
+      const box = (await row(name).boundingBox())!;
+      return [box.x + 100, box.y + box.height / 2];
+    };
+    // Without a rest it is a swipe, and nothing moves.
+    const from = await middleOf('lamp');
+    await touch(client, 'touchStart', from);
+    await slide(client, from, [from[0], from[1] - 120]);
+    await touch(client, 'touchEnd');
+    expect(await names()).toEqual([
+      'Climate',
+      'one',
+      'two',
+      'three',
+      'Machines',
+      'tall',
+      'door',
+      'lamp',
+      'big',
+      'wide',
+    ]);
+    await phone.evaluate(() => scrollTo(0, 0));
+
+    const at = await middleOf('lamp');
+    await touch(client, 'touchStart', at);
+    await expect(phone.locator('.list-row[data-lifted="held"]')).toHaveCount(1);
+    await slide(client, at, await middleOf('one'));
+    await expect(phone.locator('.list-row[data-line="before"]')).toHaveCount(1);
+    // What lies over the page makes way.
+    await expect(phone.locator('.edit-dock-place')).toHaveCSS('opacity', '0');
+    await touch(client, 'touchEnd');
+    const [first, second, third] = await names();
+    expect([first, second, third]).toContain('lamp');
+    await undo(phone);
+
+    const head = await middleOf('Machines');
+    await touch(client, 'touchStart', head);
+    await expect(phone.locator('.list-row[data-along]')).toHaveCount(5);
+    await slide(client, head, await middleOf('Climate'));
+    await touch(client, 'touchEnd');
+    expect((await names()).slice(0, 2)).toEqual(['Machines', 'tall']);
+    expect((await names())[6]).toBe('Climate');
+    await context.close();
+  });
+
+  test('to the top and to a section in one step, and Delete leaves the page where it is', async ({
+    page,
+  }) => {
+    await open(page, { width: 390, height: 844 });
+    await edit(page);
+    const names = () => rows(page).allTextContents();
+    const more = async (name: string, ...items: string[]) => {
+      await page.locator('.list-row__main', { hasText: name }).click();
+      await page.locator('.list-row.is-open').getByRole('button', { name: 'More' }).click();
+      for (const item of items)
+        await page.locator('.ed-popover').getByRole('button', { name: item, exact: true }).click();
+    };
+    await more('wide', 'To the top');
+    expect((await names())[0]).toBe('wide');
+    await undo(page);
+    await more('big', 'To section', 'Climate');
+    expect((await names()).slice(0, 6)).toEqual(['Climate', 'one', 'two', 'three', 'big', 'Machines']);
+    await undo(page);
+
+    // The next row takes its place, and not the pane that is near on the desk.
+    await page.evaluate(() => scrollTo(0, 0));
+    await more('one', 'Delete');
+    await expect(page.locator('.list-row')).toHaveCount(HOUSE.length - 1);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.locator('.list-row__main', { hasText: 'two' })).toBeFocused();
+    await page.locator('.toast__action').click();
+    await expect(page.locator('.list-row.is-open .list-row__name')).toHaveText('one');
+    await expect(page.locator('.list-row__main', { hasText: 'one' })).toBeFocused();
+    await expect(page.locator('.toast')).toHaveCount(0);
   });
 
   test('a row opens with the pane as the phone shows it, and what can be done to it', async ({ page }) => {

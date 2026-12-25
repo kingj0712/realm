@@ -4,7 +4,9 @@ import { Icon } from '../../components/Icon';
 import { useHouse } from '../../house';
 import { isSectionHeader, sectionOf, sectionsOf } from '../../layout/sections';
 import { useActiveTab, useDashboard } from '../../state';
-import { setCanvas } from '../canvas/canvasStore';
+import { orderOn } from '../../layout/phoneOrder';
+import { setCanvas, useCanvas } from '../canvas/canvasStore';
+import { moveInOrderTo } from '../canvas/commands';
 import { sizeName, classOf } from '../canvas/sizes';
 import { countOf, tileDisplayName, typeName } from '../canvas/words';
 import { lookOfType } from '../looks';
@@ -47,8 +49,35 @@ export const SelectedCard: FC = () => {
           Settings
         </button>
       </div>
+      <PhonePlace item={item} />
       {!isHeader && <Looks item={item} />}
     </section>
+  );
+};
+
+// On a phone a new pane goes to the end of the list, and there is no page to see it land
+// on. So it says where it is, with the one other place that is worth a press.
+const PhonePlace: FC<{ item: LayoutItem }> = ({ item }) => {
+  const list = useCanvas((s) => s.list);
+  const { items, name } = useActiveTab();
+  if (!list) return null;
+  const order = orderOn(items, list);
+  const at = order.findIndex((it) => it.id === item.id);
+  const where =
+    at === 0
+      ? `At the top of ${name}`
+      : at === order.length - 1
+        ? `At the end of ${name}`
+        : `Place ${at + 1} of ${order.length} in ${name}`;
+  return (
+    <div className="sel-card__place">
+      <span>{where}</span>
+      {at > 0 && (
+        <button type="button" className="ed-link" onClick={() => moveInOrderTo(item.id, 0, list)}>
+          To the top
+        </button>
+      )}
+    </div>
   );
 };
 

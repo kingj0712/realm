@@ -352,6 +352,15 @@
   font: var(--type-meta);
   color: var(--on-surface-muted);
 }
+.sel-card__place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
 
 /* ---- sizes ---- */
 

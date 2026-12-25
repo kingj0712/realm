@@ -411,6 +411,30 @@ export function moveInOrder(id: string, by: -1 | 1, bp: NarrowBreakpoint): void 
   say(`${tileDisplayName(item)}, place ${next.indexOf(id) + 1} of ${next.length}`);
 }
 
+// Before the row with this index, or at the end: a drag, the menu, a new pane.
+export function moveInOrderTo(id: string, at: number, bp: NarrowBreakpoint): void {
+  const order = orderOn(openItems(), bp);
+  const next = droppedOrder(order, id, at);
+  if (!next) return;
+  store().actions.changeItems((items) => withOrder(items, bp, next));
+  const item = order.find((it) => it.id === id)!;
+  say(`${tileDisplayName(item)}, place ${next.indexOf(id) + 1} of ${next.length}`);
+}
+
+// Null when that is where it stands. A header goes with everything up to the next one. Pure.
+export function droppedOrder(order: readonly LayoutItem[], id: string, at: number): string[] | null {
+  const from = order.findIndex((it) => it.id === id);
+  if (from < 0) return null;
+  const isHeader = (it: LayoutItem) => isSectionHeader(it, COLS);
+  const next = order.findIndex((it, i) => i > from && isHeader(it));
+  const to = isHeader(order[from]) ? (next < 0 ? order.length : next) : from + 1;
+  if (at >= from && at <= to) return null;
+  const ids = order.map((it) => it.id);
+  const held = ids.slice(from, to);
+  const rest = (part: string[]) => part.filter((one) => !held.includes(one));
+  return [...rest(ids.slice(0, at)), ...held, ...rest(ids.slice(at))];
+}
+
 // The ids after that step. Null: there is no step that way. Pure.
 export function steppedOrder(order: readonly LayoutItem[], id: string, by: -1 | 1): string[] | null {
   const ids = order.map((it) => it.id);

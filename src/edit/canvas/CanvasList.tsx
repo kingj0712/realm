@@ -1,9 +1,20 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
 import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FC,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
+import {
+  mdiArrowCollapseUp,
   mdiArrowDown,
   mdiArrowUp,
   mdiContentDuplicate,
   mdiDotsHorizontal,
+  mdiPageLayoutHeader,
   mdiTab,
   mdiTrashCanOutline,
   mdiTuneVariant,
@@ -16,17 +27,19 @@ import { gridPaneBox } from '../../layout/paneSize';
 import { narrowBreakpoint, orderOn, type NarrowBreakpoint } from '../../layout/phoneOrder';
 import { useActiveTab, useDashboard, useDashboardActions, useTabs } from '../../state';
 import type { LayoutItem } from '../types';
-import { MenuItem, MenuLine, Popover } from '../ui/Popover';
+import { MenuBack, MenuItem, MenuLine, Popover } from '../ui/Popover';
 import { setCanvas, useCanvas } from './canvasStore';
 import {
   duplicateSelected,
   moveInOrder,
+  moveInOrderTo,
   moveSelectedToTab,
   removeSelected,
   removeTiles,
   steppedOrder,
 } from './commands';
 import { scrollerOf } from './follow';
+import { startRowDrag } from './rowDrag';
 import { SpanPicture } from './SpanPicture';
 import { isSectionHeader } from '../../layout/sections';
 import { spanName } from './sizes';
@@ -45,10 +58,15 @@ interface RowProps {
   // Of a header: how many panes its section has.
   panes: number;
   onMove: (id: string, by: -1 | 1) => void;
+  onHold: (e: PointerEvent<HTMLElement>, id: string) => void;
+  // It goes along with the header that is held.
+  isAlong: boolean;
+  // Something that is held goes before this one, or after the last.
+  line?: 'before' | 'after';
   children?: ReactNode;
 }
 
-const Row: FC<RowProps> = ({ item, order, isOpen, panes, onMove, children }) => {
+const Row: FC<RowProps> = ({ item, order, isOpen, panes, onMove, onHold, isAlong, line, children }) => {
   const { selectTile } = useDashboardActions();
   const isHeader = isSectionHeader(item, CANONICAL_COLS);
   const name = tileDisplayName(item);
@@ -68,12 +86,15 @@ const Row: FC<RowProps> = ({ item, order, isOpen, panes, onMove, children }) => 
     <li
       className={`list-row${isHeader ? ' list-row--header' : ''}${isOpen ? ' is-open' : ''}`}
       data-row={item.id}
+      data-along={isAlong || undefined}
+      data-line={line}
     >
       <div className="list-row__line">
         <button
           type="button"
           className="list-row__main"
           aria-expanded={isOpen}
+          onPointerDown={(e) => onHold(e, item.id)}
           onClick={() => selectTile(isOpen ? null : item.id)}
         >
           {!isHeader && <SpanPicture span={item} />}
@@ -93,11 +114,26 @@ const Row: FC<RowProps> = ({ item, order, isOpen, panes, onMove, children }) => 
 };
 
 // What can be done to the open row.
-const RowActions: FC<{ item: LayoutItem }> = ({ item }) => {
+const RowActions: FC<{ item: LayoutItem; order: readonly LayoutItem[]; bp: NarrowBreakpoint }> = ({
+  item,
+  order,
+  bp,
+}) => {
   const tabs = useTabs();
   const active = useActiveTab();
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [isChoosing, setIsChoosing] = useState(false);
   const isHeader = isSectionHeader(item, CANONICAL_COLS);
+  const headers = order.filter((it) => isSectionHeader(it, CANONICAL_COLS));
+  // Where the section after this one begins.
+  const endOf = (header: LayoutItem): number => {
+    const next = headers[headers.indexOf(header) + 1];
+    return next ? order.indexOf(next) : order.length;
+  };
+  const close = () => {
+    setAnchor(null);
+    setIsChoosing(false);
+  };
   return (
     <div className="list-row__actions">
       <button type="button" className="btn" onClick={() => setCanvas({ panel: true })}>
@@ -122,28 +158,58 @@ const RowActions: FC<{ item: LayoutItem }> = ({ item }) => {
           anchor={anchor}
           align="end"
           instead={['.list-row__main', '[data-testid="edit-add-tile"]']}
-          onClose={() => setAnchor(null)}
+          onClose={close}
         >
-          {tabs
-            .filter((t) => t.id !== active.id)
-            .map((t) => (
-              <MenuItem key={t.id} icon={mdiTab} onSelect={() => moveSelectedToTab(t.id)}>
-                {`To ${t.name}`}
+          {isChoosing ? (
+            <>
+              <MenuBack onBack={() => setIsChoosing(false)}>To section</MenuBack>
+              {headers.map((header, i) => (
+                <MenuItem
+                  key={header.id}
+                  autoFocus={i === 0}
+                  onSelect={() => moveInOrderTo(item.id, endOf(header), bp)}
+                >
+                  {tileDisplayName(header)}
+                </MenuItem>
+              ))}
+            </>
+          ) : (
+            <>
+              <MenuItem
+                icon={mdiArrowCollapseUp}
+                disabled={order[0] === item}
+                onSelect={() => moveInOrderTo(item.id, 0, bp)}
+              >
+                To the top
               </MenuItem>
-            ))}
-          {tabs.length > 1 && <MenuLine />}
-          {isHeader && (
-            <MenuItem
-              icon={mdiTrashCanOutline}
-              note="Its panes stay"
-              onSelect={() => removeTiles([item.id], { headerOnly: true })}
-            >
-              Delete the header
-            </MenuItem>
+              {!isHeader && headers.length > 0 && (
+                <MenuItem icon={mdiPageLayoutHeader} more onSelect={() => setIsChoosing(true)}>
+                  To section
+                </MenuItem>
+              )}
+              {tabs.length > 1 && <MenuLine />}
+              {tabs
+                .filter((t) => t.id !== active.id)
+                .map((t) => (
+                  <MenuItem key={t.id} icon={mdiTab} onSelect={() => moveSelectedToTab(t.id)}>
+                    {`To ${t.name}`}
+                  </MenuItem>
+                ))}
+              <MenuLine />
+              {isHeader && (
+                <MenuItem
+                  icon={mdiTrashCanOutline}
+                  note="Its panes stay"
+                  onSelect={() => removeTiles([item.id], { headerOnly: true })}
+                >
+                  Delete the header
+                </MenuItem>
+              )}
+              <MenuItem icon={mdiTrashCanOutline} testId="pane-delete" onSelect={removeSelected}>
+                {isHeader ? 'Delete the section' : 'Delete'}
+              </MenuItem>
+            </>
           )}
-          <MenuItem icon={mdiTrashCanOutline} testId="pane-delete" onSelect={removeSelected}>
-            {isHeader ? 'Delete the section' : 'Delete'}
-          </MenuItem>
         </Popover>
       )}
     </div>
@@ -191,12 +257,20 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
     });
   }, [order]);
 
-  useLayoutEffect(() => {
+  // After the paint: a menu this was chosen from is closing in the same moment, and until it
+  // is gone nothing on the page can have the keyboard.
+  useEffect(() => {
     if (!goTo) return;
     const row = rowOf(goTo.id);
     row?.scrollIntoView({ block: 'nearest' });
     if (!goTo.stay) row?.querySelector<HTMLElement>('.list-row__main')?.focus({ preventScroll: true });
   }, [goTo]);
+
+  const hold = (e: PointerEvent<HTMLElement>, id: string) => {
+    if (ref.current) startRowDrag(e.nativeEvent, id, ref.current, order, bp);
+  };
+  const held = useCanvas((s) => (s.busy?.kind === 'row' ? s.busy : null));
+  const heldHeader = order.find((it) => it.id === held?.id && isSectionHeader(it, CANONICAL_COLS));
 
   // The settings come from below and take the larger part of the screen. The pane they are
   // about goes to the top of what is left of it.
@@ -210,6 +284,15 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
     setCanvas({ list: bp });
     return () => setCanvas({ list: null });
   }, [bp]);
+
+  // The panes under the header that is held.
+  const along = new Set<string>();
+  if (heldHeader) {
+    for (let i = order.indexOf(heldHeader) + 1; i < order.length; i++) {
+      if (isSectionHeader(order[i], CANONICAL_COLS)) break;
+      along.add(order[i].id);
+    }
+  }
 
   const sizes = useMemo(() => {
     const count = new Map<string, number>();
@@ -228,7 +311,7 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
         <span>The layout on a larger screen stays as it is.</span>
       </p>
       <ol ref={ref} className="canvas-list__rows">
-        {order.map((item) => {
+        {order.map((item, i) => {
           const isOpen = item.id === openId;
           const box = boxes.get(item.id);
           return (
@@ -240,6 +323,15 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
               isOpen={isOpen}
               panes={sizes.get(item.id) ?? 0}
               onMove={move}
+              onHold={hold}
+              isAlong={heldHeader !== undefined && along.has(item.id)}
+              line={
+                held?.edge === i
+                  ? 'before'
+                  : held?.edge === order.length && i === order.length - 1
+                    ? 'after'
+                    : undefined
+              }
             >
               {box && !isSectionHeader(item, CANONICAL_COLS) && (
                 <div className="list-row__pane" style={{ width: box.w }}>
@@ -248,7 +340,7 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
                   </Pane>
                 </div>
               )}
-              <RowActions item={item} />
+              <RowActions item={item} order={order} bp={bp} />
             </Row>
           );
         })}

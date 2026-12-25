@@ -24,7 +24,10 @@ export type Busy =
   | { kind: 'section'; header: string; panes: number; landing: Landing | null }
   | { kind: 'bring'; what: Brought; landing: Landing | null }
   | { kind: 'resize'; id: string; rect: Rect; sizes: readonly Rect[]; says: string }
-  | { kind: 'mark'; box: Box };
+  | { kind: 'mark'; box: Box }
+  // In the list of a narrow screen: before which row it goes, or how many there are for the
+  // end.
+  | { kind: 'row'; id: string; edge: number | null };
 
 interface CanvasState {
   busy: Busy | null;
