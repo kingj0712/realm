@@ -59,6 +59,19 @@ const landingNow = (): Landing | null => {
 
 // ---- moving ----
 
+// Let go: the panes of the tab as they are now, with what was held in its new place.
+//
+// Notes to self: never the list from the moment of the press. The press takes the keyboard
+// out of a field, and a limit that was typed a moment ago is saved because of that. Writing
+// the old list back would throw it away without a word.
+function drop(ids: readonly string[], header?: string): (() => void) | null {
+  const landing = landingNow();
+  const change = (now: LayoutItem[]): LayoutItem[] =>
+    landing && ids.every((id) => now.some((it) => it.id === id)) ? dropHeld(now, landing, COLS, header) : now;
+  const items = openItems();
+  return change(items) === items ? null : () => actions().changeItems(change);
+}
+
 export function startMove(e: PointerEvent, id: string): void {
   const canvas = open;
   const items = openItems();
@@ -76,8 +89,8 @@ function startPanes(
   ids: readonly string[],
   { root, metrics }: OpenCanvas,
 ) {
-  const items = openItems();
-  const rects = items.filter((it) => ids.includes(it.id));
+  let items = openItems();
+  let rects = items.filter((it) => ids.includes(it.id));
   let lifted: ReturnType<typeof liftPanes> | null = null;
   let grip: Point = { x: 0, y: 0 };
   const home = boxOf(lead, metrics);
@@ -88,6 +101,8 @@ function startPanes(
     covered: COVERED,
     onBegin: (at) => {
       grip = onGrid(root, at);
+      items = openItems();
+      rects = items.filter((it) => ids.includes(it.id));
       // What is not in the hand is not selected, or its frame stays behind.
       if (!getDashboardStore().getState().selectedIds.includes(lead.id)) actions().selectTile(null);
       setBusy({ kind: 'move', ids, lead: lead.id, landing: null });
@@ -109,10 +124,9 @@ function startPanes(
       );
     },
     onDrop: () => {
-      const landing = landingNow();
-      const next = landing ? dropHeld(items, landing, COLS) : items;
-      if (next === items) lifted?.home();
-      else lifted?.drop(() => actions().changeItems(() => next));
+      const change = drop(ids);
+      if (change) lifted?.drop(change);
+      else lifted?.home();
       actions().selectTiles(ids);
       setBusy(null);
     },
@@ -157,11 +171,10 @@ function startSection(e: PointerEvent, header: LayoutItem, { root, metrics }: Op
       setLanding(landSection(items, cellAt(now, metrics).y, COLS, header.id));
     },
     onDrop: () => {
-      const landing = landingNow();
-      const next = landing ? dropHeld(items, landing, COLS, header.id) : items;
       fade(false);
-      if (next === items) lifted?.home();
-      else lifted?.drop(() => actions().changeItems(() => next));
+      const change = drop([header.id], header.id);
+      if (change) lifted?.drop(change);
+      else lifted?.home();
       actions().selectTile(header.id);
       setBusy(null);
     },

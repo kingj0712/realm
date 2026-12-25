@@ -347,6 +347,29 @@ test('the rows of a list: another order, one more, one less, one changed', async
   expect(await names()).toEqual(['Return', 'Supply', expect.any(String)]);
 });
 
+test('what was being typed is saved, also when the next thing is a drag', async ({ page }) => {
+  await open(page);
+  await tile(page, 'two').click();
+  await settings(page).getByLabel('Warn above').fill('30');
+  // Right away: the number still waits for a moment without a key.
+  const to = (await tile(page, 'Other').boundingBox())!;
+  await drag(page, tile(page, 'one'), [400, to.y + to.height - 4]);
+  await page.mouse.up();
+  const after = await saved(page);
+  expect(after.find((it) => it.id === 'two')!.props.thresholds).toEqual({ warn: { gt: 30 } });
+  expect(after.find((it) => it.id === 'one')!.y).not.toBe(2);
+
+  // The same in the row of a list.
+  await open(page, [READINGS]);
+  await tile(page, 'list').click();
+  const row = (name: string) => settings(page).locator('.frow', { hasText: name });
+  await row('Pressure').locator('.frow__main').click();
+  await settings(page).getByLabel('Decimals').fill('2');
+  await drag(page, row('Pressure').locator('.frow__grip'), await middle(row('Supply')));
+  await page.mouse.up();
+  expect(await metrics(page)).toMatchObject([{ label: 'Pressure', precision: 2 }, {}, {}]);
+});
+
 test('another device for a pane, also one Home Assistant hides', async ({ page }) => {
   await open(page);
   await tile(page, 'two').click();

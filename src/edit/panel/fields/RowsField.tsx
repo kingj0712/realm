@@ -58,7 +58,14 @@ export const RowsField: FC<RowsFieldProps> = ({ rowKind, value, house, onChange 
     const thing = house.things.get(entityOfRow(spec, row) ?? '');
     return nameOfRow(spec, row) ?? thing?.name ?? entityOfRow(spec, row) ?? 'New';
   };
+  // The list as it is, for a drag: the press on a grip saves the number that was being typed
+  // in a row, and the list from before that has the old one in it.
+  const latest = useRef({ rows, keys });
+  useLayoutEffect(() => {
+    latest.current = { rows, keys };
+  });
   const set = (next: unknown[], nextKeys: string[]) => {
+    latest.current = { rows: next, keys: nextKeys };
     setIds(nextKeys);
     onChange(next);
   };
@@ -98,8 +105,6 @@ export const RowsField: FC<RowsFieldProps> = ({ rowKind, value, house, onChange 
     if (e.button !== 0) return;
     const boxes = [...(list.current?.children ?? [])].map((el) => el.getBoundingClientRect());
     const key = keys[at];
-    let now = { rows, keys };
-    const before = now;
     follow(e.nativeEvent, {
       begin: 'now',
       onBegin: () => {
@@ -108,15 +113,17 @@ export const RowsField: FC<RowsFieldProps> = ({ rowKind, value, house, onChange 
       },
       onMove: ({ y }) => {
         const to = Math.max(0, boxes.filter((box) => y > box.top).length - 1);
+        const now = latest.current;
         const from = now.keys.indexOf(key);
-        if (to === from) return;
-        now = { rows: withMoved(now.rows, from, to), keys: withMoved(now.keys, from, to) };
-        set(now.rows, now.keys);
+        if (from < 0 || to === from) return;
+        set(withMoved(now.rows, from, to), withMoved(now.keys, from, to));
       },
       onDrop: () => setHeldKey(null),
       onCancel: () => {
         setHeldKey(null);
-        if (now !== before) set(before.rows, before.keys);
+        const now = latest.current;
+        const from = now.keys.indexOf(key);
+        if (from >= 0 && from !== at) set(withMoved(now.rows, from, at), withMoved(now.keys, from, at));
       },
     });
   };

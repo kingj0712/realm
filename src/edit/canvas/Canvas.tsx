@@ -20,6 +20,7 @@ import { CanvasLayer } from './CanvasLayer';
 import { CanvasList } from './CanvasList';
 import { around, boxOf } from './geometry';
 import { swapPartners } from './moves';
+import { letGo } from './follow';
 import { PaneOver } from './PaneOver';
 import { setOpenCanvas, startMark, startMove, startResize } from './pointer';
 import { readingOrder } from '../../layout/sections';
@@ -92,7 +93,13 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
     if (!isEditing) leaveCanvas();
   }, [isEditing]);
   // What was asked for on one tab is not meant on the next.
-  useEffect(() => () => setCanvas({ swapping: null, adding: false }), [tabId]);
+  useEffect(
+    () => () => {
+      letGo();
+      setCanvas({ swapping: null, adding: false });
+    },
+    [tabId],
+  );
 
   useEffect(() => {
     setFriendlyNames((id) => hass.getEntity(id)?.attributes.friendly_name as string | undefined);

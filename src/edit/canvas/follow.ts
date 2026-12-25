@@ -76,6 +76,8 @@ function swallowClick(): void {
 
 // Ends the gesture that is going on. There is one at a time.
 let endCurrent: (() => void) | null = null;
+// The page under it is another one: it was about panes that are not there any more.
+export const letGo = (): void => endCurrent?.();
 
 // Follows the pointer of `down`. Gives back a way to end it from outside.
 export function follow(down: PointerEvent, gesture: Gesture): () => void {
