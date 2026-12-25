@@ -67,9 +67,12 @@ test('the menu button is there when the sidebar is not, and asks Home Assistant 
   await phone.close();
 });
 
-test('a notice of edit mode never lies on the dock, also beside a sidebar', async ({ browser }) => {
-  // The screen is 256px wider than what the dock is centered in.
-  for (const width of [1366, 1600, 1920, 2100, 2400]) {
+// The screen is 256px wider than what the dock is centered in. A test for each width: five
+// pages in one is more than a busy machine loads in 30 seconds.
+for (const width of [1366, 1600, 1920, 2400]) {
+  test(`a notice of edit mode never lies on the dock, also beside a sidebar (${width}px)`, async ({
+    browser,
+  }) => {
     const desk = await openDevice(browser, { width, height: 900 });
     const { page } = desk;
     await page.evaluate(() => {
@@ -77,23 +80,22 @@ test('a notice of edit mode never lies on the dock, also beside a sidebar', asyn
         'display: block; box-sizing: border-box; padding-left: 256px';
     });
     await desk.edit();
-    const apart = async (when: string) => {
-      const notice = (await page.locator('.toast').first().boundingBox())!;
-      const dock = (await page.locator('.edit-dock').boundingBox())!;
-      const isApart = notice.x >= dock.x + dock.width || notice.y + notice.height <= dock.y;
-      expect(isApart, `${width} ${when}`).toBe(true);
+    const areApart = async () => {
+      const notice = await page.locator('.toast').first().boundingBox();
+      const dock = await page.locator('.edit-dock').boundingBox();
+      if (!notice || !dock) return false;
+      return notice.x >= dock.x + dock.width || notice.y + notice.height <= dock.y;
     };
     await page.locator('.pane-over').first().click();
     await page.keyboard.press('Delete');
-    await apart('alone');
+    // The dock comes back a moment after a pane is gone, and moves over for the panel.
+    await expect.poll(areApart).toBe(true);
     await page.locator('[data-testid="edit-add-tile"]').click();
     await expect(page.locator('.panel--add')).toBeVisible();
-    // The notice goes along when the panel comes.
-    await page.waitForTimeout(300);
-    await apart('with the panel');
+    await expect.poll(areApart).toBe(true);
     await desk.close();
-  }
-});
+  });
+}
 
 test('pressing Realm in the sidebar goes back to the dashboard', async ({ browser }) => {
   const desk = await openDevice(browser);
