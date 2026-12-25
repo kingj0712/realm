@@ -62,80 +62,44 @@ export const RemapEntitiesModal: FC<RemapEntitiesModalProps> = ({ open, onClose 
     onClose();
   };
 
-  const summary =
-    demoUsages.length === 0
-      ? 'No demo entities found on this tab.'
-      : `${demoUsages.length} demo entit${demoUsages.length === 1 ? 'y' : 'ies'} found on this tab.`;
-
   return (
-    <TileModal title="Remap Entities" subtitle={activeTab.name} onClose={cancel} size="lg">
-      <div className="remap-modal">
-        <div className="remap-modal__summary">
-          <span className="remap-modal__summary-text">{summary}</span>
-          {mappingCount > 0 && (
-            <span className="remap-modal__summary-pending">
-              {mappingCount} mapping{mappingCount === 1 ? '' : 's'} ready
-            </span>
-          )}
-        </div>
-        <div className="remap-modal__hint">
-          Replacements apply only to the current tab. Tiles, layout, and unmapped entities are left alone.
-          Tip: export the layout first if you want a rollback point.
-        </div>
-
-        {demoUsages.length > 0 && (
-          <div className="remap-modal__rows">
-            {demoUsages.map((u) => {
-              const entity = store.getEntity(u.entityId);
-              const friendly = entity?.attributes?.friendly_name as string | undefined;
-              const domain = u.entityId.split('.')[0];
-              const target = mappings[u.entityId] ?? '';
-              return (
-                <div key={u.entityId} className="remap-row">
-                  <div className="remap-row__from">
-                    <div className="remap-row__id">{u.entityId}</div>
-                    {friendly && <div className="remap-row__friendly">{friendly}</div>}
-                    <div className="remap-row__meta">
-                      <span className="remap-row__chip">DEMO</span>
-                      <span className="remap-row__count">used {u.count}×</span>
-                    </div>
-                  </div>
-                  <div className="remap-row__arrow" aria-hidden>
-                    →
-                  </div>
-                  <div className="remap-row__to">
-                    <EntityPicker
-                      value={target}
-                      onChange={(id) => setMapping(u.entityId, id)}
-                      domains={[domain]}
-                    />
-                    {target && (
-                      <div
-                        className={`remap-row__target remap-row__target--${store.getEntitySource(target)}`}
-                      >
-                        will replace with <strong>{target}</strong>
-                      </div>
-                    )}
-                  </div>
+    <TileModal title="Replace devices" subtitle={activeTab.name} onClose={cancel} size="lg">
+      <p className="ed-note">
+        {demoUsages.length === 0
+          ? 'Every device on this tab is one of this house.'
+          : 'These devices on this tab are samples, or belong to another house. Choose one of yours for each. The panes keep their look and their place.'}
+      </p>
+      {demoUsages.length > 0 && (
+        <ul className="ed-rows swap-rows">
+          {demoUsages.map((u) => {
+            const entity = store.getEntity(u.entityId);
+            const friendly = entity?.attributes?.friendly_name as string | undefined;
+            return (
+              <li key={u.entityId} className="ed-row swap-row">
+                <div className="ed-row__text">
+                  <div className="ed-row__title">{friendly ?? u.entityId}</div>
+                  {friendly && <div className="ed-row__meta mono">{u.entityId}</div>}
+                  <div className="ed-row__meta">{u.count === 1 ? 'In 1 place' : `In ${u.count} places`}</div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="remap-modal__footer">
-          <button type="button" className="remap-modal__btn" onClick={cancel}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="remap-modal__btn remap-modal__btn--primary"
-            disabled={mappingCount === 0}
-            onClick={apply}
-          >
-            Apply mappings ({mappingCount})
-          </button>
-        </div>
+                <div className="swap-row__to">
+                  <EntityPicker
+                    value={mappings[u.entityId] ?? ''}
+                    onChange={(id) => setMapping(u.entityId, id)}
+                    domains={[u.entityId.split('.')[0]]}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="ed-actions">
+        <button type="button" className="btn" onClick={cancel}>
+          Cancel
+        </button>
+        <button type="button" className="btn btn--primary" disabled={mappingCount === 0} onClick={apply}>
+          {mappingCount === 0 ? 'Replace' : `Replace ${mappingCount}`}
+        </button>
       </div>
     </TileModal>
   );
