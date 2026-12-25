@@ -55,7 +55,7 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 - [x] **Confirm before consequential actions**, done in round 14. Since the pane migration it hangs on the command and not on the tile (`src/components/pane/guard.ts`): unlock, open a garage or a gate, disarm and start ask in every pane, everything else acts at once, and `ask` (Always, Never) on Button, Blinds and Curtain overrides it. Uses a shadow-root-friendly `ConfirmModal` rather than `window.confirm`.
 - [x] **Standardized missing-entity states** — done in round 14. `getEntityDisplayState()` returns `UNMAPPED` for placeholders the user hasn't remapped, `UNAVAILABLE` for live HA entities in `unavailable`/`unknown`, and `NO ENTITY` for blank IDs. Wired into Value/Status/Gauge/Tank/Bar tiles.
 - [ ] Loading skeleton instead of empty tile while history fetches.
-- [ ] Drag preview that follows cursor with size badge (already partially done; polish).
+- [x] Drag preview that follows cursor with size badge: round 16.
 
 **Customizability:**
 - [x] **Per-breakpoint layouts — scaffold landed in round 14.** `LayoutItem.layouts?: Partial<Record<Breakpoint, {x,y,w,h}>>` is now part of the schema. `Overview` reads per-breakpoint slots when present and falls back to canonical x/y/w/h otherwise. Editing still writes canonical; per-breakpoint editing UI is the next step (advanced mode toggle in Inspector).
@@ -193,17 +193,18 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 ## 4. Edit Mode
 
 ### How to use
-1. Open Realm. The Overview is the only config-driven page (Components is a static demo).
-2. Click the pencil icon in the top-right of the header to enter edit mode. The banner appears at the top with `+ ADD TILE`, `RESET`, `DONE` buttons.
-3. **Rearrange:** Grab the `⋮⋮` handle on any tile and drag to a new position. The grid uses react-grid-layout v2 with fixed slots and collision prevention.
-4. **Resize:** Click a tile to open the Inspector. Use the WIDTH preset buttons (`XS`/`SM`/`MD`/`LG`/`XL`/`FULL` = col spans 2/3/4/6/8/12).
-5. **Reassign entities:** Click a tile. In the Inspector, use the Entity field's searchable picker. The list filters by allowed domains for that tile (e.g. only `binary_sensor` for StatusTile).
-6. **Change icon:** Click the icon field's swatch to open the IconPicker (search + grid of available mdi icons).
-7. **Edit multi-entity rows:** For AreaListTile, MultiMetricTile, StatusListTile, IrrigationTile, PresenceListTile — the Rows section has add/remove/reorder controls per entry. AreaListTile rows additionally manage typed cells inside each row.
-8. **Add a tile:** Click `+ ADD TILE` to open the Palette. Pick a category, click a tile type — it appears at the end of the grid with default props, ready to configure.
-9. **Delete a tile:** Inspector → `DELETE TILE` button (red, at the bottom).
-10. **Reset to defaults:** Banner → `RESET`. Confirms first, and a toast offers Undo. On a shared dashboard Reset and Import say that every device gets it, and save a snapshot first ("Before reset", "Before import").
-11. Click `DONE` (green) to exit edit mode.
+1. Open Realm. The Overview is the only page that can be edited (Components is a catalog).
+2. Press **Edit** at the right end of the top bar, or `E`. The bar turns blue-green and says EDITING, **Done** stands where Edit was, and the commands are in a dock at the bottom: Undo, Redo, **Add pane**, **More**, `?`. Nothing on the page moves.
+3. **Rearrange:** drag a pane by any part of it. A label on it says what happens when you let go: the size of the place, Swap with another pane, New row (over a section header or between two bands), or No room. `Esc` puts it back. With a finger, rest on the pane for a moment first.
+4. **A section** goes along with its header: drag the header, or select it and use its bar.
+5. **Resize:** drag the corner, or the right or bottom edge of the selected pane. It snaps to the sizes that pane is good at; hold `Alt` for any size.
+6. **Without dragging:** press a pane. Its bar has Move (arrows, Swap with..., To section, To tab), Size, Duplicate and More. The keyboard does all of it too, see `?`.
+7. **Several panes:** `Shift` and a press, or draw a box from beside the panes. `Ctrl+C` and `Ctrl+V` also work between tabs.
+8. **What a pane shows:** press it and the panel opens at the right, with its device, name, icon and the rest. Panes with rows (Area list, Multi metric, Status list, Irrigation, Presence) have them there.
+9. **Add a pane:** Add pane, or `/`. Press one and it goes after the selected pane, or drag it to where you want it.
+10. **Delete:** `Del`, or More on the bar. A toast offers Undo.
+11. **On a phone or a small tablet** edit mode is a list with arrows. It changes the order on that kind of screen only; the layout on a larger one stays.
+12. **Reset** (behind More) goes back to the tabs Realm comes with. Reset and Import say what goes, save a snapshot first ("Before reset", "Before import"), and a toast offers Undo. Realm also saves one by itself before your first change ("Before edit", the last five are kept).
 
 ### Layout schema
 ```ts
@@ -225,7 +226,7 @@ The `icon` prop is stored as a string name (e.g. `"mdiBarrel"`); the tile regist
 - **Without it**, everything stays in this browser, in localStorage under `realm:layout:overview` and `realm:layout:snapshots`, as it always has. Realm says nothing about it.
 - The open tab belongs to the device and is never shared.
 - **Moving over:** with a dashboard in this browser and none in Home Assistant yet, a bar at the top offers "Save in Home Assistant". Without a connection it waits for one, and when it is refused the bar comes back. The browser keeps its copy, and so does every other browser that had one: Snapshots lists it under "Only in this browser", and a bar says so until somebody closes it.
-- **While editing**, the toolbar says Saved, Saving or Not saved yet, with the reason. Without a connection the edits wait on the device, also through a reload. After Done, a bar at the bottom says when the last changes are still not saved.
+- **While editing**, the dock says Saved, Saving or Not saved yet, with the reason. Without a connection the edits wait on the device, also through a reload. After Done, a bar at the bottom says when the last changes are still not saved.
 - **Two devices changed it at the same time:** Realm says what is different and asks which version to use. The other one becomes a snapshot.
 - The schema is versioned (`LAYOUT_VERSION`). A version this build cannot read is never written over: in the browser it is set aside first, from Home Assistant the screen turns view only and asks for a reload.
 - How it works, and why: `docs/design/dashboard-storage.md`.
@@ -237,7 +238,8 @@ The `icon` prop is stored as a string name (e.g. `"mdiBarrel"`); the tile regist
 - Landscape tablet / small laptop (900 to 1023px): 8 columns.
 - Desktop (1024px and up): 12 columns.
 - Only the 12-column layout is saved. Narrower layouts are reflowed from it at render time: a tile with `w: 3` renders half width at 4 and 6 columns and 2 of 8 at 8 columns; `w: 6` renders full width at 4 and 6 columns and 4 of 8 at 8 columns.
-- The compactor is disabled and collision prevention is enabled, so deliberate gaps stay put and occupied cells do not cascade downward during drag.
+- An order given in edit mode on a narrow screen is saved for that breakpoint only (`layouts.sm`, `layouts.xs`), and survives edits made on a larger one.
+- Panes stay where they are put. Nothing moves up into a gap, and nothing moves while another pane is dragged.
 
 ---
 
@@ -369,7 +371,8 @@ Most recent first. Sections 9.1–9.5 below have round-specific detail.
 
 | Round | Headline shipped |
 |-------|------------------|
-| **15.1** (current) | **The data a real install keeps to itself.** Five panes were full in the demo and thin at home, because Home Assistant does not put their data in a state. Now Realm asks for it: the forecast and the next 24 hours, four weeks of a calendar, the tasks of a to-do list, notifications and what the doors and detectors did, and months of history from the long-term statistics (bars, calendar map, 30 day trends, days left of a tank). One question for all panes that want the same, nothing empties when the connection drops, and nothing is said that is taken back a moment later. Everything asked for in the same moment is one request: in a test house a page with ten long trends waited 0.4 s where it had been 14 to 20. Contract: `docs/design/live-data.md`. |
+| **16** (current) | **A canvas you can take hold of.** Edit mode no longer moves the page: a tinted bar with Done in the place of Edit, and a dock at the bottom. Panes are dragged, swapped, resized and put into new rows with a label that says what will happen, sections go along with their header, and every bit of it also works by a press, with the keyboard and with a finger. Phones get a list with an order of their own. Several panes at once, copy and paste, a snapshot before every edit. `src/edit/canvas/`, contract in `docs/design/editor.md`. |
+| **15.1** | **The data a real install keeps to itself.** Five panes were full in the demo and thin at home, because Home Assistant does not put their data in a state. Now Realm asks for it: the forecast and the next 24 hours, four weeks of a calendar, the tasks of a to-do list, notifications and what the doors and detectors did, and months of history from the long-term statistics (bars, calendar map, 30 day trends, days left of a tank). One question for all panes that want the same, nothing empties when the connection drops, and nothing is said that is taken back a moment later. Everything asked for in the same moment is one request: in a test house a page with ten long trends waited 0.4 s where it had been 14 to 20. Contract: `docs/design/live-data.md`. |
 | **15** | **Panes that know their size.** Every pane is measured and gets a class (S, M, T, W, L, XL), and all 60 tiles are built from the same slots: a hero, one line that adds something true, one block that grows, figures, controls at the bottom edge. Bigger panes show more, smaller ones drop whole parts, nothing is squeezed. Shared controls (lamp, button, segmented, slider, stepper, switch) with one timeline from request to report. Status color only for what is wrong. Real history everywhere: since when, high and low, days left, the week of a door. Templates re-cut to the sizes the panes deserve, the Components page grouped and at dashboard sizes. Design references: `docs/design/visual-language.md` and `docs/design/pane-evaluation.md`; how to build a tile is in `CLAUDE.md`. |
 | **14.6** | **Homestead Ops template polish + template purpose docs**. `homesteadOpsLayout` rewritten to five aligned sections (OPERATIONS / POWER & WATER / LAND & ANIMALS / TRENDS / SYSTEMS), 21 tiles + 5 headers. WeatherRadar dropped from above-the-fold (placeholder dominated without a real iframe URL — users can add it back from the palette). OPERATIONS now leads with Weather + a `WeeklyDigest` SAMPLE brief + a stacked Wind/Humidity column. POWER & WATER replaces the lonely EnergyFlow with a stacked alarm pair (sump high water + water leak). LAND & ANIMALS pairs Irrigation + Beehive with a stacked Mailbox + TrashSchedule column so neither tile floats alone. SYSTEMS section added (Network/SpeedTest/NAS/Homelab at h=8, matching Showcase). New WIKI section 3 sub-block explaining what each template is for: Welcome / Smart Home Starter / Homestead Ops / Showcase / Components page. |
 | **14.5** | **Template polish pass**. `smartHomeStarterLayout` rewritten with explicit x/y/w/h to match Showcase's quality bar: five aligned sections (HOME / CLIMATE / SECURITY / CONTROLS / SYSTEMS), no ragged rows from `pack()`, no orphan tiles. Right columns stack two compact tiles where a single tall tile would have left dead space (HOME: SunMoon h=7 + Clock h=4; CLIMATE: UPS Bar h=6 + Outdoor Value h=6; SECURITY: Smoke h=5 + Water h=6). `homesteadOpsLayout` got the same treatment over four sections (OPERATIONS / POWER & WATER / LAND & ANIMALS / TRENDS). Showcase untouched. Comment on the H/T/buildItem helpers updated to reflect that all three curated layouts use them. |
@@ -512,14 +515,15 @@ Lightweight manual sanity check. Targeted at "is anything visibly broken before 
 - [ ] Trigger a service call (toggle a ToggleTile, scene button) — toast appears bottom-right, auto-dismisses.
 
 **Edit mode:**
-- [ ] Press `E` (or pencil) — banner appears with all action groups visible, no horizontal overflow on 1440.
-- [ ] Add Tile / Templates / Build From HA / Remap / Snapshots / Alarms each open their modal above the grid.
-- [ ] Drag a tile — handle grab works, fixed slots prevent collision, drop preserves position.
-- [ ] Resize a tile — bottom-right handle drags smoothly.
-- [ ] Mobile edit banner — wraps cleanly without overlapping the alarm chips.
+- [ ] Press `E` (or Edit): the bar is tinted, the dock is at the bottom, and no pane has moved.
+- [ ] Add pane, `?` and everything behind More open a window above the grid, and the focus comes back.
+- [ ] Drag a pane to a free place, onto a pane of its size (swap), onto a header (new row) and onto a bigger pane (no room).
+- [ ] Resize by the corner: it snaps, and the badge says to what.
+- [ ] Drag a header: its section goes along.
+- [ ] On a tablet: a swipe scrolls, a rest picks up. On a phone: the list, and the order is kept after Done.
 
 **Flows:**
-- [ ] REMAP flow on Showcase — pick a demo entity, swap to a live one, Apply persists.
+- [ ] Replace devices on Showcase — pick a demo entity, swap to a live one, Apply persists.
 - [ ] BUILD FROM HA — scan, unchecked preview, Add Tab creates a new tab without disturbing existing tabs.
 - [ ] SNAPSHOTS — Save current, restore, rename, delete each work; restore really loads.
 - [ ] EXPORT — downloads a JSON file with the expected shape. IMPORT — round-trips that file without errors.

@@ -9,7 +9,7 @@ interface SampleBrowserProps {
 }
 
 // Pick-a-template modal. Each click creates a new tab pre-populated with
-// the sample's tiles and switches to it; the user can then customize.
+// the sample's panes and switches to it; the user can then customize.
 export const SampleBrowser: FC<SampleBrowserProps> = ({ open, onClose }) => {
   const { addTabWithLayout } = useDashboardActions();
   if (!open) return null;

@@ -36,7 +36,8 @@ test('the first save, and what is on disk after it', async ({ open }) => {
     'Showcase',
   ]);
   expect(data.revision).toBeGreaterThanOrEqual(1);
-  expect(data.snapshots).toEqual([]);
+  // The dashboard as it was before that edit. Nobody asked for it, so it has to be there.
+  expect(data.snapshots.map(({ name }: { name: string }) => name)).toEqual(['Before edit']);
   // The open tab belongs to the device.
   expect(await readFile(STORAGE_FILE, 'utf8')).not.toContain('activeTabId');
   expect(await desk.stored(LOCAL_KEY)).toBeNull();
@@ -114,7 +115,7 @@ test('snapshots are kept, renamed and deleted for everyone', async ({ open }) =>
   await store(dashboard(['Home']));
   const desk = await open();
   await desk.edit();
-  await desk.page.locator('[data-testid="edit-snapshots"]').click();
+  await desk.more('snapshots');
   const count = (await shared()).snapshots.length;
   const names = async () => (await shared()).snapshots.map(({ name }) => name);
   await desk.page.getByPlaceholder(/snapshot/i).fill('Before the party');
@@ -142,7 +143,7 @@ test('a snapshot with tiles on top of each other is restored once, not saved for
   const desk = await open({ storage: { 'realm:layout:snapshots': snapshots } });
   const before = (await shared()).revision;
   await desk.edit();
-  await desk.page.locator('[data-testid="edit-snapshots"]').click();
+  await desk.more('snapshots');
   await desk.page.getByRole('button', { name: 'Restore Before overlap repair' }).click();
   await desk.page.getByRole('button', { name: 'Yes, restore' }).click();
   await desk.page.waitForTimeout(3000);
@@ -170,11 +171,8 @@ test.describe('what makes Home Assistant hang up', () => {
     await countDrops(desk);
     const file = dashboard(['From a file']);
     file.tabs[0].items[1].props.label = 'Half \ud83d';
-    await desk.page.locator('.edit-banner__file').setInputFiles({
-      name: 'dashboard.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(file)),
-    });
+    await desk.importFile(JSON.stringify(file));
+    await desk.question('Import this file?').getByRole('button', { name: 'Import' }).click();
     await expect.poll(sharedTabs).toEqual(['From a file']);
     await expect(desk.status).toHaveText('Saved');
     expect(JSON.stringify((await shared()).dashboard)).toContain('Half \ufffd');
@@ -222,7 +220,7 @@ test('somebody who is not an administrator can look and not touch', async ({ ope
   await guest.page.keyboard.press('Escape');
   await expect(search).toBeHidden();
   await guest.page.keyboard.press('/');
-  await expect(guest.page.locator('[data-testid="edit-banner"], .palette')).toHaveCount(0);
+  await expect(guest.page.locator('[data-testid="edit-dock"], .palette')).toHaveCount(0);
   await guest.shot('07-not-an-administrator');
   await desk.edit();
   await desk.renameOpenTab('House');

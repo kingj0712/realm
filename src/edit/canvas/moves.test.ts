@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { hasOverlaps } from '../../layout/grid';
+import { after, neighborOf, settle, stepPanes, swapPartners, toSection } from './moves';
+import { panes, rectOf } from './testPanes';
+
+describe('a step', () => {
+  it('goes one cell when that is free', () => {
+    expect(stepPanes(panes('a.bc'), ['a'], 'right')).toEqual({
+      kind: 'moved',
+      rects: [{ id: 'a', x: 1, y: 0, w: 3, h: 4 }],
+    });
+  });
+
+  it('trades places with the neighbor in a row without holes', () => {
+    const step = stepPanes(panes('abcd'), ['b'], 'left');
+    expect(step).toMatchObject({ kind: 'swapped', with: 'a' });
+  });
+
+  it('goes over a neighbor it cannot trade with', () => {
+    // b is twice as wide, and where it would go there is another pane.
+    const step = stepPanes(panes('abb.', 'cdef'), ['a'], 'right');
+    expect(step).toEqual({ kind: 'moved', rects: [{ id: 'a', x: 9, y: 0, w: 3, h: 4 }] });
+  });
+
+  it('goes over a header, into the next section', () => {
+    const step = stepPanes(panes('abcd', 'H', 'e.fg'), ['b'], 'down');
+    expect(step).toEqual({ kind: 'moved', rects: [{ id: 'b', x: 3, y: 6, w: 3, h: 4 }] });
+  });
+
+  it('stops at the edge of the page and says so', () => {
+    expect(stepPanes(panes('abcd'), ['a'], 'left').kind).toBe('blocked');
+    expect(stepPanes(panes('abcd'), ['a'], 'up').kind).toBe('blocked');
+    expect(stepPanes(panes('aabc', 'aade'), ['a'], 'right').kind).toBe('blocked');
+  });
+
+  it('takes several panes together', () => {
+    const step = stepPanes(panes('ab.c'), ['a', 'b'], 'right');
+    expect(step.kind === 'moved' && step.rects.map((r) => r.x)).toEqual([1, 4]);
+    expect(stepPanes(panes('abcd'), ['a', 'b'], 'right').kind).toBe('blocked');
+  });
+});
+
+it('knows who a pane can trade places with', () => {
+  const items = panes('H', 'aabb', 'cdef');
+  expect(swapPartners(items, 'a').map((i) => i.id)).toEqual(['b']);
+  expect(swapPartners(items, 'c').map((i) => i.id)).toEqual(['d', 'e', 'f']);
+});
+
+describe('to a section', () => {
+  const items = panes('H', 'abcd', 'H', 'e..f', 'H', 'ghij');
+
+  it('takes its first free place', () => {
+    const next = toSection(items, ['b'], 'H2');
+    expect(rectOf(next, 'b')).toEqual([3, 8, 3, 4]);
+    expect(rectOf(next, 'H3')).toEqual([0, 12, 12, 2]);
+  });
+
+  it('opens a row at its end when it is full', () => {
+    const next = toSection(items, ['e'], 'H1');
+    expect(rectOf(next, 'e')).toEqual([0, 6, 3, 4]);
+    expect(rectOf(next, 'H2')).toEqual([0, 10, 12, 2]);
+    expect(hasOverlaps(next)).toBe(false);
+  });
+
+  it('several panes stay together', () => {
+    const next = toSection(items, ['a', 'b'], 'H2');
+    expect([rectOf(next, 'a'), rectOf(next, 'b')]).toEqual([
+      [3, 8, 3, 4],
+      [6, 8, 3, 4],
+    ]);
+  });
+});
+
+describe('something new', () => {
+  const fresh = panes('zz').map((it) => ({ ...it, id: 'new' }));
+
+  it('goes after the selected pane, in its section', () => {
+    const items = panes('H', 'a..b', 'H', 'c...');
+    expect(rectOf(after(items, fresh, 'a'), 'new')).toEqual([3, 2, 6, 4]);
+    const full = panes('H', 'abcd', 'H', 'e...');
+    const next = after(full, fresh, 'b');
+    expect(rectOf(next, 'new')).toEqual([0, 6, 6, 4]);
+    expect(rectOf(next, 'H2')).toEqual([0, 10, 12, 2]);
+  });
+
+  it('goes to the end when nothing is selected', () => {
+    expect(rectOf(after(panes('a...', 'bcde'), fresh, null), 'new')).toEqual([0, 8, 6, 4]);
+    expect(rectOf(after([], fresh, null), 'new')).toEqual([0, 0, 6, 4]);
+  });
+
+  it('several keep their places to each other', () => {
+    const next = settle(panes('abcd'), panes('x...', '.y..'), 0, 4);
+    expect([rectOf(next, 'x'), rectOf(next, 'y')]).toEqual([
+      [0, 4, 3, 4],
+      [3, 8, 3, 4],
+    ]);
+  });
+});
+
+it('finds the pane next to one that is gone', () => {
+  const items = panes('abcd', 'efgh');
+  expect(
+    neighborOf(
+      items.filter((i) => i.id !== 'f'),
+      items.find((i) => i.id === 'f')!,
+    ),
+  ).toBe('e');
+  expect(neighborOf([], items[0])).toBeNull();
+});

@@ -1,9 +1,13 @@
 export type { Tab, LayoutSnapshot } from '../state';
-export { addTileOfType, newTileSpec, removeTileWithUndo, tileDisplayName } from './tileCommands';
+export { addTileOfType, newTileSpec } from './tileCommands';
+export { removeTileWithUndo } from './canvas/commands';
+export { tileDisplayName } from './canvas/words';
 export { useEditorShortcuts, isTypingTarget } from './useEditorShortcuts';
 export { Inspector } from './Inspector';
 export { Palette } from './Palette';
-export { EditModeBanner } from './EditModeBanner';
+export { EditDock } from './EditDock';
+export { Canvas } from './canvas/Canvas';
+export { ShortcutSheet } from './ShortcutSheet';
 export { TabBar } from './TabBar';
 export { AlarmChips, AlarmsConfig } from './AlarmChips';
 export { SampleBrowser } from './SampleBrowser';

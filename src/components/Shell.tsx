@@ -1,6 +1,6 @@
 import { useEffect, useRef, type FC, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { mdiMenu, mdiPencil, mdiPencilOff } from '@mdi/js';
+import { mdiCheck, mdiMenu, mdiPencilOutline } from '@mdi/js';
 import { Icon } from './Icon';
 import { toggleSidebar, useSidebarHidden } from '../hass/haSidebar';
 import { useDashboard, useDashboardActions, useSyncState } from '../state';
@@ -9,29 +9,51 @@ interface ShellProps {
   children: ReactNode;
 }
 
-const EditToggle: FC = () => {
-  // Not offered to someone who may not change the dashboard, and not before
-  // there is one. The button below creates the dashboard store, and the store
-  // has to wait until it is known where to load from.
-  const offered = useSyncState((s) => s.ready && s.canEdit);
-  return offered ? <EditButton /> : null;
+// Edit mode is only for the overview, the one page that is made of a document.
+const useIsOverview = (): boolean => {
+  const { pathname } = useLocation();
+  return pathname === '/' || pathname === '';
 };
 
+// The tag beside the name, and with it the tint of the whole bar (shell.css): the two
+// signs that what is done now is saved.
+const EditingTag: FC = () => {
+  const ready = useSyncState((s) => s.ready);
+  return ready ? <EditingWord /> : null;
+};
+const EditingWord: FC = () => {
+  const isEditing = useDashboard((s) => s.isEditing);
+  const isOverview = useIsOverview();
+  return isEditing && isOverview ? <span className="shell__editing">Editing</span> : null;
+};
+
+const EditToggle: FC = () => {
+  // Not before there is a dashboard. The button below creates the dashboard store, and the
+  // store has to wait until it is known where to load from.
+  const ready = useSyncState((s) => s.ready);
+  return ready ? <EditButton /> : null;
+};
+
+// Edit and Done are one button in one place, and as wide with either word. So a second
+// press is always the way back, and the keyboard keeps its place.
 const EditButton: FC = () => {
   const isEditing = useDashboard((s) => s.isEditing);
+  const canEdit = useSyncState((s) => s.canEdit);
   const { setEditing } = useDashboardActions();
-  const location = useLocation();
-  // Only show the edit toggle on the overview route (the only config-driven page right now).
-  if (location.pathname !== '/' && location.pathname !== '') return null;
+  const isOverview = useIsOverview();
+  // Not offered to someone who may not change the dashboard. That right can end in the
+  // middle of it, and then this is still the way out.
+  if (!isOverview || (!canEdit && !isEditing)) return null;
   return (
     <button
       type="button"
       className={`shell__edit-toggle${isEditing ? ' shell__edit-toggle--active' : ''}`}
       onClick={() => setEditing(!isEditing)}
-      aria-label={isEditing ? 'exit edit mode' : 'enter edit mode'}
-      title={isEditing ? 'Exit edit mode' : 'Edit layout'}
+      aria-label={isEditing ? 'Done, stop editing' : 'Edit this dashboard'}
+      data-testid={isEditing ? 'edit-done' : 'edit-start'}
     >
-      <Icon path={isEditing ? mdiPencilOff : mdiPencil} size={14} />
+      <Icon path={isEditing ? mdiCheck : mdiPencilOutline} size={18} />
+      <span className="shell__edit-word">{isEditing ? 'Done' : 'Edit'}</span>
     </button>
   );
 };
@@ -92,6 +114,7 @@ export const Shell: FC<ShellProps> = ({ children }) => {
       <header className="shell__header">
         <MenuButton />
         <span className="shell__mark">REALM</span>
+        <EditingTag />
         <nav className="shell__nav">
           <NavLink
             to="/"
@@ -107,8 +130,9 @@ export const Shell: FC<ShellProps> = ({ children }) => {
             Components
           </NavLink>
         </nav>
-        <EditToggle />
+        {/* Last, so that nothing before it can move it. */}
         <ConnectionStatus />
+        <EditToggle />
       </header>
       <main className="shell__main">{children}</main>
     </div>

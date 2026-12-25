@@ -19,7 +19,7 @@
 // this device has nothing unsaved, or after the losing version was kept.
 
 import type { DashboardState, LayoutSnapshot } from '../model';
-import { parseSnapshots } from '../model';
+import { BEFORE_EDIT, parseSnapshots } from '../model';
 import { uid } from '../../hass/uid';
 import {
   contentOf,
@@ -833,7 +833,11 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return 'shared';
     } catch (error) {
       if (!cache.keepCopy(snapshot)) return null;
-      deps.notify({ type: 'snapshot-kept-here', code: errorCode(error) });
+      // Nobody asked for the one that is made before an edit, so nobody is told where it
+      // went. That the edit itself is not saved is said already.
+      if (snapshot.name !== BEFORE_EDIT) {
+        deps.notify({ type: 'snapshot-kept-here', code: errorCode(error) });
+      }
       return 'browser';
     }
   }
@@ -937,7 +941,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         const old = before.find((s) => s.id === snapshot.id);
         if (!old) {
           void keep(snapshot).then((where) => {
-            if (where === null) deps.notify({ type: 'snapshot-unchanged', code: 'no-room' });
+            if (where === null && snapshot.name !== BEFORE_EDIT) {
+              deps.notify({ type: 'snapshot-unchanged', code: 'no-room' });
+            }
             // Not in Home Assistant's list, so not in this one either.
             if (where !== 'shared') resetSnapshots();
           });

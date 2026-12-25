@@ -18,6 +18,9 @@ const stopsOf = (panel: HTMLElement): HTMLElement[] =>
 // closed by Escape alone.
 const stack: object[] = [];
 
+// For the keys of the page itself: they are not for it while a window is in front.
+export const isWindowOpen = (): boolean => stack.length > 0;
+
 // Everything behind the windows. Dimmed is not enough: a screen reader walks past the
 // scrim, and a click that a script or a switch device sends lands on what is under it.
 function holdPage(panel: HTMLElement | null): () => void {

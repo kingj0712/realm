@@ -134,7 +134,7 @@ test.describe('grid behavior', () => {
     expect(snapshotNames.some((n) => n.startsWith('Before overlap repair'))).toBe(true);
   });
 
-  test('a new tile lands in a free slot and is selected', async ({ page }) => {
+  test('a new pane lands in a free place and is selected', async ({ page }) => {
     await openFresh(page);
     await page.keyboard.press('e');
     await page.locator('[data-testid="edit-add-tile"]').click();

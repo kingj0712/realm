@@ -1,7 +1,8 @@
 import type { FC } from 'react';
 import { useMemo } from 'react';
 import { useDashboardActions } from '../state';
-import { removeTileWithUndo } from './tileCommands';
+import { setCanvas } from './canvas/canvasStore';
+import { duplicateSelected, removeTileWithUndo } from './canvas/commands';
 import { TILE_BY_TYPE } from './tileRegistry';
 import type { LayoutItem, PropDescriptor } from './types';
 import { COL_SPAN_PRESETS, ROW_SPAN_PRESETS } from './types';
@@ -127,7 +128,7 @@ const PropField: FC<{
 };
 
 export const Inspector: FC<InspectorProps> = ({ item }) => {
-  const { updateTile, duplicateTile, selectTile } = useDashboardActions();
+  const { updateTile } = useDashboardActions();
   const meta = useMemo(() => TILE_BY_TYPE[item.type], [item.type]);
   if (!meta) return null;
 
@@ -150,7 +151,7 @@ export const Inspector: FC<InspectorProps> = ({ item }) => {
         <button
           type="button"
           className="inspector__close"
-          onClick={() => selectTile(null)}
+          onClick={() => setCanvas({ panel: false })}
           aria-label="close"
         >
           ✕
@@ -185,7 +186,7 @@ export const Inspector: FC<InspectorProps> = ({ item }) => {
             </button>
           ))}
         </div>
-        <div className="inspector__hint">Or drag the bottom-right handle on the tile for free resize.</div>
+        <div className="inspector__hint">Or drag the edges of the pane.</div>
       </div>
 
       <div className="inspector__section">
@@ -208,8 +209,8 @@ export const Inspector: FC<InspectorProps> = ({ item }) => {
           <button
             type="button"
             className="inspector__action inspector__action--secondary"
-            onClick={() => duplicateTile(item.id)}
-            title="Create a copy of this tile"
+            onClick={duplicateSelected}
+            title="Create a copy of this pane"
           >
             ⎘ DUPLICATE
           </button>

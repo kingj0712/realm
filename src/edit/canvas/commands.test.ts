@@ -1,0 +1,215 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { subscribeToasts, type ToastRequest } from '../../components/toasts';
+import { hasOverlaps } from '../../layout/grid';
+import { orderOn } from '../../layout/phoneOrder';
+import { activeTabOf, getDashboardStore } from '../../state';
+import type { LayoutItem } from '../types';
+import { canvasStore } from './canvasStore';
+import {
+  copySelected,
+  duplicateSelected,
+  edgeAfterSelected,
+  moveInOrder,
+  moveSelected,
+  moveSelectedToTab,
+  pastePanes,
+  placeNext,
+  placePane,
+  placeSection,
+  removeSelected,
+  removeTiles,
+  resizeSelected,
+  steppedOrder,
+  stepSize,
+} from './commands';
+import { panes } from './testPanes';
+
+const store = getDashboardStore();
+const { actions } = store.getState();
+const items = () => activeTabOf(store.getState().history.present).items;
+const ids = () => items().map((it) => it.id);
+const at = (id: string) => {
+  const { x, y, w, h } = items().find((it) => it.id === id)!;
+  return [x, y, w, h];
+};
+const steps = () => store.getState().history.past.length;
+const said = () => canvasStore.getState().said?.text;
+const asItems = (...lines: string[]) => panes(...lines).map((it) => ({ ...it, props: {} })) as LayoutItem[];
+
+let toasts: ToastRequest[] = [];
+let stop = () => {};
+beforeEach(() => {
+  // A minute between two tests, or their edits fold into one undo step.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+  toasts = [];
+  stop = subscribeToasts((toast) => toasts.push(toast));
+  actions.changeItems(() => asItems('H', 'abcd', 'H', 'eeff'));
+});
+afterEach(() => {
+  stop();
+  vi.useRealTimers();
+});
+
+describe('every command is one undo step', () => {
+  const commands: Array<[string, () => void]> = [
+    ['move', () => moveSelected('right')],
+    ['duplicate', duplicateSelected],
+    ['delete', removeSelected],
+    ['size', () => resizeSelected('L')],
+    [
+      'paste',
+      () => {
+        copySelected();
+        pastePanes();
+      },
+    ],
+  ];
+  for (const [name, run] of commands) {
+    for (const id of ['b', 'H1']) {
+      if (id === 'H1' && (name === 'size' || name === 'move')) continue;
+      it(`${name} of ${id === 'b' ? 'a pane' : 'a section'}`, () => {
+        actions.selectTile(id);
+        const before = items();
+        const count = steps();
+        run();
+        expect(steps()).toBe(count + 1);
+        expect(hasOverlaps(items())).toBe(false);
+        actions.undo();
+        expect(items()).toBe(before);
+      });
+    }
+  }
+});
+
+it('a section goes down, and there is nothing under the last one', () => {
+  actions.selectTile('H1');
+  moveSelected('down');
+  expect(at('H1')).toEqual([0, 6, 12, 2]);
+  expect(at('a')).toEqual([0, 8, 3, 4]);
+  expect(at('H2')).toEqual([0, 0, 12, 2]);
+  moveSelected('down');
+  expect(said()).toBe('Already the last section');
+});
+
+it('deleting a section takes its panes and its rows, the header alone leaves them', () => {
+  actions.selectTile('H1');
+  removeSelected();
+  expect(ids()).toEqual(['H2', 'e', 'f']);
+  expect(at('H2')).toEqual([0, 0, 12, 2]);
+  expect(toasts.at(-1)?.title).toMatch(/and its 4 panes$/);
+  toasts.at(-1)!.action!.run();
+  expect(ids()).toHaveLength(8);
+  removeTiles(['H2'], { headerOnly: true });
+  expect(ids()).toEqual(['H1', 'a', 'b', 'c', 'd', 'e', 'f']);
+  expect(at('e')).toEqual([0, 6, 6, 4]);
+});
+
+it('the toast does not undo what was done after it', () => {
+  actions.selectTile('a');
+  removeSelected();
+  actions.renameTab(store.getState().history.present.activeTabId, 'Other');
+  toasts.at(-1)!.action!.run();
+  expect(ids()).not.toContain('a');
+});
+
+it('a copy goes behind the pane it was made of, and is what is selected', () => {
+  actions.selectTile('e');
+  duplicateSelected();
+  const { selectedTileId } = store.getState();
+  expect(at(selectedTileId!)).toEqual([0, 12, 6, 4]);
+});
+
+it('panes go to another tab and back with an undo', () => {
+  const home = store.getState().history.present.activeTabId;
+  const other = store.getState().history.present.tabs.find((t) => t.id !== home)!;
+  actions.selectTiles(['a', 'b']);
+  moveSelectedToTab(other.id);
+  expect(ids()).toEqual(['H1', 'c', 'd', 'H2', 'e', 'f']);
+  // Their places stay free: only the panes that were sent are gone.
+  expect(at('c')).toEqual([6, 2, 3, 4]);
+  const there = store.getState().history.present.tabs.find((t) => t.id === other.id)!.items;
+  expect(there.map((it) => it.id)).toEqual(expect.arrayContaining(['a', 'b']));
+  expect(hasOverlaps(there)).toBe(false);
+  toasts.at(-1)!.action!.run();
+  expect(ids()).toHaveLength(8);
+});
+
+it('sizes step to the next one that fits, and with Alt by a cell', () => {
+  actions.changeItems(() => asItems('H', 'a...', '....'));
+  actions.selectTile('a');
+  stepSize('right', false);
+  expect(at('a')).toEqual([0, 2, 6, 4]);
+  stepSize('down', false);
+  expect(at('a')).toEqual([0, 2, 6, 8]);
+  stepSize('left', false);
+  stepSize('left', false);
+  expect(at('a')).toEqual([0, 2, 3, 8]);
+  expect(said()).toBe('It does not get smaller');
+  stepSize('right', true);
+  expect(at('a')).toEqual([0, 2, 4, 8]);
+});
+
+describe('something new', () => {
+  const spec = { type: 'ValueTile', w: 3, h: 4, props: { label: 'New' } };
+
+  it('lands where it was dropped', () => {
+    const landing = { kind: 'row', y: 6, rows: 4, rects: [{ id: 'n', x: 3, y: 6, w: 3, h: 4 }] } as const;
+    expect(placePane(spec, { ...landing, rects: [...landing.rects] })).toBe('n');
+    expect(at('n')).toEqual([3, 6, 3, 4]);
+    expect(at('H2')).toEqual([0, 10, 12, 2]);
+    expect(store.getState().selectedTileId).toBe('n');
+    expect(placePane(spec, { kind: 'none', rects: [{ id: 'm', x: 0, y: 0, w: 3, h: 4 }] })).toBeNull();
+  });
+
+  it('or after the selected pane, for the keyboard', () => {
+    actions.selectTile('e');
+    const id = placeNext(spec);
+    expect(at(id)).toEqual([0, 12, 3, 4]);
+    expect(canvasStore.getState().goTo).toEqual({ id });
+  });
+
+  it('a section goes after the one the selected pane is in, for the keyboard', () => {
+    actions.selectTile('b');
+    expect(edgeAfterSelected()).toBe('H2');
+    actions.selectTile('e');
+    expect(edgeAfterSelected()).toBeNull();
+    actions.selectTile(null);
+    expect(edgeAfterSelected()).toBeNull();
+  });
+
+  it('a section goes in front of another, or to the end', () => {
+    placeSection(
+      asItems('H', 'xy..').map((it) => ({ ...it, id: `new-${it.id}` })),
+      'H2',
+    );
+    expect(at('new-H1')).toEqual([0, 6, 12, 2]);
+    expect(at('new-x')).toEqual([0, 8, 3, 4]);
+    expect(at('H2')).toEqual([0, 12, 12, 2]);
+    placeSection(
+      asItems('H', 'z...').map((it) => ({ ...it, id: `last-${it.id}` })),
+      null,
+    );
+    expect(at('last-H1')).toEqual([0, 18, 12, 2]);
+    expect(hasOverlaps(items())).toBe(false);
+  });
+});
+
+describe('the order on a phone', () => {
+  it('a pane goes one place, a header with its section', () => {
+    const order = asItems('H', 'ab..', 'H', 'c...');
+    expect(steppedOrder(order, 'b', -1)).toEqual(['H1', 'b', 'a', 'H2', 'c']);
+    expect(steppedOrder(order, 'H2', -1)).toEqual(['H2', 'c', 'H1', 'a', 'b']);
+    expect(steppedOrder(order, 'H1', 1)).toEqual(['H2', 'c', 'H1', 'a', 'b']);
+    expect(steppedOrder(order, 'c', 1)).toBeNull();
+    expect(steppedOrder(order, 'H1', -1)).toBeNull();
+  });
+
+  it('is written down for this screen only', () => {
+    const before = items().map(({ x, y, w, h }) => [x, y, w, h]);
+    moveInOrder('b', -1, 'xs');
+    expect(orderOn(items(), 'xs').map((it) => it.id)).toEqual(['H1', 'b', 'a', 'c', 'd', 'H2', 'e', 'f']);
+    expect(orderOn(items(), 'sm').map((it) => it.id)).toEqual(['H1', 'a', 'b', 'c', 'd', 'H2', 'e', 'f']);
+    expect(items().map(({ x, y, w, h }) => [x, y, w, h])).toEqual(before);
+    expect(said()).toMatch(/place 2 of 8$/);
+  });
+});

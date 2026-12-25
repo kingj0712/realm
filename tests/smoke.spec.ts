@@ -42,71 +42,96 @@ test.describe('Realm dashboard — smoke', () => {
     await expect(page.locator('.shell__nav-link--active', { hasText: 'Components' })).toBeVisible();
   });
 
-  test('entering edit mode shows the grouped banner with all action clusters', async ({ page }) => {
+  test('entering edit mode shows the dock, and More has everything else', async ({ page }) => {
     await gotoFresh(page);
-    // Pencil button. aria-label flips between edit/exit so target by class.
-    await page.locator('.shell__edit-toggle').click();
-    const banner = page.locator('[data-testid="edit-banner"]');
-    await expect(banner).toBeVisible();
-    // Each cluster is present
-    await expect(banner.locator('.edit-banner__group-label', { hasText: 'ADD' })).toBeVisible();
-    await expect(banner.locator('.edit-banner__group-label', { hasText: 'CONFIGURE' })).toBeVisible();
-    await expect(banner.locator('.edit-banner__group-label', { hasText: 'BACKUP' })).toBeVisible();
-    await expect(banner.locator('.edit-banner__group-label', { hasText: 'DANGER' })).toBeVisible();
-    // Done button distinct
-    await expect(page.locator('[data-testid="edit-done"]')).toBeVisible();
+    await page.locator('[data-testid="edit-start"]').click();
+    const dock = page.locator('[data-testid="edit-dock"]');
+    await expect(dock).toBeVisible();
+    await expect(page.locator('.shell__editing')).toHaveText('Editing');
+    for (const name of ['Undo', 'Redo', 'Add pane', 'More', 'Shortcuts']) {
+      await expect(dock.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    // Done is where Edit was.
+    await expect(page.locator('[data-testid="edit-done"]')).toHaveText('Done');
+    await dock.getByRole('button', { name: 'More' }).click();
+    const more = page.getByRole('dialog', { name: 'More' });
+    await expect(more.getByRole('button')).toHaveText([
+      'Templates',
+      'Build from my home',
+      'Replace devices',
+      'Alarms of this tab',
+      'Snapshots',
+      'Export',
+      'Import',
+      'Reset dashboard',
+    ]);
+    // The keyboard is in it, and back on the button afterwards.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(more).toHaveCount(0);
+    await expect(dock.getByRole('button', { name: 'More' })).toBeFocused();
   });
 
   test('keyboard E toggles edit mode', async ({ page }) => {
     await gotoFresh(page);
     await page.keyboard.press('e');
-    await expect(page.locator('[data-testid="edit-banner"]')).toBeVisible();
+    await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
     await page.keyboard.press('e');
-    await expect(page.locator('[data-testid="edit-banner"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
+  });
+
+  test('? lists the keys, and the single ones can be turned off', async ({ page }) => {
+    await gotoFresh(page);
+    await page.keyboard.press('e');
+    await page.keyboard.press('?');
+    const sheet = page.getByRole('dialog', { name: 'Shortcuts' });
+    await expect(sheet).toContainText('Move, or trade places');
+    await sheet.getByRole('checkbox', { name: /Single-key shortcuts/ }).uncheck();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('e');
+    await page.keyboard.press('?');
+    await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    // It is on again for the next one, from the dock.
+    await page.locator('[data-testid="edit-help"]').click();
+    await sheet.getByRole('checkbox', { name: /Single-key shortcuts/ }).check();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('e');
+    await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
   });
 
   test('Palette modal opens and closes', async ({ page }) => {
     await gotoFresh(page);
-    await page.locator('.shell__edit-toggle').click();
+    await page.locator('[data-testid="edit-start"]').click();
     await page.locator('[data-testid="edit-add-tile"]').click();
     const palette = page.locator('.palette');
     await expect(palette).toBeVisible();
-    await expect(palette.locator('.palette__title')).toHaveText(/Add Tile/);
+    await expect(palette.locator('.palette__title')).toHaveText('Add pane');
     // Backdrop click closes
     await page.locator('.palette-backdrop').click({ position: { x: 5, y: 5 } });
     await expect(palette).toHaveCount(0);
   });
 
-  test('Templates modal opens and lists Showcase', async ({ page }) => {
-    await gotoFresh(page);
-    await page.locator('.shell__edit-toggle').click();
-    await page.locator('[data-testid="edit-templates"]').click();
-    await expect(page.locator('.tile-modal__title', { hasText: 'TEMPLATES' })).toBeVisible();
-    await expect(page.locator('.sample-browser__name', { hasText: 'Showcase' })).toBeVisible();
-    await page.locator('.tile-modal__close').click();
-    await expect(page.locator('.tile-modal__title', { hasText: 'TEMPLATES' })).toHaveCount(0);
-  });
-
-  test('Snapshots modal opens', async ({ page }) => {
-    await gotoFresh(page);
-    await page.locator('.shell__edit-toggle').click();
-    await page.locator('[data-testid="edit-snapshots"]').click();
-    await expect(page.locator('.tile-modal__title', { hasText: 'Layout Snapshots' })).toBeVisible();
-  });
-
-  test('Remap modal opens', async ({ page }) => {
-    await gotoFresh(page);
-    await page.locator('.shell__edit-toggle').click();
-    await page.locator('[data-testid="edit-remap"]').click();
-    await expect(page.locator('.tile-modal__title', { hasText: 'Remap Entities' })).toBeVisible();
-  });
-
-  test('Build from HA modal opens', async ({ page }) => {
-    await gotoFresh(page);
-    await page.locator('.shell__edit-toggle').click();
-    await page.locator('[data-testid="edit-build-from-ha"]').click();
-    await expect(page.locator('.tile-modal__title', { hasText: 'Build from my HA' })).toBeVisible();
-  });
+  for (const [what, title] of [
+    ['templates', 'Templates'],
+    ['snapshots', 'Snapshots'],
+    ['remap', 'Replace devices'],
+    ['build-from-ha', 'Build from my HA'],
+    ['alarms', 'Alarms of this tab'],
+  ]) {
+    test(`More opens ${title}, and it closes`, async ({ page }) => {
+      await gotoFresh(page);
+      await page.locator('[data-testid="edit-start"]').click();
+      await page.locator('[data-testid="edit-more"]').click();
+      await page.locator(`[data-testid="edit-${what}"]`).click();
+      await expect(page.locator('.tile-modal__title')).toHaveText(title);
+      if (what === 'templates') {
+        await expect(page.locator('.sample-browser__name', { hasText: 'Showcase' })).toBeVisible();
+      }
+      await page.locator('.tile-modal__close').click();
+      await expect(page.locator('.tile-modal')).toHaveCount(0);
+    });
+  }
 
   test('clicking the Showcase tab swaps content and shows Showcase tiles', async ({ page }) => {
     await gotoFresh(page);
