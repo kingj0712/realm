@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type FC, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type FC, type ReactNode } from 'react';
 import { mdiClose } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import { ModalPortal } from '../../components/ModalPortal';
@@ -58,7 +58,9 @@ export const StartWindow: FC<StartWindowProps> = ({
   const isLast = !isSteps || step === 'look';
   return (
     <ModalPortal>
-      <div className="tile-modal-backdrop start-backdrop" onClick={onClose}>
+      {/* A press beside it does not close it: it is as large as the screen nearly everywhere,
+          and somebody may have been ticking for a minute. */}
+      <div className="tile-modal-backdrop start-backdrop">
         <div
           ref={ref}
           className="start-window"
@@ -66,7 +68,6 @@ export const StartWindow: FC<StartWindowProps> = ({
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
-          onClick={(e: MouseEvent) => e.stopPropagation()}
           onKeyDown={onKeyDown}
         >
           <header className="start-window__head">

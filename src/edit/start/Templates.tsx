@@ -3,9 +3,9 @@ import { useHouse } from '../../house';
 import { uid } from '../../hass/uid';
 import { isHeader } from '../../layout/sections';
 import { useDashboardActions } from '../../state';
-import { offerUndo } from '../canvas/commands';
 import { madeWords } from './choice';
 import { templatesFor, type FittedTemplate } from './fitted';
+import { sayMade } from './made';
 import { PageView, fitPage, useWidth } from './PageView';
 import { StartWindow, useSteps, type Step } from './StartWindow';
 
@@ -39,7 +39,7 @@ export const Templates: FC<{ onClose: () => void }> = ({ onClose }) => {
     // Ids of its own, so the same one can be made twice.
     addTabs([{ name: chosen.name, items: chosen.items.map((item) => ({ ...item, id: uid() })) }]);
     onClose();
-    offerUndo(`Made the tab ${chosen.name}`, 'Press a pane for its details.');
+    sayMade(`the tab ${chosen.name}`);
   };
 
   return (

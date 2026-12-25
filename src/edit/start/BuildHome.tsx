@@ -4,7 +4,6 @@ import { Icon } from '../../components/Icon';
 import { useHouse } from '../../house';
 import { uid } from '../../hass/uid';
 import { useDashboardActions } from '../../state';
-import { offerUndo } from '../canvas/commands';
 import { resolveIcon } from '../iconLookup';
 import {
   buildHome,
@@ -26,6 +25,7 @@ import {
   tickSections,
   tickedOf,
 } from './choice';
+import { sayMade } from './made';
 import { PageView, fitPage, useWidth } from './PageView';
 import { StartWindow, useSteps, type Step } from './StartWindow';
 
@@ -43,12 +43,15 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
   const [open, setOpen] = useState<string | null>(null);
   // The section somebody just asked for. An object, so that it can be asked for twice.
   const [goTo, setGoTo] = useState<{ section: string } | null>(null);
+  const isSteps = useSteps();
 
   const pages = now.tabs.filter((tab) => tickedOf(tab) !== 'none');
   const page = pages.find((tab) => tab.id === open) ?? pages[0];
 
   const tick: Tick = (sections, on) => {
     setChoice((was) => tickSections(was, sections, on));
+    // Nobody sees the page now, and later it begins at its beginning.
+    if (isSteps) return;
     const [first] = sections;
     setOpen(now.tabs.find((tab) => tab.sections.includes(first))?.id ?? null);
     if (on) setGoTo({ section: first.id });
@@ -58,10 +61,7 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
     const tabs = layOutHome(now, uid);
     addTabs(tabs);
     onClose();
-    offerUndo(
-      tabs.length === 1 ? `Made the tab ${tabs[0].name}` : `Made ${tabs.length} tabs`,
-      'Press a pane for its details.',
-    );
+    sayMade(tabs.length === 1 ? `the tab ${tabs[0].name}` : `${tabs.length} tabs`);
   };
 
   return (
@@ -85,7 +85,10 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
                 role="tab"
                 aria-selected={tab === page}
                 className="start-tab"
-                onClick={() => setOpen(tab.id)}
+                onClick={() => {
+                  setOpen(tab.id);
+                  setGoTo(null);
+                }}
               >
                 {tab.name}
               </button>
@@ -198,18 +201,21 @@ const Page: FC<PageProps> = ({ sections, goTo, onTick }) => {
   // On a phone the page of the phone, in 12 columns nobody could read a word.
   const { width, scale } = fitPage(box, useSteps() ? Math.max(box, 360) : undefined);
 
+  // Also when the page has just been opened for it: then there is nothing on it before its
+  // width is known.
+  const isDrawn = box > 0;
   useEffect(() => {
-    if (!goTo) return;
+    if (!goTo || !isDrawn) return;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     ref.current
       ?.querySelector(`[data-section="${CSS.escape(goTo.section)}"]`)
       ?.scrollIntoView({ block: 'nearest', behavior: calm ? 'instant' : 'smooth' });
-  }, [goTo, ref]);
+  }, [goTo, isDrawn, ref]);
 
   return (
     <div ref={ref} className="start-page">
       <p className="start-hint">Press a pane to leave it out.</p>
-      {box > 0 &&
+      {isDrawn &&
         sections.map((section) => (
           <Section key={section.id} section={section} width={width} scale={scale} onTick={onTick} />
         ))}

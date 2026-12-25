@@ -79,6 +79,17 @@ test.describe('build from my home', () => {
     await expect(section).toBeInViewport();
     expect(await numbers(makes(page))).toEqual(before);
 
+    // Also from another page.
+    const bedroom = window.getByRole('checkbox', { name: /^Main bedroom/ });
+    await bedroom.uncheck();
+    await window.getByRole('tab', { name: 'Home' }).click();
+    await bedroom.check();
+    await expect(window.getByRole('tab', { selected: true })).toHaveText('Upstairs');
+    await expect(
+      window.locator('.start-section', { has: page.getByRole('heading', { name: 'Main bedroom' }) }),
+    ).toBeInViewport();
+    await window.getByRole('tab', { name: 'Ground floor' }).click();
+
     // A pane out of it, by pressing it, and back in from the list.
     const all = section.locator('.start-pane');
     const count = await all.count();
