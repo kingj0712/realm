@@ -15,12 +15,13 @@ import {
   useMinute,
   type Stat,
 } from '../pane';
-import { heroRoom, lineWidth } from '../pane/fit';
+import { GROUP_GAP, ROW_PX, heroRoom, lineWidth } from '../pane/fit';
 import { dayOf, isOn, readAgenda, timeOf, whenLine, type AgendaEvent } from './agenda';
 import { fitLine } from '../pane/fitLine';
 import { SpanText } from './SpanHero';
 import { useSlotSize } from './useSlotSize';
 import { WeekGrid } from './WeekGrid';
+import { weeksUnder } from './weekRoom';
 import { firstWeekday, weeksAround } from './weeks';
 import { calendarDate } from '../../format/zone';
 
@@ -95,6 +96,8 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   const whereFits = usePaneValue(
     (box) => (lineWidth(where) * 14) / 12 + 56 <= heroRoom(box, { graphic: false, micro: false, split }),
   );
+  // Under up to three facts and their gap.
+  const sheet = usePaneValue((box) => weeksUnder(box, 3 * ROW_PX + GROUP_GAP, SHEET_WEEKS, true));
   const when = next ? whenLine(next, now, locale) : '';
   const line = usePaneValue((box) =>
     fitLine(
@@ -144,13 +147,15 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
             cls === 'XL' && split ? (
               <div className="agenda-side">
                 <Stats items={facts} as="rows" />
-                <WeekGrid
-                  low
-                  weeks={weeksAround(today, today, SHEET_WEEKS, firstWeekday(locale))}
-                  now={now}
-                  mark={events.map((e) => e.start)}
-                  locale={locale}
-                />
+                {sheet > 0 && (
+                  <WeekGrid
+                    low
+                    weeks={weeksAround(today, today, sheet, firstWeekday(locale))}
+                    now={now}
+                    mark={events.map((e) => e.start)}
+                    locale={locale}
+                  />
+                )}
               </div>
             ) : (
               <Stats items={facts} as="rows" />

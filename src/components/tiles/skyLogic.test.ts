@@ -8,6 +8,7 @@ import { deliveries } from './deliveries';
 import { parseDigest, readPayload } from './digest';
 import { fitLine } from '../pane/fitLine';
 import { forecastScale, readForecast } from './forecastDays';
+import { fitSheet } from './weekRoom';
 import { firstWeekday, monthWeeks, weeksAround } from './weeks';
 import { compassPoint, windName } from './windMath';
 
@@ -235,6 +236,17 @@ describe('digest', () => {
     expect(readPayload('Hello')).toEqual({ content: 'Hello' });
     expect(readPayload('42')).toEqual({ content: '42' });
     expect(() => readPayload('<!doctype html><title>Log in</title>')).toThrow('web page');
+  });
+});
+
+describe('fitSheet', () => {
+  it('has two heights for a week and nothing in between, and keeps this one', () => {
+    expect(fitSheet(168, 5, 3)).toEqual({ low: false, from: 0, count: 5 });
+    expect(fitSheet(130, 5, 3)).toEqual({ low: true, from: 0, count: 5 });
+    // Four of the five of December, in the last week.
+    expect(fitSheet(112, 5, 4)).toEqual({ low: true, from: 1, count: 4 });
+    expect(fitSheet(64, 5, 3)).toEqual({ low: true, from: 2, count: 2 });
+    expect(fitSheet(10, 5, 3).count).toBe(0);
   });
 });
 

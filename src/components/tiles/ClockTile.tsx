@@ -1,15 +1,16 @@
 import type { CSSProperties, FC, ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { useEntity, useHassEnv } from '../../hass';
-import { formatClock, formatDate, uses12HourClock } from '../../format/time';
+import { calendarDaysBetween, formatClock, formatDate, uses12HourClock } from '../../format/time';
 import { calendarDate } from '../../format/zone';
 import { usePaneSize, usePaneValue } from '../pane';
-import { microFits } from '../pane/fit';
+import { FRAME, microFits } from '../pane/fit';
 import { clockFit, timeWidth } from './clockFit';
 import { DayBar } from './DayBar';
 import { readSunDay } from './sunArc';
 import { useTime } from './useTime';
 import { WeekGrid } from './WeekGrid';
+import { fitSheet } from './weekRoom';
 import { firstWeekday, monthWeeks } from './weeks';
 
 interface ClockTileProps {
@@ -44,6 +45,7 @@ export const ClockTile: FC<ClockTileProps> = ({ label = 'Time', icon, showSecond
     return `${px}|${Math.floor(below)}|${Math.floor(beside)}`;
   });
   const [px, below, beside] = fit.split('|').map(Number);
+  const bodyH = usePaneValue((box) => Math.floor(box.h) - FRAME);
 
   const [before, digits, after] = splitClock(formatClock(now, { locale, hour12, seconds: showSeconds }));
   const dateStr = formatDate(now, { locale, weekday: true, year: false });
@@ -82,10 +84,12 @@ export const ClockTile: FC<ClockTileProps> = ({ label = 'Time', icon, showSecond
   }
   const today = calendarDate(now.getTime(), locale);
   const sheet = monthWeeks(today, firstWeekday(locale));
-  const month = (
+  const thisWeek = sheet.findIndex((week) => calendarDaysBetween(week[0], today) < 7);
+  const { low, from, count } = fitSheet(cls === 'T' ? below : bodyH, sheet.length, thisWeek);
+  const month = count > 0 && (
     <WeekGrid
-      weeks={sheet}
-      low={cls === 'T' && sheet.length > 5}
+      weeks={sheet.slice(from, from + count)}
+      low={low}
       now={now.getTime()}
       month={today}
       locale={locale}

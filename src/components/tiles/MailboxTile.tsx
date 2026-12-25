@@ -19,10 +19,12 @@ import {
   useHeld,
   useMinute,
   usePaneSize,
+  usePaneValue,
   useRoomFor,
 } from '../pane';
 import { deliveries, type Delivery } from './deliveries';
 import { WeekGrid } from './WeekGrid';
+import { weeksUnder } from './weekRoom';
 import { firstWeekday, weeksAround } from './weeks';
 
 interface MailboxTileProps {
@@ -63,6 +65,7 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
   const { cls, w } = usePaneSize();
   const now = useMinute() - MINUTE_MS;
   const roomForLog = useRoomFor(40);
+  const sheet = usePaneValue((box) => weeksUnder(box, 0, 3));
   const listed = cls !== 'S';
   const [open, setOpen] = useState(false);
   const segments = useStateHistory(display.missing || !(listed || open) ? '' : entityId, WEEK_MS);
@@ -155,10 +158,10 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
           listed && roomForLog && earlier.length > 0 ? <DeliveryLog rows={earlier} now={now} /> : undefined
         }
         attrs={
-          cls === 'XL' && earlier.length > 0 ? (
+          cls === 'XL' && sheet > 0 && earlier.length > 0 ? (
             <div className="agenda-side">
               <WeekGrid
-                weeks={weeksAround(weekAgo, weekAgo, 3, firstWeekday(locale))}
+                weeks={weeksAround(weekAgo, weekAgo, sheet, firstWeekday(locale))}
                 now={now}
                 mark={all.map((d) => new Date(d.at))}
                 locale={locale}
