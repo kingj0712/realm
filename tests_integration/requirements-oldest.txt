@@ -1,0 +1,6 @@
+# The oldest Home Assistant that Realm says it runs on (hacs.json). The tests run
+# against this one too, otherwise that number is a guess.
+-c https://raw.githubusercontent.com/home-assistant/core/2026.5.0/homeassistant/package_constraints.txt
+pytest-homeassistant-custom-component==0.13.329
+habluetooth
+home-assistant-frontend

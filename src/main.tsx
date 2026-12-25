@@ -6,6 +6,7 @@ import type { HassLike } from './types';
 import tokensCss from './styles/tokens.css?inline';
 import componentsCss from './styles/components.css?inline';
 import paneCss from './styles/pane.css?inline';
+import storageCss from './styles/storage.css?inline';
 import controlsCss from './styles/panes/controls.css?inline';
 import chartsCss from './styles/panes/charts.css?inline';
 import environmentCss from './styles/panes/environment.css?inline';
@@ -13,6 +14,8 @@ import listsCss from './styles/panes/lists.css?inline';
 import systemsCss from './styles/panes/systems.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
+import { noteSidebar } from './hass/haSidebar';
+import { dashboardSync } from './state';
 // react-grid-layout ships its own stylesheets — pull them as ?inline so they
 // land inside our Shadow DOM along with the rest of Realm's CSS.
 import rglCss from 'react-grid-layout/css/styles.css?inline';
@@ -35,6 +38,13 @@ function ensureFonts(): void {
   document.head.appendChild(link);
 }
 
+// Is this page Home Assistant's own? Then a hass object is coming, even if it
+// was not set yet when the element was attached, and the dashboard waits for it
+// instead of flashing the browser's copy. False on `npm run dev`.
+function insideHomeAssistant(): boolean {
+  return document.querySelector('home-assistant') !== null;
+}
+
 // Custom element HA mounts when the user opens the Realm panel.
 // HA assigns hass/narrow/route/panel as properties on the element. When `hass`
 // is set we sync its states into our store (live wins over mock for collisions)
@@ -43,16 +53,20 @@ function ensureFonts(): void {
 class RealmPanel extends HTMLElement {
   private root: Root | null = null;
   private mountNode: HTMLElement | null = null;
+  private modalRoot: HTMLElement | null = null;
   // Mock store provides the demo baseline. syncFromLive overlays real HA
   // entities on top whenever HA pushes a `hass` property update.
   private store: HassStore = createMockStore();
   private _hass: HassLike | null = null;
+  private _narrow = false;
   private liveHandlerInstalled = false;
   private liveHistoryInstalled = false;
 
   set hass(value: HassLike | null | undefined) {
     this._hass = value ?? null;
     if (!value) return;
+    noteSidebar(this._narrow, value);
+    dashboardSync.setHass(value);
     // Both before the first state sync on purpose: entities that turn live in that
     // sync then ask Home Assistant straight away, instead of briefly getting generated
     // demo history. The link looks for itself what this version of HA can do.
@@ -95,9 +109,36 @@ class RealmPanel extends HTMLElement {
     return this._hass;
   }
 
-  connectedCallback() {
-    if (this.shadowRoot) return;
+  // Home Assistant has a phone's width to work with and has folded its sidebar
+  // away. Realm's own layout measures itself and does not use this.
+  set narrow(value: boolean) {
+    this._narrow = value;
+    noteSidebar(value, this._hass);
+  }
+  get narrow(): boolean {
+    return this._narrow;
+  }
 
+  connectedCallback() {
+    // Before the first render, which needs to know whether there is a
+    // dashboard to paint yet.
+    dashboardSync.mount(this, this._hass !== null || insideHomeAssistant());
+    if (!this.shadowRoot) this.buildShadow();
+    // Every time, not only on the first: another element may have claimed it.
+    setModalPortalRoot(this.modalRoot!);
+
+    this.root = createRoot(this.mountNode!);
+    this.root.render(
+      <StrictMode>
+        <App store={this.store} />
+      </StrictMode>,
+    );
+  }
+
+  // Once per element. HA can take the panel off the page and put the same
+  // element back (it does that after the browser tab was hidden for a while),
+  // and a shadow root cannot be attached twice.
+  private buildShadow() {
     ensureFonts();
 
     const shadow = this.attachShadow({ mode: 'open' });
@@ -107,6 +148,7 @@ class RealmPanel extends HTMLElement {
       tokensCss,
       componentsCss,
       paneCss,
+      storageCss,
       controlsCss,
       chartsCss,
       environmentCss,
@@ -124,20 +166,14 @@ class RealmPanel extends HTMLElement {
     const modalRoot = document.createElement('div');
     modalRoot.id = 'realm-modal-root';
     shadow.appendChild(modalRoot);
-    setModalPortalRoot(modalRoot);
-
-    this.root = createRoot(this.mountNode);
-    this.root.render(
-      <StrictMode>
-        <App store={this.store} />
-      </StrictMode>,
-    );
+    this.modalRoot = modalRoot;
   }
 
   disconnectedCallback() {
     this.root?.unmount();
     this.root = null;
-    this.mountNode = null;
+    // Sends what is still waiting, then stops listening.
+    dashboardSync.unmount(this);
   }
 }
 

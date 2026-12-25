@@ -1,0 +1,7 @@
+{
+  "name": "Realm",
+  "filename": "realm.zip",
+  "hide_default_branch": true,
+  "homeassistant": "2026.5.0",
+  "zip_release": true
+}

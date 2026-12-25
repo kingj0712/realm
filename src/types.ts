@@ -25,6 +25,11 @@ export interface HassConfig {
   location_name: string;
   time_zone: string;
   version: string;
+  // 'NOT_RUNNING' | 'STARTING' | 'RUNNING' | 'STOPPING' | 'FINAL_WRITE'. While
+  // it is not RUNNING, integrations can still be missing that will be there.
+  state?: string;
+  // Every integration that is loaded, by domain. HA adds to it while running.
+  components?: string[];
 }
 
 export interface HassThemes {
@@ -88,7 +93,8 @@ export interface HassWsMessage {
 // Unlike `hass` itself this object stays the same for the life of the page.
 // Notes to self:
 // - resubscribe: false makes the caller responsible for subscribing again
-//   after a dropped link. src/hass/live/link.ts says why Realm wants that.
+//   after a dropped link. src/hass/live/link.ts says why Realm wants that, and
+//   src/state/sync/hassLink.ts does the same for the dashboard.
 // - 'ready' fires on every (re)connect, 'disconnected' on every drop.
 // - It writes the id of the message into the message object it is given.
 export interface HassConnection {
@@ -133,18 +139,26 @@ export interface Hass {
 //   state change, so anything holding it would re-render constantly).
 // - locale, entities and formatEntityState feed the formatters in src/format
 //   (through HassStore.setEnv and the useHassEnv hook).
-// - callWS and connection are for the live data sources, which get at them
-//   through src/hass/live/link.ts.
+// - callWS and connection are for what is not in a state: the live data sources
+//   (src/hass/live/link.ts) and the dashboard itself (src/state/sync). user helps
+//   there (who may edit), and so does config (is HA still starting), which also has
+//   the clock of the house.
+// - dockedSidebar and kioskMode decide whether the top bar shows a menu button
+//   (src/hass/haSidebar.ts).
 export interface HassLike {
   states?: Record<string, HassEntity>;
   callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
   callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
   locale?: HassLocale;
-  config?: { time_zone?: string };
   entities?: Record<string, HassEntityRegistryEntry>;
   formatEntityState?: HassFormatEntityState;
   callWS?: <T = unknown>(msg: HassWsMessage) => Promise<T>;
   connection?: HassConnection;
+  user?: Pick<HassUser, 'is_admin'>;
+  config?: Partial<Pick<HassConfig, 'time_zone' | 'state' | 'components'>>;
+  // Home Assistant's own sidebar: 'docked' | 'always_hidden' | 'auto'.
+  dockedSidebar?: string;
+  kioskMode?: boolean;
 }
 
 export interface Route {

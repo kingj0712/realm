@@ -41,19 +41,29 @@ interface DialogFocus {
 // - Mark an element data-autofocus when it should have the focus instead of the
 //   panel. Not React's autoFocus: that one has moved the focus before anybody could
 //   note where it came from.
-export function useDialogFocus(onClose: () => void): DialogFocus {
+// - Keys do not leave the window. The editor shortcuts listen on document, and Ctrl+Z
+//   behind an open question would change what is being asked about. Only Escape goes
+//   on, to the listener below, which knows the window on top.
+// - `instead` is where the focus goes when what opened the window is gone by the time
+//   it closes, the first selector that finds something. Without it a keyboard starts
+//   over at the top of the page.
+export function useDialogFocus(onClose: () => void, instead: readonly string[] = []): DialogFocus {
   const ref = useRef<HTMLDivElement | null>(null);
   // Asked for in the first render, before anything has moved it.
   const [opener] = useState(focusedElement);
   const close = useRef(onClose);
+  const fallback = useRef(instead);
   useEffect(() => {
     close.current = onClose;
+    fallback.current = instead;
   });
 
   useEffect(() => {
     const me = {};
     stack.push(me);
     const panel = ref.current;
+    // Noted now: a panel that is gone is in no root any more.
+    const root = panel?.getRootNode() as Document | ShadowRoot | undefined;
     const letGo = holdPage(panel);
     (panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel)?.focus({ preventScroll: true });
     const escape = (e: globalThis.KeyboardEvent) => {
@@ -65,11 +75,17 @@ export function useDialogFocus(onClose: () => void): DialogFocus {
       stack.splice(stack.indexOf(me), 1);
       // Before the focus goes back: what is inert cannot take it.
       letGo();
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      const back = opener?.isConnected
+        ? opener
+        : fallback.current
+            .map((selector) => root?.querySelector<HTMLElement>(selector))
+            .find((el) => el != null);
+      back?.focus({ preventScroll: true });
     };
   }, [opener]);
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') e.stopPropagation();
     const panel = ref.current;
     if (e.key !== 'Tab' || !panel) return;
     const stops = stopsOf(panel);

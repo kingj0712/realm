@@ -19,9 +19,20 @@
 .shell {
   display: flex;
   flex-direction: column;
-  width: 100%;
   min-height: 100vh;
   background: var(--bg-page);
+  /* Notes to self: on a phone with a notch Home Assistant keeps the panel clear
+     of it with a padding in ITS page color, white in the light theme, and that
+     padding comes on top of the 100vh here. So the shell takes the space back
+     and keeps clear of the notch itself: one tone to the edge of the glass, and
+     a page that fits does not scroll. All zero anywhere else. */
+  --notch-top: var(--safe-area-inset-top, 0px);
+  --notch-right: var(--safe-area-content-inset-right, var(--safe-area-inset-right, 0px));
+  --notch-bottom: var(--safe-area-inset-bottom, 0px);
+  --notch-left: var(--safe-area-content-inset-left, var(--safe-area-inset-left, 0px));
+  margin: calc(-1 * var(--notch-top)) calc(-1 * var(--notch-right)) calc(-1 * var(--notch-bottom))
+    calc(-1 * var(--notch-left));
+  padding: var(--notch-top) var(--notch-right) var(--notch-bottom) var(--notch-left);
 }
 
 /* Top bar (spec 4.9). Notes to self:
@@ -42,6 +53,29 @@
   padding: 0 calc(max(0px, (100% - var(--page-max)) / 2) + var(--page-margin) + var(--pane-inset-x));
   border-bottom: 1px solid var(--line-divider);
   background: var(--bg-page);
+}
+
+/* The way to Home Assistant's own menu, where its sidebar is folded away. The
+   glyph starts on the same x as REALM, the hit box reaches out to the left. */
+.shell__menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin-left: calc((20px - var(--touch-min)) / 2);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .shell__menu:hover {
+    color: var(--on-surface);
+  }
 }
 
 .shell__mark {
@@ -116,11 +150,17 @@
    phone pushed ONLINE off the right edge. Tighter gaps here and the status
    shows as its dot alone; the type does not shrink. font-size: 0 hides the
    word visually but leaves it in the accessibility tree (the dot is a fixed px
-   size, so it stays). The spec's end state is the same idea: connected shows
-   nothing, disconnected shows a glyph and the word OFFLINE. */
+   size, so it stays). Without a connection the word is there: the values on
+   screen look live and are not, and nobody reads that from a dot. The name
+   makes room for it. */
 @media (max-width: 480px) {
   .shell__header {
     gap: var(--space-2);
+  }
+  /* No room for both. The way out matters more than the name. */
+  .shell__menu + .shell__mark,
+  .shell__header:has(.shell__status--offline) .shell__mark {
+    display: none;
   }
   .shell__nav-link {
     padding-inline: var(--space-2);
@@ -129,7 +169,7 @@
     left: var(--space-2);
     right: calc(var(--space-2) + var(--track-caps-wide));
   }
-  .shell__status {
+  .shell__status:not(.shell__status--offline) {
     font-size: 0;
     gap: 0;
   }
@@ -622,7 +662,7 @@
      else is a neutral stroked button. */
 .edit-banner {
   position: sticky;
-  top: 0;
+  top: var(--notch-top);
   z-index: 50;
   display: flex;
   align-items: flex-end;

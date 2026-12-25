@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Stands in for Home Assistant's page in the storage tests (tests/fakeHa.ts
+     has the other half). It opens the panel in the same order Home Assistant
+     does: load the module, create the element, give it hass, attach it. The
+     dev page (index.html) has the element in the page from the start and no
+     hass at all, so it cannot show what a reload inside Home Assistant looks
+     like. Only the dev server serves this file, the build does not know it. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Realm in a pretend Home Assistant</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0a0c0f;
+      }
+      home-assistant,
+      realm-panel {
+        display: block;
+        min-height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <home-assistant></home-assistant>
+    <script type="module">
+      import '/src/main.tsx';
+      window.fakeHa.openPanel();
+    </script>
+  </body>
+</html>

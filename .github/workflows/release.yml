@@ -1,0 +1,42 @@
+# Attaches realm.zip to a GitHub release. HACS installs exactly that file (hacs.json)
+# and unpacks it into custom_components/realm, so the files are at the top of the zip.
+# The bundle is built here because git does not have it.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag is the version
+        # Home Assistant shows the version from manifest.json, HACS the tag. When they
+        # differ it looks as if the update never arrived.
+        run: |
+          version=$(jq -r .version custom_components/realm/manifest.json)
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "::error::The release is $TAG, but manifest.json says $version"
+            exit 1
+          fi
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Build
+        run: npm run build:integration
+      - name: Zip
+        working-directory: custom_components/realm
+        run: zip -r "$GITHUB_WORKSPACE/realm.zip" .
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" realm.zip --clobber

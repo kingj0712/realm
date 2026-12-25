@@ -1,0 +1,10 @@
+# The newest Home Assistant there is a test plugin for.
+# Three things to raise together: the plugin, the release in the constraints file
+# (the one the plugin asks for), and "ruff" whenever there is a reason to.
+-c https://raw.githubusercontent.com/home-assistant/core/2026.10.4/homeassistant/package_constraints.txt
+pytest-homeassistant-custom-component==0.13.375
+ruff==0.17.8
+# Home Assistant installs these two when it needs them, the tests need them up front.
+# No version here: the constraints file has the ones that release was made with.
+habluetooth
+home-assistant-frontend

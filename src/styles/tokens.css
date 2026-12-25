@@ -348,6 +348,10 @@
   /* Controls. --touch-min is the hit box and the row pitch; --control-h is what is drawn. */
   --touch-min: calc(32px * var(--canvas-scale));
   --control-h: calc(32px * var(--canvas-scale));
+  /* For the few controls that ask a question on whatever screen is at hand
+     (where the dashboard is saved, which version to use). 44px even where the
+     pointer query says fine: it lies on kiosks, see the note at the end. */
+  --touch-always: max(calc(44px * var(--canvas-scale)), var(--touch-min));
   /* Between two rows of controls. Touch rows have their air inside the 48px pitch. */
   --control-gap: var(--space-2);
   --control-max: calc(320px * var(--canvas-scale)); /* a wider button is an empty bar, not a bigger target */

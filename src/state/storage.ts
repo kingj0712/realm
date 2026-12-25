@@ -1,7 +1,7 @@
-// Where the dashboard document lives. The store only talks to this interface,
-// so moving storage into Home Assistant later is a new adapter, not a store
-// rewrite. Loads return raw parsed JSON; migrate() in model.ts decides what
-// is usable.
+// Where the dashboard document lives. The store only talks to this interface.
+// The adapter below is the browser's localStorage; sync/dashboardSync.ts has the
+// one that keeps the document in Home Assistant when Realm is set up there.
+// Loads return raw parsed JSON; migrate() in model.ts decides what is usable.
 
 import type { DashboardState, LayoutSnapshot } from './model';
 
@@ -18,34 +18,40 @@ export interface DashboardStorage {
 const STATE_KEY = 'realm:layout:overview';
 const SNAPSHOT_KEY = 'realm:layout:snapshots';
 
-function readJson(key: string): unknown {
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    // Unparsable text comes back as the raw string so the caller can back
-    // it up instead of losing it.
-    return raw;
-  }
+// `area` is a function because reading window.localStorage itself throws when
+// the browser blocks storage.
+export function createLocalDashboardStorage(
+  area: () => Pick<Storage, 'getItem' | 'setItem'>,
+): DashboardStorage {
+  const readJson = (key: string): unknown => {
+    let raw: string | null = null;
+    try {
+      raw = area().getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      // Unparsable text comes back as the raw string so the caller can back
+      // it up instead of losing it.
+      return raw;
+    }
+  };
+  const writeJson = (key: string, value: unknown): void => {
+    try {
+      area().setItem(key, JSON.stringify(value));
+    } catch {
+      // Quota exceeded or storage disabled. Not fatal: the session keeps working
+      // in memory, it just won't survive a reload.
+    }
+  };
+  return {
+    loadState: () => readJson(STATE_KEY),
+    saveState: (state) => writeJson(STATE_KEY, state),
+    loadSnapshots: () => readJson(SNAPSHOT_KEY),
+    saveSnapshots: (snapshots) => writeJson(SNAPSHOT_KEY, snapshots),
+    backupUnreadable: (raw) => writeJson(`${STATE_KEY}:unreadable:${Date.now()}`, raw),
+  };
 }
 
-function writeJson(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Quota exceeded or storage disabled. Not fatal: the session keeps working
-    // in memory, it just won't survive a reload.
-  }
-}
-
-export const localDashboardStorage: DashboardStorage = {
-  loadState: () => readJson(STATE_KEY),
-  saveState: (state) => writeJson(STATE_KEY, state),
-  loadSnapshots: () => readJson(SNAPSHOT_KEY),
-  saveSnapshots: (snapshots) => writeJson(SNAPSHOT_KEY, snapshots),
-  backupUnreadable: (raw) => writeJson(`${STATE_KEY}:unreadable:${Date.now()}`, raw),
-};
+export const localDashboardStorage = createLocalDashboardStorage(() => window.localStorage);
 
 // In-memory adapter for unit tests. Exposes what was last saved.
 export function memoryDashboardStorage(initialState: unknown = null, initialSnapshots: unknown = null) {

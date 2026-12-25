@@ -26,7 +26,8 @@ The four pillars guiding every change:
 - **Live history for live entities** in detail charts, with generated demo history still available for demo-only entities.
 - **Command feedback on the pane itself**: what was asked for shows at once in the accent color, then a mark when the device reports it, or the reason it failed with a Retry. Moving a garage door, unlocking and starting a car ask first.
 - **Entity remapping helper** — REMAP button bulk-swaps demo entity IDs on the active tab to real HA entities, filtering the picker by domain.
-- **Named local snapshots** + **file export/import** — both ship. Snapshots live in localStorage for quick "save before I experiment" rollbacks; file export is for sharing across devices.
+- **One dashboard on every device**: with the integration it is stored in Home Assistant. Edits appear on the other screens by themselves, wait on the device while there is no connection, and when two people change it at once Realm asks which version to keep.
+- **Named snapshots** and **file export/import**: snapshots are for a quick "save before I experiment" and are kept where the dashboard is kept. A file is for another Home Assistant.
 - **Per-tile error boundaries** — a misconfigured tile shows an inline "Render error" placeholder instead of blanking the dashboard.
 - **Deep-dive routes** at `/entity/:entityId` and `/room/:roomId` (scaffold; full per-entity history and controls land in a future round).
 - **Shadow DOM isolation** — Realm fully owns its styling and doesn't leak into HA's chrome.
@@ -40,36 +41,43 @@ The four pillars guiding every change:
 | Layout        | react-grid-layout v2 (iOS-style fixed positioning, `compactor: noCompactor`)                           |
 | Charts        | ECharts for the big plot, hand-rolled SVG for everything else                                          |
 | Subscriptions | `useSyncExternalStore` selector hooks per entity, so only components watching a state change re-render |
-| Persistence   | localStorage; layout schema is JSON-serializable, versioned, and exportable                            |
-| Hosting       | Built as a single ES module bundle, served by HA via `panel_custom` from `/local/realm/realm.js`       |
+| Persistence   | Home Assistant's own storage, shared by every device; localStorage without the integration             |
+| Hosting       | Built as a single ES module bundle, served by the Realm integration (or by HA from `/config/www`)      |
 
 Read [`CLAUDE.md`](./CLAUDE.md) for the architectural quickstart and [`WIKI.md`](./WIKI.md) for the tile catalog, change log, and open questions.
 
-## Quick start
+## Install
 
-```bash
-npm install
-npm run dev        # local Vite server with mock data (no HA needed)
-npm run build      # type-check + library build → dist/realm.js
-npm run test       # unit tests (Vitest)
-npm run test:e2e   # Playwright: the app, the editor, and every tile at every size
-npm run deploy     # build + copy to \\homeassistant.local\config\www\realm\
-```
+Realm is a Home Assistant integration: it puts the panel in the sidebar and keeps the dashboard in Home Assistant, so it is the same on every device and part of your backups. It needs Home Assistant 2026.5 or newer.
 
-The deploy script defaults to `\\homeassistant.local\config\www\realm\`. Override with an environment variable if your HA install is elsewhere:
+**With HACS**
 
-```powershell
-# PowerShell
-$env:REALM_DEPLOY_TARGET = '\\your-ha-host\config\www\realm'
-npm run deploy
-```
+1. HACS, three dots, _Custom repositories_: add `https://github.com/kingj0712/realm` as an _Integration_.
+2. Find Realm in HACS and download it. Restart Home Assistant.
+3. _Settings_, _Devices & services_, _Add integration_, Realm.
 
-```bash
-# bash
-REALM_DEPLOY_TARGET='/path/to/ha/config/www/realm' npm run deploy
-```
+**By hand**
 
-After the first deploy, register the panel in your HA `configuration.yaml`:
+1. Download `realm.zip` from the [latest release](https://github.com/kingj0712/realm/releases/latest) and unpack it into `/config/custom_components/realm`, so that `manifest.json` is directly in that folder. Restart Home Assistant.
+2. _Settings_, _Devices & services_, _Add integration_, Realm.
+
+Releases up to 0.14.6 are from before the integration and have no `realm.zip`.
+
+Removing the integration does not delete the dashboard. It stays in `/config/.storage/realm`, and adding Realm again finds it.
+
+### If Realm is in your configuration.yaml now
+
+Install the integration next to it. Nothing you see changes yet: the panel from `configuration.yaml` stays the one in the sidebar, and _Settings_, _Repairs_ says which lines can go. When you are ready:
+
+1. Delete the Realm lines under `panel_custom:` and restart Home Assistant. The panel keeps its address, `/realm`.
+2. Delete `/config/www/realm`. The integration brings its own copy of the panel, and an update reaches every browser without clearing a cache.
+3. Open Realm on the device whose dashboard you want to keep and press _Save in Home Assistant_ in the bar at the top. Every device then shows that one. Do this once. The dashboard of any other browser stays in that browser: _Edit_, _Snapshots_, _Only in this browser_.
+
+From then on `npm run deploy` no longer changes what you see. Use `npm run deploy:integration`.
+
+### Without the integration
+
+The old way still works: a file in `/config/www` and a few lines of YAML. Each browser then keeps its own dashboard. Copy `dist/realm.js` to `/config/www/realm/` (`npm run deploy` does that) and add this to `configuration.yaml`:
 
 ```yaml
 panel_custom:
@@ -83,7 +91,38 @@ panel_custom:
     trust_external_script: false
 ```
 
-Then restart HA (full restart, not yaml-only reload). The new panel appears in the sidebar.
+Then restart Home Assistant (a full restart, reloading YAML is not enough).
+
+## Development
+
+```bash
+npm install
+npm run dev                 # local Vite server with mock data (no HA needed)
+npm run build               # type-check + library build → dist/realm.js
+npm run build:integration   # the same, then into custom_components/realm/frontend
+npm run test:e2e            # Playwright: the app, the editor, and every tile at every size
+npm run test:ha             # the panel and the integration in a real Home Assistant, in Docker
+npm run deploy              # build + copy to \\homeassistant.local\config\www\realm\
+npm run deploy:integration  # build + copy to \\homeassistant.local\config\custom_components\realm\
+```
+
+Set an environment variable if your Home Assistant is somewhere else:
+
+```powershell
+# PowerShell
+$env:REALM_DEPLOY_TARGET = '\\your-ha-host\config\www\realm'
+$env:REALM_DEPLOY_INTEGRATION_TARGET = '\\your-ha-host\config\custom_components\realm'
+```
+
+```bash
+# bash
+export REALM_DEPLOY_TARGET='/path/to/ha/config/www/realm'
+export REALM_DEPLOY_INTEGRATION_TARGET='/path/to/ha/config/custom_components/realm'
+```
+
+`npm run test:ha` starts the official Home Assistant image with its demo house, on `127.0.0.1:8124`, and removes the container afterwards. It takes about three minutes, plus the first download of the image (3.7 GB). It needs Docker and Node 22 or newer, and is not part of the other test commands or of CI. `REALM_HA_KEEP=1` leaves the container running to click around in, and the next run carries on with it; `REALM_HA_SHOTS=<folder>` saves screenshots. The accounts and the other settings are in `tests_ha/config.ts`.
+
+Restart Home Assistant after a change to the Python side. After a change to the panel alone, reload Realm on the integrations page and refresh the browser.
 
 ## Theming
 

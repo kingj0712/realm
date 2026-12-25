@@ -12,3 +12,13 @@ test-results
 playwright-report
 blob-report
 playwright/.cache
+
+# The bundle inside the integration, from npm run build:integration
+custom_components/realm/frontend
+realm.zip
+
+# Python
+__pycache__
+.pytest_cache
+.ruff_cache
+.venv
