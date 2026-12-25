@@ -33,13 +33,13 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 ### Active backlog — pull from here when planning rounds
 
 **Path to fork-and-customize (anyone can use this, not just the author):**
-- [x] **Empty-state Overview / first-run welcome** — done in round 10, polished in round 14.1: new installs land on a Welcome tab (pure HeaderTiles, zero entity deps) + a curated Showcase tab (renamed from Demo). The exhaustive tile catalog lives on the `/components` page; the Showcase tab is a polished dashboard example, not a dump.
+- [x] **First run**: a new installation has an empty tab that shows three ways to start, and a Showcase tab. The instructions of the old Welcome tab are gone. `src/edit/start/StartPage.tsx`. Every pane there is, is on the `/components` page.
 - [x] **Generic defaults** — done in round 12. Demo people now use `person.user_1` / `person.user_2` style IDs instead of author-specific examples.
-- [x] **Sample dashboard library** — done in round 10. `src/edit/sampleLayouts.ts` exports four samples (Welcome, Smart Home Starter, Homestead Ops, Showcase) wired into a TEMPLATES button in the edit banner. Each loads as a new tab.
+- [x] **Templates**: Smart Home Starter, Homestead Ops and Showcase (`src/edit/sampleLayouts.ts`), with the devices of the house in them and a live picture before one is made. `src/edit/start/Templates.tsx`.
 - [x] **Deploy target configuration** — done in v0.9.1: `REALM_DEPLOY_TARGET` env var overrides the hardcoded HA share path.
-- [x] **Entity remapping helper** — done in round 14. Edit-mode REMAP button opens a modal that scans the active tab, lists every DEMO entity in use, and bulk-swaps to user-picked LIVE entities. See `src/edit/RemapEntitiesModal.tsx` + `src/edit/entityRemap.ts`.
-- [x] **Build from my HA starter** — done in round 14. Edit-mode BUILD FROM HA button scans live entities by domain and offers a preview-before-add starter tab. `src/edit/StarterFromLiveModal.tsx`.
-- [ ] **Onboarding flow** — first-run wizard that asks "scan my HA entities and build a starter layout?" vs. "give me the demo." Welcome layout from round 10 covers the static side; the BUILD FROM HA button is the manual entry point until we wrap it in a wizard.
+- [x] **Replace devices**: what a tab is about that this house does not have, with the best thing here beside each, as one undo step. `src/edit/start/ReplaceDevices.tsx`.
+- [x] **Build from my home**: floors, rooms and devices of Home Assistant as a finished dashboard, every part of which can be ticked off before it is made. `src/edit/start/BuildHome.tsx`, the rules in `src/edit/sections/`.
+- [x] **Onboarding flow**: the three ways to start are it. No wizard and no tour.
 - [ ] **Setup docs** — a tutorial walking from `git clone` → live HA panel in 10 minutes.
 
 **Navigation polish:**
@@ -114,11 +114,10 @@ All 60+ tile types (60 in the registry today plus the `EntityDetailModal` infras
 
 ### Templates: what each one is for
 
-The TEMPLATES picker in edit mode offers four curated layouts, each with a different purpose. None is exhaustive; each is a starting point for a particular dashboard mood.
+"From a template" (on an empty tab, and behind More in edit mode) offers three pages, each with a different purpose. None is exhaustive; each is a starting point for a particular dashboard mood. In a real house every pane looks for a device that fits it, and what finds none is left out.
 
 | Template | Purpose |
 |----------|---------|
-| **Welcome** | First-run guidance only. Pure HeaderTiles, zero entity dependencies. Re-load it any time you want a reminder of what each edit-mode control does. |
 | **Smart Home Starter** | Compact practical home layout. Four sections: House Status / Home / Comfort / Systems, one band of four columns each. Only things most houses have. About 40% of the Showcase; good base for a typical install. |
 | **Homestead Ops** | Utilities / property / homestead operations. SCADA-leaning, dense, dominated by status telemetry rather than lifestyle cards: water alarms, tanks and generator with a row of small levels, the weekly brief and the weather, irrigation, hive and chores, trends, network gear. |
 | **Showcase** | Polished example of what a finished Realm dashboard can look like. Seven sections (House Status / Environment / Household / Comfort / Energy / Homestead / Systems), 43 panes; not meant for daily use as-is, but for inspiration and as a reference for tile sizing/composition. |
@@ -371,7 +370,8 @@ Most recent first. Sections 9.1–9.5 below have round-specific detail.
 
 | Round | Headline shipped |
 |-------|------------------|
-| **16** (current) | **A canvas you can take hold of.** Edit mode no longer moves the page: a tinted bar with Done in the place of Edit, and a dock at the bottom. Panes are dragged, swapped, resized and put into new rows with a label that says what will happen, sections go along with their header, and every bit of it also works by a press, with the keyboard and with a finger. Phones get a list with an order of their own. Several panes at once, copy and paste, a snapshot before every edit. `src/edit/canvas/`, contract in `docs/design/editor.md`. |
+| **16.1** (current) | **A dashboard of your house in two presses.** An empty tab asks how you want to start and shows three ways as live pictures. Build from my home reads floors, rooms and devices from Home Assistant and makes a page for the whole house, a tab per floor and a section per room, and you see and change all of it before it is made. Templates come with your devices in them and say what they did not find. The Showcase can be filled in one press. Replace devices has the best device beside each one that is missing. `src/edit/start/`, contract in `docs/design/editor.md` section 6. |
+| **16** | **A canvas you can take hold of.** Edit mode no longer moves the page: a tinted bar with Done in the place of Edit, and a dock at the bottom. Panes are dragged, swapped, resized and put into new rows with a label that says what will happen, sections go along with their header, and every bit of it also works by a press, with the keyboard and with a finger. Phones get a list with an order of their own. Several panes at once, copy and paste, a snapshot before every edit. `src/edit/canvas/`, contract in `docs/design/editor.md`. |
 | **15.1** | **The data a real install keeps to itself.** Five panes were full in the demo and thin at home, because Home Assistant does not put their data in a state. Now Realm asks for it: the forecast and the next 24 hours, four weeks of a calendar, the tasks of a to-do list, notifications and what the doors and detectors did, and months of history from the long-term statistics (bars, calendar map, 30 day trends, days left of a tank). One question for all panes that want the same, nothing empties when the connection drops, and nothing is said that is taken back a moment later. Everything asked for in the same moment is one request: in a test house a page with ten long trends waited 0.4 s where it had been 14 to 20. Contract: `docs/design/live-data.md`. |
 | **15** | **Panes that know their size.** Every pane is measured and gets a class (S, M, T, W, L, XL), and all 60 tiles are built from the same slots: a hero, one line that adds something true, one block that grows, figures, controls at the bottom edge. Bigger panes show more, smaller ones drop whole parts, nothing is squeezed. Shared controls (lamp, button, segmented, slider, stepper, switch) with one timeline from request to report. Status color only for what is wrong. Real history everywhere: since when, high and low, days left, the week of a door. Templates re-cut to the sizes the panes deserve, the Components page grouped and at dashboard sizes. Design references: `docs/design/visual-language.md` and `docs/design/pane-evaluation.md`; how to build a tile is in `CLAUDE.md`. |
 | **14.6** | **Homestead Ops template polish + template purpose docs**. `homesteadOpsLayout` rewritten to five aligned sections (OPERATIONS / POWER & WATER / LAND & ANIMALS / TRENDS / SYSTEMS), 21 tiles + 5 headers. WeatherRadar dropped from above-the-fold (placeholder dominated without a real iframe URL — users can add it back from the palette). OPERATIONS now leads with Weather + a `WeeklyDigest` SAMPLE brief + a stacked Wind/Humidity column. POWER & WATER replaces the lonely EnergyFlow with a stacked alarm pair (sump high water + water leak). LAND & ANIMALS pairs Irrigation + Beehive with a stacked Mailbox + TrashSchedule column so neither tile floats alone. SYSTEMS section added (Network/SpeedTest/NAS/Homelab at h=8, matching Showcase). New WIKI section 3 sub-block explaining what each template is for: Welcome / Smart Home Starter / Homestead Ops / Showcase / Components page. |
@@ -511,7 +511,7 @@ Lightweight manual sanity check. Targeted at "is anything visibly broken before 
 
 **View-mode interaction:**
 - [ ] Click an info tile (Tank/Gauge/Value/Weather/Camera) in Showcase — detail modal opens above the page, Esc closes it, no shadow-DOM clipping.
-- [ ] Switch tabs — Welcome and Showcase both render, no flash of unmapped tiles.
+- [ ] Switch tabs: Home and Showcase both render, no flash of unmapped tiles.
 - [ ] Trigger a service call (toggle a ToggleTile, scene button) — toast appears bottom-right, auto-dismisses.
 
 **Edit mode:**
@@ -523,12 +523,12 @@ Lightweight manual sanity check. Targeted at "is anything visibly broken before 
 - [ ] On a tablet: a swipe scrolls, a rest picks up. On a phone: the list, and the order is kept after Done.
 
 **Flows:**
-- [ ] Replace devices on Showcase — pick a demo entity, swap to a live one, Apply persists.
-- [ ] BUILD FROM HA — scan, unchecked preview, Add Tab creates a new tab without disturbing existing tabs.
+- [ ] Replace devices on Showcase: every row has a good suggestion or none, another one can be found by typing, one Undo takes all of it back.
+- [ ] Build from my home: the picture follows every tick, a press leaves a pane out, Create makes what the line at the bottom says. Also on a phone, and in a house without rooms.
 - [ ] SNAPSHOTS — Save current, restore, rename, delete each work; restore really loads.
 - [ ] EXPORT — downloads a JSON file with the expected shape. IMPORT — round-trips that file without errors.
-- [ ] RESET — confirms first, then clears to Welcome + Showcase fresh install state.
-- [ ] Shared dashboard, on two devices with the integration: an edit on one shows on the other, each keeps its own tab, and a reload never shows Welcome first.
+- [ ] Reset dashboard: asks first, then there is an empty Home tab with the three ways to start, and the Showcase.
+- [ ] Shared dashboard, on two devices with the integration: an edit on one shows on the other, each keeps its own tab, and a reload never shows the start page first.
 
 **Catch-alls:**
 - [ ] No red console errors on Overview load.

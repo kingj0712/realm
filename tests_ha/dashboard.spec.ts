@@ -13,7 +13,7 @@ const LOCAL_KEY = 'realm:layout:overview';
 test('the first save, and what is on disk after it', async ({ open }) => {
   await forgetDashboard();
   const desk = await open();
-  await desk.expectTabs(['Welcome', 'Showcase']);
+  await desk.expectTabs(['Home', 'Showcase']);
   await expect(desk.bar).toHaveCount(0);
   await desk.edit();
   await desk.renameOpenTab('Kitchen');
@@ -257,7 +257,9 @@ test('no other dashboard for a moment, not on a first visit and not on a reload'
   const old = { ...dashboard(['Old local dashboard']), activeTabId: 'old-local-dashboard' };
   const desk = await open({ storage: { [LOCAL_KEY]: old } });
   const wrong = async () =>
-    (await desk.frames()).filter((frame) => /Welcome|Showcase|Old local/i.test(frame.tabs + frame.text));
+    (await desk.frames()).filter((frame) =>
+      /How do you want|Showcase|Old local/i.test(frame.tabs + frame.text),
+    );
   await desk.expectTabs(['Home', 'Garage']);
   expect(await wrong()).toEqual([]);
 

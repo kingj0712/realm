@@ -429,7 +429,7 @@ test.describe('replacing the dashboard on every device', () => {
     expect(names(server)).toEqual(['Home', 'Garage']);
     await phone.more('reset');
     await reset.getByRole('button', { name: 'Reset dashboard' }).click();
-    await wall.expectTabs(['Welcome', 'Showcase']);
+    await wall.expectTabs(['Home', 'Showcase']);
     expect(server.snapshots.map((s) => s.name)).toEqual(['Before reset']);
     expect(JSON.stringify(server.snapshots[0].state)).toContain('"name":"Garage"');
     // Looking around first does not cost anyone the way back.
@@ -484,7 +484,7 @@ test.describe('the first save', () => {
   test('a new install just saves its first edit', async ({ browser }) => {
     const server = new FakeRealmServer();
     const desk = track(await Device.open(browser, server));
-    await desk.expectTabs(['Welcome', 'Showcase']);
+    await desk.expectTabs(['Home', 'Showcase']);
     await expect(desk.bar).toHaveCount(0);
     await desk.edit();
     await desk.renameOpenTab('Kitchen');
@@ -618,7 +618,7 @@ test.describe('the first save', () => {
     );
     await tablet.expectTabs(['Shared']);
     await expect(tablet.bar).toContainText('Yours is kept in this browser.');
-    expect(everSaid(await tablet.frames(), /Attic|Welcome/)).toEqual([]);
+    expect(everSaid(await tablet.frames(), /Attic|How do you want to start/)).toEqual([]);
 
     await tablet.edit();
     await tablet.more('snapshots');
@@ -658,10 +658,10 @@ test.describe('without the integration', () => {
     await devPage.goto('/#/');
 
     for (const page of [inHa.page, oldHa.page, devPage]) {
-      await expect(page.locator('.tab-bar__label')).toHaveText(['Welcome', 'Showcase']);
+      await expect(page.locator('.tab-bar__label')).toHaveText(['Home', 'Showcase']);
       await page.locator('[data-testid="edit-start"]').click();
       await page.getByRole('button', { name: 'rename', exact: true }).click();
-      await page.getByRole('textbox', { name: 'rename tab' }).fill('Home');
+      await page.getByRole('textbox', { name: 'rename tab' }).fill('House');
       await page.keyboard.press('Enter');
       await page.locator('[data-testid="edit-more"]').click();
       await page.locator('[data-testid="edit-snapshots"]').click();
@@ -679,7 +679,7 @@ test.describe('without the integration', () => {
     expect(await height(inHa.page)).toBe(await height(devPage));
 
     await inHa.page.reload();
-    await inHa.expectTabs(['Home', 'Showcase']);
+    await inHa.expectTabs(['House', 'Showcase']);
     expect(everSaid(await inHa.frames(), /Waiting/)).toEqual([]);
     // The connection is none of its business either.
     await inHa.disconnect();
@@ -719,7 +719,7 @@ test.describe('no flash', () => {
     const frames = await desk.frames();
     expect(frames[0].tabs).toEqual(['Home', 'Garage']);
     for (const frame of frames) expect(frame.tabs).toEqual(['Home', 'Garage']);
-    expect(everSaid(frames, /Welcome|Old local|Waiting/)).toEqual([]);
+    expect(everSaid(frames, /How do you want|Old local|Waiting/)).toEqual([]);
   });
 
   test('a first visit holds an empty frame, then shows the shared dashboard', async ({ browser }) => {
@@ -735,7 +735,7 @@ test.describe('no flash', () => {
     const frames = await desk.frames();
     // Really held: the first frame has the shell and nothing in it.
     expect(frames[0]).toEqual({ tabs: [], text: '', canEdit: false });
-    expect(everSaid(frames, /Welcome|Showcase|Old local|Waiting/)).toEqual([]);
+    expect(everSaid(frames, /How do you want|Showcase|Old local|Waiting/)).toEqual([]);
   });
 
   test('a slow Home Assistant gets a line of text, and no more than that', async ({ browser }) => {

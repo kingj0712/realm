@@ -1,0 +1,307 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { Device, FakeRealmServer } from './fakeHa';
+
+// The first minutes: an empty tab, the pages Realm makes out of a house, and a page full of
+// samples. What goes on which page is unit tested (src/edit/sections, src/edit/start). Here
+// it is whether a person gets there, with a mouse, a finger or a keyboard.
+
+async function gotoFresh(page: Page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('fresh')) localStorage.clear();
+    sessionStorage.setItem('fresh', 'yes');
+  });
+  await page.goto('/#/');
+  await expect(page.locator('.start')).toBeVisible();
+}
+
+// The made-up large house of the unit tests, as if Home Assistant had just sent it.
+async function moveIn(page: Page) {
+  await page.evaluate(async () => {
+    const { largeHouse } = await import(
+      /* @vite-ignore */ `${location.origin}/src/house/fixtures/largeHouse.ts`
+    );
+    const { states, registries } = largeHouse();
+    for (const id of Object.keys(states)) delete states[id].attributes.entity_picture;
+    const panel = document.querySelector('realm-panel') as HTMLElement & { hass: unknown };
+    panel.hass = { ...(panel.hass as object | null), states, ...registries };
+  });
+}
+
+const tabs = (page: Page) => page.locator('.tab-bar__label');
+const panes = (page: Page) => page.locator('.grid-tile');
+const makes = (page: Page) => page.locator('.start-window__makes');
+const create = (page: Page) => page.locator('[data-testid="start-create"]');
+const numbers = async (at: Locator) => ((await at.textContent()) ?? '').match(/\d+/g)!.map(Number);
+
+test.describe('build from my home', () => {
+  test('makes a dashboard in two presses, and Undo takes all of it back', async ({ page }) => {
+    await gotoFresh(page);
+    await page.getByRole('button', { name: 'Build from my home' }).click();
+    await expect(page.getByRole('dialog', { name: 'Build from my home' })).toBeVisible();
+    const [tabCount] = await numbers(makes(page));
+    await create(page).click();
+
+    await expect(page.locator('.start-window')).toHaveCount(0);
+    // In the place of the empty tab, and the first one is open.
+    await expect(tabs(page)).toHaveCount(tabCount + 1);
+    await expect(tabs(page).first()).toHaveText('Home');
+    await expect(tabs(page).last()).toHaveText('Showcase');
+    await expect(page.locator('.tab-bar__tab--active')).toHaveText('Home');
+    await expect(page.locator('text=HOUSE STATUS').first()).toBeVisible();
+    // Nobody is in edit mode who did not ask for it.
+    await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
+
+    await page.locator('.toast__action', { hasText: 'Undo' }).click();
+    await expect(tabs(page)).toHaveText(['Home', 'Showcase']);
+    await expect(page.locator('.start')).toBeVisible();
+  });
+
+  test('the page at the right follows every tick', async ({ page }) => {
+    await gotoFresh(page);
+    await page.getByRole('button', { name: 'Build from my home' }).click();
+    const window = page.locator('.start-window');
+    const before = await numbers(makes(page));
+    const kitchen = window.getByRole('checkbox', { name: /^Kitchen/ });
+    const section = window.locator('.start-section', { has: page.getByRole('heading', { name: 'Kitchen' }) });
+
+    // Off: its floor is shown, without it.
+    await kitchen.uncheck();
+    await expect(window.getByRole('tab', { selected: true })).toHaveText('Ground floor');
+    await expect(section).toHaveCount(0);
+    const without = await numbers(makes(page));
+    expect(without[1]).toBe(before[1] - 1);
+    // Some of the floor, not all of it.
+    const floor = window.getByRole('checkbox', { name: /^Ground floor/ });
+    expect(await floor.evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(true);
+
+    // On again, and in view.
+    await kitchen.check();
+    await expect(section).toBeInViewport();
+    expect(await numbers(makes(page))).toEqual(before);
+
+    // A pane out of it, by pressing it, and back in from the list.
+    const all = section.locator('.start-pane');
+    const count = await all.count();
+    const name = (await all.first().getAttribute('aria-label'))!.replace('Leave out ', '');
+    await all.first().click();
+    await expect(all).toHaveCount(count - 1);
+    expect((await numbers(makes(page)))[2]).toBe(before[2] - 1);
+    const more = section.getByRole('button', { name: /more for Kitchen/ });
+    await expect(more).toBeFocused();
+    await more.click();
+    await page.getByRole('dialog', { name: 'Panes of Kitchen' }).getByRole('button', { name }).click();
+    await expect(all).toHaveCount(count);
+    await page.keyboard.press('Escape');
+    // Only the list, not the window behind it.
+    await expect(window).toBeVisible();
+
+    // A whole floor out.
+    await floor.uncheck();
+    expect((await numbers(makes(page)))[0]).toBe(before[0] - 1);
+    await create(page).click();
+    await expect(page.locator('.tab-bar')).not.toContainText('Ground floor');
+  });
+
+  test('nothing chosen is nothing to make', async ({ page }) => {
+    await gotoFresh(page);
+    await page.getByRole('button', { name: 'Build from my home' }).click();
+    const window = page.locator('.start-window');
+    for (const box of await window.locator('.start-tick--head input').all()) await box.uncheck();
+    await expect(makes(page)).toHaveText('Nothing is chosen');
+    await expect(create(page)).toBeDisabled();
+  });
+
+  test('works with the keyboard alone', async ({ page }) => {
+    await gotoFresh(page);
+    const start = page.getByRole('button', { name: 'Build from my home' });
+    await start.focus();
+    await page.keyboard.press('Enter');
+    const window = page.locator('.start-window');
+    await expect(window).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(start).toBeFocused();
+    await page.keyboard.press('Enter');
+    // The first box is one Tab after the cross.
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(window.getByRole('checkbox').first()).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(window.getByRole('tab').first()).toHaveText('Ground floor');
+    // Back over the start of the window to its last button.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(create(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(tabs(page).first()).toHaveText('Ground floor');
+    // What had the focus is gone. It is on the open tab, not at the top of the page.
+    await expect(page.locator('.tab-bar__tab--active .tab-bar__label')).toBeFocused();
+  });
+
+  test('is two steps on a phone, with room for a finger', async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await gotoFresh(page);
+    await page.getByRole('button', { name: 'Build from my home' }).tap();
+    const window = page.locator('.start-window');
+    await expect(window.locator('.start-page')).toHaveCount(0);
+    const low = await window
+      .locator('button, .start-tick')
+      .evaluateAll((els) =>
+        els.filter((el) => el.getBoundingClientRect().height < 48).map((el) => el.outerHTML),
+      );
+    expect(low).toEqual([]);
+    await page.locator('[data-testid="start-next"]').tap();
+    await expect(window.locator('.start-tick')).toHaveCount(0);
+    await expect(window.locator('.start-page')).toContainText('Press a pane to leave it out');
+    // The page of the phone, and nothing hangs out at the side.
+    const wide = await window.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(wide).toBe(0);
+    await window.getByRole('button', { name: 'Back' }).tap();
+    await expect(window.locator('.start-tick').first()).toBeVisible();
+    await page.locator('[data-testid="start-next"]').tap();
+    await create(page).tap();
+    await expect(page.locator('text=HOUSE STATUS').first()).toBeVisible();
+    await context.close();
+  });
+
+  test('a second one gets names of its own, behind what is there', async ({ page }) => {
+    await gotoFresh(page);
+    await page.getByRole('button', { name: 'Build from my home' }).click();
+    await create(page).click();
+    const names = await tabs(page).allTextContents();
+    await page.locator('[data-testid="edit-start"]').click();
+    await page.locator('[data-testid="edit-more"]').click();
+    await page.locator('[data-testid="edit-build-from-ha"]').click();
+    await create(page).click();
+    await expect(tabs(page)).toHaveCount(2 * names.length - 1);
+    await expect(page.locator('.tab-bar__tab--active')).toHaveText('Home 2');
+    await expect(page.locator('[data-testid="edit-more"]')).toBeFocused();
+  });
+});
+
+test.describe('the other two ways', () => {
+  test('a template: three to choose from, and the chosen one as a page', async ({ page }) => {
+    await gotoFresh(page);
+    await page.getByRole('button', { name: 'From a template' }).click();
+    const window = page.getByRole('dialog', { name: 'From a template' });
+    await expect(window.getByRole('radio')).toHaveText(['Smart Home Starter', 'Homestead Ops', 'Showcase']);
+    await window.getByRole('radio', { name: 'Homestead Ops' }).click();
+    await expect(window.getByRole('radio', { name: 'Homestead Ops' })).toBeChecked();
+    // Samples, so nothing was looked for.
+    await expect(window).not.toContainText('found a device');
+    const [, headers, count] = await numbers(makes(page));
+    await create(page).click();
+    await expect(tabs(page)).toHaveText(['Homestead Ops', 'Showcase']);
+    await expect(panes(page)).toHaveCount(headers + count);
+  });
+
+  test('empty: edit mode, with the keyboard on Add pane', async ({ page }) => {
+    await gotoFresh(page);
+    await page.getByRole('button', { name: 'Start empty' }).click();
+    await expect(page.locator('.start')).toHaveCount(0);
+    await expect(page.locator('.canvas-empty')).toBeVisible();
+    await expect(page.locator('[data-testid="edit-add-tile"]')).toBeFocused();
+    // Done with nothing on it: the three ways are there again.
+    await page.locator('[data-testid="edit-done"]').click();
+    await expect(page.locator('.start')).toBeVisible();
+  });
+
+  test('somebody who may not edit gets one quiet sentence', async ({ browser }) => {
+    const guest = await Device.open(browser, new FakeRealmServer(), { admin: false });
+    await guest.expectTabs(['Home', 'Showcase']);
+    await expect(guest.page.locator('.start-quiet')).toHaveText(
+      'There is nothing here yet. An administrator can set up this dashboard.',
+    );
+    await expect(guest.page.locator('.start')).toHaveCount(0);
+    await moveIn(guest.page);
+    await guest.tab('Showcase').click();
+    await expect(panes(guest.page).first()).toBeVisible();
+    await expect(guest.page.locator('.start-offer')).toHaveCount(0);
+    await guest.close();
+  });
+});
+
+test.describe('in a house with devices of its own', () => {
+  test('the templates say what they found, and what they left out', async ({ page }) => {
+    await gotoFresh(page);
+    await expect(page.locator('.start__known')).toContainText('sample house');
+    await moveIn(page);
+    await expect(page.locator('.start__known')).toHaveText(
+      /^Home Assistant knows 4 floors, 28 rooms and \d+ devices\.$/,
+    );
+    await page.getByRole('button', { name: 'From a template' }).click();
+    const window = page.locator('.start-window');
+    await expect(window.locator('.start-card__found')).toHaveText([
+      'All 17 panes found a device',
+      /^\d+ of 24 panes found a device$/,
+      /^\d+ of 43 panes found a device$/,
+    ]);
+    await window.getByRole('radio', { name: 'Showcase' }).click();
+    await expect(window.locator('.start-left')).toContainText('Left out');
+  });
+
+  test('a page of samples offers once to be filled', async ({ page }) => {
+    await gotoFresh(page);
+    await tabs(page).nth(1).click();
+    // Without Home Assistant the samples are what there is.
+    await expect(panes(page).first()).toBeVisible();
+    await expect(page.locator('.start-offer')).toHaveCount(0);
+    await moveIn(page);
+    const offer = page.locator('.start-offer');
+    await expect(offer).toBeVisible();
+    // Edit mode moves nothing, also with it on the page.
+    const top = async () => (await panes(page).first().boundingBox())!.y;
+    const before = await top();
+    await page.locator('[data-testid="edit-start"]').click();
+    expect(await top()).toBe(before);
+    await page.locator('[data-testid="edit-done"]').click();
+
+    await offer.getByRole('button', { name: 'Fill with my devices' }).click();
+    await expect(offer).toHaveCount(0);
+    await expect(page.locator('.toast')).toContainText(/\d+ of 43 panes found a device/);
+    await expect(page.locator('[data-missing="demo"]')).toHaveCount(0);
+    await page.locator('.toast__action', { hasText: 'Undo' }).click();
+    await expect(offer).toBeVisible();
+  });
+
+  test('Replace devices has the best one beside each, and is one step', async ({ page }) => {
+    await gotoFresh(page);
+    await moveIn(page);
+    await tabs(page).nth(1).click();
+    await page.locator('[data-testid="edit-start"]').click();
+    await page.locator('[data-testid="edit-more"]').click();
+    await page.locator('[data-testid="edit-remap"]').click();
+    const window = page.getByRole('dialog', { name: 'Replace devices' });
+    const row = (name: string) => window.locator('.swap-row', { hasText: name });
+    await expect(row('Sump pit').first().locator('.swap-pick')).toContainText('Sump pump High water');
+    const replace = window.locator('[data-testid="replace-devices"]');
+    const [all] = await numbers(replace);
+
+    // Another one, by typing.
+    await row('Fuel Oil').locator('.swap-pick').click();
+    await page.keyboard.type('softener');
+    const picker = page.getByRole('dialog', { name: 'Instead of Fuel Oil' });
+    await picker
+      .getByRole('button', { name: /softener/i })
+      .first()
+      .click();
+    await expect(row('Fuel Oil').locator('.swap-pick')).toContainText(/softener/i);
+    // And one that stays.
+    await row('Sump pit').first().locator('.swap-pick').click();
+    await page.getByRole('button', { name: 'Leave it as it is' }).click();
+    await expect(replace).toHaveText(`Replace ${all - 1}`);
+
+    const samples = page.locator('[data-missing="demo"]');
+    const before = await samples.count();
+    await replace.click();
+    await expect(window).toHaveCount(0);
+    expect(await samples.count()).toBeLessThan(before / 2);
+    await page.locator('[data-testid="edit-undo"]').click();
+    await expect(samples).toHaveCount(before);
+    await expect(page.locator('[data-testid="edit-undo"]')).toBeDisabled();
+  });
+});

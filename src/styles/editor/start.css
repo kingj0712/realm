@@ -541,7 +541,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-4);
-  margin-top: var(--space-2);
+  /* No margin at the top: in edit mode the page is a flex column, where it would not
+     collapse with the one of the tabs, and all the panes would move. */
   padding: var(--space-3) var(--pane-inset-x);
   background: var(--bg-pane);
   border: 1px solid var(--line-edge);

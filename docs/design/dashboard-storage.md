@@ -20,7 +20,7 @@ Two halves, built against this file:
    switches tabs at a desk. The open tab is never sent to Home Assistant.
 4. **Only administrators change the dashboard.** Same rule as Home Assistant's own dashboards. The
    server enforces it. The panel does not offer editing to anyone else.
-5. **No flash.** A reload never shows the Welcome tab, or this browser's dashboard from before the
+5. **No flash.** A reload never shows the start page, or this browser's dashboard from before the
    move, for a moment first. What it may show for a moment is the last known shared one.
 
 ## Websocket commands

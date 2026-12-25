@@ -75,7 +75,16 @@ const ThreeWays: FC<StartPageProps> = ({ onBuild, onTemplates }) => {
           title="Start empty"
           about="One pane after the other, as you like it."
           action="Start"
-          onChoose={() => setEditing(true)}
+          onChoose={(button) => {
+            // This page goes, and the next thing to press is in the dock.
+            const root = button.getRootNode() as ShadowRoot;
+            setEditing(true);
+            requestAnimationFrame(() =>
+              root
+                .querySelector<HTMLElement>('[data-testid="edit-add-tile"]')
+                ?.focus({ preventScroll: true }),
+            );
+          }}
           picture={<EmptyGrid />}
         />
       </div>
@@ -89,7 +98,7 @@ interface WayProps {
   action: string;
   isFirst?: boolean;
   picture: ReactNode;
-  onChoose: () => void;
+  onChoose: (button: HTMLElement) => void;
 }
 
 const Way: FC<WayProps> = ({ title, about, action, isFirst, picture, onChoose }) => (
@@ -103,7 +112,7 @@ const Way: FC<WayProps> = ({ title, about, action, isFirst, picture, onChoose })
         type="button"
         className={`btn start-way__btn${isFirst ? ' btn--primary' : ''}`}
         aria-label={title}
-        onClick={onChoose}
+        onClick={(e) => onChoose(e.currentTarget)}
       >
         {action}
       </button>
