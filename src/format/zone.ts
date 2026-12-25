@@ -108,8 +108,13 @@ export function timeAt(
   };
   // Twice: near a clock change the first guess is read with the offset of the other
   // side of it.
-  const guess = wanted - ahead(wanted);
-  return wanted - ahead(guess);
+  const before = ahead(wanted - ahead(wanted));
+  const found = wanted - before;
+  const after = ahead(found);
+  // No clock ever showed it: they went forward over it. Then it is the moment they did, as
+  // it is for Date. In Chile that is a midnight, and the day began at eleven the evening
+  // before, under the name of the day before.
+  return after === before ? found : wanted - Math.min(before, after);
 }
 
 // Midnight of the day `ms` is in, or `days` days further on.
@@ -117,6 +122,12 @@ export function dayStart(ms: number, days: number = 0, locale?: FormatLocale): n
   const zone = viewZone(locale);
   const { year, month, day } = partsAt(ms, zone);
   return timeAt(zone, year, month, day + days);
+}
+
+// The same on the clock of the house, which is where a day of its meters begins.
+export function houseDate(ms: number, locale?: FormatLocale): Date {
+  const { year, month, day } = partsAt(ms, houseZone(locale));
+  return new Date(year, month, day);
 }
 
 // The day `ms` is in as a floating date, for a sheet of the calendar.

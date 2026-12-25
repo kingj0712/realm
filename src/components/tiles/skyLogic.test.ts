@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { StateSegment } from '../../hass';
-import { dayOf, readAgenda, whenLine } from './agenda';
+import { ownEntries, toAgenda } from '../../hass/live/calendar';
+import { dayOf, daysOn, inPaneOrder, moreToday, overText, timeOf, whenLine } from './agenda';
 import { cameraFit } from './cameraFit';
 import { clockFit } from './clockFit';
 import { clockText, nextTarget, timeLeft } from './countdown';
 import { deliveries } from './deliveries';
 import { parseDigest, readPayload } from './digest';
 import { fitLine } from '../pane/fitLine';
-import { forecastScale, readForecast } from './forecastDays';
+import { forecastScale, hoursAhead } from './forecastDays';
 import { fitSheet } from './weekRoom';
 import { firstWeekday, monthWeeks, weeksAround } from './weeks';
 import { compassPoint, windName } from './windMath';
@@ -36,40 +37,14 @@ describe('wind', () => {
   });
 });
 
-describe('readForecast', () => {
-  const entry = (d: number, extra = {}) => ({
-    datetime: new Date(2026, 11, d, 12).toISOString(),
-    condition: 'sunny',
-    temperature: 60,
-    templow: 40,
-    ...extra,
-  });
-
-  it('drops the days that have passed and counts from today', () => {
-    const days = readForecast([entry(23), entry(24), entry(25)], NOW);
-    expect(days.map((d) => d.daysAhead)).toEqual([0, 1]);
-  });
-
-  it('keeps a day without a low, and says no chance of rain when there is none', () => {
-    const [dry, wet] = readForecast(
-      [
-        entry(25, { templow: null, precipitation_probability: 0 }),
-        entry(26, { precipitation_probability: 80 }),
-      ],
-      NOW,
-    );
-    expect([dry.lo, dry.rain]).toEqual([null, null]);
-    expect(wet.rain).toBe(80);
-  });
-
-  it('is empty for anything that is not a forecast', () => {
-    expect(readForecast(undefined, NOW)).toEqual([]);
-    expect(readForecast([null, { datetime: 'soon', temperature: 3 }, { temperature: 3 }], NOW)).toEqual([]);
-  });
-
-  it('puts every day on one scale', () => {
-    const days = readForecast([entry(25), entry(26, { temperature: 70, templow: 33 })], NOW);
-    expect(forecastScale(days)).toEqual({ lo: 33, hi: 70 });
+describe('forecast', () => {
+  it('puts every day on one scale, also one without a low', () => {
+    const days = [
+      { hi: 60, lo: 40 },
+      { hi: 70, lo: 33 },
+      { hi: 75, lo: null },
+    ];
+    expect(forecastScale(days)).toEqual({ lo: 33, hi: 75 });
   });
 });
 
@@ -154,25 +129,34 @@ describe('weeks', () => {
 });
 
 describe('agenda', () => {
-  const events = (...all: Array<Record<string, unknown>>) => readAgenda({ all_events: all }, NOW);
+  const events = (...all: Array<Record<string, unknown>>) =>
+    toAgenda(ownEntries({ all_events: all }), NOW, EN);
+  const when = (raw: Record<string, unknown>, now = NOW) =>
+    whenLine(toAgenda(ownEntries({ all_events: [raw] }), now, EN)[0], now, EN);
 
-  it('drops what is over, keeps what is on, and sorts by start', () => {
-    const list = events(
-      { summary: 'Later', start: '2026-12-26T10:00:00', end: '2026-12-26T11:00:00' },
-      { summary: 'Over', start: '2026-12-24T10:00:00', end: '2026-12-24T11:00:00' },
-      { summary: 'On', start: '2026-12-24T20:00:00', end: '2026-12-24T22:00:00' },
-    );
-    expect(list.map((e) => e.title)).toEqual(['On', 'Later']);
-    expect(whenLine(list[0], NOW, EN)).toBe('Now, until 22:00');
+  it('says when it is, or until when', () => {
+    expect(when({ start: '2026-12-25T09:00:00', end: '2026-12-25T10:00:00' })).toBe('Tomorrow 09:00');
+    expect(when({ start: '2026-12-24T20:00:00', end: '2026-12-24T22:00:00' })).toBe('Now, until 22:00');
   });
 
   it('keeps an all-day event on its own day, all of that day', () => {
-    const [today, next] = events(
-      { summary: 'Christmas Eve', start: '2026-12-24', end: '2026-12-25' },
-      { summary: 'Christmas', start: '2026-12-25', end: '2026-12-26' },
-    );
-    expect(whenLine(today, NOW, EN)).toBe('Today, all day');
-    expect(whenLine(next, NOW, EN)).toBe('Tomorrow, all day');
+    expect(when({ start: '2026-12-24', end: '2026-12-25' })).toBe('Today, all day');
+    expect(when({ start: '2026-12-25', end: '2026-12-26' })).toBe('Tomorrow, all day');
+  });
+
+  it('names the last day of one that goes on for days', () => {
+    // The end of an all-day event is the day after.
+    const holiday = { start: '2026-12-26', end: '2027-01-03' };
+    expect(when(holiday)).toBe('Sat to Jan 2');
+    const at = (day: number) => new Date(2026, 11, day, 12).getTime();
+    expect(when(holiday, at(28))).toBe('Now, until Sat');
+    expect(when(holiday, new Date(2027, 0, 1, 12).getTime())).toBe('Now, until tomorrow');
+    expect(when(holiday, new Date(2027, 0, 2, 12).getTime())).toBe('Today, all day');
+    // It said "until 16:00", and that is on Sunday.
+    const trip = { start: '2026-12-23T17:00:00', end: '2026-12-27T16:00:00' };
+    expect(when(trip)).toBe('Now, until Sun 16:00');
+    // Until midnight is until the end of today.
+    expect(when({ start: '2026-12-24T20:00:00', end: '2026-12-25T00:00:00' })).toBe('Now, until 00:00');
   });
 
   it('names days in words, then by weekday, then by date without a year', () => {
@@ -184,13 +168,128 @@ describe('agenda', () => {
     expect(list.map((e) => dayOf(e, NOW, EN))).toEqual(['Tomorrow', 'Mon', 'Jan 5']);
   });
 
-  it('reads the one event a plain Home Assistant calendar has', () => {
-    const own = { message: 'Dentist', start_time: '2026-12-25 15:00:00', end_time: '2026-12-25 16:00:00' };
-    const [e] = readAgenda({ ...own, location: ' Main Street 12 ' }, NOW);
-    expect([e.title, e.where, e.start.getHours()]).toEqual(['Dentist', 'Main Street 12', 15]);
-    const [whole] = readAgenda({ message: 'Trip', start_time: '2026-12-24 00:00:00', all_day: true }, NOW);
-    expect(whole.allDay).toBe(true);
-    expect(readAgenda({}, NOW)).toEqual([]);
+  it('lists one that began yesterday under today, without an hour of yesterday', () => {
+    const [trip, late] = events(
+      { start: '2026-12-23T17:00:00', end: '2026-12-27T16:00:00' },
+      { start: '2026-12-24T20:00:00', end: '2026-12-24T22:00:00' },
+    );
+    // Of a long one the end is what somebody wants to know.
+    expect([dayOf(trip, NOW, EN), timeOf(trip, NOW, EN)]).toEqual(['Today', 'to Sun']);
+    expect([dayOf(late, NOW, EN), timeOf(late, NOW, EN)]).toEqual(['Today', '20:00']);
+    const last = new Date(2026, 11, 27, 9).getTime();
+    expect(timeOf(trip, last, EN)).toBe('Now');
+  });
+
+  it('says of every long one until when, whether it has an hour or not', () => {
+    const [holiday, single, trip] = events(
+      { start: '2026-12-19', end: '2027-01-02' },
+      { start: '2026-12-26', end: '2026-12-27' },
+      { start: '2026-12-29T08:00:00', end: '2026-12-31T20:00:00' },
+    );
+    const all = [holiday, single, trip];
+    // "Now" for the one and "All day" for the other, and neither said until when.
+    expect(all.map((e) => timeOf(e, NOW, EN))).toEqual(['to Jan 1', 'All day', 'to Dec 31']);
+    const lake = events({ start: '2026-12-22T17:00:00', end: '2026-12-25T16:00:00' })[0];
+    expect([timeOf(lake, NOW, EN), overText(lake, NOW, EN)]).toEqual(['to Fri', 'Until tomorrow']);
+    expect(all.map((e) => overText(e, NOW, EN))).toEqual(['Until Jan 1', 'Sat All day', 'Tue to Dec 31']);
+  });
+
+  it('leads with what is next and not with what has been on for days', () => {
+    const list = events(
+      { summary: 'Holiday', start: '2026-12-19', end: '2027-01-03' },
+      { summary: 'Trip', start: '2026-12-22T17:00:00', end: '2026-12-26T16:00:00' },
+      { summary: 'Shift', start: '2026-12-23T22:00:00', end: '2026-12-24T21:00:00' },
+      { summary: 'Christmas Eve', start: '2026-12-24', end: '2026-12-25' },
+      { summary: 'Dinner', start: '2026-12-24T21:00:00', end: '2026-12-24T23:00:00' },
+      { summary: 'Christmas', start: '2026-12-25', end: '2026-12-26' },
+    );
+    const order = (all: typeof list, now = NOW) => inPaneOrder(all, now, EN).map((e) => e.title);
+    // The shift is not over yet and began a day ago, but it is no trip.
+    expect(order(list)).toEqual(['Shift', 'Dinner', 'Christmas Eve', 'Trip', 'Holiday', 'Christmas']);
+    // What has an hour comes before what takes all day.
+    expect(order(list.filter((e) => /Eve|Dinner/.test(e.title)))).toEqual(['Dinner', 'Christmas Eve']);
+    // On its first day a holiday is one already, and on an evening with nothing else the
+    // dentist of tomorrow is what is next.
+    const first = new Date(2026, 11, 19, 9).getTime();
+    const vet = events(
+      { summary: 'Holiday', start: '2026-12-24', end: '2027-01-03' },
+      {
+        summary: 'Vet',
+        start: '2026-12-24T22:00:00',
+      },
+    );
+    expect(order(vet)).toEqual(['Vet', 'Holiday']);
+    expect(order(list.filter((e) => /Trip|Christmas$/.test(e.title)))).toEqual(['Christmas', 'Trip']);
+    // Only without anything until the end of tomorrow it leads.
+    expect(order(list.slice(0, 1), first)).toEqual(['Holiday']);
+    const later = events(
+      { summary: 'Holiday', start: '2026-12-19', end: '2027-01-03' },
+      { summary: 'Dentist', start: '2026-12-26T09:00:00' },
+    );
+    expect(order(later)).toEqual(['Holiday', 'Dentist']);
+  });
+
+  it('counts what is left of today, and a holiday is none of that', () => {
+    const list = inPaneOrder(
+      events(
+        { summary: 'Holiday', start: '2026-12-19', end: '2027-01-03' },
+        { summary: 'Dinner', start: '2026-12-24T21:00:00' },
+        { summary: 'Christmas Eve', start: '2026-12-24', end: '2026-12-25' },
+        { summary: 'Christmas', start: '2026-12-25', end: '2026-12-26' },
+      ),
+      NOW,
+      EN,
+    );
+    expect(moreToday(list.slice(1), NOW, EN)).toBe(1);
+    expect(moreToday(list.slice(2), NOW, EN)).toBe(0);
+  });
+
+  it('marks every day it still has', () => {
+    const [holiday, one, late] = events(
+      { start: '2026-12-22', end: '2026-12-27' },
+      { start: '2026-12-25T09:00:00', end: '2026-12-25T10:00:00' },
+      { start: '2026-12-26T22:00:00', end: '2026-12-27T01:00:00' },
+    );
+    const days = (e: typeof one) => daysOn(e, NOW, EN).map((d) => d.getDate());
+    expect(days(holiday)).toEqual([24, 25, 26]);
+    expect(days(one)).toEqual([25]);
+    expect(days(late)).toEqual([26, 27]);
+  });
+});
+
+describe('the hours in place of the days', () => {
+  const HOUR = 3_600_000;
+  const at = (hour: number, day = 24) => new Date(2026, 11, day, hour).getTime();
+  const hours = Array.from({ length: 25 }, (_, i) => ({
+    ...{ t: at(16) + i * HOUR, ms: HOUR, condition: 'sunny', temp: i, rain: null },
+  }));
+
+  it('are every third one from the next on, with the moon in the sky of a night', () => {
+    const sun = { rises: at(8, 25), sets: at(17) };
+    const items = hoursAhead(hours, at(16) + HOUR / 2, sun, EN);
+    expect(items.map((h) => h.name)).toEqual(['17', '20', '23', '02', '05', '08', '11', '14']);
+    expect(items.map((h) => h.hi)).toEqual([1, 4, 7, 10, 13, 16, 19, 22]);
+    expect(items.map((h) => h.night)).toEqual([true, true, true, true, true, false, false, false]);
+    // By night it rises first, and sets in the evening after that.
+    const night = hoursAhead(hours, at(18), { rises: at(8, 25), sets: at(17, 25) }, EN);
+    expect(night.map((h) => h.night)).toEqual([true, true, true, true, true, false, false, false]);
+  });
+
+  it('are those of a service that has one every three hours, all of them', () => {
+    const every = Array.from({ length: 8 }, (_, i) => ({ ...hours[0], t: at(17) + i * 3 * HOUR }));
+    expect(hoursAhead(every, at(16), null, EN)).toHaveLength(8);
+    expect(hoursAhead([], at(16), null, EN)).toEqual([]);
+    // A dry hour says nothing about rain.
+    const [dry, wet] = hoursAhead(
+      [
+        { ...every[0], rain: 0 },
+        { ...every[1], rain: 40 },
+      ],
+      at(16),
+      null,
+      EN,
+    );
+    expect([dry.rain, wet.rain]).toEqual([null, 40]);
   });
 });
 

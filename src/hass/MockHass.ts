@@ -5,6 +5,7 @@
 // interactive. Edit-mode REMAP and BUILD FROM HA help swap these demo IDs
 // for real ones. See WIKI sections 5 and 9 for the live/demo data model.
 import type { HassEntity } from '../types';
+import { demoDays, demoHours } from './demoForecast';
 import { createDemoHistory } from './demoHistory';
 import { HassStore } from './HassStore';
 import { uid } from './uid';
@@ -119,6 +120,8 @@ const STORY = {
   mailDelivered: minsSinceClock(13, 30),
   speedtestRan: 120,
   leak: 142,
+  dishwasherLeaked: 342,
+  dishwasherDry: 336,
   goodMorning: minsSinceClock(7, 0),
   generatorRan: 6 * DAY_MIN,
   // The sprinklers go round once a day, one zone after the other. The lawn is
@@ -131,14 +134,6 @@ const STORY = {
   // The oven timer: a 1:30 run with this many minutes still on the clock.
   ovenTimerLeft: 24.3,
 } as const;
-// One day of the demo forecast.
-const day = (ahead: number, condition: string, hi: number, lo: number, rain: number) => ({
-  datetime: relAt(ahead, '12:00'),
-  condition,
-  temperature: hi,
-  templow: lo,
-  precipitation_probability: rain,
-});
 // Days until the next pickup. State, next_date and days_until all come from it.
 const TRASH_IN_DAYS = 2;
 // The dentist is at 15:00 on the next day that still has it at least half an
@@ -468,17 +463,11 @@ const initialStates: Record<string, HassEntity> = {
     uv_index: 2,
     visibility: 10,
     visibility_unit: 'mi',
-    // A week, today first, the way HA's daily forecast comes.
-    forecast: [
-      day(0, 'partlycloudy', 58, 42, 5),
-      day(1, 'cloudy', 58, 42, 20),
-      day(2, 'rainy', 55, 41, 80),
-      day(3, 'sunny', 64, 46, 0),
-      day(4, 'sunny', 67, 49, 0),
-      day(5, 'lightning-rainy', 61, 50, 60),
-      day(6, 'cloudy', 53, 39, 15),
-      day(7, 'snowy', 40, 29, 45),
-    ],
+    // Home Assistant sends these two when somebody asks. A sample has them here, where
+    // useForecast looks for them. Bits: a daily and an hourly forecast.
+    supported_features: 3,
+    forecast: demoDays(T0),
+    forecast_hourly: demoHours(T0, 54),
   }),
   'camera.front_porch': ent('camera.front_porch', 'idle', {
     friendly_name: 'Front Porch',
@@ -689,20 +678,31 @@ const initialStates: Record<string, HassEntity> = {
   'scene.away_mode': ent('scene.away_mode', 'unknown', { friendly_name: 'Away Mode' }),
 
   // Notifications
-  'sensor.notifications': ent('sensor.notifications', '7', {
+  'sensor.notifications': ent('sensor.notifications', '8', {
     friendly_name: 'Notifications',
     // Newest first. Sorted here because Good Morning is pinned to 7:00, so
     // where it falls among the others depends on when the page loaded. Every
     // time is a rel() string (UTC ISO), and those sort as text.
     items: [
-      { time: rel(-STORY.garageOpened), level: 'info', text: 'Garage door opened' },
-      { time: rel(-STORY.sumpHigh), level: 'alarm', text: 'Sump high water' },
-      { time: rel(-STORY.frontDoorUnlocked), level: 'info', text: 'Front door unlocked' },
-      { time: rel(-STORY.leak), level: 'alarm', text: 'Basement water leak' },
-      { time: rel(-STORY.goodMorning), level: 'info', text: 'Good Morning scene activated' },
-      { time: atClock(-1, '22:40'), level: 'info', text: 'Bedtime scene activated' },
-      { time: atClock(-1, '21:15'), level: 'info', text: 'Dryer finished' },
-    ].sort((a, b) => b.time.localeCompare(a.time)),
+      ['cover.garage_door', rel(-STORY.garageOpened), 'info', 'Garage door opened'],
+      ['binary_sensor.sump_high_water', rel(-STORY.sumpHigh), 'alarm', 'Sump high water', null],
+      ['binary_sensor.front_door', rel(-STORY.frontDoorUnlocked), 'info', 'Front door unlocked'],
+      ['binary_sensor.water_leak_basement', rel(-STORY.leak), 'alarm', 'Basement water leak', null],
+      // One that is over. Of the dishwasher, which has no entity here to contradict it.
+      ['', rel(-STORY.dishwasherLeaked), 'alarm', 'Dishwasher leak detected', rel(-STORY.dishwasherDry)],
+      ['scene.good_morning', rel(-STORY.goodMorning), 'info', 'Good Morning scene activated'],
+      ['scene.bedtime', atClock(-1, '22:40'), 'info', 'Bedtime scene activated'],
+      // Not of a device: a notification, to dismiss in the window.
+      ['dryer', atClock(-1, '21:15'), 'info', 'Dryer finished'],
+    ]
+      .map(([about, time, level, text, until]) => ({
+        time: String(time),
+        level,
+        text,
+        ...(until !== undefined && { until }),
+        ...(about && { [String(about).includes('.') ? 'entity_id' : 'notification_id']: about }),
+      }))
+      .sort((a, b) => b.time.localeCompare(a.time)),
   }),
 
   // Wind
@@ -738,6 +738,21 @@ const initialStates: Record<string, HassEntity> = {
     azimuth: SUN.azimuth,
   }),
   'sensor.moon_phase': ent('sensor.moon_phase', 'waxing_gibbous', { friendly_name: 'Moon' }),
+
+  // What a real house has, and no list of days in it: a meter that never starts over, and
+  // one that also counts back what the roof sends out. Their past is in demoHistory.ts.
+  'sensor.house_meter': ent('sensor.house_meter', '12856.41', {
+    friendly_name: 'House Meter',
+    unit_of_measurement: 'kWh',
+    device_class: 'energy',
+    state_class: 'total_increasing',
+  }),
+  'sensor.grid_meter': ent('sensor.grid_meter', '354.26', {
+    friendly_name: 'Grid, net',
+    unit_of_measurement: 'kWh',
+    device_class: 'energy',
+    state_class: 'total',
+  }),
 
   // Heatmap source: 28 days of daily energy
   'sensor.daily_energy': ent('sensor.daily_energy', '38.2', {
@@ -1530,6 +1545,12 @@ export function createMockStore(): HassStore {
             const remaining = next.filter((it) => it.status !== 'completed').length;
             store.setEntity(id, { state: String(remaining), attributes: { ...cur.attributes, items: next } });
           }
+          break;
+        }
+        case 'persistent_notification.dismiss': {
+          const items = (cur.attributes.items as Array<Record<string, unknown>> | undefined) ?? [];
+          const left = items.filter((it) => it.notification_id !== serviceData?.notification_id);
+          store.setEntity(id, { state: String(left.length), attributes: { ...cur.attributes, items: left } });
           break;
         }
         case 'vacuum.start':

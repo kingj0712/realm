@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { marksOf, type Climate } from './climate';
+import { goalOf, marksOf, type Climate } from './climate';
 
 // Where the room is and where it has to go, on the thermostat's own range: a
 // scale with a mark every five degrees, the room as the pointer, the setpoint as
@@ -9,11 +9,11 @@ export const ClimateScale: FC<{ climate: Climate; format: (v: number) => string 
   climate,
   format,
 }) => {
-  const { current, target, range, min, max, action } = climate;
+  const { current, target, range, min, max } = climate;
   if (max <= min) return null;
   const at = (v: number) => Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100));
   const goals = target != null ? [target] : range ? [range.low, range.high] : [];
-  const goal = action === 'heating' ? goals[0] : action === 'cooling' ? goals[goals.length - 1] : null;
+  const goal = goalOf(climate);
   const marks = marksOf(min, max);
   return (
     <div

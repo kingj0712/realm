@@ -12,11 +12,13 @@ import {
   type Zone,
 } from './irrigation';
 import { fitTable, tableOf, type TableCell } from './areaTable';
-import { byDay, isDay, lastDay, type FeedEvent } from './feed';
+import { byDay, isDay, lastDay, leadOf, planFeed, readFeedPlan, stillText } from './feed';
+import { pickRows } from '../pane/rows';
 import { homeStats, lastMove, planPeople, readPeoplePlan, stayedPut, type Person } from './people';
 import { planMetrics, readMetricPlan } from './metrics';
 import { fitLine } from '../pane/fitLine';
-import { dueText, isLate, planTodo, readTasks, readTodoPlan, type TodoItem } from './todo';
+import type { FeedEvent, TodoItem } from '../../hass';
+import { dueText, isLate, planTodo, readTodoPlan } from './todo';
 
 // The arithmetic of the list panes. What the panes themselves say is in
 // listTiles.test.tsx.
@@ -231,15 +233,11 @@ describe('to do', () => {
     expect(dueText(task('2026-12-25'), NOW, en)).toBe('Tomorrow');
     expect(dueText(task('2026-12-22'), NOW, en)).toBe('2 d late');
     expect(dueText(task('2026-12-24T17:00:00'), NOW, en)).toBe('Late');
+    // Nobody asks which January.
+    expect(dueText(task('2027-01-03'), NOW, en)).toBe('Jan 3');
+    expect(dueText(task('2027-12-24'), NOW, en)).toBe('Dec 24, 2027');
     expect(dueText(task(), NOW, en)).toBe('');
     expect(dueText(task('2026-12-20', 'completed'), NOW, en)).toBe('');
-  });
-
-  it('knows a list that keeps its items to itself', () => {
-    const list = (attributes: Record<string, unknown>) => ({ attributes }) as HassEntity;
-    expect(readTasks(list({}))).toBeNull();
-    expect(readTasks(null)).toBeNull();
-    expect(readTasks(list({ items: [] }))).toEqual([]);
   });
 
   it('never drops an open task for one that is done', () => {
@@ -250,6 +248,15 @@ describe('to do', () => {
     expect(plan(T, 3, 2)).toMatchObject({ hero: true, context: true, done: 'below' });
     expect(plan(XL, 3, 2).done).toBe('beside');
     expect(plan(XL, 9, 4).done).toBe('none');
+  });
+
+  it('counts the columns an XL pane really has', () => {
+    const plan = (w: number, open: number, done: number) =>
+      readTodoPlan(planTodo({ w, h: 328 }, open, done, 32));
+    // 1440 with the sidebar of Home Assistant: two columns of four.
+    expect(plan(572, 6, 2)).toMatchObject({ rowPx: 40, done: 'below' });
+    // A small laptop has one, and five low rows are better than four high ones.
+    expect(plan(490, 9, 0)).toMatchObject({ rowPx: 32, done: 'none' });
   });
 
   it('names as many as fit, whole', () => {
@@ -283,11 +290,67 @@ describe('notifications', () => {
     expect(byDay([event('c', 22)], NOW, en, event('b', 20)).some(isDay)).toBe(false);
   });
 
+  it('makes two columns only where two fit', () => {
+    const plan = (w: number) => readFeedPlan(planFeed({ w, h: 328 }, 8, 8));
+    expect(plan(680)).toMatchObject({ columns: 2, rowPx: 32 });
+    // 1440 with the sidebar of Home Assistant: eight lines under each other, or most of
+    // them are left out over an empty half.
+    expect(plan(572)).toMatchObject({ columns: 1, rowPx: 24 });
+  });
+
   it('counts the serious ones of the last day, worst first', () => {
     const say = (...events: FeedEvent[]) => lastDay(events, NOW).serious;
     expect(say(event('a', 1, 'warn'), event('b', 2, 'alarm'), event('c', 3, 'warn'))).toBe('1 alarm');
     expect(say(event('a', 1, 'warn'), event('c', 3, 'warn'))).toBe('2 warnings');
     expect(say(event('a', 1), event('b', 25, 'alarm'), event('c', null, 'alarm'))).toBe('');
+  });
+
+  // Something serious that goes on, or was over so many hours ago.
+  const until = (e: FeedEvent, hoursAgo: number | null): FeedEvent => ({
+    ...e,
+    until: hoursAgo === null ? null : NOW - hoursAgo * HOUR_MS,
+  });
+
+  it('counts what goes on, and says that the rest is over when all of it is', () => {
+    const [leak, smoke, co] = [
+      event('leak', 3, 'alarm'),
+      event('smoke', 2, 'alarm'),
+      event('co', 1, 'alarm'),
+    ];
+    const all = [until(leak, null), until(smoke, 1.9), until(co, 0.5)];
+    expect(lastDay(all, NOW)).toMatchObject({ serious: '1 alarm', cleared: '' });
+    expect(lastDay(all, NOW, all[0])).toMatchObject({ serious: '', cleared: '' });
+    const over = [until(leak, 2.5), ...all.slice(1)];
+    expect(lastDay(over, NOW, over[2])).toMatchObject({ serious: '', cleared: '3 cleared' });
+    // One that is over is not counted next to itself either.
+    expect(lastDay([over[0], event('a', 1)], NOW, over[0])).toMatchObject({ serious: '', cleared: '' });
+  });
+
+  it('leads with what goes on, then with the worst, then with the newest', () => {
+    const lead = (...events: FeedEvent[]) => leadOf(events, NOW)?.key;
+    const over = until(event('smoke', 1, 'alarm'), 0.9);
+    expect(lead(over, until(event('leak', 3, 'alarm'), null))).toBe('leak');
+    expect(lead(over, until(event('battery', 3, 'warn'), null))).toBe('battery');
+    // A notification nobody has dismissed goes on for nobody.
+    expect(lead(event('login', 0.5, 'warn'), over)).toBe('smoke');
+    expect(lead(event('door', 0.1), over)).toBe('smoke');
+    // Nor is it what a short list leaves out.
+    const rows = [over, event('a', 2), until(event('leak', 3, 'alarm'), null)];
+    expect(pickRows(rows, 1, (e) => Number(e.until === null)).map((e) => e.key)).toEqual(['leak']);
+  });
+
+  it('says since when it goes on, or when it was over and how long it took', () => {
+    const leak = event('leak', 2, 'alarm');
+    expect(stillText(until(leak, null), NOW, en)).toEqual(['Ongoing since 16:00']);
+    expect(stillText(until(leak, null), NOW, en, true)).toEqual(['Since 16:00']);
+    expect(stillText(until(leak, 1.95), NOW, en)).toEqual(['Cleared 16:03', 'after 3 min']);
+    expect(stillText(until(leak, 1.95), NOW, en, true)).toEqual(['Cleared 16:03']);
+    // Over before anybody could look, or again and again: no length.
+    expect(stillText(until(leak, 1.9999), NOW, en)).toEqual(['Cleared 16:00']);
+    expect(stillText({ ...until(leak, 1), from: NOW - 9 * HOUR_MS }, NOW, en)).toEqual(['Cleared 17:00']);
+    // A log of somebody's own does not say, and neither do we.
+    expect(stillText(leak, NOW, en)).toEqual([]);
+    expect(stillText(until(event('door', 2), null), NOW, en)).toEqual([]);
   });
 });
 

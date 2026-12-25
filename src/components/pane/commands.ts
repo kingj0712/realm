@@ -29,6 +29,7 @@ const ON_OFF = new Set([
   'remote',
   'climate',
   'water_heater',
+  'script',
 ]);
 
 // Some of these only do it when their feature bits say so.
@@ -94,6 +95,18 @@ export function canSwitch(entity: HassEntity, on: boolean): boolean {
   return ON_OFF.has(domain) && (!features || supports(entity, features[on ? 0 : 1]));
 }
 
+// Is it on? For a lock and a valve that is unlocked and open, and jammed counts as well:
+// it is not locked. Everything else is on unless it says off, a player says playing.
+export function isOn({ entity_id: id, state }: HassEntity): boolean {
+  const other = BY_OTHER_NAMES[domainOf(id)];
+  return other ? !other.states[1].includes(state) : state !== 'off';
+}
+// The states it goes between, for their words: unlocked and locked.
+export function switchStates(entityId: string): readonly [on: string, off: string] {
+  const other = BY_OTHER_NAMES[domainOf(entityId)];
+  return other ? [other.states[0][1], other.states[1][1]] : ['on', 'off'];
+}
+
 export function switchCommand(entityId: string, on: boolean): CommandSpec {
   const domain = domainOf(entityId);
   // Something that is switched off will not report a level or a color any more.
@@ -116,8 +129,9 @@ export function switchCommand(entityId: string, on: boolean): CommandSpec {
     domain: ON_OFF.has(domain) ? domain : 'homeassistant',
     service: on ? 'turn_on' : 'turn_off',
     says: on ? 'Turning on' : 'Turning off',
-    // Not === 'on': a media player that is on says playing.
-    done: (e) => (e.state !== 'off') === on,
+    // Not === 'on': a media player that is on says playing. A short script is over before
+    // anybody sees it run.
+    done: domain === 'script' && on ? undefined : (e) => (e.state !== 'off') === on,
   };
 }
 
@@ -191,11 +205,36 @@ export const isTiltOnly = (entity: HassEntity): boolean =>
   !supports(entity, FEATURE.open | FEATURE.close | FEATURE.stop) &&
   supports(entity, FEATURE.openTilt | FEATURE.closeTilt | FEATURE.stopTilt);
 
+// Where its slats are open, and where they are shut. 100 and 0 for most. One that turns
+// both ways is open in the middle and shut at either end, and Home Assistant says so.
+function slatsOf({ attributes: a }: HassEntity): { open: number; shut: readonly number[] } {
+  const open = percentOf(a.open_tilt_position) ?? 100;
+  const ends = Array.isArray(a.closed_tilt_positions) ? a.closed_tilt_positions : [];
+  const shut = ends.map(percentOf).filter((end): end is number => end != null && end !== open);
+  return { open, shut: shut.length > 0 ? shut : [open === 0 ? 100 : 0] };
+}
+// How far open they stand at this tilt, in percent. "100% open" was said of a blind that
+// is as shut at 100 as it is at 0.
+export function slatsOpen(entity: HassEntity, tilt: number = tiltOf(entity) ?? 0): number {
+  const { open, shut } = slatsOf(entity);
+  // Turned past open on the side that never shuts, they close at the same rate.
+  const end = shut.find((s) => s < open === tilt < open) ?? shut[0];
+  return Math.max(0, Math.round(100 * (1 - Math.abs(tilt - open) / Math.abs(end - open))));
+}
+
 const isMoving = ({ state }: HassEntity) => state === 'opening' || state === 'closing';
 
 // Can it do this at all?
 export function coverCan(entity: HassEntity, action: CoverAction): boolean {
   return supports(entity, isTiltOnly(entity) ? FEATURE[`${action}Tilt`] : FEATURE[action]);
+}
+
+// Does it stand where this would take it? False when it does not say where it stands.
+function isThere(entity: HassEntity, action: 'open' | 'close'): boolean {
+  if (!isTiltOnly(entity)) return positionOf(entity) === (action === 'open' ? 100 : 0);
+  const tilt = tiltOf(entity);
+  const { open, shut } = slatsOf(entity);
+  return tilt != null && (action === 'open' ? tilt === open : shut.includes(tilt));
 }
 
 // Would pressing it do nothing? The rules of Home Assistant's own cover card:
@@ -206,10 +245,12 @@ export function coverCan(entity: HassEntity, action: CoverAction): boolean {
 //   when somebody wants to stop one.
 export function coverIdle(entity: HassEntity, action: CoverAction): boolean {
   if (action === 'stop' || entity.attributes.assumed_state === true) return false;
-  if (isTiltOnly(entity)) return tiltOf(entity) === (action === 'open' ? 100 : 0);
-  const position = positionOf(entity);
-  if (action === 'open') return position === 100 || entity.state === 'opening';
-  return entity.state === 'closing' || (position == null ? entity.state === 'closed' : position === 0);
+  if (isTiltOnly(entity)) return isThere(entity, action);
+  if (action === 'open') return isThere(entity, action) || entity.state === 'opening';
+  return (
+    entity.state === 'closing' ||
+    (positionOf(entity) == null ? entity.state === 'closed' : isThere(entity, action))
+  );
 }
 
 // Done as soon as it moves the right way: from there on the state itself says
@@ -234,7 +275,7 @@ export function coverCommand(action: CoverAction, entity: HassEntity): CommandSp
     action === 'stop'
       ? isMoving(entity)
       : from != null
-        ? from !== (action === 'open' ? 100 : 0) || isMoving(entity)
+        ? !isThere(entity, action) || isMoving(entity)
         : !tilts && entity.state !== (action === 'open' ? 'open' : 'closed');
   return {
     domain,
@@ -244,7 +285,8 @@ export function coverCommand(action: CoverAction, entity: HassEntity): CommandSp
     value: action,
     done: tells
       ? (e) => {
-          if (!tilts && e.state !== entity.state) return states.includes(e.state);
+          // Slats that stop say so with the state and nothing else.
+          if ((!tilts || action === 'stop') && e.state !== entity.state) return states.includes(e.state);
           return action !== 'stop' && from != null && read(e) !== from;
         }
       : undefined,
@@ -267,12 +309,12 @@ export function coverPositionCommand(position: number): CommandSpec {
   };
 }
 
-export const tiltCommand = (tilt: number): CommandSpec => ({
+export const tiltCommand = (tilt: number, entity: HassEntity): CommandSpec => ({
   domain: 'cover',
   service: 'set_cover_tilt_position',
   data: { tilt_position: tilt },
   topic: TILT,
-  what: `Slats ${tilt}%`,
+  what: `Slats ${slatsOpen(entity, tilt)}% open`,
   value: tilt,
   done: (e) => {
     const now = tiltOf(e);

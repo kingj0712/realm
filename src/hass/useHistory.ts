@@ -1,14 +1,19 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useHass } from './HassProvider';
 import type { HassStore } from './HassStore';
+import { daysWindow, type HistoryPhase } from './HistoryCache';
+import type { LiveView } from './live/shared';
 import {
   DEFAULT_HISTORY_WINDOW_MS,
+  type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
+  type HourOfDay,
+  type MeterKind,
   type StateSegment,
 } from './historySeries';
 
-// All four hooks work the same way: subscribe to the store's history cache
+// All these hooks work the same way: subscribe to the store's history cache
 // for one entity and read a snapshot from it. Subscribing is what starts the
 // load and keeps the series fresh, so there is no effect and no local state
 // here. Several tiles on one sensor share one cached series and one fetch,
@@ -17,10 +22,14 @@ import {
 // The subscribe callback must keep its identity between renders (hence
 // useCallback): React resubscribes whenever it changes, and a resubscribe on
 // every render would keep restarting the store's refresh timer.
-function useHistorySubscription(store: HassStore, entityId: string, windowMs: number) {
+//
+// A window of more than three days is read from Home Assistant's statistics where the
+// entity has them, which go back for good. `states` is for the timelines: those need
+// every state, and get what the recorder still has.
+function useHistorySubscription(store: HassStore, entityId: string, windowMs: number, states = false) {
   return useCallback(
-    (onChange: () => void) => store.subscribeHistory(entityId, onChange, windowMs),
-    [store, entityId, windowMs],
+    (onChange: () => void) => store.subscribeHistory(entityId, onChange, windowMs, states),
+    [store, entityId, windowMs, states],
   );
 }
 
@@ -60,6 +69,16 @@ export function useHistoryPoints(
   );
 }
 
+// Is that window in, on its way, or refused? The points of a long one are empty in the last
+// two, and that is not the same as a sensor without a past. A pane asks when something in it
+// stands elsewhere, or says something else, once there is a history.
+export function useHistoryPhase(entityId: string, windowMs: number): HistoryPhase {
+  const store = useHass();
+  return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
+    store.getHistoryPhase(entityId, windowMs),
+  );
+}
+
 // State timeline for on/off, person and zone entities: runs of one state,
 // oldest first, covering the last `windowMs`. The last segment is the
 // current state and ends at the window's end, so a timeline draws
@@ -72,7 +91,7 @@ export function useStateHistory(
   windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
 ): readonly StateSegment[] {
   const store = useHass();
-  return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
+  return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs, true), () =>
     store.getStateHistory(entityId, windowMs),
   );
 }
@@ -84,7 +103,7 @@ function createHistoriesSource(store: HassStore, ids: readonly string[], windowM
   let last: (readonly StateSegment[])[] = [];
   return {
     subscribe: (onChange: () => void) => {
-      const offs = ids.map((id) => store.subscribeHistory(id, onChange, windowMs));
+      const offs = ids.map((id) => store.subscribeHistory(id, onChange, windowMs, true));
       return () => offs.forEach((off) => off());
     },
     read: () => {
@@ -123,5 +142,39 @@ export function useHistorySummary(
   const windowMs = span === 'today' ? DEFAULT_HISTORY_WINDOW_MS : span;
   return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
     store.getHistorySummary(entityId, span),
+  );
+}
+
+// A figure per day for the last `count` days, today last: what a meter counted that day,
+// the average of anything else, null for a day that is hardly known. `zone` is whose days
+// they are (houseZone in format/zone.ts).
+//
+// Nothing recorded is an empty list, and that is an answer. While it is on its way, or was
+// refused, there is no list.
+export function useHistoryDays(
+  entityId: string,
+  count: number,
+  meter: MeterKind | null,
+  zone: string | undefined,
+): LiveView<readonly HistoryDay[]> {
+  const store = useHass();
+  const found = useSyncExternalStore(useHistorySubscription(store, entityId, daysWindow(count)), () =>
+    store.getHistoryDays(entityId, { count, meter, zone }),
+  );
+  return typeof found === 'string' ? { phase: found, data: null } : { phase: 'ready', data: found };
+}
+
+// What a meter counted in each hour of today, beside what it counts in that hour on the
+// other days. For the window of a pane with days, whose hours these are. Empty until they
+// are there.
+export function useHistoryHours(
+  entityId: string,
+  count: number,
+  meter: MeterKind | null,
+  zone: string | undefined,
+): readonly HourOfDay[] {
+  const store = useHass();
+  return useSyncExternalStore(useHistorySubscription(store, entityId, daysWindow(count)), () =>
+    store.getHistoryHours(entityId, { count, meter, zone }),
   );
 }

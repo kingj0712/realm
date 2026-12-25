@@ -83,6 +83,13 @@ const DEFAULTS: Record<MissingKind, Defaults> = {
   demo: { pill: 'Demo', status: 'idle', line: 'Sample data. Choose a device.', action: 'Remap' },
 };
 
+// Something that is asked for by itself (a forecast, the tasks of a list, a month of
+// history) and was refused, while the rest of the pane is there. One sentence for all of
+// them, said once, where the thing would stand.
+export const notAvailable = (
+  what: 'Forecast' | 'Hourly forecast' | 'Events' | 'Later events' | 'Tasks' | 'Notifications' | 'History',
+): string => `${what} not available`;
+
 export function describeMissing(kind: MissingKind, opts: DescribeMissingOptions = {}): MissingDescriptor {
   const base = DEFAULTS[kind];
   const out: MissingDescriptor = { kind, status: base.status, line: opts.line ?? base.line };

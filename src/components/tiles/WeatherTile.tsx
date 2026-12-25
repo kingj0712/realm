@@ -1,9 +1,19 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { MINUTE_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
+import {
+  MINUTE_MS,
+  useEntity,
+  useEntityDisplay,
+  useForecast,
+  useHassEnv,
+  useHourlyForecast,
+  type ForecastDay,
+} from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { stateText } from '../../format/stateText';
+import { notAvailable } from '../../format/missing';
+import { capital } from '../../format/text';
 import { formatDate, formatWeekday } from '../../format/time';
 import { NNBSP, formatNumber, joinUnitText, parseNumber, resolveDecimals } from '../../format/value';
 import type { HassEntity } from '../../types';
@@ -20,12 +30,14 @@ import {
   useRoomFor,
   type Stat,
 } from '../pane';
-import { capsWidth, heroRoom, lineWidth, numeralWidth } from '../pane/fit';
+import { ROW_PX, capsWidth, heroRoom, lineWidth, numeralWidth } from '../pane/fit';
 import { compassPoint } from './windMath';
-import { FORECAST_MIN, Forecast } from './Forecast';
-import { readForecast, type ForecastDay } from './forecastDays';
+import { FORECAST_MIN, Forecast, Rain } from './Forecast';
+import { FEW_DAYS, hoursAhead, isAhead } from './forecastDays';
+import { HourlyChart } from './HourlyChart';
 import { fitLine } from '../pane/fitLine';
 import { HeroNote, useNoteFits } from './HeroNote';
+import { MARK_GAP, NOTE_ICON } from './heroNoteFit';
 import { WeatherGlyph } from './WeatherGlyph';
 
 interface WeatherTileProps {
@@ -62,25 +74,37 @@ function weatherStats(entity: HassEntity, format: (id: string, v: number, unit?:
 export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => {
   const display = useEntityDisplay(entityId);
   const { locale } = useHassEnv();
-  const { cls } = usePaneSize();
+  const { cls, h, w } = usePaneSize();
   // Only to know whether a partly cloudy sky has the sun or the moon in it.
-  const night = useEntity('sun.sun')?.state === 'below_horizon';
+  const sun = useEntity('sun.sun');
+  const night = sun?.state === 'below_horizon';
   const [open, setOpen] = useState(false);
   const now = useMinute() - MINUTE_MS;
   const listed = useListsFigures();
   const roomForDays = useRoomFor(FORECAST_MIN);
+  const roomForRows = useRoomFor(2 * ROW_PX);
 
   const entity = display.missing ? null : display.entity;
   const temp = parseNumber(entity?.attributes.temperature);
-  const tempUnit = (entity && attrText(entity, 'temperature_unit')) ?? '\u00b0F';
+  const tempUnit = (entity && attrText(entity, 'temperature_unit')) ?? '\u00b0';
   const text = temp == null ? '--' : formatNumber(temp, 0, locale);
   const condition = entity ? stateText('weather', entity.state) : '';
-  const days = readForecast(entity?.attributes.forecast, now, locale);
+  const forecast = useForecast(entityId, now);
+  const days = forecast.data ?? NO_DAYS;
   // Today's own high and low are the line under the number, so the columns start
   // with tomorrow.
   const today = days.find((d) => d.daysAhead === 0);
-  const ahead = days.filter((d) => d.daysAhead > 0);
-  const split = ahead.length > 0;
+  const whole = days.filter(isAhead);
+  // A service that only has hours knows a day or two. Then the columns have the hours.
+  const few = forecast.phase === 'ready' && whole.length < FEW_DAYS;
+  const hourly = useHourlyForecast(few ? entityId : '', now);
+  const byHour = few && hourly.data ? hoursAhead(hourly.data, now, sunTimes(sun), locale) : [];
+  const ahead = byHour.length > whole.length ? byHour : whole;
+  // Home Assistant has the forecast a moment after the rest. Its place is kept, and the
+  // one for today's line, or everything on the pane moves when it comes.
+  const coming =
+    forecast.phase === 'waiting' || forecast.phase === 'error' || (few && hourly.phase === 'waiting');
+  const split = ahead.length > 0 || coming;
   const named = useNoteFits((h) => numeralWidth(text.length, tempUnit, h, h), condition, split);
 
   const decimals = (name: string, value: number, unit?: string) =>
@@ -92,7 +116,6 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
       locale,
     );
   const stats = entity ? weatherStats(entity, decimals) : [];
-  const figures = listed || (cls === 'M' && !(split && roomForDays));
   const inWords = (what: string) => {
     const stat = stats.find((s) => s.label === what);
     // A whole space before the unit, as in the line under a number.
@@ -103,18 +126,30 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   // Under the number is what belongs to the number. Four readings in one 12px line were
   // a paragraph, so the wind and the humidity went up into the header, where a climate
   // pane has them too, and a short pane leaves them to its details.
-  const pieces = [
-    named ? null : condition,
-    today && `H ${Math.round(today.hi)}${today.lo == null ? '' : ` L ${Math.round(today.lo)}`}`,
-  ].filter((p): p is string => Boolean(p));
+  const range =
+    today &&
+    [
+      today.hi == null ? null : `H ${Math.round(today.hi)}`,
+      today.lo == null ? null : `L ${Math.round(today.lo)}`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  // Whether to take a coat is what most people look for, and today is not in the columns.
+  // The word for the sky goes first when there is no room, the picture has it.
+  const rain = today && rainText(today);
+  const sky = named ? null : condition;
+  const pieces = (rain ? [rain, range, sky] : [sky, range]).filter((p): p is string => Boolean(p));
   const name = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   const extra = [inWords('Wind'), inWords('Humidity')].filter((p): p is string => Boolean(p));
-  // Behind the icon and the name of the pane.
-  const more = usePaneValue((box) => {
+  // Behind the icon and the name of the pane. Half a phone shows none (pane.css).
+  const inHeader = usePaneValue((box) => {
     const room = box.w - 24 - 22 - capsWidth(name) - 12;
-    const said = cls === 'S' || figures ? '' : fitLine(extra, room);
-    return lineWidth(said) <= room ? said : '';
+    const said = fitLine(extra, room);
+    return w !== 'narrow' && lineWidth(said) <= room ? said : '';
   });
+  // One row of them under the number is a leftover, when the header has room for two.
+  const figures = listed || (cls === 'M' && !(split && roomForDays) && (roomForRows || inHeader === ''));
+  const more = cls === 'S' || figures ? '' : inHeader;
   const line = usePaneValue((box) => fitLine(pieces, heroRoom(box, { graphic: false, micro: false, split })));
 
   if (display.missing || !entity) return <MissingTile label={name} icon={icon} state={display.missing!} />;
@@ -125,14 +160,15 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
         entityId={entityId}
         label={name}
         icon={icon}
-        meta={more ? upper(more) : undefined}
+        meta={more ? capital(more) : undefined}
         onClick={() => setOpen(true)}
         primary={
           temp == null ? (
             <StateWord text={condition} active />
           ) : (
             <>
-              <Hero value={text} unit={tempUnit} />
+              {/* A step smaller for -24 on a phone, where the sky beside it cut the 4 in half. */}
+              <Hero value={text} unit={tempUnit} lead={MARK_GAP + NOTE_ICON[h]} />
               <HeroNote
                 icon={(size) => <WeatherGlyph condition={entity.state} night={night} size={size} />}
                 text={named ? condition : undefined}
@@ -140,11 +176,19 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
             </>
           )
         }
-        context={line ? <ContextLine>{upper(line)}</ContextLine> : undefined}
-        flex={split && roomForDays ? <Forecast days={ahead} /> : undefined}
+        context={line || coming ? <ContextLine>{line ? capital(line) : '\u00a0'}</ContextLine> : undefined}
+        flex={
+          !split || !roomForDays ? undefined : ahead.length > 0 && !(few && hourly.phase === 'waiting') ? (
+            <Forecast days={ahead} />
+          ) : (
+            <div className="forecast">
+              {forecast.phase === 'error' && <span className="slot-note">{notAvailable('Forecast')}</span>}
+            </div>
+          )
+        }
         // Three at T: a second row of figures would cost two days of forecast.
         attrs={
-          stats.length > 0 ? (
+          stats.length > 0 && (figures || cls !== 'M') ? (
             <Stats
               items={cls === 'T' && split ? stats.slice(0, 3) : stats}
               as={cls === 'XL' && split ? 'rows' : undefined}
@@ -161,6 +205,8 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
             night={night}
             stats={stats}
             days={days}
+            failed={forecast.phase === 'error'}
+            now={now}
           />
         </EntityDetailModal>
       )}
@@ -168,7 +214,19 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   );
 };
 
-const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const NO_DAYS: readonly ForecastDay[] = [];
+
+function sunTimes(sun: HassEntity | null): { rises: number; sets: number } | null {
+  const at = (name: string) => Date.parse(String(sun?.attributes[name] ?? ''));
+  const [rises, sets] = [at('next_rising'), at('next_setting')];
+  return Number.isFinite(rises) && Number.isFinite(sets) ? { rises, sets } : null;
+}
+
+// "Rain 80%", or nothing for a day on which nobody would take an umbrella.
+const RAIN_FROM = 30;
+const FALLS: Record<string, string> = { snowy: 'Snow', 'snowy-rainy': 'Sleet', hail: 'Hail' };
+const rainText = ({ rain, condition }: ForecastDay): string =>
+  rain != null && rain >= RAIN_FROM ? `${FALLS[condition] ?? 'Rain'} ${Math.round(rain)}%` : '';
 
 interface WeatherDetailProps {
   entity: HassEntity;
@@ -177,10 +235,16 @@ interface WeatherDetailProps {
   night: boolean;
   stats: readonly Stat[];
   days: readonly ForecastDay[];
+  // There is a forecast and it is not to be had.
+  failed: boolean;
+  now: number;
 }
 
-const WeatherDetail: FC<WeatherDetailProps> = ({ entity, text, unit, night, stats, days }) => {
+const WeatherDetail: FC<WeatherDetailProps> = ({ entity, text, unit, night, stats, days, failed, now }) => {
   const { locale } = useHassEnv();
+  // Asked for when somebody looks, not by every pane of the page.
+  const hours = useHourlyForecast(entity.entity_id, now);
+  const anyRain = days.some((d) => d.rain != null);
   return (
     <div className="weather-detail">
       <div className="weather-detail__now">
@@ -192,21 +256,25 @@ const WeatherDetail: FC<WeatherDetailProps> = ({ entity, text, unit, night, stat
         <span className="weather-detail__cond">{stateText('weather', entity.state)}</span>
       </div>
       <Stats items={stats} as="cells" />
+      {hours.data && <HourlyChart hours={hours.data} unit={unit} now={now} />}
+      {hours.phase === 'waiting' && <div className="hourly hourly--waiting" />}
+      {/* Said once, also when neither of the two is to be had. */}
+      {(failed || hours.phase === 'error') && (
+        <span className="slot-note">{notAvailable(failed ? 'Forecast' : 'Hourly forecast')}</span>
+      )}
       {days.length > 0 && (
         <div className="weather-detail__days">
           {days.map((d) => (
             <div key={d.key} className="weather-detail__day">
               <span className="weather-detail__dow">{formatWeekday(d.key, { locale })}</span>
-              <span className="weather-detail__date">{formatDate(d.key, { locale })}</span>
+              <span className="weather-detail__date">{formatDate(d.key, { locale, year: false })}</span>
               <WeatherGlyph condition={d.condition} size={28} />
               <span className="weather-detail__sky">{stateText('weather', d.condition)}</span>
               <span className="weather-detail__temps">
-                <b>
-                  {Math.round(d.hi)}
-                  {'\u00b0'}
-                </b>{' '}
-                {d.lo == null ? '' : `${Math.round(d.lo)}\u00b0`}
+                {d.hi != null && <b>{`${Math.round(d.hi)}\u00b0`}</b>}{' '}
+                {d.lo != null && `${Math.round(d.lo)}\u00b0`}
               </span>
+              {anyRain && <Rain chance={d.rain} />}
             </div>
           ))}
         </div>

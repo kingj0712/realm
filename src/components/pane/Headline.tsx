@@ -21,30 +21,47 @@ interface HeadlineProps {
 // step, it takes two lines.
 export const Headline: FC<HeadlineProps> = ({ children, split, glyph }) => {
   const { h } = usePaneSize();
-  // 0 = too long at any step.
-  const px = usePaneValue((box) => {
+  // Negative = too long at any step, two lines of that size.
+  const step = usePaneValue((box) => {
     const room = heroRoom(box, { graphic: false, micro: false, split }) - (glyph ? GLYPH_PX : 0);
-    return STEPS[h].find((s) => (lineWidth(children) * 1.04 * s) / 12 <= room) ?? 0;
+    const width = (s: number) => (lineWidth(children) * 1.04 * s) / 12;
+    // A line ends at a word, so two of them hold a little less than twice as much.
+    const twice = (s: number) => width(s) <= 2 * room * 0.88;
+    // Half a phone said "Basement water leak..." where one step less says "detected" too.
+    const two = h === 'short' || (!twice(20) && twice(16)) ? -16 : -20;
+    return STEPS[h].find((s) => width(s) <= room) ?? two;
   });
-  const long = px === 0;
-  return (
+  const px = Math.abs(step);
+  const long = step < 0;
+  const mark = glyph && (
+    <span
+      className="headline__glyph"
+      // Its middle on the middle of the capitals, whatever size those are.
+      style={long ? undefined : { transform: `translateY(${10 - Math.round(px * 0.35)}px)` }}
+    >
+      <StatusGlyph kind={glyph} size={20} />
+    </span>
+  );
+  const text = (
+    <span
+      className={`headline${long ? ' is-long' : ''}${px === 44 ? ' is-tall' : ''}`}
+      style={{ fontSize: `calc(${px}px * var(--canvas-scale))` }}
+      title={children}
+    >
+      {children}
+    </span>
+  );
+  // Side by side in a box of their own: the mark belongs to the first line, and whether
+  // there is a second one only the browser knows.
+  return long && mark ? (
+    <span className="headline-pair">
+      {mark}
+      {text}
+    </span>
+  ) : (
     <>
-      {glyph && (
-        <span
-          className={`headline__glyph${long ? ' is-long' : ''}`}
-          // Its middle on the middle of the capitals, whatever size those are.
-          style={long ? undefined : { transform: `translateY(${10 - Math.round(px * 0.35)}px)` }}
-        >
-          <StatusGlyph kind={glyph} size={20} />
-        </span>
-      )}
-      <span
-        className={`headline${long ? ' is-long' : ''}${px === 44 ? ' is-tall' : ''}`}
-        style={{ fontSize: `calc(${px || (h === 'short' ? 16 : 20)}px * var(--canvas-scale))` }}
-        title={children}
-      >
-        {children}
-      </span>
+      {mark}
+      {text}
     </>
   );
 };

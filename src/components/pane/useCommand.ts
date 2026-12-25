@@ -13,6 +13,7 @@ export interface Command extends CommandView {
 // own CommandSpec.
 //   const command = useCommand(entityId);
 //   command.send(switchCommand(entityId, !on));
+// An empty id is the house itself, for a service that has no target.
 export function useCommand(entityId: string): Command {
   const store = useHass();
   const tracker = useMemo(() => new CommandTracker(store, entityId), [store, entityId]);

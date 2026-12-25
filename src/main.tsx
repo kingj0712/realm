@@ -15,6 +15,7 @@ import systemsCss from './styles/panes/systems.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
 import { noteSidebar } from './hass/haSidebar';
+import { inWords } from './hass/refusal';
 import { dashboardSync } from './state';
 // react-grid-layout ships its own stylesheets — pull them as ?inline so they
 // land inside our Shadow DOM along with the rest of Realm's CSS.
@@ -67,9 +68,10 @@ class RealmPanel extends HTMLElement {
     if (!value) return;
     noteSidebar(this._narrow, value);
     dashboardSync.setHass(value);
-    // Installed before the first state sync on purpose: entities that turn
-    // live in that sync then fetch recorded history straight away instead
-    // of briefly getting generated demo history.
+    // Both before the first state sync on purpose: entities that turn live in that
+    // sync then ask Home Assistant straight away, instead of briefly getting generated
+    // demo history. The link looks for itself what this version of HA can do.
+    this.store.setLiveLink(value);
     if (!this.liveHistoryInstalled && typeof value.callApi === 'function') {
       // The provider reads `this._hass` per request, so it always uses the
       // freshest callApi. Request format and parsing live in liveHistory.ts.
@@ -99,7 +101,13 @@ class RealmPanel extends HTMLElement {
         if (!hass?.callService) return;
         // Let errors propagate so HassStore.callService can emit an
         // error ServiceEvent; the global ToastHost surfaces them.
-        await hass.callService(domain, service, data, target as object);
+        // Not from Home Assistant as well (the last argument): its own message lay across
+        // the bottom of the page while the pane and its toast said the same.
+        try {
+          await hass.callService(domain, service, data, target as object, false);
+        } catch (e) {
+          throw await inWords(e, hass);
+        }
       });
       this.liveHandlerInstalled = true;
     }

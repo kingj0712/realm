@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DAY_MS,
   HOUR_MS,
   MINUTE_MS,
+  daysOf,
+  hoursOfToday,
   insertPoint,
   lastIndexAtOrBefore,
   mergeSeries,
@@ -11,6 +14,8 @@ import {
   summarize,
   toSegments,
   trimSeries,
+  type HistoryDay,
+  type HourRow,
   type RawPoint,
 } from './historySeries';
 
@@ -387,5 +392,248 @@ describe('summarize', () => {
   it('starts a day at local midnight', () => {
     const noon = new Date(2026, 11, 24, 12, 30).getTime();
     expect(startOfLocalDay(noon)).toBe(new Date(2026, 11, 24).getTime());
+  });
+});
+
+const T = Date.UTC(2026, 11, 20);
+
+// An hour of the statistics.
+const hour = (i: number, mean: number, more: Partial<HourRow> = {}): HourRow => ({
+  from: T + i * HOUR_MS,
+  to: T + (i + 1) * HOUR_MS,
+  mean,
+  lo: mean,
+  hi: mean,
+  first: mean,
+  last: mean,
+  used: 0,
+  ...more,
+});
+
+describe('hours of the statistics before the readings', () => {
+  const hours = [hour(0, 10, { lo: 2, hi: 40 }), hour(1, 12), hour(2, 14)];
+  const series: RawPoint[] = [
+    { t: T + 2.25 * HOUR_MS, s: '99' },
+    { t: T + 3 * HOUR_MS, s: '20' },
+    { t: T + 3.5 * HOUR_MS, s: '30' },
+  ];
+
+  it('counts every hour once, and the readings from where the last one ends', () => {
+    const points = resample(series, T, T + 4 * HOUR_MS, 4, undefined, hours);
+    expect(points).toEqual([
+      { t: T, v: 10, lo: 2, hi: 40 },
+      { t: T + HOUR_MS, v: 12 },
+      // The 99 is in the average of this hour already.
+      { t: T + 2 * HOUR_MS, v: 14 },
+      { t: T + 3 * HOUR_MS, v: 25, lo: 20, hi: 30 },
+    ]);
+  });
+
+  it('cuts an hour that lies across two buckets', () => {
+    const points = resample(series, T + HOUR_MS / 2, T + 3.5 * HOUR_MS, 3, undefined, hours);
+    expect(points.map((p) => p.v)).toEqual([11, 13, 17]);
+  });
+
+  it('leaves a hole where neither knows anything', () => {
+    const late = series.slice(1);
+    const points = resample(late, T, T + 4 * HOUR_MS, 4, undefined, hours.slice(0, 1));
+    expect(points.map((p) => (p.t - T) / HOUR_MS)).toEqual([0, 3]);
+  });
+
+  it('has the real high and low, an average weighted by time, and the first reading', () => {
+    expect(summarize(series, T, T + 4 * HOUR_MS, hours)).toEqual({
+      lo: 2,
+      hi: 40,
+      mean: (10 + 12 + 14 + 25) / 4,
+      first: 10,
+      used: expect.any(Number),
+      from: T,
+      to: T + 4 * HOUR_MS,
+      knownMs: 4 * HOUR_MS,
+    });
+  });
+
+  it('counts a meter across the seam, and a cut hour for its share', () => {
+    const meter = [
+      hour(0, 101, { first: 100, last: 102, used: 2 }),
+      // Replaced in here: three more on the old one, five on the new.
+      hour(1, 55, { first: 102, last: 5, used: 8 }),
+    ];
+    const readings: RawPoint[] = [
+      { t: T + 1.9 * HOUR_MS, s: '5' },
+      { t: T + 2.5 * HOUR_MS, s: '9' },
+    ];
+    const end = T + 3 * HOUR_MS;
+    expect(summarize(readings, T, end, meter)).toMatchObject({ first: 100, used: 14 });
+    expect(summarize(readings, T + HOUR_MS / 2, end, meter)?.used).toBe(13);
+    // What it counted while neither was looking is found in the next reading.
+    expect(summarize([{ t: T + 2.5 * HOUR_MS, s: '9' }], T, end, meter)?.used).toBe(14);
+  });
+});
+
+describe('daysOf', () => {
+  const at = (day: number, h = 0) => T + day * DAY_MS + h * HOUR_MS;
+  const NOW = at(2, 20);
+  const midnights = [at(0), at(1), at(2)];
+  const readings = (...points: Array<[t: number, state: string]>): RawPoint[] =>
+    points.map(([t, s]) => ({ t, s }));
+  const values = (days: HistoryDay[]) => days.map((d) => d.value);
+
+  it('gives a reading its average of the day', () => {
+    const days = daysOf(readings([at(0), '10'], [at(1, 12), '20']), midnights, NOW, null);
+    // With its real extremes: the average of a day hides the frost of the night.
+    expect(days).toEqual([
+      { from: at(0), value: 10, byNow: null, lo: 10, hi: 10, today: false },
+      { from: at(1), value: 15, byNow: null, lo: 10, hi: 20, today: false },
+      { from: at(2), value: 20, byNow: null, lo: 20, hi: 20, today: true },
+    ]);
+  });
+
+  it('gives a meter what it counted, through the reset at midnight', () => {
+    const series = readings(
+      [at(-1, 23), '7'],
+      [at(0), '0'],
+      [at(0, 10), '12'],
+      [at(1), '0'],
+      [at(1, 10), '30'],
+      [at(2), '0'],
+      [at(2, 8), '4'],
+    );
+    expect(values(daysOf(series, midnights, NOW, 'up'))).toEqual([12, 30, 4]);
+  });
+
+  it('counts back on a net meter, and never takes that for a reset', () => {
+    const net = (...points: Array<[number, string]>) =>
+      values(daysOf(readings([at(0, 23), points[0][1]], ...points), midnights.slice(1), NOW, 'net'));
+    expect(net([at(1), '3'], [at(1, 9), '1'], [at(2), '2'])).toEqual([-2, 1]);
+    expect(net([at(1), '-10'], [at(1, 9), '-8'])).toEqual([2, 0]);
+  });
+
+  it('takes a small drop for a correction, a big one for a reset', () => {
+    const today = (now: string) =>
+      daysOf(readings([at(1, 23), '1000'], [at(2, 1), now]), midnights.slice(2), NOW, 'up')[0].value;
+    expect(today('995')).toBe(-5);
+    expect(today('600')).toBe(600);
+  });
+
+  it('knows what a meter showed when the first day began', () => {
+    const series = readings([at(-1, 2), '5000'], [at(0, 10), '5012'], [at(1, 8), '5015']);
+    expect(values(daysOf(series, midnights, NOW, 'up'))).toEqual([12, 3, 0]);
+    // Also when it moved on the stroke of midnight.
+    const sharp = readings([at(-1, 23), '100'], [at(0), '105']);
+    expect(values(daysOf(sharp, midnights, NOW, 'up'))).toEqual([5, 0, 0]);
+  });
+
+  it('does not make up a day that was missed, or one it only saw the evening of', () => {
+    const series = readings([at(0, 18), '10'], [at(1), 'unavailable'], [at(2), '10']);
+    expect(values(daysOf(series, midnights, NOW, null))).toEqual([null, null, 10]);
+  });
+
+  it('puts today together from the hours and the readings after them', () => {
+    const hours = Array.from({ length: 54 }, (_, i) => hour(i, i < 48 ? 10 : 4, { used: 2, last: 2 * i }));
+    // From six in the morning on it read 14, and 6 was in the last hour already.
+    const series = readings([at(2, 5.5), '6'], [at(2, 6), '14']);
+    expect(values(daysOf(series, midnights, NOW, null, hours))).toEqual([10, 10, (6 * 4 + 14 * 14) / 20]);
+    const meter = readings([at(2, 5.5), '106'], [at(2, 6), '106'], [at(2, 9), '109']);
+    expect(values(daysOf(meter, midnights, NOW, 'up', hours))).toEqual([48, 48, 15]);
+  });
+
+  it('says nothing about a day the statistics know five hours of', () => {
+    // Home Assistant's own row of that day has the average of the five, and does not say.
+    const hours = [0, 1, 2, 3, 4, ...Array.from({ length: 30 }, (_, i) => 24 + i)].map((i) => hour(i, i));
+    expect(values(daysOf([], midnights, NOW, null, hours))).toEqual([null, 35.5, 50.5]);
+  });
+
+  it('shares out an hour with a midnight in it, where the zone is half an hour off', () => {
+    const half = [at(0, 0.5), at(1, 0.5)];
+    const hours = Array.from({ length: 30 }, (_, i) => hour(i, 1, { used: 2 }));
+    expect(values(daysOf([], half, at(1, 6), 'up', hours))).toEqual([48, 11]);
+  });
+
+  it('has no days without midnights', () => {
+    expect(daysOf([], [], NOW, null)).toEqual([]);
+  });
+
+  // An inverter: 1 kWh an hour from eight to five, and offline from dusk to dawn. Home
+  // Assistant writes no row for an hour in which it was.
+  const solar = (day: number, counts = 1) =>
+    Array.from({ length: 9 }, (_, i) => hour(day * 24 + 8 + i, 0, { used: counts, last: day * 9 + i + 1 }));
+
+  it('knows the days of a meter that is offline every night', () => {
+    const hours = [...solar(-1), ...solar(0), ...solar(1)];
+    const today = readings([at(1, 17), 'unavailable'], [at(2, 8), '18.5'], [at(2, 12), '22']);
+    expect(values(daysOf(today, midnights, NOW, 'up', hours))).toEqual([9, 9, 4]);
+    // The same from readings alone, where the first one in the morning has what was
+    // counted since the last one of the evening.
+    const days = [-1, 0, 1].flatMap((d) =>
+      readings([at(d, 8), String(100 + d * 9)], [at(d, 16), String(108 + d * 9)], [at(d, 17), 'unavailable']),
+    );
+    expect(values(daysOf([...days, ...today.slice(1)], midnights, NOW, 'up'))).toEqual([9, 9, 22]);
+    // And not those of a thermometer, whose average it would be of nine hours.
+    expect(values(daysOf([], midnights, NOW, null, hours))).toEqual([null, null, null]);
+  });
+
+  it('has no day for a meter nobody heard of that day, or that began in the middle of it', () => {
+    const silent = [...solar(-1), ...solar(1)];
+    expect(values(daysOf([], midnights, NOW, 'up', silent))).toEqual([null, 9, null]);
+    expect(values(daysOf([], midnights, NOW, 'up', [...solar(0), ...solar(1)]))).toEqual([null, 9, null]);
+  });
+
+  it('knows what a meter had come to at this time of every day', () => {
+    // It is eight in the evening. Two an hour by day, and ten in the last hour of it.
+    const hours = Array.from({ length: 48 }, (_, i) => hour(i, 0, { used: i % 24 === 23 ? 10 : 2, last: i }));
+    const series = readings([at(1, 23.5), '47'], [at(2, 9), '50'], [at(2, 19.9), '53']);
+    const days = daysOf(series, midnights, NOW, 'up', hours);
+    expect(days.map((d) => d.byNow)).toEqual([40, 40, 6]);
+    expect(values(days)).toEqual([56, 56, 6]);
+    // In the middle of an hour it is its share.
+    const half = daysOf(series, midnights, at(2, 20.5), 'up', hours);
+    expect(half.map((d) => d.byNow)).toEqual([41, 41, 6]);
+    // From readings, those that had come in by then.
+    const raw = readings([at(-1, 1), '0'], [at(0, 20), '7'], [at(0, 20.1), '9'], [at(1, 3), '10']);
+    expect(daysOf(raw, midnights, NOW, 'up').map((d) => d.byNow)).toEqual([0, 1, 0]);
+    // By the clock, where the caller says what that is.
+    const marks = [at(0, 19), at(1, 19), NOW];
+    expect(daysOf(series, midnights, NOW, 'up', hours, marks).map((d) => d.byNow)).toEqual([38, 38, 6]);
+  });
+});
+
+describe('hoursOfToday', () => {
+  const at = (day: number, h = 0) => T + day * DAY_MS + h * HOUR_MS;
+  const starts = (count: number) =>
+    Array.from({ length: count }, (_, d) => Array.from({ length: 24 }, (_, h) => at(d, h)));
+  // Six finished days. Every hour counts its own number, and the hours of day 3 are twice that.
+  const past = Array.from({ length: 6 * 24 }, (_, i) =>
+    hour(i, 0, { used: (i % 24) * (i >= 72 && i < 96 ? 2 : 1), last: i }),
+  );
+  const today: RawPoint[] = [
+    { t: at(5, 23.9), s: '143' },
+    { t: at(6, 1.5), s: '146' },
+    { t: at(6, 2.2), s: '147' },
+  ];
+
+  it('is what was counted in each, beside what is usual', () => {
+    const day = hoursOfToday(today, starts(7), at(6, 2.5), 'up', past);
+    expect(day).toHaveLength(24);
+    expect(day.slice(0, 4).map((h) => h.value)).toEqual([0, 3, 1, null]);
+    expect(day.map((h) => h.from)).toEqual(starts(7)[6]);
+    expect(day[10].usual).toBeCloseTo((10 * 7) / 6);
+  });
+
+  it('calls nothing usual that it has seen four times', () => {
+    const day = hoursOfToday(today, starts(7).slice(2), at(6, 2.5), 'up', past.slice(48));
+    expect(day.map((h) => h.usual)).toEqual(Array(24).fill(null));
+    expect(day[1].value).toBe(3);
+  });
+
+  it('has an empty hour where the clocks go forward, and moves no other', () => {
+    // Day 2 has no two o'clock: it begins where three does.
+    const days = starts(7);
+    days[2][2] = days[2][3];
+    const day = hoursOfToday(today, days, at(6, 2.5), 'up', past);
+    expect(day[2].usual).toBeCloseTo((2 * 6) / 6);
+    // What was counted meanwhile is in the hour before.
+    expect(day[1].usual).toBeCloseTo((1 * 7 + 2) / 6);
+    expect(day[3].usual).toBeCloseTo((3 * 7) / 6);
   });
 });

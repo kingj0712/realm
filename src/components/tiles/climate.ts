@@ -62,11 +62,14 @@ export function readClimate({ state, attributes: a }: HassEntity, step?: number)
 const WORDS: Record<string, string> = { fan: 'Fan running' };
 export const actionWord = (action: string): string => WORDS[action] ?? stateText('climate', action);
 
-// The setpoint it is working toward, if it is working at all.
-function goalOf({ action, target, range }: Climate): number | null {
-  if (action === 'heating' || action === 'preheating') return target ?? range?.low ?? null;
-  if (action === 'cooling') return target ?? range?.high ?? null;
-  return null;
+// The setpoint it is working toward and has not reached yet. Null when it rests, and when
+// the room is past it: a heat pump can go on for a while after that.
+export function goalOf(c: Climate): number | null {
+  const work = workOf(c);
+  const goal =
+    work === 'heat' ? (c.target ?? c.range?.low) : work === 'cool' ? (c.target ?? c.range?.high) : null;
+  if (goal == null || c.current == null) return null;
+  return (work === 'cool' ? c.current > goal : c.current < goal) ? goal : null;
 }
 
 // The line under the room temperature: what it is doing, and how far it still has
@@ -76,10 +79,7 @@ export function climateLine(c: Climate, format: (v: number) => string): string {
   if (c.mode === 'off') return 'Off';
   const word = c.action ? actionWord(c.action) : `Set to ${stateText('climate', c.mode).toLowerCase()}`;
   const goal = goalOf(c);
-  if (goal == null || c.current == null) return word;
-  const gap = Math.abs(goal - c.current);
-  const toGo = c.action === 'cooling' ? c.current > goal : c.current < goal;
-  return toGo ? `${word}, ${format(gap)}\u00b0 to go` : word;
+  return goal == null ? word : `${word}, ${format(Math.abs(goal - c.current!))}\u00b0 to go`;
 }
 
 // Which glyph stands for what it does. Null when it is resting.

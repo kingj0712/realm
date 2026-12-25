@@ -1,0 +1,341 @@
+{
+  "about": "A local_calendar over calendar/event/subscribe and over REST, recorded from Home Assistant 2026.12.3",
+  "recordedAt": "2026-12-25T05:11:24.685Z",
+  "timeZone": "America/New_York",
+  "state": {
+    "entity_id": "calendar.family",
+    "state": "off",
+    "attributes": {
+      "message": "Dentist",
+      "all_day": false,
+      "start_time": "2026-12-25 23:30:00",
+      "end_time": "2026-12-26 00:30:00",
+      "location": "Main Street 1",
+      "description": "",
+      "friendly_name": "Family",
+      "supported_features": 7
+    }
+  },
+  "take": {
+    "sent": {
+      "type": "calendar/event/subscribe",
+      "entity_id": "calendar.family",
+      "start": "2026-12-25T00:00:00-05:00",
+      "end": "2027-01-22T00:00:00-05:00"
+    },
+    "events": [
+      {
+        "events": [
+          {
+            "start": "2026-12-25T23:30:00-05:00",
+            "end": "2026-12-26T00:30:00-05:00",
+            "summary": "Dentist",
+            "location": "Main Street 1",
+            "uid": "9f6cc9d8-0021-11f2-8c56-a249024ceff8",
+            "all_day": false
+          },
+          {
+            "start": "2026-12-26T17:00:00-05:00",
+            "end": "2026-12-26T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20261226T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2026-12-27",
+            "end": "2027-01-03",
+            "summary": "School holiday",
+            "description": "Bring the <b>sledge</b>",
+            "uid": "9f6e3958-0021-11f2-8c56-a249024ceff8",
+            "all_day": true
+          },
+          {
+            "start": "2026-12-29",
+            "end": "2026-12-30",
+            "summary": "Birthday",
+            "uid": "9f71bc4a-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20261229",
+            "rrule": "FREQ=YEARLY",
+            "all_day": true
+          },
+          {
+            "start": "2027-01-02T17:00:00-05:00",
+            "end": "2027-01-02T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270102T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2027-01-09T17:00:00-05:00",
+            "end": "2027-01-09T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270109T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2027-01-16T17:00:00-05:00",
+            "end": "2027-01-16T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270116T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          }
+        ]
+      },
+      {
+        "events": [
+          {
+            "start": "2026-12-25T23:30:00-05:00",
+            "end": "2026-12-26T00:30:00-05:00",
+            "summary": "Dentist",
+            "location": "Main Street 1",
+            "uid": "9f6cc9d8-0021-11f2-8c56-a249024ceff8",
+            "all_day": false
+          },
+          {
+            "start": "2026-12-26T09:00:00-05:00",
+            "end": "2026-12-26T10:00:00-05:00",
+            "summary": "Plumber",
+            "uid": "a04f79fe-0021-11f2-8c56-a249024ceff8",
+            "all_day": false
+          },
+          {
+            "start": "2026-12-26T17:00:00-05:00",
+            "end": "2026-12-26T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20261226T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2026-12-27",
+            "end": "2027-01-03",
+            "summary": "School holiday",
+            "description": "Bring the <b>sledge</b>",
+            "uid": "9f6e3958-0021-11f2-8c56-a249024ceff8",
+            "all_day": true
+          },
+          {
+            "start": "2026-12-29",
+            "end": "2026-12-30",
+            "summary": "Birthday",
+            "uid": "9f71bc4a-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20261229",
+            "rrule": "FREQ=YEARLY",
+            "all_day": true
+          },
+          {
+            "start": "2027-01-02T17:00:00-05:00",
+            "end": "2027-01-02T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270102T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2027-01-09T17:00:00-05:00",
+            "end": "2027-01-09T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270109T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2027-01-16T17:00:00-05:00",
+            "end": "2027-01-16T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270116T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          }
+        ]
+      },
+      {
+        "events": [
+          {
+            "start": "2026-12-25T23:30:00-05:00",
+            "end": "2026-12-26T00:30:00-05:00",
+            "summary": "Dentist",
+            "location": "Main Street 1",
+            "uid": "9f6cc9d8-0021-11f2-8c56-a249024ceff8",
+            "all_day": false
+          },
+          {
+            "start": "2026-12-26T17:00:00-05:00",
+            "end": "2026-12-26T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20261226T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2026-12-27",
+            "end": "2027-01-03",
+            "summary": "School holiday",
+            "description": "Bring the <b>sledge</b>",
+            "uid": "9f6e3958-0021-11f2-8c56-a249024ceff8",
+            "all_day": true
+          },
+          {
+            "start": "2026-12-29",
+            "end": "2026-12-30",
+            "summary": "Birthday",
+            "uid": "9f71bc4a-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20261229",
+            "rrule": "FREQ=YEARLY",
+            "all_day": true
+          },
+          {
+            "start": "2027-01-02T17:00:00-05:00",
+            "end": "2027-01-02T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270102T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2027-01-09T17:00:00-05:00",
+            "end": "2027-01-09T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270109T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          },
+          {
+            "start": "2027-01-16T17:00:00-05:00",
+            "end": "2027-01-16T18:00:00-05:00",
+            "summary": "Swimming",
+            "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+            "recurrence_id": "20270116T170000",
+            "rrule": "FREQ=WEEKLY;COUNT=6",
+            "all_day": false
+          }
+        ]
+      }
+    ]
+  },
+  "rest": {
+    "path": "calendars/calendar.family?start=2026-12-25T00%3A00%3A00-05%3A00&end=2027-01-22T00%3A00%3A00-05%3A00",
+    "answer": [
+      {
+        "start": {
+          "dateTime": "2026-12-25T23:30:00-05:00"
+        },
+        "end": {
+          "dateTime": "2026-12-26T00:30:00-05:00"
+        },
+        "summary": "Dentist",
+        "description": null,
+        "location": "Main Street 1",
+        "uid": "9f6cc9d8-0021-11f2-8c56-a249024ceff8",
+        "recurrence_id": null,
+        "rrule": null,
+        "status": null
+      },
+      {
+        "start": {
+          "dateTime": "2026-12-26T17:00:00-05:00"
+        },
+        "end": {
+          "dateTime": "2026-12-26T18:00:00-05:00"
+        },
+        "summary": "Swimming",
+        "description": null,
+        "location": null,
+        "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+        "recurrence_id": "20261226T170000",
+        "rrule": "FREQ=WEEKLY;COUNT=6",
+        "status": null
+      },
+      {
+        "start": {
+          "date": "2026-12-27"
+        },
+        "end": {
+          "date": "2027-01-03"
+        },
+        "summary": "School holiday",
+        "description": "Bring the <b>sledge</b>",
+        "location": null,
+        "uid": "9f6e3958-0021-11f2-8c56-a249024ceff8",
+        "recurrence_id": null,
+        "rrule": null,
+        "status": null
+      },
+      {
+        "start": {
+          "date": "2026-12-29"
+        },
+        "end": {
+          "date": "2026-12-30"
+        },
+        "summary": "Birthday",
+        "description": null,
+        "location": null,
+        "uid": "9f71bc4a-0021-11f2-8c56-a249024ceff8",
+        "recurrence_id": "20261229",
+        "rrule": "FREQ=YEARLY",
+        "status": null
+      },
+      {
+        "start": {
+          "dateTime": "2027-01-02T17:00:00-05:00"
+        },
+        "end": {
+          "dateTime": "2027-01-02T18:00:00-05:00"
+        },
+        "summary": "Swimming",
+        "description": null,
+        "location": null,
+        "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+        "recurrence_id": "20270102T170000",
+        "rrule": "FREQ=WEEKLY;COUNT=6",
+        "status": null
+      },
+      {
+        "start": {
+          "dateTime": "2027-01-09T17:00:00-05:00"
+        },
+        "end": {
+          "dateTime": "2027-01-09T18:00:00-05:00"
+        },
+        "summary": "Swimming",
+        "description": null,
+        "location": null,
+        "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+        "recurrence_id": "20270109T170000",
+        "rrule": "FREQ=WEEKLY;COUNT=6",
+        "status": null
+      },
+      {
+        "start": {
+          "dateTime": "2027-01-16T17:00:00-05:00"
+        },
+        "end": {
+          "dateTime": "2027-01-16T18:00:00-05:00"
+        },
+        "summary": "Swimming",
+        "description": null,
+        "location": null,
+        "uid": "9f702cf4-0021-11f2-8c56-a249024ceff8",
+        "recurrence_id": "20270116T170000",
+        "rrule": "FREQ=WEEKLY;COUNT=6",
+        "status": null
+      }
+    ]
+  }
+}

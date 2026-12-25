@@ -2,9 +2,20 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { useDateWord } from './useDateWord';
 import { useEntityDisplay, useHassEnv } from '../../hass';
-import { stateText } from '../../format/stateText';
-import { Annunciator, ContextLine, StateWord, useLampLead, useStateStory } from '../pane';
+import { shortText, stateText } from '../../format/stateText';
+import { Icon } from '../Icon';
+import {
+  Annunciator,
+  ContextLine,
+  StateWord,
+  entityIcons,
+  isRestState,
+  switchStates,
+  useLampLead,
+  useStateStory,
+} from '../pane';
 
 interface StatusMapping {
   text: string;
@@ -15,8 +26,8 @@ interface StatusTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
-  // Override the wording and status for this pane. `on` applies when the
-  // state is 'on', `off` to every other state. Leave it unset and the words
+  // Override the wording and status for this pane. `on` applies when the state is
+  // 'on' (or open, or unlocked), `off` to the others. Leave it unset and the words
   // come from the entity's device class (a door says Open or Closed, a leak
   // sensor Leak or Dry), see format/stateText.ts.
   states?: { on?: StatusMapping; off?: StatusMapping };
@@ -24,6 +35,10 @@ interface StatusTileProps {
 
 // ok and idle are the resting states: closed, locked, off, dry.
 const isRest = (status: TileStatus) => status === 'ok' || status === 'idle';
+// The words nobody has a status for are idle too: Playing, Cleaning, Heat. Those are not
+// at rest, and beside a lamp that is On they looked switched off.
+const works = (state: string, status: TileStatus) =>
+  !isRest(status) || (status === 'idle' && state !== 'on' && !isRestState(state));
 
 export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states }) => {
   const display = useEntityDisplay(entityId);
@@ -34,8 +49,13 @@ export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states 
 
   // The wording for any state of this entity, not only the current one: the
   // history needs the words of the others.
+  // Notes to self: a lock never says on. With the owner's two words on it, an unlocked
+  // one got the word for off, and that is Locked. Jammed has no word of theirs.
+  const [onState, offState] = switchStates(entityId);
+  const customOf = (state: string): StatusMapping | undefined =>
+    state === onState ? states?.on : state === offState || offState === 'off' ? states?.off : undefined;
   const describe = (state: string): StatusMapping => {
-    const custom = state === 'on' ? states?.on : states?.off;
+    const custom = customOf(state);
     if (custom) return custom;
     if (!display.entity) return { text: '', status: 'idle' };
     return stateText(
@@ -45,17 +65,19 @@ export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states 
   };
   const state = display.missing ? '' : display.entity.state;
   const now = describe(state);
-  const twoState = state === 'on' || state === 'off';
-  const words = twoState ? [describe('on').text, describe('off').text] : [now.text];
+  const isActive = (s: string) => (customOf(s) ? !isRest(describe(s).status) : works(s, describe(s).status));
+  const twoState = state === onState || state === offState;
+  const words = twoState ? [describe(onState).text, describe(offState).text] : [now.text];
+  const date = useDateWord(display.entity);
   const story = useStateStory({
     entity: display.missing ? null : display.entity,
     describe: (s) => {
       const { text, status } = describe(s);
       // An open door is amber while it is open. Once it is shut that is history,
       // and only a real alarm keeps its color there.
-      return { text, tone: isRest(status) ? 'rest' : status === 'alarm' ? 'alarm' : 'active' };
+      return { text, tone: status === 'alarm' ? 'alarm' : isActive(s) ? 'active' : 'rest' };
     },
-    activeWord: twoState ? words.find((_, i) => !isRest(describe(['on', 'off'][i]).status)) : undefined,
+    activeWord: twoState ? words.find((_, i) => isActive([onState, offState][i])) : undefined,
     quiet: 'No change',
     words,
     lead,
@@ -68,7 +90,9 @@ export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states 
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
   const entity = display.entity;
 
-  const active = !isRest(now.status);
+  const active = isActive(state);
+  const icons = entityIcons(entity);
+  const brief = customOf(state) ? undefined : shortText(entity);
 
   return (
     <>
@@ -86,9 +110,15 @@ export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states 
               status={
                 now.status === 'alarm' || now.status === 'warn' ? now.status : active ? 'active' : 'rest'
               }
-              icon={icon}
+              icon={icon ?? <Icon path={isRestState(state) ? icons.icon : icons.iconOn} />}
             />
-            <StateWord text={now.text} words={words} active={active} lead={lead} />
+            <StateWord
+              text={date ?? now.text}
+              words={date ? undefined : words}
+              short={brief ? { text: brief } : undefined}
+              active={active}
+              lead={lead}
+            />
           </>
         }
         context={<ContextLine>{story.line}</ContextLine>}

@@ -306,6 +306,49 @@ test.describe('pane status', () => {
     expect(s.outline).toBe('solid');
   });
 
+  test('a headline too long for a short pane is two lines, and nothing of a third', async ({ page }) => {
+    await open(page, [{ id: 'news', type: 'NotificationFeedTile', x: 0, y: 0, w: 3, h: 4, props: {} }]);
+    const news = page.locator('[data-tile-id="news"]');
+    // Somebody else's words: put there by hand, in the size Headline.tsx gives them. The line
+    // under it is out of the way, only the headline can make a difference.
+    const paint = async (third: string, padding = '') => {
+      await news.locator('.headline').evaluate(
+        (el: HTMLElement, [third, padding]) => {
+          el.classList.add('is-long');
+          el.style.fontSize = '16px';
+          el.style.paddingBottom = padding;
+          el.style.marginBottom = '';
+          // More room below without a move of the box, which stands on its floor.
+          if (padding) {
+            const { marginBottom, paddingBottom } = getComputedStyle(el);
+            el.style.paddingBottom = '';
+            const own = getComputedStyle(el).paddingBottom;
+            el.style.paddingBottom = padding;
+            el.style.marginBottom = `calc(${marginBottom} + ${own} - ${paddingBottom})`;
+          }
+          el.replaceChildren('Eine Zeile', document.createElement('br'), 'jeden Tag gegen');
+          if (third) el.append(document.createElement('br'), third);
+          el.closest('.tile')!.querySelector<HTMLElement>('.context-line')!.style.visibility = 'hidden';
+        },
+        [third, padding],
+      );
+      return (await news.screenshot({ animations: 'disabled' })).toString('base64');
+    };
+    // Notes to self: what is painted, and not a number of the box. That said 1.9px of padding
+    // and was green while the dots of an ü stood under the second line.
+    const low = await paint('nnnnnnnn');
+    expect((await paint('äöüåéijäöü')) === low, 'nothing of the third line').toBe(true);
+    const cut = await paint('');
+    expect((await paint('', '0.4em')) === cut, 'the whole tail of the g').toBe(true);
+    // The harness sees a difference where there is one.
+    expect((await paint('äöüåéijäöü', '0.4em')) === cut).toBe(false);
+    const high = await news.locator('.headline').evaluate((el) => {
+      const { marginTop, marginBottom } = getComputedStyle(el);
+      return el.getBoundingClientRect().height + parseFloat(marginTop) + parseFloat(marginBottom);
+    });
+    expect(high).toBeLessThanOrEqual(33);
+  });
+
   test('hovering an alarmed pane keeps its tint', async ({ page }) => {
     await open(page, wall(3, 4));
     await pane(page, 'alarm').hover();

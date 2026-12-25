@@ -73,9 +73,12 @@
   overflow: hidden;
   color: var(--on-surface-variant);
 }
+/* A service with two days of hours has one day ahead. It stands where the first of seven
+   would, and not alone in the middle. */
 .forecast__item {
   flex: 1 1 0;
   min-width: 0;
+  max-width: 96px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -161,6 +164,7 @@
 }
 .forecast--rows .forecast__item {
   flex: 0 0 var(--forecast-row);
+  max-width: none;
   flex-direction: row;
   gap: var(--space-2);
 }
@@ -184,10 +188,15 @@
   border-radius: var(--radius-sm);
   background: var(--ink-track);
 }
+.forecast__track.is-empty {
+  background: none;
+}
 .forecast--rows .forecast__bar {
   position: absolute;
   top: 0;
   bottom: 0;
+  /* A day as cold as its night is a dot and not nothing. */
+  min-width: var(--space-1);
 }
 
 /* The full forecast, in the sheet the pane opens. */
@@ -244,6 +253,132 @@
 .weather-detail__temps b {
   font-weight: var(--weight-value);
   color: var(--on-surface);
+}
+
+/* The next 24 hours in the same sheet: the recorder's window, looking ahead. */
+.hourly__title {
+  margin-bottom: var(--space-1h);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.hourly__well {
+  --trend-ground: var(--bg-well);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  background: var(--bg-well);
+  border-radius: var(--radius-sm);
+}
+.hourly__plots {
+  position: relative;
+  /* The finger reads hours sideways and still scrolls the sheet. */
+  touch-action: pan-y;
+}
+/* Its place, for the moment until the hours are here. */
+.hourly--waiting {
+  height: calc(210px + var(--space-1h));
+}
+.hourly__temps {
+  margin-right: 0;
+}
+.hourly__num {
+  position: absolute;
+  width: 0;
+  font: var(--type-micro);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.hourly__num > span {
+  position: absolute;
+  left: 0;
+}
+.hourly__num--hi > span {
+  bottom: 2px;
+}
+.hourly__num--lo > span {
+  top: 2px;
+}
+.hourly__rain {
+  margin-top: var(--space-1);
+}
+.hourly__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.hourly__name svg {
+  color: var(--series-1);
+}
+.hourly__bars {
+  position: relative;
+  height: 40px;
+  margin-top: var(--lh-16);
+}
+/* As the bars of a week: a tint with a lit top edge. */
+.hourly__bar {
+  position: absolute;
+  bottom: 0;
+  background: var(--status-active-bg-strong);
+  background-clip: content-box;
+  padding: 0 1px;
+}
+.hourly__bar::before {
+  content: '';
+  display: block;
+  height: 1px;
+  background: var(--series-1);
+}
+.hourly__axis {
+  position: relative;
+  height: var(--lh-16);
+  margin-top: var(--space-half);
+  border-top: 1px solid var(--line-control);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.hourly__axis > span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.hourly__axis > .is-now {
+  left: 0;
+  transform: none;
+}
+/* What the hour under the pointer has, written as in the other plots. */
+.hourly__pointer {
+  position: absolute;
+  top: 0;
+  bottom: var(--lh-16);
+  border-left: 1px solid var(--line-required);
+  pointer-events: none;
+}
+.hourly__read {
+  position: absolute;
+  top: 0;
+  left: var(--space-2);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  font: var(--type-stamp);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.hourly__read.is-left {
+  left: auto;
+  right: var(--space-2);
+}
+.hourly__when {
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.hourly__chance {
+  color: var(--on-surface-variant);
 }
 
 /* ---- a length of time as the hero: 2 h 37 min -------------------------------- */
@@ -645,6 +780,17 @@
   background: var(--status-active-bg-strong);
   color: var(--on-surface);
 }
+/* Under the days of a holiday, from the one to the next. */
+.week-grid__day.is-in-span {
+  position: relative;
+}
+.week-grid__day.is-in-span::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--status-active-border);
+}
 .week-grid__day.is-today.is-noted {
   box-shadow: inset 0 0 0 1px var(--on-surface);
 }
@@ -731,6 +877,10 @@
   font: var(--type-context);
   line-height: var(--lh-20);
   color: var(--on-surface-variant);
+}
+.agenda-detail__until {
+  display: block;
+  color: var(--on-surface-muted);
 }
 .agenda-detail__time {
   font: var(--type-stamp);

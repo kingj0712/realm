@@ -1,0 +1,242 @@
+{
+  "about": "weather/subscribe_forecast of the demo integration, recorded from Home Assistant 2026.12.3",
+  "recordedAt": "2026-12-25T05:11:21.022Z",
+  "timeZone": "America/New_York",
+  "state": {
+    "entity_id": "weather.demo_weather_north",
+    "state": "rainy",
+    "attributes": {
+      "temperature_unit": "°C",
+      "pressure_unit": "hPa",
+      "wind_speed_unit": "km/h",
+      "visibility_unit": "km",
+      "precipitation_unit": "mm",
+      "temperature": -24.4,
+      "humidity": 54,
+      "pressure": 33423.66,
+      "wind_speed": 7.72,
+      "attribution": "Powered by Home Assistant",
+      "friendly_name": "Demo Weather North",
+      "supported_features": 7
+    }
+  },
+  "takes": [
+    {
+      "sent": {
+        "type": "weather/subscribe_forecast",
+        "entity_id": "weather.demo_weather_north",
+        "forecast_type": "daily"
+      },
+      "events": [
+        {
+          "type": "daily",
+          "forecast": [
+            {
+              "datetime": "2026-12-25T16:00:18.896631-05:00",
+              "condition": "snowy",
+              "precipitation": 2,
+              "temperature": -23.3,
+              "templow": -26.1,
+              "precipitation_probability": 60
+            },
+            {
+              "datetime": "2026-12-26T16:00:18.896631-05:00",
+              "condition": "partlycloudy",
+              "precipitation": 1,
+              "temperature": -25,
+              "templow": -25.6,
+              "precipitation_probability": 25
+            },
+            {
+              "datetime": "2026-12-27T16:00:18.896631-05:00",
+              "condition": "sunny",
+              "precipitation": 0,
+              "temperature": -27.8,
+              "templow": -30,
+              "precipitation_probability": 70
+            },
+            {
+              "datetime": "2026-12-28T16:00:18.896631-05:00",
+              "condition": "sunny",
+              "precipitation": 0.1,
+              "temperature": -30.6,
+              "templow": -30.6,
+              "precipitation_probability": 90
+            },
+            {
+              "datetime": "2026-12-29T16:00:18.896631-05:00",
+              "condition": "snowy",
+              "precipitation": 4,
+              "temperature": -28.3,
+              "templow": -28.9,
+              "precipitation_probability": 40
+            },
+            {
+              "datetime": "2026-12-30T16:00:18.896631-05:00",
+              "condition": "sunny",
+              "precipitation": 0.3,
+              "temperature": -25.6,
+              "templow": -28.3,
+              "precipitation_probability": 0
+            },
+            {
+              "datetime": "2026-12-31T16:00:18.896631-05:00",
+              "condition": "sunny",
+              "precipitation": 0,
+              "temperature": -22.8,
+              "templow": -24.4,
+              "precipitation_probability": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sent": {
+        "type": "weather/subscribe_forecast",
+        "entity_id": "weather.demo_weather_north",
+        "forecast_type": "hourly"
+      },
+      "events": [
+        {
+          "type": "hourly",
+          "forecast": [
+            {
+              "datetime": "2026-12-25T16:00:19.599215-05:00",
+              "condition": "sunny",
+              "precipitation": 2,
+              "temperature": -23.3,
+              "templow": -26.1,
+              "precipitation_probability": 60
+            },
+            {
+              "datetime": "2026-12-25T17:00:19.599215-05:00",
+              "condition": "sunny",
+              "precipitation": 1,
+              "temperature": -25,
+              "templow": -25.6,
+              "precipitation_probability": 25
+            },
+            {
+              "datetime": "2026-12-25T18:00:19.599215-05:00",
+              "condition": "sunny",
+              "precipitation": 0,
+              "temperature": -27.8,
+              "templow": -30,
+              "precipitation_probability": 70
+            },
+            {
+              "datetime": "2026-12-25T19:00:19.599215-05:00",
+              "condition": "sunny",
+              "precipitation": 0.1,
+              "temperature": -30.6,
+              "templow": -30.6,
+              "precipitation_probability": 90
+            },
+            {
+              "datetime": "2026-12-25T20:00:19.599215-05:00",
+              "condition": "sunny",
+              "precipitation": 4,
+              "temperature": -28.3,
+              "templow": -28.9,
+              "precipitation_probability": 40
+            },
+            {
+              "datetime": "2026-12-25T21:00:19.599215-05:00",
+              "condition": "sunny",
+              "precipitation": 0.3,
+              "temperature": -25.6,
+              "templow": -28.3,
+              "precipitation_probability": 0
+            },
+            {
+              "datetime": "2026-12-25T22:00:19.599215-05:00",
+              "condition": "sunny",
+              "precipitation": 0,
+              "temperature": -22.8,
+              "templow": -24.4,
+              "precipitation_probability": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sent": {
+        "type": "weather/subscribe_forecast",
+        "entity_id": "weather.demo_weather_north",
+        "forecast_type": "twice_daily"
+      },
+      "events": [
+        {
+          "type": "twice_daily",
+          "forecast": [
+            {
+              "datetime": "2026-12-25T11:00:20.304847-05:00",
+              "condition": "snowy",
+              "precipitation": 2,
+              "temperature": -23.3,
+              "templow": -26.1,
+              "precipitation_probability": 60,
+              "is_daytime": true
+            },
+            {
+              "datetime": "2026-12-25T23:00:20.304847-05:00",
+              "condition": "partlycloudy",
+              "precipitation": 1,
+              "temperature": -25,
+              "templow": -25.6,
+              "precipitation_probability": 25,
+              "is_daytime": false
+            },
+            {
+              "datetime": "2026-12-26T11:00:20.304847-05:00",
+              "condition": "sunny",
+              "precipitation": 0,
+              "temperature": -27.8,
+              "templow": -30,
+              "precipitation_probability": 70,
+              "is_daytime": true
+            },
+            {
+              "datetime": "2026-12-26T23:00:20.304847-05:00",
+              "condition": "sunny",
+              "precipitation": 0.1,
+              "temperature": -30.6,
+              "templow": -30.6,
+              "precipitation_probability": 90,
+              "is_daytime": false
+            },
+            {
+              "datetime": "2026-12-27T11:00:20.304847-05:00",
+              "condition": "snowy",
+              "precipitation": 4,
+              "temperature": -28.3,
+              "templow": -28.9,
+              "precipitation_probability": 40,
+              "is_daytime": true
+            },
+            {
+              "datetime": "2026-12-27T23:00:20.304847-05:00",
+              "condition": "sunny",
+              "precipitation": 0.3,
+              "temperature": -25.6,
+              "templow": -28.3,
+              "precipitation_probability": 0,
+              "is_daytime": false
+            },
+            {
+              "datetime": "2026-12-28T11:00:20.304847-05:00",
+              "condition": "sunny",
+              "precipitation": 0,
+              "temperature": -22.8,
+              "templow": -24.4,
+              "precipitation_probability": 0,
+              "is_daytime": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

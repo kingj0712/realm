@@ -93,8 +93,10 @@ export interface HassWsMessage {
 // Unlike `hass` itself this object stays the same for the life of the page.
 // Notes to self:
 // - resubscribe: false makes the caller responsible for subscribing again
-//   after a dropped link. src/state/sync/hassLink.ts says why Realm wants that.
+//   after a dropped link. src/hass/live/link.ts says why Realm wants that, and
+//   src/state/sync/hassLink.ts does the same for the dashboard.
 // - 'ready' fires on every (re)connect, 'disconnected' on every drop.
+// - It writes the id of the message into the message object it is given.
 export interface HassConnection {
   connected?: boolean;
   subscribeMessage: (
@@ -125,7 +127,7 @@ export interface Hass {
     target?: ServiceTarget,
   ) => Promise<unknown>;
   callApi: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
-  connection: unknown;
+  connection: HassConnection;
 }
 
 // The part of HA's `hass` object Realm reads, with every field optional.
@@ -137,15 +139,28 @@ export interface Hass {
 //   state change, so anything holding it would re-render constantly).
 // - locale, entities and formatEntityState feed the formatters in src/format
 //   (through HassStore.setEnv and the useHassEnv hook).
-// - callWS and connection carry the dashboard to and from Home Assistant
-//   (src/state/sync). user helps there (who may edit), and so does config (is HA
-//   still starting), which also has the clock of the house.
+// - callWS and connection are for what is not in a state: the live data sources
+//   (src/hass/live/link.ts) and the dashboard itself (src/state/sync). user helps
+//   there (who may edit), and so does config (is HA still starting), which also has
+//   the clock of the house.
 // - dockedSidebar and kioskMode decide whether the top bar shows a menu button
 //   (src/hass/haSidebar.ts).
 export interface HassLike {
   states?: Record<string, HassEntity>;
-  callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
+  callService?: (
+    domain: string,
+    service: string,
+    data?: object,
+    target?: object,
+    // Left out, Home Assistant's page shows a message of its own when it is refused.
+    notifyOnError?: boolean,
+  ) => Promise<unknown> | void;
   callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
+  // The texts an integration brings along, such as why it refuses something.
+  loadBackendTranslation?: (
+    category: string,
+    integration: string,
+  ) => Promise<(key: string, placeholders?: Record<string, string>) => string>;
   locale?: HassLocale;
   entities?: Record<string, HassEntityRegistryEntry>;
   formatEntityState?: HassFormatEntityState;

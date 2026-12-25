@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_MS, HOUR_MS, type StateSegment } from '../../hass/historySeries';
-import { daysFromHistory, daysFromList, summarizeDays } from './dailyValues';
+import { DAY_MS, HOUR_MS } from '../../hass/historySeries';
+import { figuresAs, figuresIn } from './dayFigures';
+import { daysFromList, summarizeDays, usualByNow, type DayValue } from './dailyValues';
 import { flowFits, flowGeometry, flowSeconds, pipeWidth } from './flowGeometry';
 import { plotLine, plotSpread, timeTicks, valueTicks } from './plotAxis';
 import { mixOf, mixText, roleOf } from './powerRoles';
@@ -121,87 +122,91 @@ describe('days from a list', () => {
   });
 });
 
-describe('days from the recorder', () => {
-  // Segments that follow each other, each from its time to the next one's.
-  const run = (...points: Array<[t: number, state: string]>): StateSegment[] =>
-    points.map(([start, state], i) => ({ state, start, end: points[i + 1]?.[0] ?? NOW }));
-
-  it('gives a reading its average of the day', () => {
-    const noon = midnight(1) + 12 * HOUR_MS;
-    const days = daysFromHistory(run([midnight(2), '10'], [noon, '20']), NOW, 3, null);
-    expect(days.map((d) => d.value)).toEqual([10, 15, 20]);
-  });
-
-  it('gives a meter what it counted, through the reset at midnight', () => {
-    const segments = run(
-      [midnight(2) - HOUR_MS, '7'],
-      [midnight(2), '0'],
-      [midnight(2) + 10 * HOUR_MS, '12'],
-      [midnight(1), '0'],
-      [midnight(1) + 10 * HOUR_MS, '30'],
-      [midnight(0), '0'],
-      [midnight(0) + 8 * HOUR_MS, '4'],
-    );
-    expect(daysFromHistory(segments, NOW, 3, 'up').map((d) => d.value)).toEqual([12, 30, 4]);
-  });
-
-  it('counts back on a net meter, and never takes that for a reset', () => {
-    const net = (...points: Array<[number, string]>) =>
-      daysFromHistory(run([midnight(1) - HOUR_MS, points[0][1]], ...points), NOW, 2, 'net').map(
-        (d) => d.value,
-      );
-    expect(net([midnight(1), '3'], [midnight(1) + 9 * HOUR_MS, '1'], [midnight(0), '2'])).toEqual([-2, 1]);
-    expect(net([midnight(1), '-10'], [midnight(1) + 9 * HOUR_MS, '-8'])).toEqual([2, 0]);
-  });
-
-  it('takes a small drop for a correction, a big one for a reset', () => {
-    const at = (now: string) =>
-      daysFromHistory(run([midnight(0) - HOUR_MS, '1000'], [midnight(0) + HOUR_MS, now]), NOW, 1, 'up')[0]
-        .value;
-    expect(at('995')).toBe(-5);
-    expect(at('600')).toBe(600);
-  });
-
-  it('counts the same on a meter that never resets', () => {
-    const segments = run(
-      [midnight(1) - HOUR_MS, '5000'],
-      [midnight(1) + 10 * HOUR_MS, '5012'],
-      [midnight(0) + 8 * HOUR_MS, '5015'],
-    );
-    expect(daysFromHistory(segments, NOW, 2, 'up').map((d) => d.value)).toEqual([12, 3]);
-  });
-
-  it('leaves out the days before the recorder starts, and does not make up the ones it missed', () => {
-    const segments = run(
-      [midnight(5), '10'],
-      [midnight(4), 'unavailable'],
-      [midnight(3), '10'],
-      [midnight(0), '10'],
-    );
-    const days = daysFromHistory(segments, NOW, 14, null);
-    expect(days).toHaveLength(6);
-    expect(days.map((d) => d.value)).toEqual([10, null, 10, 10, 10, 10]);
-  });
-
-  it('says nothing about a day it only saw the evening of', () => {
-    const segments = run([midnight(1) + 18 * HOUR_MS, '10']);
-    expect(daysFromHistory(segments, NOW, 5, null).map((d) => d.today)).toEqual([true]);
-  });
-});
-
 describe('summarizeDays', () => {
   const days = daysFromList([20, 40, 30, 2], NOW, 14);
 
-  it('keeps a day that is still going out of the average and the low of an amount', () => {
-    const sum = summarizeDays(days, true)!;
+  it('keeps a day that is still going out of the average', () => {
+    const sum = summarizeDays(days)!;
     expect(sum.average).toBe(30);
-    expect(sum.lo.value).toBe(20);
+    expect(sum.averaged).toBe(3);
     expect(sum.total).toBe(92);
     expect(sum.count).toBe(4);
   });
 
   it('has nothing to say about nothing', () => {
-    expect(summarizeDays([], true)).toBeNull();
+    expect(summarizeDays([])).toBeNull();
+  });
+});
+
+describe('what is usual by now', () => {
+  const by = (...hours: (number | null)[]): DayValue[] =>
+    hours.map((byNow, i) => ({
+      ...{ from: i, value: byNow == null ? null : byNow * 2, byNow, lo: null, hi: null },
+      today: i === hours.length - 1,
+    }));
+
+  it('is the average of the finished days, from five of them on', () => {
+    expect(usualByNow(by(8, 10, 9, 11, 12, 99))).toBe(10);
+    expect(usualByNow(by(8, 10, null, 9, 11, 12, 99))).toBe(10);
+    expect(usualByNow(by(8, 10, 9, 11, 99))).toBeNull();
+    // A list has no hours.
+    expect(usualByNow(daysFromList([1, 2, 3, 4, 5, 6, 7], NOW, 7))).toBeNull();
+  });
+
+  it('is nothing for what does not happen on most days', () => {
+    expect(usualByNow(by(0, 0, 40, 0, 0, 40, 0, 0))).toBeNull();
+    expect(usualByNow(by(0, 3, 4, 0, 2, 6, 0))).toBe(2.5);
+  });
+});
+
+describe('figuresAs', () => {
+  const hero = { text: '3,281.88', unit: 'L' };
+  const month = [
+    { label: 'High', value: '399.93', unit: 'Dec 14' },
+    { label: 'Low', value: '160.05', unit: 'Dec 16' },
+    { label: 'Total, 28 d', value: '7,589.33', unit: 'L' },
+  ];
+  const small = [
+    { label: 'High', value: '20', unit: 'Dec 14' },
+    { label: 'Low', value: '8', unit: 'Dec 16' },
+  ];
+
+  it('stands them in rows where a number and its date are wider than a cell', () => {
+    // Home Assistant's sidebar leaves 282px for three columns of a 1440 screen.
+    expect(figuresAs({ w: 282, h: 328 }, hero, month)).toBe('rows');
+    expect(figuresAs({ w: 572, h: 328 }, hero, month)).toBe('rows');
+    expect(figuresAs({ w: 736, h: 328 }, hero, month)).toBeUndefined();
+    expect(figuresAs({ w: 282, h: 328 }, hero, small)).toBeUndefined();
+  });
+
+  it('has as many as stand in one row, and three at least', () => {
+    const today = { text: '11.3', unit: 'kWh' };
+    expect(figuresIn({ w: 282, h: 328 }, today)).toBe(3);
+    // XL beside the sidebar of Home Assistant, and without it.
+    expect(figuresIn({ w: 572, h: 328 }, today)).toBe(3);
+    expect(figuresIn({ w: 736, h: 328 }, today)).toBeGreaterThanOrEqual(4);
+    // Rows under each other, and the strip.
+    expect(figuresIn({ w: 572, h: 216 }, today)).toBe(Infinity);
+    expect(figuresIn({ w: 1152, h: 104 }, today)).toBe(Infinity);
+  });
+
+  it('counts the last one of a row to the edge of the pane', () => {
+    // A meter in Wh: the third number stood 3px over it.
+    const big = ['18,894', '105,394', '431,389'].map((value) => ({ label: 'x', value }));
+    expect(figuresAs({ w: 282, h: 328 }, hero, big)).toBe('rows');
+    expect(figuresAs({ w: 336, h: 328 }, hero, big)).toBeUndefined();
+  });
+
+  it('leaves the other sizes to the pane', () => {
+    for (const box of [
+      { w: 282, h: 216 },
+      { w: 175, h: 328 },
+      { w: 1152, h: 104 },
+      { w: 572, h: 216 },
+    ]) {
+      expect(figuresAs(box, hero, month)).toBeUndefined();
+    }
+    expect(figuresAs({ w: 282, h: 328 }, hero, [])).toBeUndefined();
   });
 });
 

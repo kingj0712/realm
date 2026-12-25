@@ -247,7 +247,7 @@ export const IrrigationTile: FC<IrrigationTileProps> = ({
                 <Lamp
                   state={summary.active ? 'on' : 'off'}
                   pending={command.phase === 'pending'}
-                  {...lampIcons(icon, zones[0].entityId)}
+                  {...lampIcons(icon, { entity_id: zones[0].entityId, attributes: {} })}
                   label={target.name}
                   onPress={press}
                 />

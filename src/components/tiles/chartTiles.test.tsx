@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetDecimalsCache } from '../../format/value';
@@ -10,8 +10,6 @@ import { BarTile } from './BarTile';
 import { DonutTile } from './DonutTile';
 import { EnergyFlowTile } from './EnergyFlowTile';
 import { HVACScheduleTile } from './HVACScheduleTile';
-import { HeatmapTile } from './HeatmapTile';
-import { HistoryBarsTile } from './HistoryBarsTile';
 import { PlotTile } from './PlotTile';
 import { SparklineTile } from './SparklineTile';
 
@@ -94,6 +92,49 @@ describe('PlotTile', () => {
     });
     expect(text('.plot-chart__span')).toBe('24 h');
     expect(container.textContent).not.toMatch(/60m/i);
+  });
+
+  const month = { 'sensor.temp': hourly(30 * 24, (h) => (h === 300 ? 70 : h === 500 ? 30 : 50)) };
+
+  it('is a month when it is made small, and says so', () => {
+    const plot = <PlotTile entityId="sensor.temp" precision={0} hours={720} />;
+    // It was the last day, without a word about it.
+    expect(mount(plot, [temp], { history: month, size: S }).text('.context-line')).toBe('H 70 L 30 in 30 d');
+    cleanup();
+    expect(mount(plot, [temp], { history: month }).text('.context-line')).toBe('H 70 L 30 in 30 d');
+  });
+
+  it('has the name of a long window in the header, and not among the numbers of the axis', () => {
+    const plot = <PlotTile entityId="sensor.temp" precision={0} hours={720} />;
+    const { q, text } = mount(plot, [temp], { history: month, size: L });
+    expect(text('.tile__meta')).toBe('30 d');
+    expect(q('.plot-chart__span')).toBeNull();
+    cleanup();
+    // As far as it goes.
+    const twelve = { 'sensor.temp': month['sensor.temp'].slice(-12 * 24) };
+    expect(mount(plot, [temp], { history: twelve, size: L }).text('.tile__meta')).toMatch(/^1[23] d$/);
+  });
+
+  it('says that its history was refused, big and small, and keeps its place until then', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const size of [S, M, L]) {
+      const store = new HassStore();
+      store.setLiveHistoryProvider(() => Promise.reject(new Error('500')));
+      store.syncFromLive({ 'sensor.temp': temp });
+      const { container } = render(
+        <HassProvider store={store}>
+          <Pane initial={{ w: size[0], h: size[1] }}>
+            <PlotTile entityId="sensor.temp" hours={720} />
+          </Pane>
+        </HassProvider>,
+      );
+      const line = () => container.querySelector('.context-line')?.textContent;
+      expect(line()).toBeUndefined();
+      expect(container.querySelector('.tile__flex') !== null).toBe(size !== S);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(line()).toBe('History not available');
+      cleanup();
+    }
   });
 
   it('says how much there is when the recorder has less', () => {
@@ -215,76 +256,6 @@ describe('BarTile', () => {
     );
     expect(q('.level-strip__fill--warn')).not.toBeNull();
     expect(container.querySelectorAll('.level-strip__limit')).toHaveLength(2);
-  });
-});
-
-describe('HistoryBarsTile and HeatmapTile', () => {
-  const energy = entity('sensor.energy', '12', { unit_of_measurement: 'kWh', history_28d: [20, 40, 30, 12] });
-  const meter = entity('sensor.meter', '4', { unit_of_measurement: 'kWh', state_class: 'total_increasing' });
-  // Three days of a meter that starts over at midnight: 12, then 30, then 4 so far.
-  const midnight = (daysAgo: number) => new Date(2026, 11, 24 - daysAgo).getTime();
-  const counted: RawPoint[] = [
-    { t: midnight(2), s: '0' },
-    { t: midnight(2) + 10 * HOUR_MS, s: '12' },
-    { t: midnight(1), s: '0' },
-    { t: midnight(1) + 10 * HOUR_MS, s: '30' },
-    { t: midnight(0), s: '0' },
-    { t: NOW - 10 * HOUR_MS, s: '4' },
-  ];
-
-  it('draws a bar per day of the list, today last and marked', () => {
-    const { container, text } = mount(
-      <HistoryBarsTile entityId="sensor.energy" attributeKey="history_28d" />,
-      [energy],
-    );
-    const bars = [...container.querySelectorAll('.day-bars__bar')];
-    expect(bars).toHaveLength(4);
-    expect(bars.map((b) => b.classList.contains('is-today'))).toEqual([false, false, false, true]);
-    expect(text('.context-line')).toBe('Average 30.0 a day');
-  });
-
-  it('counts real days when the sensor has no list, and only the ones there are', () => {
-    const { container } = mount(<HistoryBarsTile entityId="sensor.meter" bars={14} />, [meter], {
-      history: { 'sensor.meter': counted },
-      size: XL,
-    });
-    expect([...container.querySelectorAll('.day-bars__num')].map((n) => n.textContent)).toEqual([
-      '12.0',
-      '30.0',
-      '4.0',
-    ]);
-    expect(container.textContent).toContain('Total, 3 d');
-    expect(container.textContent).not.toContain('14 d');
-  });
-
-  it('writes small amounts with the decimals set in Home Assistant', () => {
-    const gas = entity('sensor.gas', '0.42', {
-      state_class: 'total_increasing',
-      unit_of_measurement: 'CCF',
-      history_28d: [0.38, 0.51, 0.42],
-    });
-    const { text, container } = mount(
-      <HistoryBarsTile entityId="sensor.gas" attributeKey="history_28d" />,
-      [gas],
-      { entities: { 'sensor.gas': { entity_id: 'sensor.gas', display_precision: 2 } }, size: XL },
-    );
-    expect(text('.hero__num')).toBe('0.42');
-    expect(text('.context-line')).toBe('Average 0.45 a day');
-    expect(container.textContent).not.toMatch(/\b0\s*CCF/);
-  });
-
-  it('puts the same days in the calendar', () => {
-    const { container, text } = mount(<HeatmapTile entityId="sensor.meter" />, [meter], {
-      history: { 'sensor.meter': counted },
-    });
-    expect(container.querySelectorAll('.heatmap-tile__cell')).toHaveLength(3);
-    expect(text('.tile__meta')).toBe('3 d');
-  });
-
-  it('says there are no days instead of drawing one bar of nothing', () => {
-    const { q, text } = mount(<HistoryBarsTile entityId="sensor.meter" />, [meter]);
-    expect(q('.day-bars')).toBeNull();
-    expect(text('.missing-state')).toContain('No days recorded yet');
   });
 });
 

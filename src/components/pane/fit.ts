@@ -45,8 +45,11 @@ const GRAPHIC_W_TALL = 112;
 const GRAPHIC_W_NARROW = 56;
 export const COL_GAP = 16;
 export const LEAD_MIN = 200;
-// The widest a lead column gets beside a chart, as a share of the body.
+// The widest a lead column gets beside a chart: a share of the body, and in a strip of 12
+// columns no more than pane.css gives it. Without the second a headline was cut off in
+// the widest pane there is.
 const LEAD_SHARE = 0.45;
+const LEAD_MAX = 300;
 // Under this pane width a short pane has no room for a trend beside its hero.
 const MICRO_MIN_PANE = 264;
 
@@ -99,12 +102,15 @@ export function fitForms(
 }
 
 // One step for every word of a set, so the word does not change size when the
-// state does. Words drop two steps at most.
+// state does. Words drop two steps at most, and the third one only when it saves the
+// word: in a tall pane of half a phone an open lock was UNLOCK...
 export function fitWords(words: readonly string[], room: number, from: Rung): Rung {
-  const start = RUNGS.indexOf(from);
-  const steps = RUNGS.slice(start, start + 3);
-  const fits = (rung: Rung) => words.every((word) => wordWidth(word, rung) <= room);
-  return steps.find(fits) ?? steps[steps.length - 1];
+  const steps = RUNGS.slice(RUNGS.indexOf(from));
+  // The arithmetic is a little over what the letters measure, and that decides nothing
+  // but the last step: there a word that nearly fits does.
+  const fits = (rung: Rung) =>
+    words.every((word) => wordWidth(word, rung) <= room * (rung === 'min' ? 1.05 : 1));
+  return steps.find(fits) ?? steps[Math.min(2, steps.length - 1)];
 }
 
 // Two vocabularies for one state: Leak detected and Clear, or Leak and Clear.
@@ -159,7 +165,9 @@ export function heroRoom(box: PaneBox, place: LeadPlace): number {
     room -= w === 'narrow' ? GRAPHIC_W_NARROW + 8 : (h === 'tall' ? GRAPHIC_W_TALL : GRAPHIC_W) + COL_GAP;
   }
   if (cls === 'XL' && place.half) return cellOf(box);
-  if ((cls === 'W' || cls === 'L') && place.split) return Math.max(LEAD_MIN, room * LEAD_SHARE);
+  if ((cls === 'W' || cls === 'L') && place.split) {
+    return Math.min(LEAD_MAX, Math.max(LEAD_MIN, room * LEAD_SHARE));
+  }
   return room;
 }
 
@@ -177,7 +185,11 @@ export function microFits(box: PaneBox, heroWidth: number, line: string = ''): b
 // line?
 export function fitsBeside(box: PaneBox, heroWidth: number, side: number, line: string = ''): boolean {
   const room = box.w - 2 * INSET_X - side - COL_GAP;
-  return heroWidth <= room && lineWidth(line) <= room;
+  // The arithmetic takes a percent sign for a comma, and it is as wide as two letters:
+  // "Since 1:21 AM, at 86%" was cut on a small laptop, from three in the morning until
+  // the hour had two digits. The rest is for a system that sets text a little wider.
+  const percents = line.split('%').length - 1;
+  return heroWidth <= room && lineWidth(line) * 1.05 + percents * 6 <= room;
 }
 
 // In a W pane the hero, the block and the controls stand in one row, and on a small

@@ -6,6 +6,8 @@ export interface Stat {
   // value; do not pass a dash for something that was never there.
   value: ReactNode;
   unit?: string;
+  // Words, whatever is in them: "Main Street 12" is no more of a figure than "Town hall".
+  isWord?: boolean;
 }
 
 // "12 min" as a number and its unit, so the words around a figure stay out of

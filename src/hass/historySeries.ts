@@ -35,6 +35,27 @@ export interface HistoryPoint {
   hi?: number;
 }
 
+// One hour of Home Assistant's long-term statistics, which is all that is left of what is
+// longer ago than the recorder keeps (live/statistics.ts makes them). An hour that starts
+// and ends on the clock, so a series of them ends where the readings begin.
+export interface HourRow {
+  from: number;
+  to: number;
+  // Its average. For a meter halfway between the two below.
+  mean: number;
+  // The real lowest and highest reading in it.
+  lo: number;
+  hi: number;
+  // The reading at the start and at the end, for a meter. Of anything else only the
+  // average is known.
+  first: number;
+  last: number;
+  // What a meter counted, resets and all.
+  used: number;
+}
+
+const NO_HOURS: readonly HourRow[] = Object.freeze([]);
+
 // One unbroken run of a state, for on/off, person and zone timelines.
 export interface StateSegment {
   state: string;
@@ -143,6 +164,39 @@ export function trimSeries(series: readonly RawPoint[], cutoffMs: number): reado
   return carry <= 0 ? series : series.slice(carry);
 }
 
+// Everything known between two moments, oldest first: the hours, and from the end of the
+// last one every reading. `hour` is null for a reading, and otherwise what `value` is the
+// average of. An hour that sticks out is cut off, and so is what it counted (shareOf).
+// Whatever is not a number is a gap, and is not visited.
+type Visit = (from: number, to: number, value: number, hour: HourRow | null) => void;
+
+function eachStretch(
+  series: readonly RawPoint[],
+  hours: readonly HourRow[],
+  startMs: number,
+  endMs: number,
+  visit: Visit,
+): void {
+  for (const hour of hours) {
+    const from = Math.max(hour.from, startMs);
+    const to = Math.min(hour.to, endMs);
+    if (to > from) visit(from, to, hour.mean, hour);
+  }
+  const start = hours.length > 0 ? Math.max(startMs, hours[hours.length - 1].to) : startMs;
+  for (let i = Math.max(0, lastIndexAtOrBefore(series, start)); i < series.length; i += 1) {
+    const point = series[i];
+    if (point.t >= endMs) break;
+    const value = parseNumericState(point.s);
+    if (value == null) continue;
+    const from = Math.max(point.t, start);
+    const to = Math.min(i + 1 < series.length ? series[i + 1].t : endMs, endMs);
+    if (to > from) visit(from, to, value, null);
+  }
+}
+
+const shareOf = (hour: HourRow, from: number, to: number) =>
+  hour.used * ((to - from) / (hour.to - hour.from));
+
 // Resample a raw series into `buckets` equal TIME buckets across
 // [startMs, endMs). Each bucket's value is the time-weighted mean of the
 // held values inside it, so a reading that sat for 50 minutes counts for
@@ -161,15 +215,19 @@ export function trimSeries(series: readonly RawPoint[], cutoffMs: number): reado
 // as the average catches up. Once that bucket is finished it settles to its
 // mean like the rest. Leave `liveAtMs` out for a window that lies wholly in
 // the past; every bucket is then a plain mean.
+//
+// `hours` is the past the series does not go back to. A bucket made of them has the low
+// and the high of the hours, never of their averages.
 export function resample(
   series: readonly RawPoint[],
   startMs: number,
   endMs: number,
   buckets: number,
   liveAtMs?: number,
+  hours: readonly HourRow[] = NO_HOURS,
 ): HistoryPoint[] {
   const count = Math.floor(buckets);
-  if (!(count >= 1) || !(endMs > startMs) || series.length === 0) return [];
+  if (!(count >= 1) || !(endMs > startMs) || series.length + hours.length === 0) return [];
   const bucketMs = (endMs - startMs) / count;
   const until = liveAtMs == null ? endMs : Math.min(liveAtMs, endMs);
 
@@ -178,14 +236,9 @@ export function resample(
   const low = new Array<number>(count).fill(Infinity);
   const high = new Array<number>(count).fill(-Infinity);
 
-  for (let i = Math.max(0, lastIndexAtOrBefore(series, startMs)); i < series.length; i += 1) {
-    const point = series[i];
-    if (point.t >= until) break;
-    const value = parseNumericState(point.s);
-    if (value == null) continue;
-    const from = Math.max(point.t, startMs);
-    const to = Math.min(i + 1 < series.length ? series[i + 1].t : until, until);
-    if (to <= from) continue;
+  eachStretch(series, hours, startMs, until, (from, to, value, hour) => {
+    const lo = hour ? hour.lo : value;
+    const hi = hour ? hour.hi : value;
     // Spread [from, to) over every bucket it touches.
     let bucket = Math.min(count - 1, Math.max(0, Math.floor((from - startMs) / bucketMs)));
     let cursor = from;
@@ -195,13 +248,13 @@ export function resample(
       if (stop > cursor) {
         sum[bucket] += value * (stop - cursor);
         held[bucket] += stop - cursor;
-        if (value < low[bucket]) low[bucket] = value;
-        if (value > high[bucket]) high[bucket] = value;
+        if (lo < low[bucket]) low[bucket] = lo;
+        if (hi > high[bucket]) high[bucket] = hi;
         cursor = stop;
       }
       bucket += 1;
     }
-  }
+  });
 
   // The bucket still in progress (the one "now" falls in, or ends on) and
   // the reading in effect at that instant. -1 / null for a past window, or
@@ -278,38 +331,206 @@ export interface HistorySummary {
 // average, so the high of a bucketed series is lower than the real one (a
 // kettle that drew 3 kW for two minutes is a 0.4 kW bucket), and a number
 // labeled H has to be the high.
+//
+// The hours of the statistics know their real extremes, so with them it still holds.
 export function summarize(
   series: readonly RawPoint[],
   startMs: number,
   endMs: number,
+  hours: readonly HourRow[] = NO_HOURS,
 ): HistorySummary | null {
   let out: HistorySummary | null = null;
   let weighted = 0;
-  let held = 0;
   let last: number | null = null;
-  for (let i = Math.max(0, lastIndexAtOrBefore(series, startMs)); i < series.length; i += 1) {
-    const point = series[i];
-    if (point.t >= endMs) break;
-    const value = parseNumericState(point.s);
-    if (value == null) continue;
-    const from = Math.max(point.t, startMs);
-    const to = Math.min(i + 1 < series.length ? series[i + 1].t : endMs, endMs);
-    if (to <= from) continue;
-    if (!out) out = { lo: value, hi: value, mean: value, first: value, from, to, used: 0, knownMs: 0 };
-    out.used += counted(last ?? value, value, 'up');
-    last = value;
-    out.lo = Math.min(out.lo, value);
-    out.hi = Math.max(out.hi, value);
+  eachStretch(series, hours, startMs, endMs, (from, to, value, hour) => {
+    const lo = hour ? hour.lo : value;
+    const hi = hour ? hour.hi : value;
+    out ??= { lo, hi, mean: value, first: hour ? hour.first : value, from, to, used: 0, knownMs: 0 };
+    out.used += hour ? shareOf(hour, from, to) : counted(last ?? value, value, 'up');
+    last = hour ? hour.last : value;
+    out.lo = Math.min(out.lo, lo);
+    out.hi = Math.max(out.hi, hi);
     out.to = to;
+    out.knownMs += to - from;
     weighted += value * (to - from);
-    held += to - from;
-  }
-  // Clamped because the division can land a hair outside a flat series.
-  if (out) {
-    out.mean = Math.min(out.hi, Math.max(out.lo, weighted / held));
-    out.knownMs = held;
-  }
+  });
+  return finished(out, weighted);
+}
+
+// On its own because TypeScript does not see that a callback has filled `out`.
+// Clamped because the division can land a hair outside a flat series.
+function finished(out: HistorySummary | null, weighted: number): HistorySummary | null {
+  if (out) out.mean = Math.min(out.hi, Math.max(out.lo, weighted / out.knownMs));
   return out;
+}
+
+// ---- days ----------------------------------------------------------------------
+
+export interface HistoryDay {
+  // The midnight it began at.
+  from: number;
+  // What a meter counted that day, or the average of a reading. Null for a day too
+  // little is known of.
+  value: number | null;
+  // What a meter had come to by this time of the day. Twelve by four in the afternoon is
+  // a lot when it is usually nine, and against whole days it looked like little.
+  byNow: number | null;
+  // The real lowest and highest of a reading. A meter has neither.
+  lo: number | null;
+  hi: number | null;
+  today: boolean;
+}
+
+// Less of a finished day than this and its average is of a morning, not a day.
+const MIN_KNOWN = 0.75;
+// How far before the first stretch to look for what a meter showed when that began. An
+// inverter sleeps from dusk to dawn.
+const LEAD_IN_MS = DAY_MS;
+
+// A stretch between two moments, and what is known of it.
+interface Span {
+  from: number;
+  to: number;
+  // `byMark` is what was counted before this moment.
+  mark: number;
+  sum: number;
+  held: number;
+  used: number;
+  byMark: number;
+  lo: number;
+  hi: number;
+  // There is something from before it began.
+  joined: boolean;
+}
+
+// One stretch after the other, oldest first, the last one up to `now`.
+function spansOf(
+  series: readonly RawPoint[],
+  starts: readonly number[],
+  now: number,
+  meter: MeterKind | null,
+  hours: readonly HourRow[],
+  marks: readonly number[] = [],
+): Span[] {
+  const nothing = { sum: 0, held: 0, used: 0, byMark: 0, lo: Infinity, hi: -Infinity, joined: false };
+  const spans = starts.map((from, i): Span => {
+    const to = starts[i + 1] ?? now;
+    return { from, to, mark: Math.min(to, marks[i] ?? to), ...nothing };
+  });
+  if (spans.length === 0) return spans;
+  let at = 0;
+  let last: number | null = null;
+  let since = Infinity;
+  eachStretch(series, hours, starts[0] - LEAD_IN_MS, now, (from, to, value, hour) => {
+    since = Math.min(since, from);
+    while (at < spans.length - 1 && spans[at].to <= from) at += 1;
+    // A reading that comes in counts for the moment it came in.
+    if (!hour && meter && last != null && from >= spans[at].from) {
+      const used = counted(last, value, meter);
+      spans[at].used += used;
+      if (from < spans[at].mark) spans[at].byMark += used;
+    }
+    last = hour ? hour.last : value;
+    for (let i = at; i < spans.length && spans[i].from < to; i += 1) {
+      const span = spans[i];
+      const start = Math.max(from, span.from);
+      const end = Math.min(to, span.to);
+      if (end <= start) continue;
+      if (hour) {
+        span.used += shareOf(hour, start, end);
+        if (span.mark > start) span.byMark += shareOf(hour, start, Math.min(end, span.mark));
+      }
+      span.sum += value * (end - start);
+      span.held += end - start;
+      span.lo = Math.min(span.lo, hour ? hour.lo : value);
+      span.hi = Math.max(span.hi, hour ? hour.hi : value);
+      span.joined ||= since < span.from;
+    }
+  });
+  return spans;
+}
+
+// Is enough known of a finished day? An average needs most of its hours. What a meter
+// counted does not: the first reading after a gap has all of it. An inverter that is
+// offline every night, a plug that is switched off, a charger that is there with the car
+// had no days at all while they were judged by their hours. So a meter needs one reading
+// from before that day and one in it. After a radio was silent for two days, all of it is
+// on the day it came back, which is where Home Assistant's energy page has it too.
+const isKnownDay = ({ from, to, held, joined }: Span, meter: MeterKind | null): boolean =>
+  held >= (to - from) * MIN_KNOWN || (meter != null && held > 0 && joined);
+
+// A figure per day. `midnights` are the starts of the days, oldest first, the last one
+// that of today: they are 23 to 25 hours apart, so nobody but the caller can know them.
+// `marks` are this time of the day on each of them, for `byNow`.
+//
+// Notes to self: Home Assistant can make days itself (period: 'day'), and they are not
+// used. A row of a day does not say how much of the day it knows: a thermometer whose
+// battery died at five in the morning gets a day of 3 degrees between two of ten. The
+// last hour of yesterday is missing from it until ten past midnight, too. Hours say
+// both, and Home Assistant reads the same rows from its database either way.
+export function daysOf(
+  series: readonly RawPoint[],
+  midnights: readonly number[],
+  now: number,
+  meter: MeterKind | null,
+  hours: readonly HourRow[] = NO_HOURS,
+  marks: readonly number[] = midnights.map((from) => from + now - midnights[midnights.length - 1]),
+): HistoryDay[] {
+  return spansOf(series, midnights, now, meter, hours, marks).map((span, i, all) => {
+    const { from, sum, held, used, byMark, lo, hi } = span;
+    const today = i === all.length - 1;
+    const known = today ? held > 0 : isKnownDay(span, meter);
+    if (!known) return { from, value: null, byNow: null, lo: null, hi: null, today };
+    return meter
+      ? { from, value: used, byNow: byMark, lo: null, hi: null, today }
+      : { from, value: sum / held, byNow: null, lo, hi, today };
+  });
+}
+
+// What a meter counted in one hour of today, and what it counts in that hour on average.
+export interface HourOfDay {
+  from: number;
+  // Null for an hour that is still to come, or that nothing is known of.
+  value: number | null;
+  // Null while there are too few days to call it usual.
+  usual: number | null;
+}
+
+// This many finished days make something usual.
+export const USUAL_DAYS = 5;
+
+// `starts` has the 24 hours of the clock for every day, today last. Where the clocks go
+// forward two of them begin at the same moment, and the first of those is empty.
+export function hoursOfToday(
+  series: readonly RawPoint[],
+  starts: ReadonlyArray<readonly number[]>,
+  now: number,
+  meter: MeterKind,
+  hours: readonly HourRow[] = NO_HOURS,
+): HourOfDay[] {
+  if (starts.length === 0) return [];
+  const finished = starts.slice(0, -1);
+  const today = starts[finished.length];
+  const begun = today.filter((from) => from < now);
+  const spans = spansOf(series, [...finished.flat(), ...begun], now, meter, hours);
+  const days = daysOf(
+    series,
+    starts.map(([midnight]) => midnight),
+    now,
+    meter,
+    hours,
+  );
+  const known = finished.flatMap((_, day) => (days[day].value == null ? [] : [day]));
+  const spanOf = (day: number, hour: number): Span | undefined => spans[day * today.length + hour];
+  return today.map((from, hour) => {
+    const span = spanOf(finished.length, hour);
+    const sum = known.reduce((all, day) => all + spanOf(day, hour)!.used, 0);
+    return {
+      from,
+      value: span && span.held > 0 ? span.used : null,
+      usual: known.length >= USUAL_DAYS ? sum / known.length : null,
+    };
+  });
 }
 
 // ---- meters --------------------------------------------------------------------

@@ -6,7 +6,7 @@ import { SensorPlots, type SensorPlot } from './SensorPlots';
 import { StateDetail } from './StateDetail';
 import { Icon } from './Icon';
 import { attributeRows } from './attributes';
-import { RequestLine, type CommandView } from './pane';
+import { RequestLine, type CommandView, type Stat } from './pane';
 import { parseNumber } from '../format/value';
 import { useEntity, useHassEnv } from '../hass';
 import { Pane } from '../layout/PaneContext';
@@ -25,15 +25,22 @@ interface EntityDetailModalProps {
   command?: CommandView;
   // The sensors the pane draws from beside its own entity, each with its plot.
   plots?: { sensors: readonly SensorPlot[]; hours?: number };
+  // How far back the pane itself looks, and what it has worked out from that ("~22 days
+  // left"). The window opens on the same stretch: a tank with a month of oil on the pane
+  // had a flat line of one day behind it.
+  windowMs?: number;
+  figures?: readonly Stat[];
+  // In place of the last day: a pane with a figure per day has those here too.
+  history?: ReactNode;
   // Optional override: when provided, replaces the default chart+attributes body.
   // Weather/Camera tiles use this to show their own extended views.
   children?: ReactNode;
 }
 
 // Generic detail modal opened when a viewer tile (tank, gauge, donut, etc.)
-// is clicked outside edit mode. Default body is the last day of a number
-// (EntityHistory) or the week of an on/off state (StateDetail), and all attributes
-// behind one line; tiles that need a richer view pass children.
+// is clicked outside edit mode. Default body is the past of a number (EntityHistory)
+// or the week of an on/off state (StateDetail), and all attributes behind one line;
+// tiles that need a richer view pass children.
 export const EntityDetailModal: FC<EntityDetailModalProps> = ({
   entityId,
   title,
@@ -42,6 +49,9 @@ export const EntityDetailModal: FC<EntityDetailModalProps> = ({
   controls,
   command,
   plots,
+  windowMs,
+  figures,
+  history,
   children,
 }) => {
   const entity = useEntity(entityId);
@@ -68,13 +78,14 @@ export const EntityDetailModal: FC<EntityDetailModalProps> = ({
           <div className="entity-detail__history">
             {children ?? (
               <>
-                {entity && parseNumber(entity.state) == null ? (
-                  <StateDetail entity={entity} />
-                ) : (
-                  <Pane className="entity-detail__chart" nominalHeight={240}>
-                    <EntityHistory entityId={entityId} />
-                  </Pane>
-                )}
+                {history ??
+                  (entity && parseNumber(entity.state) == null ? (
+                    <StateDetail entity={entity} />
+                  ) : (
+                    <Pane className="entity-detail__chart" nominalHeight={240}>
+                      <EntityHistory entityId={entityId} windowMs={windowMs} figures={figures} />
+                    </Pane>
+                  ))}
                 {plots && <SensorPlots {...plots} />}
               </>
             )}

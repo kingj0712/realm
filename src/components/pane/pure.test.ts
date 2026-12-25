@@ -1,44 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import { dialGeometry, dialPoint, dialSizeFor, footFits, fractionOf } from './dialGeometry';
-import { pickWithHeadings, rowsThatFit } from './rows';
+import { pickRows, pickWithHeadings, roomAcross, roomDown, rowsThatFit } from './rows';
 import { splitDays } from './stateDays';
 import { bandOf, evaluateThresholds, limitsOf } from './thresholds';
 import { parseCapacity, percentFactor } from '../tiles/capacity';
 
-describe('rowsThatFit', () => {
-  it('shows every row when they fit', () => {
-    expect(rowsThatFit(7, 7)).toEqual({ shown: 7, more: 0 });
-    expect(rowsThatFit(7, null)).toEqual({ shown: 7, more: 0 });
+describe('the rows of a list', () => {
+  it('are all of them when they fit', () => {
+    expect(rowsThatFit(7, roomDown(7 * 24, 24))).toBe(7);
+    expect(rowsThatFit(7, null)).toBe(7);
   });
 
-  it('does not end on a heading, or count one as left out', () => {
+  it('give 20px to the line that counts the others, and not a row of their own', () => {
+    expect(roomDown(4 * 24, 24)).toEqual({ all: 4, some: 3, counted: true });
+    // 188px of events 40 high: four and the line, where it was three over a hole.
+    expect(roomDown(188, 40)).toEqual({ all: 4, some: 4, counted: true });
+    expect(rowsThatFit(9, roomDown(188, 40))).toBe(4);
+  });
+
+  it('have a second row before they have that line, and the header counts', () => {
+    expect(roomDown(88, 40)).toEqual({ all: 2, some: 2, counted: false });
+    expect(roomDown(64, 32)).toEqual({ all: 2, some: 2, counted: false });
+    // One row and the line where there is no second one, and one row alone.
+    expect(roomDown(64, 40)).toEqual({ all: 1, some: 1, counted: true });
+    expect(roomDown(44, 40)).toEqual({ all: 1, some: 1, counted: false });
+    expect(roomDown(10, 40)).toEqual({ all: 0, some: 0, counted: false });
+    expect(roomDown(-6, 40)).toEqual({ all: 0, some: 0, counted: false });
+  });
+
+  it('count in the place of the last row where they stand in columns', () => {
+    expect(roomAcross(3, 3)).toEqual({ all: 9, some: 8, counted: true });
+    expect(roomAcross(1, 1)).toEqual({ all: 1, some: 1, counted: false });
+  });
+
+  it('do not end on a heading, or count one as left out', () => {
     const rows = ['a', '-', 'b', '-', 'c', 'd'];
     const heading = (r: string) => r === '-';
     const pick = (room: number, first?: (r: string) => boolean) => {
-      const { shown, more } = pickWithHeadings(rows, room, heading, first);
+      const { shown, more } = pickWithHeadings(rows, roomDown(room * 20, 20), heading, first);
       return `${shown.join('')} +${more}`;
     };
-    expect([6, 5, 4, 3, 2].map((room) => pick(room))).toEqual([
-      'a-b-cd +0',
-      'a-b +2',
-      'a-b +2',
-      'a +3',
-      'a +3',
-    ]);
+    expect([6, 5, 4, 3].map((room) => pick(room))).toEqual(['a-b-cd +0', 'a-b +2', 'a-b +2', 'a +3']);
     // In a slot of one the row, and not the line that counts.
     expect(pick(1)).toBe('a +3');
     // The one that matters stays, with the heading it stands under.
     expect(pick(3, (r) => r === 'd')).toBe('-d +3');
   });
 
-  it('gives one row to the count when they do not', () => {
-    expect(rowsThatFit(9, 4)).toEqual({ shown: 3, more: 6 });
-    expect(rowsThatFit(9, 2)).toEqual({ shown: 1, more: 8 });
-  });
-
-  it('prefers a row to a count in a slot of one', () => {
-    expect(rowsThatFit(9, 1)).toEqual({ shown: 1, more: 0 });
-    expect(rowsThatFit(9, 0)).toEqual({ shown: 0, more: 0 });
+  it('are the ones that matter most, in the order they came in', () => {
+    expect(pickRows([1, 5, 2, 9, 3], 2, (n) => n)).toEqual([5, 9]);
+    expect(pickRows([1, 5, 2, 9, 3], 3, (n) => n > 4)).toEqual([1, 5, 9]);
   });
 });
 

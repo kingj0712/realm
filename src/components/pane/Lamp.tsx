@@ -1,5 +1,5 @@
 import type { CSSProperties, FC, KeyboardEvent, MouseEvent, ReactNode } from 'react';
-import { mdiAlert, mdiAlertBox } from '@mdi/js';
+import { mdiAlert, mdiAlertBox, mdiCircle, mdiCircleOutline } from '@mdi/js';
 import { usePaneSize } from '../../layout/PaneContext';
 import { Icon } from '../Icon';
 import { ignoreHeldKey } from './heldKey';
@@ -97,7 +97,8 @@ export const Lamp: FC<LampProps> = ({
 interface AnnunciatorProps {
   // 'alarm' and 'warn' light the window; anything else is at rest.
   status: 'alarm' | 'warn' | 'active' | 'rest';
-  // The device's own glyph (a pane's `icon`), shown when no priority is.
+  // The device's own glyph (a pane's `icon`), shown when no priority is. Left out it is
+  // a plain lamp, hollow or filled: an empty square says that something did not load.
   icon?: ReactNode;
 }
 
@@ -119,7 +120,7 @@ export const Annunciator: FC<AnnunciatorProps> = ({ status, icon }) => {
       ) : status === 'warn' ? (
         <Icon path={mdiAlert} size={size} />
       ) : (
-        icon
+        (icon ?? <Icon path={status === 'active' ? mdiCircle : mdiCircleOutline} size={size} />)
       )}
     </span>
   );

@@ -15,6 +15,7 @@ import {
   useStateHistory,
 } from '../../hass';
 import { sentenceCase, stateText } from '../../format/stateText';
+import { capital } from '../../format/text';
 import { formatClock } from '../../format/time';
 import {
   ContextLine,
@@ -94,8 +95,6 @@ function useMachine({ entityId, finishEntityId = '' }: MachineConfig) {
     segments,
   };
 }
-
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const Extra: FC<ExtraEntity> = ({ label, entityId }) => {
   const env = useHassEnv();

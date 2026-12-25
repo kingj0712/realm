@@ -2,8 +2,9 @@
 // of another one. Used by the specs, and by the capture scripts outside the repo.
 // A pane whose id says `long` has a name on purpose that no pane can hold. It may
 // end in an ellipsis; everything else about it counts.
-export function findCutOrOverprinted(): string[] {
-  const root = document.querySelector('realm-panel')!.shadowRoot!;
+// In a real Home Assistant the panel is a few shadow roots deep, so there it is handed in.
+export function findCutOrOverprinted(panel?: Element | void): string[] {
+  const root = (panel ?? document.querySelector('realm-panel')!).shadowRoot!;
   const out: string[] = [];
   for (const tile of root.querySelectorAll<HTMLElement>('.grid-tile')) {
     const over = (el: Element) =>

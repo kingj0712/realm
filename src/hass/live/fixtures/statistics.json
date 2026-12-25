@@ -1,0 +1,2121 @@
+{
+  "recordedAt": "2026-12-25T05:12:09.334Z",
+  "timeZone": "Europe/Berlin",
+  "homeAssistant": "2026.12.3",
+  "about": "Parts of a recording, unchanged but for the sums, which Realm does not ask for: recorder/statistics_during_period after recorder/import_statistics.",
+  "clockChange": {
+    "about": "Three days around the night of 25 October, which has an hour more. As hours, and as the days Home Assistant makes of them.",
+    "hours": {
+      "sensor.outside_temperature": [
+        {
+          "start": 1792792800000,
+          "end": 1792796400000,
+          "max": 7.159,
+          "min": 5.259,
+          "mean": 6.059,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792796400000,
+          "end": 1792800000000,
+          "max": 6.401,
+          "min": 4.501,
+          "mean": 5.301,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792800000000,
+          "end": 1792803600000,
+          "max": 5.938,
+          "min": 4.038,
+          "mean": 4.838,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792803600000,
+          "end": 1792807200000,
+          "max": 5.804,
+          "min": 3.904,
+          "mean": 4.704,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792807200000,
+          "end": 1792810800000,
+          "max": 6.01,
+          "min": 4.11,
+          "mean": 4.91,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792810800000,
+          "end": 1792814400000,
+          "max": 6.546,
+          "min": 4.646,
+          "mean": 5.446,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792814400000,
+          "end": 1792818000000,
+          "max": 7.376,
+          "min": 5.476,
+          "mean": 6.276,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792818000000,
+          "end": 1792821600000,
+          "max": 8.447,
+          "min": 6.547,
+          "mean": 7.347,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792821600000,
+          "end": 1792825200000,
+          "max": 9.688,
+          "min": 7.788,
+          "mean": 8.588,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792825200000,
+          "end": 1792828800000,
+          "max": 11.018,
+          "min": 9.118,
+          "mean": 9.918,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792828800000,
+          "end": 1792832400000,
+          "max": 12.347,
+          "min": 10.447,
+          "mean": 11.247,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792832400000,
+          "end": 1792836000000,
+          "max": 13.588,
+          "min": 11.688,
+          "mean": 12.488,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792836000000,
+          "end": 1792839600000,
+          "max": 14.658,
+          "min": 12.758,
+          "mean": 13.558,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792839600000,
+          "end": 1792843200000,
+          "max": 15.487,
+          "min": 13.587,
+          "mean": 14.387,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792843200000,
+          "end": 1792846800000,
+          "max": 16.02,
+          "min": 14.12,
+          "mean": 14.92,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792846800000,
+          "end": 1792850400000,
+          "max": 16.225,
+          "min": 14.325,
+          "mean": 15.125,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792850400000,
+          "end": 1792854000000,
+          "max": 16.088,
+          "min": 14.188,
+          "mean": 14.988,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792854000000,
+          "end": 1792857600000,
+          "max": 15.622,
+          "min": 13.722,
+          "mean": 14.522,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792857600000,
+          "end": 1792861200000,
+          "max": 14.861,
+          "min": 12.961,
+          "mean": 13.761,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792861200000,
+          "end": 1792864800000,
+          "max": 13.859,
+          "min": 11.959,
+          "mean": 12.759,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792864800000,
+          "end": 1792868400000,
+          "max": 12.686,
+          "min": 10.786,
+          "mean": 11.586,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792868400000,
+          "end": 1792872000000,
+          "max": 11.424,
+          "min": 9.524,
+          "mean": 10.324,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792872000000,
+          "end": 1792875600000,
+          "max": 10.162,
+          "min": 8.262,
+          "mean": 9.062,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792875600000,
+          "end": 1792879200000,
+          "max": 8.989,
+          "min": 7.089,
+          "mean": 7.889,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792879200000,
+          "end": 1792882800000,
+          "max": 7.985,
+          "min": 6.085,
+          "mean": 6.885,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792882800000,
+          "end": 1792886400000,
+          "max": 7.222,
+          "min": 5.322,
+          "mean": 6.122,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792886400000,
+          "end": 1792890000000,
+          "max": 6.754,
+          "min": 4.854,
+          "mean": 5.654,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792890000000,
+          "end": 1792893600000,
+          "max": 6.786,
+          "min": 4.886,
+          "mean": 5.686,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792893600000,
+          "end": 1792897200000,
+          "max": 6.646,
+          "min": 4.746,
+          "mean": 5.546,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792897200000,
+          "end": 1792900800000,
+          "max": 6.847,
+          "min": 4.947,
+          "mean": 5.747,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792900800000,
+          "end": 1792904400000,
+          "max": 7.377,
+          "min": 5.477,
+          "mean": 6.277,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792904400000,
+          "end": 1792908000000,
+          "max": 8.202,
+          "min": 6.302,
+          "mean": 7.102,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792908000000,
+          "end": 1792911600000,
+          "max": 9.267,
+          "min": 7.367,
+          "mean": 8.167,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792911600000,
+          "end": 1792915200000,
+          "max": 10.503,
+          "min": 8.603,
+          "mean": 9.403,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792915200000,
+          "end": 1792918800000,
+          "max": 11.827,
+          "min": 9.927,
+          "mean": 10.727,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792918800000,
+          "end": 1792922400000,
+          "max": 13.15,
+          "min": 11.25,
+          "mean": 12.05,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792922400000,
+          "end": 1792926000000,
+          "max": 14.385,
+          "min": 12.485,
+          "mean": 13.285,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792926000000,
+          "end": 1792929600000,
+          "max": 15.449,
+          "min": 13.549,
+          "mean": 14.349,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792929600000,
+          "end": 1792933200000,
+          "max": 16.272,
+          "min": 14.372,
+          "mean": 15.172,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792933200000,
+          "end": 1792936800000,
+          "max": 16.799,
+          "min": 14.899,
+          "mean": 15.699,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792936800000,
+          "end": 1792940400000,
+          "max": 16.997,
+          "min": 15.097,
+          "mean": 15.897,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792940400000,
+          "end": 1792944000000,
+          "max": 16.854,
+          "min": 14.954,
+          "mean": 15.754,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792944000000,
+          "end": 1792947600000,
+          "max": 16.382,
+          "min": 14.482,
+          "mean": 15.282,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792947600000,
+          "end": 1792951200000,
+          "max": 15.614,
+          "min": 13.714,
+          "mean": 14.514,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792951200000,
+          "end": 1792954800000,
+          "max": 14.605,
+          "min": 12.705,
+          "mean": 13.505,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792954800000,
+          "end": 1792958400000,
+          "max": 13.425,
+          "min": 11.525,
+          "mean": 12.325,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792958400000,
+          "end": 1792962000000,
+          "max": 12.157,
+          "min": 10.257,
+          "mean": 11.057,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792962000000,
+          "end": 1792965600000,
+          "max": 10.889,
+          "min": 8.989,
+          "mean": 9.789,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792965600000,
+          "end": 1792969200000,
+          "max": 9.708,
+          "min": 7.808,
+          "mean": 8.608,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792969200000,
+          "end": 1792972800000,
+          "max": 8.698,
+          "min": 6.798,
+          "mean": 7.598,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792972800000,
+          "end": 1792976400000,
+          "max": 7.928,
+          "min": 6.028,
+          "mean": 6.828,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792976400000,
+          "end": 1792980000000,
+          "max": 7.453,
+          "min": 5.553,
+          "mean": 6.353,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792980000000,
+          "end": 1792983600000,
+          "max": 7.306,
+          "min": 5.406,
+          "mean": 6.206,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792983600000,
+          "end": 1792987200000,
+          "max": 7.501,
+          "min": 5.601,
+          "mean": 6.401,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792987200000,
+          "end": 1792990800000,
+          "max": 8.024,
+          "min": 6.124,
+          "mean": 6.924,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792990800000,
+          "end": 1792994400000,
+          "max": 8.841,
+          "min": 6.941,
+          "mean": 7.741,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792994400000,
+          "end": 1792998000000,
+          "max": 9.9,
+          "min": 8,
+          "mean": 8.8,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792998000000,
+          "end": 1793001600000,
+          "max": 11.128,
+          "min": 9.228,
+          "mean": 10.028,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793001600000,
+          "end": 1793005200000,
+          "max": 12.444,
+          "min": 10.544,
+          "mean": 11.344,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793005200000,
+          "end": 1793008800000,
+          "max": 13.76,
+          "min": 11.86,
+          "mean": 12.66,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793008800000,
+          "end": 1793012400000,
+          "max": 14.987,
+          "min": 13.087,
+          "mean": 13.887,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793012400000,
+          "end": 1793016000000,
+          "max": 16.044,
+          "min": 14.144,
+          "mean": 14.944,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793016000000,
+          "end": 1793019600000,
+          "max": 16.859,
+          "min": 14.959,
+          "mean": 15.759,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793019600000,
+          "end": 1793023200000,
+          "max": 17.379,
+          "min": 15.479,
+          "mean": 16.279,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793023200000,
+          "end": 1793026800000,
+          "max": 17.57,
+          "min": 15.67,
+          "mean": 16.47,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793026800000,
+          "end": 1793030400000,
+          "max": 17.419,
+          "min": 15.519,
+          "mean": 16.319,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793030400000,
+          "end": 1793034000000,
+          "max": 16.939,
+          "min": 15.039,
+          "mean": 15.839,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793034000000,
+          "end": 1793037600000,
+          "max": 16.163,
+          "min": 14.263,
+          "mean": 15.063,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793037600000,
+          "end": 1793041200000,
+          "max": 15.147,
+          "min": 13.247,
+          "mean": 14.047,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793041200000,
+          "end": 1793044800000,
+          "max": 13.959,
+          "min": 12.059,
+          "mean": 12.859,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793044800000,
+          "end": 1793048400000,
+          "max": 12.683,
+          "min": 10.783,
+          "mean": 11.583,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793048400000,
+          "end": 1793052000000,
+          "max": 11.406,
+          "min": 9.506,
+          "mean": 10.306,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1793052000000,
+          "end": 1793055600000,
+          "max": 10.218,
+          "min": 8.318,
+          "mean": 9.118,
+          "state": null,
+          "change": null
+        }
+      ],
+      "sensor.total_energy_kwh": [
+        {
+          "start": 1792792800000,
+          "end": 1792796400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1026.5,
+          "change": 0.25
+        },
+        {
+          "start": 1792796400000,
+          "end": 1792800000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1026.75,
+          "change": 0.25
+        },
+        {
+          "start": 1792800000000,
+          "end": 1792803600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1027,
+          "change": 0.25
+        },
+        {
+          "start": 1792803600000,
+          "end": 1792807200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1027.25,
+          "change": 0.25
+        },
+        {
+          "start": 1792807200000,
+          "end": 1792810800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1027.5,
+          "change": 0.25
+        },
+        {
+          "start": 1792810800000,
+          "end": 1792814400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1027.75,
+          "change": 0.25
+        },
+        {
+          "start": 1792814400000,
+          "end": 1792818000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1028,
+          "change": 0.25
+        },
+        {
+          "start": 1792818000000,
+          "end": 1792821600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1028.75,
+          "change": 0.75
+        },
+        {
+          "start": 1792821600000,
+          "end": 1792825200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1029.5,
+          "change": 0.75
+        },
+        {
+          "start": 1792825200000,
+          "end": 1792828800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1030.25,
+          "change": 0.75
+        },
+        {
+          "start": 1792828800000,
+          "end": 1792832400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1031,
+          "change": 0.75
+        },
+        {
+          "start": 1792832400000,
+          "end": 1792836000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1031.75,
+          "change": 0.75
+        },
+        {
+          "start": 1792836000000,
+          "end": 1792839600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1032.5,
+          "change": 0.75
+        },
+        {
+          "start": 1792839600000,
+          "end": 1792843200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1033.25,
+          "change": 0.75
+        },
+        {
+          "start": 1792843200000,
+          "end": 1792846800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1034,
+          "change": 0.75
+        },
+        {
+          "start": 1792846800000,
+          "end": 1792850400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1034.75,
+          "change": 0.75
+        },
+        {
+          "start": 1792850400000,
+          "end": 1792854000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1035.5,
+          "change": 0.75
+        },
+        {
+          "start": 1792854000000,
+          "end": 1792857600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1036.25,
+          "change": 0.75
+        },
+        {
+          "start": 1792857600000,
+          "end": 1792861200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1037,
+          "change": 0.75
+        },
+        {
+          "start": 1792861200000,
+          "end": 1792864800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1037.75,
+          "change": 0.75
+        },
+        {
+          "start": 1792864800000,
+          "end": 1792868400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1038.5,
+          "change": 0.75
+        },
+        {
+          "start": 1792868400000,
+          "end": 1792872000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1039.25,
+          "change": 0.75
+        },
+        {
+          "start": 1792872000000,
+          "end": 1792875600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1040,
+          "change": 0.75
+        },
+        {
+          "start": 1792875600000,
+          "end": 1792879200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1040.25,
+          "change": 0.25
+        },
+        {
+          "start": 1792879200000,
+          "end": 1792882800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1040.5,
+          "change": 0.25
+        },
+        {
+          "start": 1792882800000,
+          "end": 1792886400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1040.75,
+          "change": 0.25
+        },
+        {
+          "start": 1792886400000,
+          "end": 1792890000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1041,
+          "change": 0.25
+        },
+        {
+          "start": 1792890000000,
+          "end": 1792893600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1041.25,
+          "change": 0.25
+        },
+        {
+          "start": 1792893600000,
+          "end": 1792897200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1041.5,
+          "change": 0.25
+        },
+        {
+          "start": 1792897200000,
+          "end": 1792900800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1041.75,
+          "change": 0.25
+        },
+        {
+          "start": 1792900800000,
+          "end": 1792904400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1042,
+          "change": 0.25
+        },
+        {
+          "start": 1792904400000,
+          "end": 1792908000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1042.25,
+          "change": 0.25
+        },
+        {
+          "start": 1792908000000,
+          "end": 1792911600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1043,
+          "change": 0.75
+        },
+        {
+          "start": 1792911600000,
+          "end": 1792915200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1043.75,
+          "change": 0.75
+        },
+        {
+          "start": 1792915200000,
+          "end": 1792918800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1044.5,
+          "change": 0.75
+        },
+        {
+          "start": 1792918800000,
+          "end": 1792922400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1045.25,
+          "change": 0.75
+        },
+        {
+          "start": 1792922400000,
+          "end": 1792926000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1046,
+          "change": 0.75
+        },
+        {
+          "start": 1792926000000,
+          "end": 1792929600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1046.75,
+          "change": 0.75
+        },
+        {
+          "start": 1792929600000,
+          "end": 1792933200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1047.5,
+          "change": 0.75
+        },
+        {
+          "start": 1792933200000,
+          "end": 1792936800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1048.25,
+          "change": 0.75
+        },
+        {
+          "start": 1792936800000,
+          "end": 1792940400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1049,
+          "change": 0.75
+        },
+        {
+          "start": 1792940400000,
+          "end": 1792944000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1049.75,
+          "change": 0.75
+        },
+        {
+          "start": 1792944000000,
+          "end": 1792947600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1050.5,
+          "change": 0.75
+        },
+        {
+          "start": 1792947600000,
+          "end": 1792951200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1051.25,
+          "change": 0.75
+        },
+        {
+          "start": 1792951200000,
+          "end": 1792954800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1052,
+          "change": 0.75
+        },
+        {
+          "start": 1792954800000,
+          "end": 1792958400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1052.75,
+          "change": 0.75
+        },
+        {
+          "start": 1792958400000,
+          "end": 1792962000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1053.5,
+          "change": 0.75
+        },
+        {
+          "start": 1792962000000,
+          "end": 1792965600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1054.25,
+          "change": 0.75
+        },
+        {
+          "start": 1792965600000,
+          "end": 1792969200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1054.5,
+          "change": 0.25
+        },
+        {
+          "start": 1792969200000,
+          "end": 1792972800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1054.75,
+          "change": 0.25
+        },
+        {
+          "start": 1792972800000,
+          "end": 1792976400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1055,
+          "change": 0.25
+        },
+        {
+          "start": 1792976400000,
+          "end": 1792980000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1055.25,
+          "change": 0.25
+        },
+        {
+          "start": 1792980000000,
+          "end": 1792983600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1055.5,
+          "change": 0.25
+        },
+        {
+          "start": 1792983600000,
+          "end": 1792987200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1055.75,
+          "change": 0.25
+        },
+        {
+          "start": 1792987200000,
+          "end": 1792990800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1056,
+          "change": 0.25
+        },
+        {
+          "start": 1792990800000,
+          "end": 1792994400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1056.25,
+          "change": 0.25
+        },
+        {
+          "start": 1792994400000,
+          "end": 1792998000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1057,
+          "change": 0.75
+        },
+        {
+          "start": 1792998000000,
+          "end": 1793001600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1057.75,
+          "change": 0.75
+        },
+        {
+          "start": 1793001600000,
+          "end": 1793005200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1058.5,
+          "change": 0.75
+        },
+        {
+          "start": 1793005200000,
+          "end": 1793008800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1059.25,
+          "change": 0.75
+        },
+        {
+          "start": 1793008800000,
+          "end": 1793012400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1060,
+          "change": 0.75
+        },
+        {
+          "start": 1793012400000,
+          "end": 1793016000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1060.75,
+          "change": 0.75
+        },
+        {
+          "start": 1793016000000,
+          "end": 1793019600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1061.5,
+          "change": 0.75
+        },
+        {
+          "start": 1793019600000,
+          "end": 1793023200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1062.25,
+          "change": 0.75
+        },
+        {
+          "start": 1793023200000,
+          "end": 1793026800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1063,
+          "change": 0.75
+        },
+        {
+          "start": 1793026800000,
+          "end": 1793030400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1063.75,
+          "change": 0.75
+        },
+        {
+          "start": 1793030400000,
+          "end": 1793034000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1064.5,
+          "change": 0.75
+        },
+        {
+          "start": 1793034000000,
+          "end": 1793037600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1065.25,
+          "change": 0.75
+        },
+        {
+          "start": 1793037600000,
+          "end": 1793041200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1066,
+          "change": 0.75
+        },
+        {
+          "start": 1793041200000,
+          "end": 1793044800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1066.75,
+          "change": 0.75
+        },
+        {
+          "start": 1793044800000,
+          "end": 1793048400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1067.5,
+          "change": 0.75
+        },
+        {
+          "start": 1793048400000,
+          "end": 1793052000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1068.25,
+          "change": 0.75
+        },
+        {
+          "start": 1793052000000,
+          "end": 1793055600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 1068.5,
+          "change": 0.25
+        }
+      ]
+    },
+    "days": {
+      "sensor.outside_temperature": [
+        {
+          "start": 1792792800000,
+          "end": 1792879200000,
+          "mean": 10.000124999999999,
+          "min": 3.904,
+          "max": 16.225,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792879200000,
+          "end": 1792969200000,
+          "mean": 10.584079999999998,
+          "min": 4.746,
+          "max": 16.997,
+          "state": null,
+          "change": null
+        },
+        {
+          "start": 1792969200000,
+          "end": 1793055600000,
+          "mean": 11.389833333333334,
+          "min": 5.406,
+          "max": 17.57,
+          "state": null,
+          "change": null
+        }
+      ],
+      "sensor.total_energy_kwh": [
+        {
+          "start": 1792792800000,
+          "end": 1792879200000,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "state": 1040.25,
+          "change": 14
+        },
+        {
+          "start": 1792879200000,
+          "end": 1792969200000,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "state": 1054.5,
+          "change": 14.25
+        },
+        {
+          "start": 1792969200000,
+          "end": 1793055600000,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "state": 1068.5,
+          "change": 14
+        }
+      ]
+    }
+  },
+  "replaced": {
+    "about": "The water meter was replaced on the second of these three days: it starts at 0 again.",
+    "hours": {
+      "sensor.water_meter": [
+        {
+          "start": 1796425200000,
+          "end": 1796428800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14560,
+          "change": 0
+        },
+        {
+          "start": 1796428800000,
+          "end": 1796432400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14560,
+          "change": 0
+        },
+        {
+          "start": 1796432400000,
+          "end": 1796436000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14560,
+          "change": 0
+        },
+        {
+          "start": 1796436000000,
+          "end": 1796439600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14560,
+          "change": 0
+        },
+        {
+          "start": 1796439600000,
+          "end": 1796443200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14560,
+          "change": 0
+        },
+        {
+          "start": 1796443200000,
+          "end": 1796446800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14560,
+          "change": 0
+        },
+        {
+          "start": 1796446800000,
+          "end": 1796450400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14580,
+          "change": 20
+        },
+        {
+          "start": 1796450400000,
+          "end": 1796454000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14600,
+          "change": 20
+        },
+        {
+          "start": 1796454000000,
+          "end": 1796457600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14620,
+          "change": 20
+        },
+        {
+          "start": 1796457600000,
+          "end": 1796461200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14640,
+          "change": 20
+        },
+        {
+          "start": 1796461200000,
+          "end": 1796464800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14660,
+          "change": 20
+        },
+        {
+          "start": 1796464800000,
+          "end": 1796468400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14680,
+          "change": 20
+        },
+        {
+          "start": 1796468400000,
+          "end": 1796472000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14700,
+          "change": 20
+        },
+        {
+          "start": 1796472000000,
+          "end": 1796475600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14720,
+          "change": 20
+        },
+        {
+          "start": 1796475600000,
+          "end": 1796479200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14740,
+          "change": 20
+        },
+        {
+          "start": 1796479200000,
+          "end": 1796482800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14760,
+          "change": 20
+        },
+        {
+          "start": 1796482800000,
+          "end": 1796486400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14780,
+          "change": 20
+        },
+        {
+          "start": 1796486400000,
+          "end": 1796490000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14800,
+          "change": 20
+        },
+        {
+          "start": 1796490000000,
+          "end": 1796493600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14820,
+          "change": 20
+        },
+        {
+          "start": 1796493600000,
+          "end": 1796497200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14840,
+          "change": 20
+        },
+        {
+          "start": 1796497200000,
+          "end": 1796500800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14860,
+          "change": 20
+        },
+        {
+          "start": 1796500800000,
+          "end": 1796504400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 20
+        },
+        {
+          "start": 1796504400000,
+          "end": 1796508000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 0
+        },
+        {
+          "start": 1796508000000,
+          "end": 1796511600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 0
+        },
+        {
+          "start": 1796511600000,
+          "end": 1796515200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 0
+        },
+        {
+          "start": 1796515200000,
+          "end": 1796518800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 0
+        },
+        {
+          "start": 1796518800000,
+          "end": 1796522400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 0
+        },
+        {
+          "start": 1796522400000,
+          "end": 1796526000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 0
+        },
+        {
+          "start": 1796526000000,
+          "end": 1796529600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 0
+        },
+        {
+          "start": 1796529600000,
+          "end": 1796533200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 14880,
+          "change": 0
+        },
+        {
+          "start": 1796533200000,
+          "end": 1796536800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 20,
+          "change": 20
+        },
+        {
+          "start": 1796536800000,
+          "end": 1796540400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 40,
+          "change": 20
+        },
+        {
+          "start": 1796540400000,
+          "end": 1796544000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 60,
+          "change": 20
+        },
+        {
+          "start": 1796544000000,
+          "end": 1796547600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 80,
+          "change": 20
+        },
+        {
+          "start": 1796547600000,
+          "end": 1796551200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 100,
+          "change": 20
+        },
+        {
+          "start": 1796551200000,
+          "end": 1796554800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 120,
+          "change": 20
+        },
+        {
+          "start": 1796554800000,
+          "end": 1796558400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 140,
+          "change": 20
+        },
+        {
+          "start": 1796558400000,
+          "end": 1796562000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 160,
+          "change": 20
+        },
+        {
+          "start": 1796562000000,
+          "end": 1796565600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 180,
+          "change": 20
+        },
+        {
+          "start": 1796565600000,
+          "end": 1796569200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 200,
+          "change": 20
+        },
+        {
+          "start": 1796569200000,
+          "end": 1796572800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 220,
+          "change": 20
+        },
+        {
+          "start": 1796572800000,
+          "end": 1796576400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 240,
+          "change": 20
+        },
+        {
+          "start": 1796576400000,
+          "end": 1796580000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 260,
+          "change": 20
+        },
+        {
+          "start": 1796580000000,
+          "end": 1796583600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 280,
+          "change": 20
+        },
+        {
+          "start": 1796583600000,
+          "end": 1796587200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 300,
+          "change": 20
+        },
+        {
+          "start": 1796587200000,
+          "end": 1796590800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 20
+        },
+        {
+          "start": 1796590800000,
+          "end": 1796594400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 0
+        },
+        {
+          "start": 1796594400000,
+          "end": 1796598000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 0
+        },
+        {
+          "start": 1796598000000,
+          "end": 1796601600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 0
+        },
+        {
+          "start": 1796601600000,
+          "end": 1796605200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 0
+        },
+        {
+          "start": 1796605200000,
+          "end": 1796608800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 0
+        },
+        {
+          "start": 1796608800000,
+          "end": 1796612400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 0
+        },
+        {
+          "start": 1796612400000,
+          "end": 1796616000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 0
+        },
+        {
+          "start": 1796616000000,
+          "end": 1796619600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 320,
+          "change": 0
+        },
+        {
+          "start": 1796619600000,
+          "end": 1796623200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 340,
+          "change": 20
+        },
+        {
+          "start": 1796623200000,
+          "end": 1796626800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 360,
+          "change": 20
+        },
+        {
+          "start": 1796626800000,
+          "end": 1796630400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 380,
+          "change": 20
+        },
+        {
+          "start": 1796630400000,
+          "end": 1796634000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 400,
+          "change": 20
+        },
+        {
+          "start": 1796634000000,
+          "end": 1796637600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 420,
+          "change": 20
+        },
+        {
+          "start": 1796637600000,
+          "end": 1796641200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 440,
+          "change": 20
+        },
+        {
+          "start": 1796641200000,
+          "end": 1796644800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 460,
+          "change": 20
+        },
+        {
+          "start": 1796644800000,
+          "end": 1796648400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 480,
+          "change": 20
+        },
+        {
+          "start": 1796648400000,
+          "end": 1796652000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 500,
+          "change": 20
+        },
+        {
+          "start": 1796652000000,
+          "end": 1796655600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 520,
+          "change": 20
+        },
+        {
+          "start": 1796655600000,
+          "end": 1796659200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 540,
+          "change": 20
+        },
+        {
+          "start": 1796659200000,
+          "end": 1796662800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 560,
+          "change": 20
+        },
+        {
+          "start": 1796662800000,
+          "end": 1796666400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 580,
+          "change": 20
+        },
+        {
+          "start": 1796666400000,
+          "end": 1796670000000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 600,
+          "change": 20
+        },
+        {
+          "start": 1796670000000,
+          "end": 1796673600000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 620,
+          "change": 20
+        },
+        {
+          "start": 1796673600000,
+          "end": 1796677200000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 640,
+          "change": 20
+        },
+        {
+          "start": 1796677200000,
+          "end": 1796680800000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 640,
+          "change": 0
+        },
+        {
+          "start": 1796680800000,
+          "end": 1796684400000,
+          "max": null,
+          "min": null,
+          "mean": null,
+          "state": 640,
+          "change": 0
+        }
+      ]
+    },
+    "days": {
+      "sensor.water_meter": [
+        {
+          "start": 1796425200000,
+          "end": 1796511600000,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "state": 14880,
+          "change": 320
+        },
+        {
+          "start": 1796511600000,
+          "end": 1796598000000,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "state": 320,
+          "change": 320
+        },
+        {
+          "start": 1796598000000,
+          "end": 1796684400000,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "state": 640,
+          "change": 320
+        }
+      ]
+    }
+  },
+  "fahrenheit": {
+    "about": "The thermometer, kept in Celsius, after somebody set it to Fahrenheit.",
+    "days": {
+      "sensor.outside_temperature": [
+        {
+          "start": 1797894000000,
+          "end": 1797980400000,
+          "mean": 52.493824999999994,
+          "min": 42.3698,
+          "max": 63.3506
+        },
+        {
+          "start": 1797980400000,
+          "end": 1798066800000,
+          "mean": 51.41547500000001,
+          "min": 41.406800000000004,
+          "max": 62.2238
+        },
+        {
+          "start": 1798066800000,
+          "end": 1798153200000,
+          "mean": 50.04965000000001,
+          "min": 40.132400000000004,
+          "max": 60.8198
+        },
+        {
+          "start": 1798153200000,
+          "end": 1798239600000,
+          "mean": 41.033300000000004,
+          "min": 38.6168,
+          "max": 44.8718
+        }
+      ]
+    }
+  },
+  "without": {
+    "about": "An entity without a state_class, and one that does not exist.",
+    "sent": {
+      "type": "recorder/statistics_during_period",
+      "start_time": "2026-11-25T00:00:00+01:00",
+      "statistic_ids": ["sensor.thermostat", "sensor.nothing"],
+      "period": "day",
+      "types": ["mean", "min", "max", "change", "state", "sum"]
+    },
+    "result": {}
+  }
+}

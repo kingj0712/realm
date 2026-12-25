@@ -2,7 +2,7 @@ import type { FC, ReactNode } from 'react';
 import { Digits, dialGeometry, dialPoint, fractionOf } from '../pane';
 import type { PaneBox } from '../../layout/paneSize';
 import { cellOf } from '../pane/fit';
-import { marksOf, workOf, type Climate } from './climate';
+import { goalOf, marksOf, type Climate } from './climate';
 
 interface ClimateDialProps {
   climate: Climate;
@@ -59,8 +59,7 @@ export const ClimateDial: FC<ClimateDialProps> = ({
     return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
   };
   const goals = climate.target != null ? [climate.target] : climate.range ? Object.values(climate.range) : [];
-  const work = workOf(climate);
-  const goal = work === 'heat' ? goals[0] : work === 'cool' ? goals[goals.length - 1] : null;
+  const goal = goalOf(climate);
   const span = (a: number, b: number) => ({
     strokeDasharray: `${Math.abs(at(a) - at(b)) * 100} 200`,
     strokeDashoffset: -Math.min(at(a), at(b)) * 100,

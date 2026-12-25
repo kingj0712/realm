@@ -5,7 +5,14 @@ import type { HassEntity } from '../../types';
 import { subscribeToasts, type ToastRequest } from '../toasts';
 import { modeCommand, rangeCommand, setpointCommand } from '../tiles/climate';
 import { colorCommand } from '../tiles/lightColor';
-import { CommandTracker, answeredByPane, askedNumber, askedText, isPending } from './command';
+import {
+  CommandTracker,
+  answeredByPane,
+  askedNumber,
+  askedText,
+  isPending,
+  type CommandSpec,
+} from './command';
 import {
   canSwitch,
   coverCan,
@@ -297,6 +304,133 @@ describe('an answer that comes late', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(toasts).toEqual([]);
     expect(tracker.get().phase).toBe('idle');
+  });
+});
+
+describe('a command about something that is not in the state of the entity', () => {
+  // A list whose tasks come by another way.
+  const LIST = 'todo.shopping';
+  function list(handler: Handler = () => {}) {
+    const done = new Set<string>();
+    const watchers = new Set<() => void>();
+    const follows = (id: string) => ({
+      watch: (look: () => void) => {
+        watchers.add(look);
+        return () => watchers.delete(look);
+      },
+      done: () => done.has(id),
+    });
+    const tick = (id: string): CommandSpec => ({
+      domain: 'todo',
+      service: 'update_item',
+      data: { item: id },
+      what: `Ticking off, ${id}`,
+      topic: id,
+      value: 'completed',
+      follows: follows(id),
+    });
+    const report = (...ids: string[]) => {
+      ids.forEach((id) => done.add(id));
+      [...watchers].forEach((look) => look());
+    };
+    return { ...setup(handler, entity(LIST, '2')), tick, report, watchers };
+  }
+
+  it('is done when that says so, and not when the entity changes', async () => {
+    const { store, tracker, tick, report, watchers } = list();
+    tracker.send(tick('milk'));
+    tracker.send(tick('eggs'));
+    await vi.advanceTimersByTimeAsync(1000);
+    store.setEntity(LIST, { state: '1' });
+    expect(tracker.get().requests?.map((r) => r.topic)).toEqual(['milk', 'eggs']);
+    // News about something else.
+    report();
+    expect(tracker.get().requests).toHaveLength(2);
+    report('milk');
+    expect(tracker.get()).toEqual({
+      phase: 'confirmed',
+      requests: [{ topic: 'eggs', value: 'completed', pending: true }],
+    });
+    report('eggs');
+    await vi.advanceTimersByTimeAsync(600);
+    expect(tracker.get().phase).toBe('idle');
+    expect(watchers.size).toBe(0);
+  });
+
+  it('may be done by the time the call returns', () => {
+    const { tracker, tick, report, phases } = list(() => report('milk'));
+    tracker.send(tick('milk'));
+    expect(phases).toEqual(['asked', 'confirmed']);
+  });
+
+  it('fails like any other, takes a late answer, and can be sent again', async () => {
+    const calls = vi.fn();
+    const { tracker, tick, report, toasts, withdrawn, watchers } = list(calls);
+    tracker.send(tick('milk'));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(tracker.get()).toMatchObject({ phase: 'failed', reason: 'No response' });
+    expect(toasts[0].detail).toBe('Ticking off, milk: No response');
+    toasts[0].action!.run();
+    expect(calls).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10_000);
+    report('milk');
+    expect(tracker.get().phase).toBe('confirmed');
+    expect(withdrawn).toEqual(toasts);
+    expect(watchers.size).toBe(0);
+  });
+
+  it('is not done by a list that has gone', () => {
+    const { store, tracker, tick, report } = list();
+    tracker.send(tick('milk'));
+    store.setEntity(LIST, { state: 'unavailable' });
+    report('milk');
+    expect(tracker.get().phase).toBe('asked');
+  });
+
+  it('stops looking when the pane goes', () => {
+    const { tracker, tick, leave, watchers } = list();
+    tracker.send(tick('milk'));
+    expect(watchers.size).toBe(1);
+    leave();
+    expect(watchers.size).toBe(0);
+  });
+});
+
+describe('a command about the house', () => {
+  const dismiss: CommandSpec = {
+    domain: 'persistent_notification',
+    service: 'dismiss',
+    data: { notification_id: 'backup' },
+    what: 'Dismissing, Backup failed',
+    follows: { watch: () => () => {}, done: () => false },
+  };
+
+  it('has no target, and goes to Home Assistant when there is one', async () => {
+    const store = new HassStore();
+    const [demo, live] = [vi.fn(), vi.fn()];
+    store.setServiceHandler(demo);
+    store.setLiveServiceHandler(live);
+    const tracker = new CommandTracker(store, '');
+    tracker.send(dismiss);
+    expect(demo).toHaveBeenCalledWith('persistent_notification', 'dismiss', dismiss.data, {});
+    store.syncFromLive({ [LIGHT]: entity(LIGHT, 'on') });
+    tracker.send(dismiss);
+    expect(live).toHaveBeenCalledTimes(1);
+    expect(demo).toHaveBeenCalledTimes(1);
+  });
+
+  it('says who did not answer', async () => {
+    const { toasts } = setup(() => {});
+    const store = new HassStore();
+    store.setServiceHandler(() => {});
+    const tracker = new CommandTracker(store, '');
+    tracker.subscribe(() => {});
+    tracker.send(dismiss);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(toasts[0]).toMatchObject({
+      title: 'Home Assistant',
+      detail: 'Dismissing, Backup failed: No response',
+    });
   });
 });
 

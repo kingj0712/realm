@@ -36,6 +36,7 @@ const SHIPPED_DEFAULTS: ReadonlySet<string> = new Set([
   '1ofkr5pjuec', // visual language
   '292lzixnt0', // panes that know their size
   'q9hlzcjir7', // all panes on the new design
+  '3ue6yy3l5m', // live data, notifications without a sensor
 ]);
 
 export function isShippedDefault(doc: DashboardContent): boolean {

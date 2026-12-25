@@ -16,6 +16,7 @@
 //   judge a steady sensor by last_updated: since HA 2024.3 a report that does
 //   not change the value moves last_reported and leaves last_updated alone.
 import { intlLanguage, isEnglish, wordLanguage, type FormatLocale } from './locale';
+import { capital } from './text';
 import { houseZone, partsAt, timeAt, viewZone } from './zone';
 
 const MINUTE = 60_000;
@@ -229,10 +230,6 @@ function relativeFormatter(language: string, numeric: 'always' | 'auto'): Intl.R
   return formatter;
 }
 
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 // True when the hand-written English words should be used: for English, and
 // on a browser too old to have Intl.RelativeTimeFormat (Safari before 14),
 // where English words beat a crashed pane.
@@ -256,7 +253,7 @@ function nowText(locale?: FormatLocale): string {
 // "Yesterday", "Today", "Tomorrow" for offsets -1, 0 and 1.
 function dayWord(offset: -1 | 0 | 1, locale?: FormatLocale): string {
   if (writesEnglish(locale)) return offset === 0 ? 'Today' : offset < 0 ? 'Yesterday' : 'Tomorrow';
-  return capitalize(relativeFormatter(wordLanguage(locale), 'auto').format(offset, 'day'));
+  return capital(relativeFormatter(wordLanguage(locale), 'auto').format(offset, 'day'));
 }
 
 export interface RelativeOptions {

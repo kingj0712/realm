@@ -53,7 +53,9 @@ export function nowPlaying({ state, attributes: a }: HassEntity): NowPlaying | n
     title,
     by: text(a.media_artist) || text(a.media_series_title) || text(a.media_channel) || text(a.app_name),
     from: text(a.media_album_name) || show,
-    duration: num(a.media_duration) || null,
+    // A length without a place in it is no progress: the pane said 0:00 for as long as
+    // the song played.
+    duration: num(a.media_position) == null ? null : num(a.media_duration) || null,
     picture: text(a.entity_picture) || null,
   };
 }

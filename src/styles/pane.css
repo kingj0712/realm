@@ -1090,21 +1090,23 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  /* The lines after the second are still painted, and the box is cut at its padding: with
+     lines of 1 the dots of an ü stood under the second one, in the row where the tail of a
+     g ends. At 1.1 there is a row between the two, and 0.08em is the tail. */
   line-height: 1.1;
   white-space: normal;
-  padding-bottom: 0;
-  margin-bottom: 0;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
 }
 /* A headline under the tall step takes its row down with it, or it stands on the
    floor of a 56px row with a hole under the header. */
-.pane[data-pane-h='tall'] .tile__primary:has(> .headline:not(.is-tall)) {
+.pane[data-pane-h='tall'] .tile__primary:has(> :is(.headline:not(.is-tall), .headline-pair)) {
   --hero-step: var(--hero-regular);
 }
-/* Two lines of 16px are as high as the hero row of a short pane. */
+/* Two lines of 16px are as high as the hero row of a short pane, so what 1.1 adds is taken
+   off above and below. */
 .pane[data-pane-h='short'] .headline.is-long {
-  line-height: 1;
-  padding-bottom: 0.2em;
-  margin-bottom: -0.2em;
+  margin-block: -0.1em -0.18em;
 }
 .headline__glyph {
   flex: none;
@@ -1116,8 +1118,12 @@
 .headline__glyph > .status-glyph {
   display: flex;
 }
-.headline__glyph.is-long {
-  align-self: flex-start;
+/* It stands on the same floor as a headline of one line. */
+.headline-pair {
+  align-self: flex-end;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
 }
 
 /* ---- ring (Ring.tsx) ---------------------------------------------------------- */
@@ -1231,10 +1237,20 @@
 .list-slot > .list-slot__foot {
   height: var(--lh-16);
 }
+/* Mirrored in rows.ts. */
+.list-slot:not(.list-slot--columns) > .list-slot__more {
+  height: var(--row-h-compact);
+}
 .list-slot__more {
   display: flex;
   align-items: center;
   font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+
+/* Where a list, a forecast or a log would stand, when Home Assistant would not say. */
+.slot-note {
+  font: var(--type-context);
   color: var(--on-surface-muted);
 }
 
@@ -2113,10 +2129,12 @@
   display: inline-flex;
   flex: none;
 }
-.status-glyph--alarm {
+.status-glyph--alarm,
+.status-glyph--alarm-over {
   color: var(--status-alarm);
 }
-.status-glyph--warn {
+.status-glyph--warn,
+.status-glyph--warn-over {
   color: var(--status-warn);
 }
 .status-glyph--advisory {
