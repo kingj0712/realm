@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StateSegment } from '../../hass';
-import { dayOf, readAgenda, whenLine } from './agenda';
+import { ownEntries, toAgenda } from '../../hass/live/calendar';
+import { dayOf, daysOn, timeOf, whenLine } from './agenda';
 import { cameraFit } from './cameraFit';
 import { clockFit } from './clockFit';
 import { clockText, nextTarget, timeLeft } from './countdown';
@@ -128,25 +129,34 @@ describe('weeks', () => {
 });
 
 describe('agenda', () => {
-  const events = (...all: Array<Record<string, unknown>>) => readAgenda({ all_events: all }, NOW);
+  const events = (...all: Array<Record<string, unknown>>) =>
+    toAgenda(ownEntries({ all_events: all }), NOW, EN);
+  const when = (raw: Record<string, unknown>, now = NOW) =>
+    whenLine(toAgenda(ownEntries({ all_events: [raw] }), now, EN)[0], now, EN);
 
-  it('drops what is over, keeps what is on, and sorts by start', () => {
-    const list = events(
-      { summary: 'Later', start: '2026-12-26T10:00:00', end: '2026-12-26T11:00:00' },
-      { summary: 'Over', start: '2026-12-24T10:00:00', end: '2026-12-24T11:00:00' },
-      { summary: 'On', start: '2026-12-24T20:00:00', end: '2026-12-24T22:00:00' },
-    );
-    expect(list.map((e) => e.title)).toEqual(['On', 'Later']);
-    expect(whenLine(list[0], NOW, EN)).toBe('Now, until 22:00');
+  it('says when it is, or until when', () => {
+    expect(when({ start: '2026-12-25T09:00:00', end: '2026-12-25T10:00:00' })).toBe('Tomorrow 09:00');
+    expect(when({ start: '2026-12-24T20:00:00', end: '2026-12-24T22:00:00' })).toBe('Now, until 22:00');
   });
 
   it('keeps an all-day event on its own day, all of that day', () => {
-    const [today, next] = events(
-      { summary: 'Christmas Eve', start: '2026-12-24', end: '2026-12-25' },
-      { summary: 'Christmas', start: '2026-12-25', end: '2026-12-26' },
-    );
-    expect(whenLine(today, NOW, EN)).toBe('Today, all day');
-    expect(whenLine(next, NOW, EN)).toBe('Tomorrow, all day');
+    expect(when({ start: '2026-12-24', end: '2026-12-25' })).toBe('Today, all day');
+    expect(when({ start: '2026-12-25', end: '2026-12-26' })).toBe('Tomorrow, all day');
+  });
+
+  it('names the last day of one that goes on for days', () => {
+    // The end of an all-day event is the day after.
+    const holiday = { start: '2026-12-26', end: '2027-01-03' };
+    expect(when(holiday)).toBe('Sat to Jan 2');
+    const at = (day: number) => new Date(2026, 11, day, 12).getTime();
+    expect(when(holiday, at(28))).toBe('Now, until Sat');
+    expect(when(holiday, new Date(2027, 0, 1, 12).getTime())).toBe('Now, until tomorrow');
+    expect(when(holiday, new Date(2027, 0, 2, 12).getTime())).toBe('Today, all day');
+    // It said "until 16:00", and that is on Sunday.
+    const trip = { start: '2026-12-23T17:00:00', end: '2026-12-27T16:00:00' };
+    expect(when(trip)).toBe('Now, until Sun 16:00');
+    // Until midnight is until the end of today.
+    expect(when({ start: '2026-12-24T20:00:00', end: '2026-12-25T00:00:00' })).toBe('Now, until 00:00');
   });
 
   it('names days in words, then by weekday, then by date without a year', () => {
@@ -158,13 +168,25 @@ describe('agenda', () => {
     expect(list.map((e) => dayOf(e, NOW, EN))).toEqual(['Tomorrow', 'Mon', 'Jan 5']);
   });
 
-  it('reads the one event a plain Home Assistant calendar has', () => {
-    const own = { message: 'Dentist', start_time: '2026-12-25 15:00:00', end_time: '2026-12-25 16:00:00' };
-    const [e] = readAgenda({ ...own, location: ' Main Street 12 ' }, NOW);
-    expect([e.title, e.where, e.start.getHours()]).toEqual(['Dentist', 'Main Street 12', 15]);
-    const [whole] = readAgenda({ message: 'Trip', start_time: '2026-12-24 00:00:00', all_day: true }, NOW);
-    expect(whole.allDay).toBe(true);
-    expect(readAgenda({}, NOW)).toEqual([]);
+  it('lists one that began yesterday under today, without an hour of yesterday', () => {
+    const [trip, late] = events(
+      { start: '2026-12-23T17:00:00', end: '2026-12-27T16:00:00' },
+      { start: '2026-12-24T20:00:00', end: '2026-12-24T22:00:00' },
+    );
+    expect([dayOf(trip, NOW, EN), timeOf(trip, NOW, EN)]).toEqual(['Today', 'Now']);
+    expect([dayOf(late, NOW, EN), timeOf(late, NOW, EN)]).toEqual(['Today', '20:00']);
+  });
+
+  it('marks every day it still has', () => {
+    const [holiday, one, late] = events(
+      { start: '2026-12-22', end: '2026-12-27' },
+      { start: '2026-12-25T09:00:00', end: '2026-12-25T10:00:00' },
+      { start: '2026-12-26T22:00:00', end: '2026-12-27T01:00:00' },
+    );
+    const days = (e: typeof one) => daysOn(e, NOW, EN).map((d) => d.getDate());
+    expect(days(holiday)).toEqual([24, 25, 26]);
+    expect(days(one)).toEqual([25]);
+    expect(days(late)).toEqual([26, 27]);
   });
 });
 

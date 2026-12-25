@@ -1,109 +1,66 @@
+import type { AgendaEvent } from '../../hass/live/calendar';
 import type { FormatLocale } from '../../format/locale';
 import { dayStart, isoDay } from '../../format/zone';
-import {
-  calendarDaysBetween,
-  formatClock,
-  formatDate,
-  formatWhen,
-  isDateOnly,
-  parseHaDate,
-} from '../../format/time';
+import { calendarDaysBetween, formatClock, formatDate, formatWhen } from '../../format/time';
 
-// The events of a calendar entity, ready to print. No React.
-export interface AgendaEvent {
-  key: string;
-  title: string;
-  start: Date;
-  end: Date | null;
-  allDay: boolean;
-  where: string;
-}
-
-const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-// Home Assistant writes the next event of a calendar as "2026-12-25 09:00:00".
-// Safari only reads that with a T in it.
-const iso = (v: unknown): string => text(v).replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, '$1T');
-
-function toEvent(
-  raw: Record<string, unknown>,
-  title: string,
-  from: string,
-  to: string,
-  allDay: boolean,
-  locale: FormatLocale | undefined,
-) {
-  const start = parseHaDate(from, locale);
-  if (!title || Number.isNaN(start.getTime())) return null;
-  const end = to ? parseHaDate(to, locale) : null;
-  const event: AgendaEvent = {
-    key: `${from}|${title}`,
-    title,
-    start,
-    end: end && !Number.isNaN(end.getTime()) ? end : null,
-    allDay,
-    where: text(raw.location),
-  };
-  return event;
-}
-
-// When it is over. An all-day event with no end takes its day, a timed one its
-// moment. (The end of an all-day event is the day after its last.)
-function overAt(e: AgendaEvent, locale: FormatLocale | undefined): number {
-  if (e.end) return e.end.getTime();
-  return e.allDay ? dayStart(e.start.getTime(), 1, locale) : e.start.getTime();
-}
-
-// What is on now and what comes next, soonest first.
-// Notes to self: `all_events` is what the demo and some template calendars carry.
-// A plain Home Assistant calendar entity has only its current or next event, in
-// message, start_time and end_time. That is one event, and it is true, so the pane
-// shows it until the list can be fetched.
-export function readAgenda(
-  attributes: Record<string, unknown>,
-  now: number,
-  locale?: FormatLocale,
-): AgendaEvent[] {
-  const list = Array.isArray(attributes.all_events)
-    ? attributes.all_events
-        .filter((e): e is Record<string, unknown> => typeof e === 'object' && e !== null)
-        .map((e) => toEvent(e, text(e.summary), iso(e.start), iso(e.end), isDateOnly(iso(e.start)), locale))
-    : [readOwn(attributes, locale)];
-  return list
-    .filter((e): e is AgendaEvent => e != null && overAt(e, locale) > now)
-    .sort((a, b) => a.start.getTime() - b.start.getTime());
-}
-
-function readOwn(attributes: Record<string, unknown>, locale: FormatLocale | undefined) {
-  const allDay = attributes.all_day === true;
-  const day = (v: unknown) => (allDay ? iso(v).slice(0, 10) : iso(v));
-  return toEvent(
-    attributes,
-    text(attributes.message),
-    day(attributes.start_time),
-    day(attributes.end_time),
-    allDay,
-    locale,
-  );
-}
+// The words for the events of a calendar. No React. Where they come from and what is still
+// ahead is in hass/live/calendar.ts.
 
 export const isOn = (e: AgendaEvent, now: number) => e.start.getTime() <= now;
 
-// "Today", "Tomorrow", "Sat", "Jan 4". One that started earlier and still runs
-// belongs to today.
-export function dayOf(e: AgendaEvent, now: number, locale: FormatLocale | undefined): string {
-  const ahead = calendarDaysBetween(now, e.start, locale);
-  // "Jan 4", with no year: this is a list of the coming weeks.
-  if (ahead >= 7) return formatDate(e.start, { locale, year: false });
-  return formatWhen(isoDay(ahead < 0 ? now : e.start.getTime(), locale), { locale, now });
+// The last day an event is on, as a moment in it. The end of an all-day event is the day
+// after, and one that ends at midnight is not on that day.
+function lastMoment({ start, end }: AgendaEvent): number {
+  return end && end > start ? end.getTime() - 1 : start.getTime();
 }
 
-export const timeOf = (e: AgendaEvent, locale: FormatLocale | undefined): string =>
-  e.allDay ? 'All day' : formatClock(e.start, { locale });
+// How many midnights it goes through.
+export const nightsOf = (e: AgendaEvent, locale: FormatLocale | undefined): number =>
+  calendarDaysBetween(e.start, lastMoment(e), locale);
 
-// The line under the next event: "Tomorrow 9:00 AM", "Now, until 4:00 PM".
+// "Today", "Tomorrow", "Sat", "Jan 4", of a moment that is still ahead.
+function dayName(ms: number, now: number, locale: FormatLocale | undefined): string {
+  // "Jan 4", with no year: this is a list of the coming weeks.
+  if (calendarDaysBetween(now, ms, locale) >= 7) return formatDate(ms, { locale, year: false });
+  return formatWhen(isoDay(ms, locale), { locale, now });
+}
+
+// The day it is listed under. One that started earlier and still runs belongs to today.
+export const dayOf = (e: AgendaEvent, now: number, locale: FormatLocale | undefined): string =>
+  dayName(Math.max(now, e.start.getTime()), now, locale);
+
+// Beside the day in a list. The hour an event began at says nothing under "Today" when
+// that was yesterday.
+export function timeOf(e: AgendaEvent, now: number, locale: FormatLocale | undefined): string {
+  if (e.allDay) return 'All day';
+  if (e.start.getTime() < dayStart(now, 0, locale)) return 'Now';
+  return formatClock(e.start, { locale });
+}
+
+// In the middle of a line "Tomorrow" is a word like any other. "Sat" and "Jan 4" are not.
+const within = (day: string) => (day === 'Tomorrow' ? 'tomorrow' : day);
+
+// The line under the next event: "Tomorrow 9:00 AM", "Now, until 4:00 PM", "Sun to Jan 2".
 export function whenLine(e: AgendaEvent, now: number, locale: FormatLocale | undefined): string {
   const day = dayOf(e, now, locale);
-  if (e.allDay) return `${day}, all day`;
+  const last = lastMoment(e);
+  const until = within(dayName(Math.max(now, last), now, locale));
+  // As many days as it still has, from today.
+  const further = calendarDaysBetween(now, last, locale) > 0;
+  if (e.allDay) {
+    if (!isOn(e, now)) return nightsOf(e, locale) > 0 ? `${day} to ${until}` : `${day}, all day`;
+    return further ? `Now, until ${until}` : `${day}, all day`;
+  }
   if (!isOn(e, now)) return `${day} ${formatClock(e.start, { locale })}`;
-  return e.end ? `Now, until ${formatClock(e.end, { locale })}` : 'Now';
+  if (!e.end) return 'Now';
+  const clock = formatClock(e.end, { locale });
+  return `Now, until ${further ? `${until} ${clock}` : clock}`;
+}
+
+// The days it is on, from today, for a sheet of the calendar. Never more than the sheet
+// can have.
+export function daysOn(e: AgendaEvent, now: number, locale: FormatLocale | undefined): Date[] {
+  const from = Math.max(now, e.start.getTime());
+  const count = Math.min(calendarDaysBetween(from, lastMoment(e), locale), 41) + 1;
+  return Array.from({ length: Math.max(1, count) }, (_, i) => new Date(dayStart(from, i, locale)));
 }

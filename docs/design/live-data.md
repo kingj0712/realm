@@ -25,7 +25,7 @@ The last row is the least visible and the most wrong. The recorder deletes raw h
 5. **Old data stays while new data is fetched**, also across a lost connection, a refusal and a new window of days. It goes when the entity goes.
 6. **An error is said once and quietly**, in the place where the data would stand ("Forecast not available"), never as a toast. A refused subscription is tried again after 1, 2, 4, 8 and then every 15 minutes, and at once when the connection comes back.
 7. **Whatever is missing on this version is left out.** `unknown_command` means older Home Assistant: use the fallback in section 3, or leave the slot out. Do not ask again until the page is loaded again. It means that only when the integration is loaded (`components` of `get_config`, asked for at that moment). For some seconds after a restart the websocket is up and the to-do lists are not, and the answer is the same. Then the slot is left out and the question is asked again, as after a refusal.
-8. **Days are the days of the house** (`src/format/zone.ts`).
+8. **Days are the days of the house** (`src/format/zone.ts`). The days of an agenda are the exception: a pane prints its hours on the clock of the viewer (or of the house, when the HA profile says so), and the day of an event is counted on the same clock.
 
 ## 3. Sources
 
@@ -51,8 +51,9 @@ Subscriptions go through `hass.connection.subscribeMessage(callback, message, { 
 
 - `{ type: 'calendar/event/subscribe', entity_id, start, end }`, events `{ events: [...] | null }`. `null` is an error of the service behind it: keep what there was.
 - Fallback for `unknown_command`: `GET calendars/<entity_id>?start=&end=` through `hass.callApi`, with everything in the query string (`liveHistory.ts` says why), every 15 minutes and whenever the entity changes. Its `start` and `end` are objects, `{ dateTime }` or `{ date }`, where the subscription sends plain text.
-- The window starts at the beginning of today and is 28 days long. It is asked for again when the day changes.
-- Events have `summary`, `start`, `end`, and maybe `description`, `location`, `uid`, `recurrence_id`, `rrule`. The subscription leaves out what there is not and adds `all_day`, REST says `null` and has no `all_day`. An all-day event ends on the day after its last.
+- The window starts at the beginning of today and is 28 days long. It is asked for again when the day changes. Home Assistant sends what touches the window, so an event that began last week and is still on is in it.
+- Until the list is there the pane has the event of the entity itself, and keeps the place of the others. It also has that one when the list is empty, because the next event can be further off than 28 days. With neither, nothing is said until there is an answer.
+- Events have `summary`, `start`, `end`, and maybe `description`, `location`, `uid`, `recurrence_id`, `rrule`. The subscription leaves out what there is not and adds `all_day`, REST says `null` and has no `all_day`. An all-day event ends on the day after its last. Every turn of a recurring event has the same `uid`. An event may have no title (a calendar that only says somebody is busy) and is an event all the same.
 
 ### 3.3 To-do
 

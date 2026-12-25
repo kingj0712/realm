@@ -3,7 +3,7 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { MINUTE_MS, useEntityDisplay, useHassEnv } from '../../hass';
 import { describeMissing } from '../../format/missing';
-import { formatDate, formatDuration } from '../../format/time';
+import { formatClock, formatDate, formatDuration } from '../../format/time';
 import { EntityDetailModal } from '../EntityDetailModal';
 import {
   ContextLine,
@@ -16,14 +16,16 @@ import {
   type Stat,
 } from '../pane';
 import { GROUP_GAP, ROW_PX, heroRoom, lineWidth } from '../pane/fit';
-import { dayOf, isOn, readAgenda, timeOf, whenLine, type AgendaEvent } from './agenda';
+import { dayOf, daysOn, isOn, nightsOf, timeOf, whenLine } from './agenda';
+import { ownEntries, toAgenda, type AgendaEvent } from '../../hass/live/calendar';
+import { useAgenda } from '../../hass/live/useAgenda';
 import { fitLine } from '../pane/fitLine';
 import { SpanText } from './SpanHero';
 import { useSlotSize } from './useSlotSize';
 import { WeekGrid } from './WeekGrid';
 import { weeksUnder } from './weekRoom';
 import { firstWeekday, weeksAround } from './weeks';
-import { calendarDate } from '../../format/zone';
+import { calendarDate, dayStart } from '../../format/zone';
 
 // What stands under the three facts of a tall wide pane: the days the events are on.
 const SHEET_WEEKS = 4;
@@ -58,14 +60,14 @@ const Agenda: FC<{ events: readonly AgendaEvent[]; now: number }> = ({ events, n
           stacked ? (
             <div key={e.key} className="agenda__pair">
               <span className="agenda__when">
-                {day} {timeOf(e, locale)}
+                {day} {timeOf(e, now, locale)}
               </span>
               <span className="agenda__what">{e.title}</span>
             </div>
           ) : (
             <div key={e.key} className={`agenda__row${first ? ' is-first' : ''}`}>
               <span className="agenda__day">{first ? day : <span className="sr-only">{day}</span>}</span>
-              <span className={`agenda__time${e.allDay ? ' is-text' : ''}`}>{timeOf(e, locale)}</span>
+              <span className={`agenda__time${e.allDay ? ' is-text' : ''}`}>{timeOf(e, now, locale)}</span>
               <span className="agenda__what" title={e.title}>
                 {e.title}
               </span>
@@ -83,11 +85,18 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   const { cls } = usePaneSize();
   const [open, setOpen] = useState(false);
   const now = useMinute() - MINUTE_MS;
-  const attributes = display.entity?.attributes ?? {};
-  const all = readAgenda(attributes, now, locale);
+  const agenda = useAgenda(entityId, now);
+  // The entity itself knows the event that is on or comes next. Until the list is there
+  // the pane has that one, and also when it is further off than the four weeks of the list.
+  const all = agenda.data?.length
+    ? agenda.data
+    : toAgenda(ownEntries(display.entity?.attributes ?? {}), now, locale);
   const events = max && max > 0 ? all.slice(0, max) : all;
   const [next, ...rest] = events;
-  const split = rest.length > 0;
+  // The list has its place before it is there, or the first event changes its size when
+  // the others come.
+  const coming = agenda.phase === 'waiting' || agenda.phase === 'error';
+  const split = rest.length > 0 || (coming && max !== 1);
   // Alone in its pane, the event has room for all there is to know about it.
   const listed = cls === 'L' || cls === 'XL' || (!split && (cls === 'M' || cls === 'T'));
   // An address that does not fit is left out whole, here and in the line. The sheet
@@ -113,11 +122,20 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   }
 
   if (!next) {
-    const state = describeMissing('empty-collection', { line: 'No upcoming events' });
+    // Nothing is said until somebody has said it: "No upcoming events" that turns into
+    // three of them a moment later was never true.
+    if (agenda.phase === 'waiting' || agenda.phase === 'none') {
+      return <BaseTile entityId={entityId} label={friendly} icon={icon} primary={null} />;
+    }
+    const state = describeMissing('empty-collection', {
+      line: agenda.phase === 'error' ? 'Events not available' : 'No upcoming events',
+    });
     return <MissingTile label={friendly} icon={icon} state={state} ghost="none" />;
   }
 
   const today = calendarDate(now, locale);
+  // Within four weeks a day needs no year.
+  const date = (ms: number) => formatDate(ms, { locale, weekday: true, year: false });
   const lasts = next.end && !next.allDay ? next.end.getTime() - next.start.getTime() : 0;
   const facts: Stat[] = [
     !isOn(next, now) && !next.allDay
@@ -141,7 +159,15 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
         onClick={() => setOpen(true)}
         primary={<Headline split={split}>{next.title}</Headline>}
         context={<ContextLine>{line}</ContextLine>}
-        flex={split ? <Agenda events={rest} now={now} /> : undefined}
+        flex={
+          !split ? undefined : rest.length > 0 ? (
+            <Agenda events={rest} now={now} />
+          ) : (
+            <div className="agenda">
+              {agenda.phase === 'error' && <span className="slot-note">Later events not available</span>}
+            </div>
+          )
+        }
         attrs={
           listed && facts.length > 0 ? (
             cls === 'XL' && split ? (
@@ -152,7 +178,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
                     low
                     weeks={weeksAround(today, today, sheet, firstWeekday(locale))}
                     now={now}
-                    mark={events.map((e) => e.start)}
+                    mark={events.flatMap((e) => daysOn(e, now, locale))}
                     locale={locale}
                   />
                 )}
@@ -167,15 +193,23 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
-          pill={`${all.length} ${all.length === 1 ? 'event' : 'events'}`}
+          // Not a count of what has not come yet.
+          pill={agenda.data ? `${all.length} ${all.length === 1 ? 'event' : 'events'}` : undefined}
           onClose={() => setOpen(false)}
         >
           <div className="agenda-detail">
             {all.map((e) => (
               <div key={e.key} className="agenda-detail__row">
-                <span className="agenda-detail__day">{formatDate(e.start, { locale, weekday: true })}</span>
+                <span className="agenda-detail__day">
+                  {date(e.start.getTime())}{' '}
+                  {nightsOf(e, locale) > 0 && (
+                    <span className="agenda-detail__until">
+                      to {date(dayStart(e.start.getTime(), nightsOf(e, locale), locale))}
+                    </span>
+                  )}
+                </span>
                 <span className={`agenda-detail__time${e.allDay ? ' is-text' : ''}`}>
-                  {timeOf(e, locale)}
+                  {e.allDay ? 'All day' : formatClock(e.start, { locale })}
                 </span>
                 <span className="agenda-detail__what">
                   {e.title}
@@ -183,6 +217,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
                 </span>
               </div>
             ))}
+            {agenda.phase === 'error' && <span className="slot-note">Later events not available</span>}
           </div>
         </EntityDetailModal>
       )}

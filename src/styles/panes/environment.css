@@ -864,6 +864,10 @@
   line-height: var(--lh-20);
   color: var(--on-surface-variant);
 }
+.agenda-detail__until {
+  display: block;
+  color: var(--on-surface-muted);
+}
 .agenda-detail__time {
   font: var(--type-stamp);
   line-height: var(--lh-20);

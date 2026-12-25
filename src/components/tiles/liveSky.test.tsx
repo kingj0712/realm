@@ -4,6 +4,7 @@ import { HassProvider, HassStore } from '../../hass';
 import { FakeConnection, fakeEntity, fakeHass } from '../../hass/live/fakeHass';
 import { Pane } from '../../layout/PaneContext';
 import type { HassEntity } from '../../types';
+import { CalendarTile } from './CalendarTile';
 import { WeatherTile } from './WeatherTile';
 
 // The panes whose data Home Assistant sends a moment after the state: what they say
@@ -30,6 +31,7 @@ function mount(pane: React.ReactNode, entity: HassEntity, size = L) {
   const text = (selector: string) => (q(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
   return {
     connection,
+    hass,
     q,
     text,
     all: (selector: string) =>
@@ -151,5 +153,121 @@ describe('WeatherTile on a real Home Assistant', () => {
     expect(pane.connection.asked).toHaveLength(1);
     expect(pane.q('.hourly')).toBeNull();
     expect(pane.all('.weather-detail__dow')).toEqual(['Thu', 'Fri', 'Sat']);
+  });
+});
+
+describe('CalendarTile on a real Home Assistant', () => {
+  const tile = <CalendarTile entityId="calendar.family" label="Family" />;
+  const dentist = { message: 'Dentist', start_time: '2026-12-25 15:00:00', end_time: '2026-12-25 16:00:00' };
+  const calendar = (attributes: object = dentist, state = 'off') =>
+    fakeEntity('calendar.family', state, { ...attributes });
+  const event = (day: number, hour: number, summary: string) => ({
+    summary,
+    start: new Date(2026, 11, day, hour).toISOString(),
+    end: new Date(2026, 11, day, hour + 1).toISOString(),
+    all_day: false,
+  });
+  const events = [event(25, 15, 'Dentist'), event(26, 9, 'Plumber'), event(26, 17, 'Swimming')];
+
+  for (const [name, size] of Object.entries({ L, M })) {
+    it(`has the next event at once and the others in their place (${name})`, async () => {
+      const pane = mount(tile, calendar(), size);
+      expect(pane.connection.asked[0].message).toEqual({
+        type: 'calendar/event/subscribe',
+        entity_id: 'calendar.family',
+        start: '2026-12-24T05:00:00.000Z',
+        end: '2027-01-21T05:00:00.000Z',
+      });
+      const before = pane.shape();
+      expect(pane.text('.headline')).toBe('Dentist');
+      expect(pane.all('.agenda__what')).toEqual([]);
+      const line = pane.text('.context-line');
+      await pane.answer({ events });
+      expect(pane.all('.agenda__what')).toEqual(['Plumber', 'Swimming']);
+      expect([pane.text('.headline'), pane.text('.context-line'), pane.shape()]).toEqual([
+        'Dentist',
+        line,
+        before,
+      ]);
+    });
+  }
+
+  it('says nothing about an empty calendar before it knows', async () => {
+    const pane = mount(tile, calendar({}));
+    expect(pane.text('.tile')).toBe('Family');
+    await pane.answer({ events: [] });
+    expect(pane.text('.missing-state__line')).toBe('No upcoming events');
+    await pane.answer({ events });
+    expect(pane.text('.headline')).toBe('Dentist');
+  });
+
+  it('keeps the next event when it is further off than four weeks', async () => {
+    const pane = mount(tile, calendar({ message: 'Sailing', start_time: '2027-05-01 09:00:00' }));
+    await pane.answer({ events: [] });
+    expect(pane.text('.headline')).toBe('Sailing');
+    expect(pane.text('.context-line')).toBe('May 1 09:00');
+  });
+
+  it('says once and quietly that the rest is not to be had', async () => {
+    const pane = mount(tile, calendar());
+    await pane.refuse();
+    expect(pane.text('.headline')).toBe('Dentist');
+    expect(pane.all('.slot-note')).toEqual(['Later events not available']);
+    expect(pane.q('.tile--warn, .tile--alarm, .tile--stale')).toBeNull();
+    pane.open();
+    // It is not "1 event" when nobody knows.
+    expect(pane.q('.tile-modal__pill')).toBeNull();
+    cleanup();
+    const empty = mount(tile, calendar({}));
+    await empty.refuse();
+    expect(empty.text('.missing-state__line')).toBe('Events not available');
+  });
+
+  it('keeps what there was when the service behind it does not answer', async () => {
+    const pane = mount(tile, calendar());
+    await pane.answer({ events });
+    await pane.answer({ events: null });
+    expect(pane.all('.agenda__what')).toEqual(['Plumber', 'Swimming']);
+  });
+
+  it('asks for the next day at midnight and has the list all the while', async () => {
+    vi.setSystemTime(new Date(2026, 11, 25, 23, 58, 30));
+    const pane = mount(tile, calendar({}));
+    await pane.answer({ events: [event(25, 23, 'Late show'), ...events.slice(1)] });
+    expect(pane.text('.context-line')).toBe('Now, until 00:00');
+    expect(pane.all('.agenda__day')).toEqual(['Tomorrow', 'Tomorrow']);
+    await act(async () => vi.advanceTimersByTime(2 * 60_000));
+    expect(pane.connection.asked.map((a) => a.message.start)).toEqual([
+      '2026-12-25T05:00:00.000Z',
+      '2026-12-26T05:00:00.000Z',
+    ]);
+    // The show is over, and the plumber comes today.
+    expect(pane.text('.headline')).toBe('Plumber');
+    expect(pane.text('.context-line')).toBe('Today 09:00');
+    await pane.answer({ events: [events[1]] });
+    expect(pane.q('.agenda')).toBeNull();
+  });
+
+  it('asks an older Home Assistant over REST, with the window in the address', async () => {
+    const pane = mount(tile, calendar());
+    const rest = [{ summary: 'Vet', start: { date: '2026-12-26' }, end: { date: '2026-12-27' } }];
+    vi.mocked(pane.hass.callApi!).mockResolvedValue(rest);
+    await act(async () => pane.connection.asked[0].refuse('unknown_command'));
+    await act(async () => vi.advanceTimersByTime(0));
+    expect(pane.hass.callApi).toHaveBeenCalledWith(
+      'GET',
+      'calendars/calendar.family?start=2026-12-24T05%3A00%3A00.000Z&end=2027-01-21T05%3A00%3A00.000Z',
+    );
+    expect([pane.text('.headline'), pane.text('.context-line')]).toEqual(['Vet', 'Sat, all day']);
+  });
+
+  it('shows from when to when in the window', async () => {
+    const pane = mount(tile, calendar());
+    const holiday = { summary: 'Holiday', start: '2026-12-22', end: '2027-01-03', all_day: true };
+    await pane.answer({ events: [holiday, ...events] });
+    expect(pane.text('.context-line')).toBe('Now, until Jan 2');
+    pane.open();
+    expect(pane.all('.agenda-detail__day')[0]).toBe('Tue, Dec 22 to Sat, Jan 2');
+    expect(pane.text('.tile-modal__pill')).toBe('4 events');
   });
 });
