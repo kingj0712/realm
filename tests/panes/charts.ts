@@ -40,6 +40,7 @@ export const charts: PaneCase[] = [
       timeRange: '60m',
     },
   ],
+  ['plot-minutes', 'PlotTile', { entityId: 'sensor.outdoor_temperature', timeRange: '90m' }],
   ['plot-word', 'PlotTile', { entityId: 'sensor.washing_machine', icon: 'mdiChartLine' }],
   ['plot-missing', 'PlotTile', { entityId: '', label: 'No device', icon: 'mdiChartLine' }],
 

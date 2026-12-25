@@ -10,7 +10,7 @@ import {
 } from '../../hass';
 import { notAvailable } from '../../format/missing';
 import { Segmented, Stats, dayStats, hasTrend, minSpanFor, readingOf, type Stat } from '../pane';
-import { DATED_MS, drawnSpan, spanLabel } from '../pane/trend';
+import { DATED_MS, drawnSpan, windowLabel } from '../pane/trend';
 import { useMinute } from '../pane/clock';
 
 const WEEK_MS = 7 * DAY_MS;
@@ -64,7 +64,7 @@ export const EntityHistory: FC<EntityHistoryProps> = ({ entityId, windowMs = DAY
         <div className="entity-history__span">
           <Segmented
             label="Stretch"
-            options={choices.map((ms) => ({ value: String(ms), label: spanLabel(ms) }))}
+            options={choices.map((ms) => ({ value: String(ms), label: windowLabel(ms) }))}
             value={String(span)}
             requested={undefined}
             onSelect={(ms) => setSpan(Number(ms))}
@@ -82,7 +82,7 @@ export const EntityHistory: FC<EntityHistoryProps> = ({ entityId, windowMs = DAY
           unit={reading.unit}
           minSpan={minSpanFor(reading.unit, reading.value)}
           // Said by the choice over it, unless there is less than that.
-          named={span > DATED_MS && drawnSpan(points, now, span, buckets) === spanLabel(span)}
+          named={span > DATED_MS && drawnSpan(points, now, span, buckets) === windowLabel(span)}
         />
       ) : (
         <div className="plot-chart">

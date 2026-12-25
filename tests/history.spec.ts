@@ -143,7 +143,7 @@ async function setHass(page: Page, state: string, entityIds: string[]) {
             last_updated: iso(start),
           },
         ];
-        for (let i = 1; i < 12; i += 1) {
+        for (let i = 1; i < 12 && start + i * 2 * HOUR < Date.now(); i += 1) {
           rows.push({ state: String(40 + i), last_changed: iso(start + i * 2 * HOUR) });
         }
         return Promise.resolve([rows]);
@@ -193,18 +193,54 @@ async function expectRecordedRise(page: Page, tileId: string) {
   for (let i = 1; i < ys.length; i += 1) expect(ys[i]).toBeLessThanOrEqual(ys[i - 1]);
 }
 
+async function openLiveLayout(page: Page, tiles: SeedTile[]) {
+  await page.clock.setFixedTime(FIXED_NOW);
+  await page.addInitScript((items) => {
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      'realm:layout:overview',
+      JSON.stringify({ version: 5, activeTabId: 't1', tabs: [{ id: 't1', name: 'Live', items }] }),
+    );
+  }, tiles);
+  await page.goto('/#/');
+  await expect(page.locator('.tab-bar__label', { hasText: 'Live' })).toBeVisible();
+}
+
 test.describe('Realm dashboard, live history', () => {
+  test('a saved Plot requests its legacy duration and opens details on the same stretch', async ({
+    page,
+  }) => {
+    await openLiveLayout(page, [
+      {
+        id: 'plot',
+        type: 'PlotTile',
+        x: 0,
+        y: 0,
+        w: 6,
+        h: 13,
+        props: { entityId: LIVE_ONLY, timeRange: '90m', points: 60 },
+      },
+    ]);
+    await setHass(page, '52', [LIVE_ONLY]);
+    const tile = page.locator('[data-tile-id="plot"]');
+    await expect(tile.locator('.plot-chart__span')).toHaveText('90 min');
+    const calls = await historyCalls(page);
+    expect(calls).toHaveLength(1);
+    const [path, query] = String(calls[0].path).split('?');
+    expect(path).toBe(`history/period/${new Date(FIXED_NOW.getTime() - 90 * 60_000).toISOString()}`);
+    expect(new URLSearchParams(query).get('end_time')).toBe(FIXED_NOW.toISOString());
+    await tile.locator('.hero__num').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('radio', { checked: true })).toHaveText('90 min');
+    await expect(dialog.locator('.plot-chart__span')).toHaveText('90 min');
+    await dialog.getByRole('radio', { name: '24 h' }).click();
+    await expect.poll(async () => (await historyCalls(page)).length).toBe(2);
+    await expect(dialog.locator('.plot-chart__span')).toHaveText('24 h');
+    await expect(tile.locator('.plot-chart__span')).toHaveText('90 min');
+  });
+
   test('a hass object makes one bodiless GET per sensor and the answer is drawn', async ({ page }) => {
-    await page.clock.setFixedTime(FIXED_NOW);
-    await page.addInitScript((items) => {
-      window.localStorage.clear();
-      window.localStorage.setItem(
-        'realm:layout:overview',
-        JSON.stringify({ version: 5, activeTabId: 't1', tabs: [{ id: 't1', name: 'Live', items }] }),
-      );
-    }, LIVE_TILES);
-    await page.goto('/#/');
-    await expect(page.locator('.tab-bar__label', { hasText: 'Live' })).toBeVisible();
+    await openLiveLayout(page, LIVE_TILES);
 
     const shared = page.locator('[data-tile-id="spark-shared"]');
     const liveOnly = page.locator('[data-tile-id="spark-live-only"]');

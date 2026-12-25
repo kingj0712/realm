@@ -8,10 +8,10 @@ import { bandOf, limitsOf, type Limit, type Thresholds } from './thresholds';
 import {
   coveredSpan,
   labelsThatFit,
-  spanLabel,
   trendPaths,
   trendScale,
   trendWindow,
+  windowLabel,
   type TrendScale,
 } from './trend';
 
@@ -191,7 +191,7 @@ export const TrendSlot: FC<TrendSlotProps> = ({
       )}
       {(!lineOnly || footed) && (
         <div className="trend__foot">
-          <span>{spanLabel(covered)}</span>
+          <span>{windowLabel(windowMs, covered)}</span>
           {/* From 18 to 18 is a flat line, and that is there to be seen. */}
           {range && format(range.lo) !== format(range.hi) && (
             <span>

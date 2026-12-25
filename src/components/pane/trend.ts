@@ -1,6 +1,6 @@
 // Geometry of the inline trend (spec 7.3): scale, paths and the stretch of
 // time it covers. Pure, in a 0 to 100 box both ways. TrendSlot.tsx draws it.
-import { DAY_MS, HOUR_MS, type HistoryPoint } from '../../hass/historySeries';
+import { DAY_MS, HOUR_MS, MINUTE_MS, type HistoryPoint } from '../../hass/historySeries';
 import type { Band } from './thresholds';
 
 export interface TrendScale {
@@ -120,12 +120,21 @@ export function coveredSpan(points: readonly HistoryPoint[], window: TrendWindow
 export function spanLabel(ms: number): string {
   if (ms >= 2 * DAY_MS) return `${Math.round(ms / DAY_MS)} d`;
   if (ms >= HOUR_MS) return `${Math.round(ms / HOUR_MS)} h`;
-  return `${Math.max(1, Math.round(ms / 60_000))} min`;
+  return `${Math.max(1, Math.round(ms / MINUTE_MS))} min`;
+}
+
+// Keep the chosen duration exact (90 minutes is not 2 hours). When there
+// is less on record, keep the usual rounded description of the data.
+export function windowLabel(windowMs: number, covered = windowMs): string {
+  if (covered !== windowMs) return spanLabel(covered);
+  if (windowMs % HOUR_MS !== 0) return `${Math.max(1, Math.round(windowMs / MINUTE_MS))} min`;
+  if (windowMs % DAY_MS !== 0) return `${windowMs / HOUR_MS} h`;
+  return spanLabel(windowMs);
 }
 
 // The name of the stretch a trend really draws.
 export const drawnSpan = (points: readonly HistoryPoint[], now: number, windowMs: number, buckets: number) =>
-  spanLabel(coveredSpan(points, trendWindow(now, windowMs, buckets)));
+  windowLabel(windowMs, coveredSpan(points, trendWindow(now, windowMs, buckets)));
 
 // From here on there are dates under a plot, and "30 d" in the corner under the 30 of the
 // other axis is read as one more of them. The pane says it in its header or its line.

@@ -86,12 +86,67 @@ const day = { 'sensor.temp': hourly(30, (h) => (h === 5 ? 61 : h === 12 ? 42 : 5
 const thin = { 'sensor.temp': hourly(1, () => 50) };
 
 describe('PlotTile', () => {
-  it('names the window it draws and never prints a typed one', () => {
-    const { text, container } = mount(<PlotTile entityId="sensor.temp" timeRange="60m" />, [temp], {
+  it.each([
+    ['60m', undefined, 60, '1 h'],
+    [' 90 M ', undefined, 90, '90 min'],
+    ['6h', undefined, 360, '6 h'],
+    ['2d', undefined, 2880, '2 d'],
+    ['49h', undefined, 49 * 60, '49 h'],
+    ['1w', undefined, 7 * 1440, '7 d'],
+    ['9999999999999999d', undefined, 1440, '24 h'],
+    ['60m', 0.5, 30, '30 min'],
+    ['60m', 0, 60, '1 h'],
+    ['last 60m', undefined, 1440, '24 h'],
+    ['0h', undefined, 1440, '24 h'],
+    ['-1d', undefined, 1440, '24 h'],
+    [undefined, Infinity, 1440, '24 h'],
+    [undefined, undefined, 1440, '24 h'],
+  ] as const)(
+    'requests and names the same window for timeRange=%s, hours=%s',
+    (timeRange, hours, minutes, label) => {
+      const store = new HassStore({ 'sensor.temp': temp });
+      const history = vi.fn((_: string, start: number) => [{ t: start, s: '50' }]);
+      store.setHistoryProvider(history);
+      const { container } = render(
+        <HassProvider store={store}>
+          <Pane initial={{ w: L[0], h: L[1] }}>
+            <PlotTile entityId="sensor.temp" points={37} timeRange={timeRange} hours={hours} />
+          </Pane>
+        </HassProvider>,
+      );
+      expect(history).toHaveBeenCalledExactlyOnceWith('sensor.temp', NOW - minutes * MINUTE_MS, NOW);
+      expect(container.querySelector('.plot-chart__span, .tile__meta')?.textContent).toBe(label);
+    },
+  );
+
+  it('keeps a short Plot with limits on the same hour when opening details', async () => {
+    const store = new HassStore();
+    const load = vi.fn(async (_: string, start: number) => [{ t: start, s: '50' }]);
+    store.setLiveHistoryProvider(load);
+    store.syncFromLive({ 'sensor.temp': temp });
+    const { getByRole, container } = render(
+      <HassProvider store={store}>
+        <Pane initial={{ w: S[0], h: S[1] }}>
+          <PlotTile entityId="sensor.temp" timeRange="60m" thresholds={{ warn: { gt: 60 } }} />
+        </Pane>
+      </HassProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(load).toHaveBeenCalledExactlyOnceWith('sensor.temp', NOW - HOUR_MS, NOW);
+    expect(container.querySelector('.trend__line')).not.toBeNull();
+    act(() => getByRole('button').click());
+    expect(getByRole('radio', { checked: true }).textContent).toBe('1 h');
+    expect(getByRole('dialog').querySelector('.plot-chart__span')?.textContent).toBe('1 h');
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses only the requested hours for figures even if a full day is cached', () => {
+    const { text } = mount(<PlotTile entityId="sensor.temp" timeRange="8h" precision={0} />, [temp], {
       history: day,
     });
-    expect(text('.plot-chart__span')).toBe('24 h');
-    expect(container.textContent).not.toMatch(/60m/i);
+    // The high five hours ago is in the window. The low twelve hours ago is not.
+    expect(text('.context-line')).toBe('H 61 L 50 in 8 h');
   });
 
   const month = { 'sensor.temp': hourly(30 * 24, (h) => (h === 300 ? 70 : h === 500 ? 30 : 50)) };

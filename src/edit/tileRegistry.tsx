@@ -512,6 +512,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         precision={p.precision as number | undefined}
         points={p.points as number | undefined}
         hours={p.hours as number | undefined}
+        timeRange={p.timeRange as string | undefined}
         thresholds={p.thresholds as never}
       />
     ),

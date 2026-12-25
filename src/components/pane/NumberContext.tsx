@@ -38,10 +38,13 @@ export const NumberContext: FC<NumberContextProps> = ({
   figures = false,
 }) => {
   const { locale } = useHassEnv();
-  const day = useHistorySummary(entity.entity_id);
+  // The strip only needs the current value. Asking for a day here would
+  // widen the recorder request of a short Plot with limits.
+  const hasBand = bandOf(thresholds) != null;
+  const day = useHistorySummary(hasBand ? '' : entity.entity_id);
   const kind = chooseContext({
     numeric: true,
-    hasBand: bandOf(thresholds) != null,
+    hasBand,
     deviceClass: attrText(entity, 'device_class'),
     stateClass: attrText(entity, 'state_class'),
     day,

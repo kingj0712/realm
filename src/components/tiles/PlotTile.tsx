@@ -6,6 +6,7 @@ import { ValueTile } from './ValueTile';
 import {
   DAY_MS,
   HOUR_MS,
+  MINUTE_MS,
   useEntityDisplay,
   useHassEnv,
   useHistoryPhase,
@@ -46,26 +47,36 @@ interface PlotTileProps {
   // How many points the line is drawn with: the window cut into that many
   // averages.
   points?: number;
-  // How far back it goes. 24 when left out, which is what it always drew.
+  // The Inspector sets hours. Older layouts stored only a free-text label.
   hours?: number;
-  // The old window label, free text. Not printed any more: it said "60m" over a
-  // day of data. The chart now names the stretch it draws. Still accepted, since
-  // it is in every saved Plot pane.
   timeRange?: string;
   thresholds?: Thresholds;
+}
+
+const RANGE_UNITS: Record<string, number> = { m: MINUTE_MS, h: HOUR_MS, d: DAY_MS, w: 7 * DAY_MS };
+
+// Interpret a saved label only when the entire string is a duration. Never
+// write it back: a later edit to Hours shown takes precedence.
+function plotWindow({ hours, timeRange }: PlotTileProps): number {
+  if (typeof hours === 'number' && hours > 0 && Number.isFinite(hours * HOUR_MS)) return hours * HOUR_MS;
+  if (typeof timeRange !== 'string') return DAY_MS;
+  const match = /^(\d+)\s*([mhdw])$/.exec(timeRange.trim().toLowerCase());
+  if (!match) return DAY_MS;
+  const ms = Number(match[1]) * RANGE_UNITS[match[2]];
+  return Number.isSafeInteger(ms) && ms > 0 ? ms : DAY_MS;
 }
 
 // The chart you can read values off, with a time axis and a readout under the
 // pointer. The number and its line come first, as in every pane; the chart gets
 // all the rest, and at XL the full width.
 export const PlotTile: FC<PlotTileProps> = (props) => {
-  const { entityId, label, icon, points: buckets = 60, hours = 24, thresholds } = props;
+  const { entityId, label, icon, points: buckets = 60, thresholds } = props;
   const precision = props.precision ?? undefined;
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
   const { cls } = usePaneSize();
   const [open, setOpen] = useState(false);
-  const windowMs = (hours > 0 ? hours : 24) * HOUR_MS;
+  const windowMs = plotWindow(props);
 
   // A short pane has no room for axes. There it is a sparkline, which reads its
   // own history.

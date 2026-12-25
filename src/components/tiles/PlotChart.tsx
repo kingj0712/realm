@@ -70,7 +70,7 @@ const TWO_LINES = 34; // px of plot from which there are two of them in any case
 const PLOT_TOP = 6; // half of a number that stands on the top edge
 const CORNER = 7; // px over the bottom edge that belong to the name of the window
 const X_PITCH = 58; // least distance between two hours
-const HOUR_HALF = 16; // half of the widest hour (12 PM)
+const HOUR_HALF = 16; // half of a whole hour (12 PM). Minute ticks can be wider.
 
 // How many lines and hours there is room for. Kept as one string, so a resize
 // draws again only when the answer changes.
@@ -96,6 +96,7 @@ export const PlotChart: FC<PlotChartProps> = ({
   const [room, setRoom] = useState('');
   const { locale } = useHassEnv();
   const now = useMinute();
+  const span = points.length > 1 && !named ? drawnSpan(points, now, windowMs, buckets) : '';
   // The two are made anew with every render of the pane. What they write is compared
   // instead, or every reading would draw the chart again for nothing.
   const writes = `${format(1.23456)}|${formatLimit(1.23456)}`;
@@ -183,9 +184,12 @@ export const PlotChart: FC<PlotChartProps> = ({
     // it, or run out of the right edge, is left out.
     const width = chart.getWidth() - left - right;
     const xOf = (t: number) => ((t - start) / (now - start)) * width;
-    const ticks = timeTicks(start, now, hours, locale).filter(
-      ({ t }) => xOf(t) > HOUR_HALF && xOf(t) < width + right - HOUR_HALF,
-    );
+    // "90 min" can extend past the y-axis, and "12:30 PM" needs more room than "12 PM".
+    const reserved = Math.max(0, span.length * DIGIT_PX + 8 - left);
+    const ticks = timeTicks(start, now, hours, locale).filter(({ t, text }) => {
+      const half = Math.max(HOUR_HALF, (text.length * DIGIT_PX) / 2);
+      return xOf(t) > reserved + half && xOf(t) < width + right - half;
+    });
 
     // One color per stretch between two limits. The status of a stretch is the
     // status of a reading in the middle of it.
@@ -355,15 +359,13 @@ export const PlotChart: FC<PlotChartProps> = ({
       // the pointer is, and the value somebody was reading off went out under it.
       { replaceMerge: ['series', 'visualMap'] },
     );
-  }, [points, buckets, windowMs, writes, unit, thresholds, minSpan, locale, now, room]);
+  }, [points, buckets, windowMs, writes, unit, thresholds, minSpan, locale, now, room, span]);
 
   return (
     <div className="plot-chart chart-first">
       <div ref={ref} className="plot-tile__chart" />
       {/* The stretch that is really drawn, not a name somebody typed. */}
-      {points.length > 1 && !named && (
-        <span className="plot-chart__span">{drawnSpan(points, now, windowMs, buckets)}</span>
-      )}
+      {span && <span className="plot-chart__span">{span}</span>}
     </div>
   );
 };
