@@ -47,11 +47,13 @@ export const SchemaField: FC<SchemaFieldProps> = ({
   onChange,
 }) => {
   const { kind, label, empty, note, unit, options = [], domains, rowKind, on = false } = descriptor;
-  const value = props[prop];
-  const { unsets } = descriptor;
+  const { unsets, older } = descriptor;
+  const value = props[prop] ?? (older && props[older.prop] === true ? older.means : undefined);
   const set = (next: unknown) => {
-    const changed = withField(props, prop, next);
-    onChange(unsets && next !== undefined ? withField(changed, unsets, undefined) : changed);
+    let changed = withField(props, prop, next);
+    if (unsets && next !== undefined) changed = withField(changed, unsets, undefined);
+    if (older) changed = withField(changed, older.prop, next === older.means || undefined);
+    onChange(changed);
   };
   const thing = house.things.get(about ?? '');
   switch (kind) {

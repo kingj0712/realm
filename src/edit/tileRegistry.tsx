@@ -294,7 +294,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         optional: true,
       },
       states: { kind: 'words', label: 'What it says', optional: true },
-      ask: ASK,
+      ask: { ...ASK, older: { prop: 'confirmBeforeAction', means: 'always' } },
       confirmMessage: {
         kind: 'string',
         label: 'The question it asks',

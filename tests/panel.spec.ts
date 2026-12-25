@@ -459,6 +459,29 @@ test('the device a pane has already is no other one: everything stays', async ({
   await expect(page.locator('[data-testid="edit-undo"]')).toBeDisabled();
 });
 
+test('a button that always asked says so, and can be told not to', async ({ page }) => {
+  // The checkbox of an older version.
+  const button = pane('door', 0, 0, 3, 8, {
+    type: 'ButtonTile',
+    props: { entityId: 'light.pantry', label: 'Pantry', confirmBeforeAction: true },
+  });
+  await open(page, [button]);
+  await tile(page, 'door').click();
+  await settings(page).getByRole('button', { name: 'More', exact: true }).click();
+  const asks = settings(page).getByRole('combobox', { name: 'Ask before it acts' });
+  const chosen = () => asks.evaluate((el: HTMLSelectElement) => el.selectedOptions[0].text);
+  expect(await chosen()).toBe('Always');
+  const props = async () => (await saved(page))[0].props;
+  await asks.selectOption({ label: 'When it is hard to take back' });
+  expect(await props()).toEqual({ entityId: 'light.pantry', label: 'Pantry' });
+  await asks.selectOption({ label: 'Always' });
+  // Both, so that the older version asks as well when somebody goes back to it.
+  expect(await props()).toMatchObject({ ask: 'always', confirmBeforeAction: true });
+  await asks.selectOption({ label: 'Never' });
+  expect(await props()).toMatchObject({ ask: 'never' });
+  expect(await props()).not.toHaveProperty('confirmBeforeAction');
+});
+
 test('an alarm that is given a number becomes a number, in one step', async ({ page }) => {
   const pump = pane('pump', 0, 0, 3, 4, {
     type: 'AlarmTile',

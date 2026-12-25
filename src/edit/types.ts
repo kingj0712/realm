@@ -67,6 +67,10 @@ export interface PropDescriptor {
   half?: boolean;
   // Saying this takes back another one: with an address of its own a pane is no sample.
   unsets?: string;
+  // How an older Realm says one of the options: this prop, set to true. The field shows it as
+  // that option, writes both, so that it still counts when somebody goes back to the older
+  // one, and takes both away.
+  older?: { prop: string; means: string };
 }
 
 export type PropsSchema = Record<string, PropDescriptor>;
