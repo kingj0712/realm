@@ -81,6 +81,9 @@ export const PresenceListTile: FC<PresenceListTileProps> = ({ label = 'Presence'
   const columns = cls === 'W' || (cls === 'L' && strip === 'none');
   const face: AvatarSize = rowPx >= 40 ? 'large' : 'row';
 
+  // Half a phone has no room for a day and a time. The same rule as useHeld.
+  const noteOf = (p: Person) => (w === 'narrow' && p.held ? `For ${p.held}` : capital(p.when) || undefined);
+
   const row = (p: Person) => (
     <Row
       key={p.id}
@@ -91,7 +94,7 @@ export const PresenceListTile: FC<PresenceListTileProps> = ({ label = 'Presence'
       mark={<Face person={p} size={face} />}
       // On a phone there are no ages to line up, and the name needs the width.
       wordPx={w === 'narrow' ? undefined : wordPx}
-      note={rowPx >= 40 && strip === 'none' && p.when ? capital(p.when) : undefined}
+      note={rowPx >= 40 && strip === 'none' ? noteOf(p) : undefined}
       aside={(rowPx >= 40 && strip === 'none') || cls === 'W' ? undefined : p.held}
       middle={strip === 'middle' ? <Strip person={p} /> : undefined}
       below={strip === 'below' ? <Strip person={p} /> : undefined}
@@ -106,7 +109,7 @@ export const PresenceListTile: FC<PresenceListTileProps> = ({ label = 'Presence'
       mark={<Face person={p} size={cls === 'S' ? 'face' : 'card'} />}
       note={
         <>
-          {p.home ? <b>{p.word}</b> : p.word} {cls === 'S' ? p.held : p.when}
+          {p.home ? <b>{p.word}</b> : p.word} {cls === 'S' || w === 'narrow' ? p.held : p.when}
         </>
       }
     />
@@ -154,7 +157,13 @@ export const PresenceListTile: FC<PresenceListTileProps> = ({ label = 'Presence'
             </>
           ) : null
         }
-        context={hero && context ? <ContextLine>{lastMove(people, locale)}</ContextLine> : undefined}
+        context={
+          hero && context ? (
+            <ContextLine or={lastMove(people, locale, { short: true })}>
+              {lastMove(people, locale)}
+            </ContextLine>
+          ) : undefined
+        }
         flex={<div className="people">{block}</div>}
       />
       {open && <PeopleWindow title={label} personIds={personIds} onClose={() => setOpen(false)} />}
