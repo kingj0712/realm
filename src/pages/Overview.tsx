@@ -34,6 +34,7 @@ export const Overview: FC = () => {
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   const [starterOpen, setStarterOpen] = useState(false);
   const conflict = useConflictDialog();
+  const storageBar = { onChoose: conflict.open, onOpenSnapshots: () => setSnapshotsOpen(true) };
 
   useEditorShortcuts({ onOpenPalette: useCallback(() => setPaletteOpen(true), []) });
 
@@ -71,7 +72,7 @@ export const Overview: FC = () => {
         .filter(Boolean)
         .join(' ')}
     >
-      <StorageBar place="page" onChoose={conflict.open} />
+      <StorageBar place="page" {...storageBar} />
       <TabBar />
       <AlarmChips entityIds={activeTab.alarmEntities ?? []} />
       <EditModeBanner
@@ -79,7 +80,7 @@ export const Overview: FC = () => {
         onConfigureAlarms={() => setAlarmsConfigOpen(true)}
         onOpenTemplates={() => setTemplatesOpen(true)}
         onOpenRemap={() => setRemapOpen(true)}
-        onOpenSnapshots={() => setSnapshotsOpen(true)}
+        onOpenSnapshots={storageBar.onOpenSnapshots}
         onBuildFromHA={() => setStarterOpen(true)}
         onChooseVersion={conflict.open}
       />
@@ -103,6 +104,8 @@ export const Overview: FC = () => {
         tileName={(type) => TILE_BY_TYPE[type]?.name}
         renderTile={renderTile}
       />
+
+      <StorageBar place="screen" {...storageBar} />
 
       {isEditing && selected && <Inspector item={selected} />}
     </div>

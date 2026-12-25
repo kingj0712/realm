@@ -150,14 +150,16 @@
    phone pushed ONLINE off the right edge. Tighter gaps here and the status
    shows as its dot alone; the type does not shrink. font-size: 0 hides the
    word visually but leaves it in the accessibility tree (the dot is a fixed px
-   size, so it stays). The spec's end state is the same idea: connected shows
-   nothing, disconnected shows a glyph and the word OFFLINE. */
+   size, so it stays). Without a connection the word is there: the values on
+   screen look live and are not, and nobody reads that from a dot. The name
+   makes room for it. */
 @media (max-width: 480px) {
   .shell__header {
     gap: var(--space-2);
   }
   /* No room for both. The way out matters more than the name. */
-  .shell__menu + .shell__mark {
+  .shell__menu + .shell__mark,
+  .shell__header:has(.shell__status--offline) .shell__mark {
     display: none;
   }
   .shell__nav-link {
@@ -167,7 +169,7 @@
     left: var(--space-2);
     right: calc(var(--space-2) + var(--track-caps-wide));
   }
-  .shell__status {
+  .shell__status:not(.shell__status--offline) {
     font-size: 0;
     gap: 0;
   }

@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { saveStatus } from '../src/edit/storageCopy';
+import type { SyncState } from '../src/state/sync/engine';
 import { Device, FakeRealmServer, dashboard, type Frame } from './fakeHa';
 
 // The dashboard in Home Assistant, seen by the people who use it: two devices
@@ -99,8 +101,10 @@ test.describe('conflicts', () => {
     await expect(wall.status).toHaveText('Saved');
     await wall.done();
     await desk.reconnect();
-    await expect(desk.status).toHaveText('Not saved yet, also changed on another device');
     await expect(desk.bar).toContainText('Your changes are not saved yet');
+    // Said once. The line in the toolbar leaves the reason to the bar.
+    await expect(desk.status).toHaveText('Not saved yet');
+    expect(await desk.spoken()).toHaveLength(1);
     // No dialog in the middle of someone's work.
     await expect(desk.dialog).toHaveCount(0);
   }
@@ -112,11 +116,14 @@ test.describe('conflicts', () => {
     const wall = track(await Device.open(browser, server));
     await clash(desk, wall);
 
-    // Done asks by itself.
+    // Done asks by itself, and says what is different.
     await desk.done();
     await expect(desk.dialog).toBeVisible();
+    await expect(desk.dialog.getByRole('button', { name: /^Keep mine/ })).toContainText(
+      'Tab "Mine" instead of "Home"',
+    );
     await desk.dialog
-      .getByRole('button', { name: /Use the other version.*Yours is kept in Snapshots/ })
+      .getByRole('button', { name: /Use the other.*Tab "Theirs" instead of "Home".*Yours is kept in Snapsh/ })
       .click();
     await expect(desk.dialog).toHaveCount(0);
     await desk.expectTabs(['Theirs']);
@@ -190,12 +197,131 @@ test.describe('conflicts', () => {
     expect(await page.locator('#realm-root').getAttribute('inert')).toBeNull();
     expect(await focused()).toBe('Choose');
 
-    // "Later" outside edit mode leaves the bar as the way back in.
-    await desk.done();
-    await dialog.getByRole('button', { name: 'Decide later' }).click();
+    // "Later" outside edit mode leaves the bar as the way back in, and the
+    // keyboard on it. The Done button that opened this is gone.
+    await page.locator('[data-testid="edit-done"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(desk.bar).toContainText('Your changes are not saved yet');
+    expect(await focused()).toBe('Choose');
     expect(server.revision).toBe(2);
+    // Once it is answered there is no bar to go back to either.
+    await page.keyboard.press('Enter');
+    await dialog.getByRole('button', { name: /^Keep mine/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.querySelector('realm-panel')!.shadowRoot!.activeElement?.className ?? null,
+      ),
+    ).toContain('shell__edit-toggle');
+  });
+});
+
+test.describe('after Done', () => {
+  // Home Assistant takes everything but the dashboard.
+  const refuse = (server: FakeRealmServer, code: string) => {
+    const real = server.handle.bind(server);
+    server.handle = (admin, raw) => {
+      if (raw.type === 'realm/dashboard/save') throw { code, message: code };
+      return real(admin, raw);
+    };
+    return () => {
+      server.handle = real;
+    };
+  };
+
+  test('a bar says that the last changes are not saved, and lies over the page', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home']));
+    const desk = track(await Device.open(browser, server));
+    await desk.edit();
+    await desk.disconnect();
+    await desk.renameOpenTab('House');
+    await desk.done();
+    const tile = desk.page.locator('[data-tile-id="home-temp"]');
+    const before = await tile.boundingBox();
+    // Not at once: most saves are only slow.
+    await desk.page.waitForTimeout(1000);
+    await expect(desk.bar).toHaveCount(0);
+    await expect(desk.bar).toHaveText(
+      'Your last changes are not saved yet: there is no connection to Home Assistant.',
+    );
+    expect(await tile.boundingBox()).toEqual(before);
+    // One place at a time.
+    await desk.edit();
+    await expect(desk.bar).toHaveCount(0);
+    await expect(desk.status).toHaveText('Not saved yet, no connection to Home Assistant');
+    await desk.done();
+    await expect(desk.bar).toBeVisible();
+    await desk.reconnect();
+    await expect(desk.bar).toHaveCount(0);
+    expect(names(server)).toEqual(['House']);
+  });
+
+  for (const [code, said] of [
+    ['too_large', /not saved: the dashboard is larger than 2 MB\. Realm tries again after the next change/],
+    [
+      'invalid_format',
+      /not saved: Home Assistant did not accept them\. Realm tries again after the next change/,
+    ],
+    ['write_failed', /not saved yet: Home Assistant could not write them\.$/],
+  ] as const) {
+    test(`a refusal is said too (${code})`, async ({ browser }) => {
+      const server = new FakeRealmServer();
+      server.storeFromElsewhere(dashboard(['Home']));
+      refuse(server, code);
+      const desk = track(await Device.open(browser, server));
+      await desk.edit();
+      await desk.renameOpenTab('House');
+      await desk.done();
+      await expect(desk.bar).toHaveText(said);
+      await expect(desk.bar.getByRole('button')).toHaveCount(0);
+      // Through the tries that follow, not only for a moment.
+      await desk.page.waitForTimeout(3000);
+      await expect(desk.bar).toHaveText(said);
+    });
+
+    test(`a move that is refused says so and can be tried again (${code})`, async ({ browser }) => {
+      const server = new FakeRealmServer();
+      const allow = refuse(server, code);
+      const desk = track(await Device.open(browser, server, { storage: { [LOCAL_KEY]: local(['Mine']) } }));
+      const button = desk.bar.getByRole('button', { name: 'Save in Home Assistant' });
+      await button.click();
+      await expect(desk.page.locator('.toast', { hasText: 'Not saved in Home Assistant' })).toBeVisible();
+      await expect(button).toBeVisible();
+      await desk.page.reload();
+      await expect(button).toBeVisible();
+      expect(server.revision).toBe(0);
+      allow();
+      await button.click();
+      await expect.poll(() => names(server)).toEqual(['Mine']);
+      await expect(desk.bar).toHaveCount(0);
+    });
+  }
+
+  test('edits that are nowhere but in this page are announced as that', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home']));
+    const desk = track(await Device.open(browser, server));
+    await desk.edit();
+    await desk.disconnect();
+    await desk.renameOpenTab('House');
+    await desk.page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new Error('QuotaExceededError');
+      };
+    });
+    await desk.renameOpenTab('Cabin');
+    await expect(desk.status).toHaveText('Not saved yet, keep this page open');
+    await desk.done();
+    await expect(desk.bar).toContainText('Keep this page open, or they are lost.');
+    // The browser asks as well.
+    expect(desk.asked).toEqual([]);
+    await desk.page.reload();
+    expect(desk.asked).toHaveLength(1);
   });
 });
 
@@ -267,8 +393,77 @@ test.describe('who may edit', () => {
     await expect(desk.page.locator('[data-testid="edit-add-tile"]')).toHaveCount(0);
     await desk.done();
     await desk.expectTabs(['Home']);
+    await expect(desk.page.locator('.toast')).toContainText('Your last changes were not saved');
     await expect(desk.page.locator('.shell__edit-toggle')).toHaveCount(0);
     expect(server.revision).toBe(1);
+  });
+});
+
+test.describe('replacing the dashboard on every device', () => {
+  const EVERYWHERE =
+    /This replaces the dashboard on every device\. A snapshot of the current one is saved first/;
+
+  test('Reset and Import ask first, keep a snapshot and offer Undo', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home', 'Garage']));
+    // No Ctrl+Z on a phone.
+    const phone = track(await Device.open(browser, server, { width: 390, height: 844 }));
+    const wall = track(await Device.open(browser, server));
+    await wall.expectTabs(['Home', 'Garage']);
+    await phone.edit();
+    const undo = phone.page.locator('.toast').last().getByRole('button', { name: 'Undo' });
+
+    await phone.page.locator('[data-testid="edit-reset"]').click();
+    expect(phone.asked).toEqual([expect.stringMatching(EVERYWHERE)]);
+    await wall.expectTabs(['Welcome', 'Showcase']);
+    expect(server.snapshots.map((s) => s.name)).toEqual(['Before reset']);
+    expect(JSON.stringify(server.snapshots[0].state)).toContain('"name":"Garage"');
+    // Looking around first does not cost anyone the way back.
+    await phone.tab('Showcase').click();
+    await undo.click();
+    await wall.expectTabs(['Home', 'Garage']);
+
+    const file = (text: string) =>
+      phone.page
+        .locator('.edit-banner__file')
+        .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await file(JSON.stringify(dashboard(['From a file'])));
+    await wall.expectTabs(['From a file']);
+    expect(phone.asked[1]).toMatch(EVERYWHERE);
+    expect(server.snapshots.map((s) => s.name)).toEqual(['Before import', 'Before reset']);
+    await undo.click();
+    await wall.expectTabs(['Home', 'Garage']);
+
+    // Nothing was replaced, so there is nothing to keep.
+    await file('not a dashboard');
+    await expect.poll(() => phone.asked.at(-1)).toMatch(/not valid JSON/);
+    expect(server.snapshots).toHaveLength(2);
+  });
+
+  test('Snapshots asks the same in both lists, and every button says what it is for', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home']));
+    server.snapshots = ['One', 'Two'].map((name) => ({
+      id: name,
+      name,
+      createdAt: '2026-12-01T18:30:00Z',
+      state: dashboard(['Home']),
+    }));
+    const desk = track(await Device.open(browser, server, { storage: { [LOCAL_KEY]: local(['Attic']) } }));
+    await desk.edit();
+    await desk.page.locator('[data-testid="edit-snapshots"]').click();
+    const button = (name: string) => desk.page.getByRole('button', { name, exact: true });
+    for (const row of ['One', 'Two']) {
+      for (const what of ['Restore', 'Rename', 'Export', 'Delete']) {
+        await expect(button(`${what} ${row}`)).toHaveCount(1);
+      }
+    }
+    await button('Restore One').click();
+    await button('Restore Dashboard from this browser').click();
+    await expect(desk.page.locator('.snap-row__confirm-text')).toHaveText([
+      'Restore? This replaces the dashboard on every device.',
+      'Restore? This replaces the dashboard on every device.',
+    ]);
   });
 });
 
@@ -316,6 +511,88 @@ test.describe('the first save', () => {
     expect(await desk.stored(LOCAL_KEY)).toBe(kept);
   });
 
+  test('a move without a connection waits for it, also through a reload', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    const desk = track(await Device.open(browser, server, { storage: { [LOCAL_KEY]: local(['Mine']) } }));
+    await expect(desk.bar).toBeVisible();
+    const tabs = desk.page.locator('.tab-bar');
+    const before = await tabs.boundingBox();
+    await desk.disconnect();
+    await expect(desk.page.locator('.shell__status')).toHaveText('offline');
+    await desk.bar.getByRole('button').click();
+    await expect(desk.bar).toHaveText(
+      'This dashboard will be saved in Home Assistant when the connection is back.',
+    );
+    expect(await tabs.boundingBox()).toEqual(before);
+    expect(server.revision).toBe(0);
+    await desk.page.reload();
+    await expect.poll(() => names(server)).toEqual(['Mine']);
+    await expect(desk.page.locator('.toast', { hasText: 'Saved in Home Assistant' })).toBeVisible();
+    await expect(desk.bar).toHaveCount(0);
+  });
+
+  test('another browser hears that its own dashboard made way, administrator or not', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    const own = (tab: string) => ({ storage: { [LOCAL_KEY]: local([tab]) } });
+    const desk = track(await Device.open(browser, server, own('Desk')));
+    const kitchen = track(await Device.open(browser, server, own('Kitchen')));
+    const kids = track(await Device.open(browser, server, { ...own('Kids'), admin: false }));
+    await kitchen.expectTabs(['Kitchen']);
+    await kids.expectTabs(['Kids']);
+    await expect(desk.bar).toContainText('to show it on every device');
+    await desk.bar.getByRole('button').click();
+
+    for (const device of [kitchen, kids]) {
+      await device.expectTabs(['Desk']);
+      await expect(device.bar).toContainText('Yours is kept in this browser.');
+    }
+    // Nobody has to have seen it before the tablet reloads.
+    await kitchen.page.reload();
+    await expect(kitchen.bar).toContainText('Yours is kept in this browser.');
+    await kitchen.bar.getByRole('button', { name: 'Open Snapshots' }).click();
+    await expect(kitchen.page.getByRole('region', { name: 'Only in this browser' })).toContainText(
+      'Dashboard from this browser',
+    );
+    await kitchen.page.locator('.tile-modal__close').click();
+    await kitchen.bar.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(kitchen.bar).toHaveCount(0);
+    await kitchen.page.reload();
+    await kitchen.expectTabs(['Desk']);
+    await kitchen.page.waitForTimeout(500);
+    await expect(kitchen.bar).toHaveCount(0);
+
+    // No edit mode and no Snapshots window for this one, so a file.
+    const download = kids.page.waitForEvent('download');
+    await kids.bar.getByRole('button', { name: 'Export yours' }).click();
+    const stream = await (await download).createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ tabs: [{ name: 'Kids' }] });
+  });
+
+  test('someone who is editing their own hears that the shared one is another dashboard', async ({
+    browser,
+  }) => {
+    const server = new FakeRealmServer();
+    const desk = track(await Device.open(browser, server, { storage: { [LOCAL_KEY]: local(['Desk']) } }));
+    const kitchen = track(
+      await Device.open(browser, server, { storage: { [LOCAL_KEY]: local(['Kitchen']) } }),
+    );
+    await kitchen.edit();
+    await kitchen.renameOpenTab('Kitchen new');
+    await desk.bar.getByRole('button').click();
+    await expect(kitchen.bar).toContainText('Another dashboard is now saved in Home Assistant');
+    await kitchen.expectTabs(['Kitchen new']);
+    await kitchen.done();
+    await kitchen.expectTabs(['Desk']);
+    await kitchen.bar.getByRole('button', { name: 'Open Snapshots' }).click();
+    await kitchen.page.getByRole('button', { name: 'Restore Dashboard from this browser' }).click();
+    await kitchen.page.getByRole('button', { name: 'Yes, restore' }).click();
+    await desk.expectTabs(['Kitchen new']);
+    // Found and put back, so the message is done.
+    await expect(kitchen.bar).toHaveCount(0);
+  });
+
   test('an older dashboard in another browser is left alone and can be restored', async ({ browser }) => {
     const server = new FakeRealmServer();
     server.storeFromElsewhere(dashboard(['Shared']));
@@ -327,7 +604,7 @@ test.describe('the first save', () => {
       await Device.open(browser, server, { storage: { [LOCAL_KEY]: old, [LOCAL_SNAPSHOTS]: oldSnapshot } }),
     );
     await tablet.expectTabs(['Shared']);
-    await expect(tablet.bar).toHaveCount(0);
+    await expect(tablet.bar).toContainText('Yours is kept in this browser.');
     expect(everSaid(await tablet.frames(), /Attic|Welcome/)).toEqual([]);
 
     await tablet.edit();
@@ -390,6 +667,10 @@ test.describe('without the integration', () => {
     await inHa.page.reload();
     await inHa.expectTabs(['Home', 'Showcase']);
     expect(everSaid(await inHa.frames(), /Waiting/)).toEqual([]);
+    // The connection is none of its business either.
+    await inHa.disconnect();
+    await inHa.page.waitForTimeout(300);
+    await expect(inHa.page.locator('.shell__status')).toHaveText('online');
   });
 
   test('a slow connection does not hold up a dashboard that is in the browser anyway', async ({
@@ -460,6 +741,27 @@ test.describe('no flash', () => {
     await expect(desk.page.locator('.dashboard-hold')).toContainText('newer version of Realm');
     await expect(desk.page.getByRole('button', { name: 'Reload' })).toBeVisible();
     expect(server.revision).toBe(1);
+  });
+
+  test('a newer Realm that saves while a tablet is in use does not move its page', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home']));
+    const wall = track(await Device.open(browser, server, { admin: false }));
+    const tile = wall.page.locator('[data-tile-id="home-temp"]');
+    const before = await tile.boundingBox();
+    server.storeFromElsewhere({ version: 99, tabs: [{ id: 'x', name: 'Future', items: [] }] });
+    await expect(wall.bar).toContainText('This screen runs an older Realm');
+    expect(await tile.boundingBox()).toEqual(before);
+    await expect(wall.bar.getByRole('button', { name: 'Reload' })).toBeInViewport();
+  });
+
+  test('says offline, not online, while it waits without a connection', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home']));
+    const desk = track(await Device.open(browser, server, { delay: 20_000 }));
+    await desk.disconnect();
+    await expect(desk.page.locator('.dashboard-hold')).toContainText('There is no connection right now');
+    await expect(desk.page.locator('.shell__status')).toHaveText('offline');
   });
 });
 
@@ -544,4 +846,87 @@ test.describe('on a phone', () => {
     expect(await tooSmall('.snap-modal button')).toEqual([]);
     expect(await sideways()).toBe(0);
   });
+
+  test('a lost connection is a word, and everything in the top bar still fits', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home']));
+    for (const width of [360, 390, 480]) {
+      const phone = track(await Device.open(browser, server, { width, height: 740 }));
+      await phone.expectTabs(['Home']);
+      // With Home Assistant's menu button in it, which takes the most room.
+      await phone.page.evaluate(() => {
+        const panel = document.querySelector('realm-panel') as HTMLElement & { narrow: boolean };
+        panel.narrow = true;
+      });
+      await expect(phone.page.locator('.shell__menu')).toBeVisible();
+      const status = phone.page.locator('.shell__status');
+      const size = () => status.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(await size()).toBe(0);
+      await phone.disconnect();
+      await expect(status).toHaveText('offline');
+      expect(await size()).toBeGreaterThanOrEqual(11);
+      const header = await phone.page.locator('.shell__header').evaluate((el) => ({
+        over: el.scrollWidth - el.clientWidth,
+        ends: [...el.children].map((child) => child.getBoundingClientRect().right),
+        cut: [...el.querySelectorAll('a')].filter((a) => a.scrollWidth > a.clientWidth).length,
+      }));
+      expect(header.over).toBe(0);
+      expect(header.cut).toBe(0);
+      expect(Math.max(...header.ends)).toBeLessThanOrEqual(width);
+    }
+  });
+});
+
+test('nothing the status line can say is cut off, at any width', async ({ browser }) => {
+  const phases = ['offline', 'connecting', 'dirty', 'conflict', 'saving', 'saved'] as const;
+  const problems = [
+    null,
+    'offline',
+    'missing',
+    'no-answer',
+    'not-written',
+    'outdated',
+    'too-large',
+    'invalid',
+  ] as const;
+  const texts = new Map<string, { label: string; detail?: string }>();
+  for (const phase of phases) {
+    for (const problem of problems) {
+      for (const [unsaved, keepsEdits] of [
+        [true, true],
+        [true, false],
+        [false, true],
+        [false, false],
+      ]) {
+        const status = saveStatus({ phase, problem, unsaved, keepsEdits } as SyncState)!;
+        texts.set(`${status.label} ${status.detail}`, status);
+      }
+    }
+  }
+  expect(texts.size).toBeGreaterThan(12);
+
+  const server = new FakeRealmServer();
+  server.storeFromElsewhere(dashboard(['Home']));
+  const desk = track(await Device.open(browser, server));
+  await desk.edit();
+  await expect(desk.status).toHaveText('Saved');
+  const cut: string[] = [];
+  for (const width of [1440, 1280, 1152, 1024, 768, 390, 360]) {
+    await desk.page.setViewportSize({ width, height: 800 });
+    cut.push(
+      ...(await desk.status.evaluate(
+        (el, { list, at }) => {
+          const now = el.innerHTML;
+          const tooLong = list.filter(({ label, detail }) => {
+            el.innerHTML = `<span class="save-status__label">${label}</span>${detail ? `, ${detail}` : ''}`;
+            return el.scrollWidth > el.clientWidth;
+          });
+          el.innerHTML = now;
+          return tooLong.map(({ label, detail }) => `${at}: ${label}, ${detail}`);
+        },
+        { list: [...texts.values()], at: width },
+      )),
+    );
+  }
+  expect(cut).toEqual([]);
 });

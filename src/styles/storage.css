@@ -23,6 +23,14 @@
 .storage-btn--quiet {
   background: transparent;
 }
+.storage-btn--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-always);
+  padding: 0;
+  border-color: transparent;
+}
 @media (hover: hover) {
   .storage-btn:hover {
     background: var(--accent-bg);
@@ -30,7 +38,7 @@
 }
 
 /* The dot in the top bar without a connection: hollow, so it differs by shape
-   too. On a phone the dot is all there is. */
+   too. */
 .shell__dot--offline {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--on-surface-variant);
@@ -80,15 +88,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  /* A long sentence and a long button do not fit next to each other on a phone.
+     Then the buttons go under it. */
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  /* As tall as with a button, so the page stands still when the button goes. */
+  min-height: calc(var(--touch-always) + 2 * var(--space-1) + 2px);
+  box-sizing: border-box;
   padding: var(--space-1) var(--space-1) var(--space-1) var(--pane-inset-x);
   background: var(--bg-overlay);
   border: 1px solid var(--line-control);
   border-radius: var(--radius-lg);
 }
 .storage-bar__text {
+  flex: 1 1 220px;
+  padding: var(--space-2) 0;
   font: var(--type-body);
   color: var(--on-surface);
+}
+.storage-bar__text + .storage-btn {
+  margin-left: auto;
 }
 .storage-bar--page {
   margin-bottom: var(--grid-gutter);
@@ -100,6 +119,19 @@
   /* From the padding box out to the toolbar's own edges. */
   left: -1px;
   right: -1px;
+  box-shadow: var(--shadow-overlay);
+}
+
+/* Without a toolbar it lies over the bottom of the page and stays there while it
+   scrolls. It is the last thing in the page, so it only takes room after the last
+   pane: nothing moves when it comes, and at the end of the page it covers nothing. */
+.storage-dock {
+  position: sticky;
+  bottom: calc(var(--space-4) + var(--notch-bottom));
+  z-index: 50;
+  margin-top: var(--grid-gutter);
+}
+.storage-bar--screen {
   box-shadow: var(--shadow-overlay);
 }
 

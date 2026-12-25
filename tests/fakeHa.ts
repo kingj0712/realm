@@ -52,6 +52,8 @@ declare global {
 
 export class Device extends RealmScreen {
   readonly errors: string[] = [];
+  // Every question the browser asked. They are all answered with yes.
+  readonly asked: string[] = [];
   private subscriptions = new Map<string, () => void>();
   private constructor(
     page: Page,
@@ -69,7 +71,10 @@ export class Device extends RealmScreen {
     const page = await context.newPage();
     const device = new Device(page, context, server, admin, delay);
     page.on('pageerror', (e) => device.errors.push(e.message));
-    page.on('dialog', (d) => void d.accept());
+    page.on('dialog', (d) => {
+      device.asked.push(d.message());
+      void d.accept();
+    });
     await page.exposeFunction(
       'realmServer',
       (request: { kind: string; id?: string; message?: ServerMessage }) => device.answer(request),

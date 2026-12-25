@@ -1,5 +1,6 @@
 import { useRef, type ChangeEvent, type FC, type ReactNode } from 'react';
 import { getDashboardStore, serialize, useCanEdit, useDashboard, useDashboardActions } from '../state';
+import { replaceDashboard } from './replaceDashboard';
 import { SaveStatus } from './SaveStatus';
 import { StorageBar } from './StorageBar';
 
@@ -30,14 +31,9 @@ export const EditModeBanner: FC<EditModeBannerProps> = ({
   const isEditing = useDashboard((s) => s.isEditing);
   const canEdit = useCanEdit();
   const { setEditing, resetLayout, importLayout } = useDashboardActions();
+  const onReset = () => replaceDashboard('reset', resetLayout);
   const fileInputRef = useRef<HTMLInputElement>(null);
   if (!isEditing) return null;
-
-  const onReset = () => {
-    if (window.confirm('Reset layout to defaults? You can undo this with Ctrl+Z.')) {
-      resetLayout();
-    }
-  };
 
   const onExport = () => {
     const blob = new Blob([serialize(getDashboardStore().getState().history.present)], {
@@ -58,7 +54,7 @@ export const EditModeBanner: FC<EditModeBannerProps> = ({
     if (!file) return;
     try {
       const raw = await file.text();
-      importLayout(raw);
+      replaceDashboard('import', () => importLayout(raw));
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Could not import layout snapshot.');
     }
@@ -175,7 +171,7 @@ export const EditModeBanner: FC<EditModeBannerProps> = ({
         className="edit-banner__file"
         onChange={onImport}
       />
-      <StorageBar place="toolbar" onChoose={onChooseVersion} />
+      <StorageBar place="toolbar" onChoose={onChooseVersion} onOpenSnapshots={onOpenSnapshots} />
     </div>
   );
 };

@@ -2,7 +2,6 @@ import { useMemo, useState, type FC } from 'react';
 import { TileModal } from '../components/tiles/TileModal';
 import {
   dashboardSync,
-  serialize,
   useDashboard,
   useDashboardActions,
   useSyncState,
@@ -10,25 +9,12 @@ import {
   type BrowserCopy,
   type LayoutSnapshot,
 } from '../state';
+import { downloadDashboard } from './download';
+import { restoreQuestion } from './storageCopy';
 
 interface SnapshotsModalProps {
   open: boolean;
   onClose: () => void;
-}
-
-function download(name: string, state: LayoutSnapshot['state']): void {
-  const blob = new Blob([serialize(state)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const slug =
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'snapshot';
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `realm-snapshot-${slug}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 const formatDate = (iso: string) => {
@@ -146,9 +132,7 @@ export const SnapshotsModal: FC<SnapshotsModalProps> = ({ open, onClose }) => {
                   <div className="snap-row__actions">
                     {isConfirmRestore ? (
                       <>
-                        <span className="snap-row__confirm-text">
-                          Restore? Current layout will be replaced.
-                        </span>
+                        <span className="snap-row__confirm-text">{restoreQuestion(shared)}</span>
                         <button
                           type="button"
                           className="snap-modal__btn snap-modal__btn--primary"
@@ -201,16 +185,23 @@ export const SnapshotsModal: FC<SnapshotsModalProps> = ({ open, onClose }) => {
                           type="button"
                           className="snap-modal__btn snap-modal__btn--primary"
                           onClick={() => setConfirmRestoreId(snap.id)}
+                          aria-label={`Restore ${snap.name}`}
                         >
                           Restore
                         </button>
-                        <button type="button" className="snap-modal__btn" onClick={() => beginRename(snap)}>
+                        <button
+                          type="button"
+                          className="snap-modal__btn"
+                          onClick={() => beginRename(snap)}
+                          aria-label={`Rename ${snap.name}`}
+                        >
                           Rename
                         </button>
                         <button
                           type="button"
                           className="snap-modal__btn"
-                          onClick={() => download(snap.name, snap.state)}
+                          onClick={() => downloadDashboard(snap.name, snap.state)}
+                          aria-label={`Export ${snap.name}`}
                         >
                           Export
                         </button>
@@ -218,6 +209,7 @@ export const SnapshotsModal: FC<SnapshotsModalProps> = ({ open, onClose }) => {
                           type="button"
                           className="snap-modal__btn snap-modal__btn--danger-ghost"
                           onClick={() => setConfirmDeleteId(snap.id)}
+                          aria-label={`Delete ${snap.name}`}
                         >
                           Delete
                         </button>
@@ -267,6 +259,9 @@ const BrowserCopyRow: FC<{ copy: BrowserCopy; onRestored: () => void }> = ({ cop
   const restore = () => {
     try {
       restoreVersion(copy.state);
+      // Whoever restores something from this list has found it, so the message
+      // that says where it is can go.
+      dashboardSync.engine.dismissSwapped();
       onRestored();
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Could not restore this version.');
@@ -285,9 +280,7 @@ const BrowserCopyRow: FC<{ copy: BrowserCopy; onRestored: () => void }> = ({ cop
       <div className="snap-row__actions">
         {confirming ? (
           <>
-            <span className="snap-row__confirm-text">
-              Restore? It replaces the current dashboard on every device.
-            </span>
+            <span className="snap-row__confirm-text">{restoreQuestion(true)}</span>
             <button type="button" className="snap-modal__btn snap-modal__btn--primary" onClick={restore}>
               Yes, restore
             </button>
@@ -308,7 +301,7 @@ const BrowserCopyRow: FC<{ copy: BrowserCopy; onRestored: () => void }> = ({ cop
             <button
               type="button"
               className="snap-modal__btn"
-              onClick={() => download(copy.name, copy.state)}
+              onClick={() => downloadDashboard(copy.name, copy.state)}
               aria-label={`Export ${copy.name}`}
             >
               Export

@@ -36,12 +36,12 @@ const EditButton: FC = () => {
   );
 };
 
-// Only a shared dashboard knows about the connection. Everything else says
+// Without the integration nothing here knows about the connection, and it says
 // online, as it always has.
 const ConnectionStatus: FC = () => {
-  const offline = useSyncState((s) => s.shared && s.problem === 'offline');
+  const offline = useSyncState((s) => s.problem === 'offline');
   return (
-    <span className="shell__status">
+    <span className={`shell__status${offline ? ' shell__status--offline' : ''}`}>
       <span className={`shell__dot${offline ? ' shell__dot--offline' : ''}`} aria-hidden />
       {offline ? 'offline' : 'online'}
     </span>

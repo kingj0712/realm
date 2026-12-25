@@ -38,14 +38,20 @@ describe('what the toolbar says', () => {
       state('offline', { problem: 'offline', unsaved: true }),
     ],
     [
-      'Not saved yet, Realm is not running in Home Assistant',
+      'Not saved yet, Realm is off in Home Assistant',
       state('offline', { problem: 'missing', unsaved: true }),
     ],
     [
       'Not saved yet, the dashboard is larger than 2 MB',
       state('dirty', { problem: 'too-large', unsaved: true }),
     ],
-    ['Not saved yet, also changed on another device', state('conflict', { unsaved: true })],
+    // The bar right under it says why.
+    ['Not saved yet', state('conflict', { unsaved: true })],
+    [
+      'Not saved yet, keep this page open',
+      state('offline', { problem: 'offline', unsaved: true, keepsEdits: false }),
+    ],
+    ['Offline, changes cannot wait on this device', state('offline', { keepsEdits: false })],
     ['View only, only administrators can change this dashboard', state('view-only', { canEdit: false })],
   ])('%s', (text, s) => {
     expect(line(s)).toBe(text);
@@ -53,14 +59,57 @@ describe('what the toolbar says', () => {
 });
 
 describe('the bar', () => {
-  it('is only there when there is something to decide', () => {
-    expect(storageMessage(state('local', { shared: false }))).toBeNull();
-    expect(storageMessage(state('saved'))).toBeNull();
-    expect(storageMessage(state('offline', { problem: 'offline', unsaved: true }))).toBeNull();
-    expect(storageMessage(state('local', { shared: false, canMove: true }))?.action).toBe('move');
-    expect(storageMessage(state('saved', { newerWaiting: true }))?.action).toBe('show-newer');
-    expect(storageMessage(state('conflict', { unsaved: true }))?.action).toBe('choose');
-    expect(storageMessage(state('view-only', { problem: 'outdated' }))?.action).toBe('reload');
+  const bar = (s: SyncState, isEditing = false) => storageMessage(s, isEditing);
+  const unsaved = (problem: SyncProblem | null, rest: Partial<SyncState> = {}) =>
+    state('dirty', { problem, unsaved: true, ...rest });
+
+  it('is only there when there is something to say', () => {
+    expect(bar(state('local', { shared: false }))).toBeNull();
+    expect(bar(state('saved'))).toBeNull();
+    expect(bar(state('offline', { problem: 'offline' }))).toBeNull();
+    expect(bar(unsaved(null))).toBeNull();
+    expect(bar(state('local', { shared: false, canMove: true }))?.action).toBe('move');
+    expect(bar(state('saved', { newerWaiting: true }))?.action).toBe('show-newer');
+    expect(bar(state('conflict', { unsaved: true }))?.action).toBe('choose');
+    expect(bar(state('view-only', { problem: 'outdated' }))?.action).toBe('reload');
+  });
+
+  it('says after Done that the last changes are not saved, and why', () => {
+    expect(bar(unsaved('offline'))).toEqual({
+      text: 'Your last changes are not saved yet: there is no connection to Home Assistant.',
+      late: true,
+    });
+    // The toolbar has it while editing.
+    expect(bar(unsaved('offline'), true)).toBeNull();
+    // Nobody should wait for what is not going to happen.
+    for (const problem of ['too-large', 'invalid'] as const) {
+      expect(bar(unsaved(problem))?.text).toMatch(/not saved: .* tries again after the next change/);
+    }
+    expect(bar(unsaved('offline', { keepsEdits: false }))?.text).toMatch(/Keep this page open/);
+  });
+
+  it('stays through a move, without a button to press twice', () => {
+    const moving = { shared: false, moving: true };
+    expect(bar(state('local', moving))).toEqual({ text: 'Saving in Home Assistant', inPage: true });
+    expect(bar(state('local', { ...moving, problem: 'offline' }))?.text).toMatch(
+      /when the connection is back/,
+    );
+    expect(bar(state('local', { ...moving, problem: 'missing' }))?.text).toMatch(/as soon as/);
+  });
+
+  it('never calls another dashboard a change to this one', () => {
+    const text = bar(state('local', { shared: false, sharedWaiting: true }), true)!.text;
+    expect(text).toMatch(/^Another dashboard/);
+    expect(text).toMatch(/Yours stays in this browser/);
+  });
+
+  it('tells whose dashboard was swapped where it is, administrator or not', () => {
+    const swapped = { swapped: 'browser-dashboard' };
+    expect(bar(state('saved', swapped))).toMatchObject({ action: 'snapshots', canDismiss: true });
+    expect(bar(state('view-only', { ...swapped, canEdit: false }))).toMatchObject({
+      action: 'export',
+      canDismiss: true,
+    });
   });
 });
 

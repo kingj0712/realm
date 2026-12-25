@@ -16,6 +16,8 @@ const ICONS: Record<Status['kind'], string> = {
 // move when the words change.
 export const SaveStatus: FC = () => {
   const status = saveStatus(useSyncState((s) => s));
+  // The bar under the toolbar reads out the same thing then, and more of it.
+  const isSaidElsewhere = useSyncState((s) => s.phase === 'conflict');
   if (!status) return null;
   const { kind, label, detail } = status;
   const text = detail ? `${label}, ${detail}` : label;
@@ -29,7 +31,7 @@ export const SaveStatus: FC = () => {
       {/* Only trouble is read out. Saving and Saved after every nudge of a
           tile would talk over the person doing the nudging. */}
       <span className="sr-only" role="status">
-        {kind === 'problem' ? text : ''}
+        {kind === 'problem' && !isSaidElsewhere ? text : ''}
       </span>
     </div>
   );

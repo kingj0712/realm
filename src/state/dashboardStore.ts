@@ -75,7 +75,8 @@ export interface DashboardActions {
   undo(): void;
   redo(): void;
 
-  saveSnapshot(name: string): LayoutSnapshot;
+  // Of the current dashboard, or of `doc`.
+  saveSnapshot(name: string, doc?: DashboardState): LayoutSnapshot;
   restoreSnapshot(id: string): void;
   renameSnapshot(id: string, name: string): void;
   deleteSnapshot(id: string): void;
@@ -401,13 +402,13 @@ export function createDashboardStore({
         keepSelectionValid();
       },
 
-      saveSnapshot: (name) => {
+      saveSnapshot: (name, doc = get().history.present) => {
         const stamp = new Date(now());
         const snapshot: LayoutSnapshot = {
           id: uid(),
           name: name.trim() || `Snapshot ${stamp.toLocaleString()}`,
           createdAt: stamp.toISOString(),
-          state: structuredClone(get().history.present),
+          state: structuredClone(doc),
         };
         set({ snapshots: [snapshot, ...get().snapshots] });
         return snapshot;

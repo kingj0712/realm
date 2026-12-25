@@ -53,6 +53,12 @@ export class RealmScreen {
   get bar() {
     return this.page.locator('[data-testid="storage-bar"]');
   }
+  // Everything that is read out about saving, now.
+  spoken() {
+    return this.page
+      .locator('.storage-bar [role="status"], [data-testid="save-status"] [role="status"]')
+      .evaluateAll((els) => els.map((el) => el.textContent).filter(Boolean));
+  }
   get dialog() {
     return this.page.getByRole('dialog', { name: 'Two versions of this dashboard' });
   }

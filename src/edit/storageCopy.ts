@@ -11,20 +11,42 @@ export interface SaveStatus {
   detail?: string;
 }
 
+// For the status line in the toolbar. It is one line of about 245px, and what
+// does not fit is cut off at the end, which is the half that helps. So these are
+// short. tests/storage.spec.ts measures every one of them.
 const REASONS: Record<SyncProblem, string> = {
   offline: 'no connection to Home Assistant',
-  missing: 'Realm is not running in Home Assistant',
-  'no-answer': 'Home Assistant did not answer, trying again',
-  'not-written': 'Home Assistant could not write it, trying again',
-  outdated: 'this screen runs an older Realm, reload the page',
+  missing: 'Realm is off in Home Assistant',
+  'no-answer': 'Home Assistant is not answering',
+  'not-written': 'could not be written, retrying',
+  outdated: 'reload to update Realm',
   'too-large': 'the dashboard is larger than 2 MB',
   invalid: 'Home Assistant did not accept it',
 };
 
+// The same for the bar, which has the room.
+const LONG_REASONS: Record<SyncProblem, string> = {
+  offline: 'there is no connection to Home Assistant',
+  missing: 'Realm is not running in Home Assistant',
+  'no-answer': 'Home Assistant is not answering',
+  'not-written': 'Home Assistant could not write them',
+  outdated: 'this screen runs an older Realm',
+  'too-large': 'the dashboard is larger than 2 MB',
+  invalid: 'Home Assistant did not accept them',
+};
+// The same document would only be refused again.
+const FINAL: ReadonlySet<SyncProblem> = new Set(['too-large', 'invalid']);
+
 // What the edit toolbar says. Null when the dashboard lives in this browser:
 // that is how Realm has always worked, and it has nothing to report.
 export function saveStatus(state: SyncState): SaveStatus | null {
-  const { phase, unsaved, problem } = state;
+  const { phase, unsaved, problem, keepsEdits } = state;
+  const notSaved = (reason?: string): SaveStatus => ({
+    kind: 'problem',
+    label: 'Not saved yet',
+    // They are only in memory. What to do about that matters more than why.
+    detail: keepsEdits ? reason : 'keep this page open',
+  });
   switch (phase) {
     case 'local':
       return null;
@@ -35,20 +57,20 @@ export function saveStatus(state: SyncState): SaveStatus | null {
         detail: problem === 'outdated' ? REASONS.outdated : 'only administrators can change this dashboard',
       };
     case 'conflict':
-      return { kind: 'problem', label: 'Not saved yet', detail: 'also changed on another device' };
+      // The bar right under it says why, and has the button.
+      return { kind: 'problem', label: 'Not saved yet' };
     case 'offline':
-      return unsaved
-        ? { kind: 'problem', label: 'Not saved yet', detail: REASONS[problem ?? 'offline'] }
-        : { kind: 'problem', label: 'Offline', detail: 'changes will wait on this device' };
+      if (unsaved) return notSaved(REASONS[problem ?? 'offline']);
+      return {
+        kind: 'problem',
+        label: 'Offline',
+        detail: keepsEdits ? 'changes will wait on this device' : 'changes cannot wait on this device',
+      };
     case 'connecting':
-      return unsaved
-        ? { kind: 'problem', label: 'Not saved yet', detail: 'connecting to Home Assistant' }
-        : { kind: 'busy', label: 'Connecting' };
+      return unsaved ? notSaved('connecting to Home Assistant') : { kind: 'busy', label: 'Connecting' };
     case 'dirty':
       // The pause before a save is not worth a word of its own.
-      return problem
-        ? { kind: 'problem', label: 'Not saved yet', detail: REASONS[problem] }
-        : { kind: 'busy', label: 'Saving' };
+      return problem ? notSaved(REASONS[problem]) : { kind: 'busy', label: 'Saving' };
     case 'saving':
       return { kind: 'busy', label: 'Saving' };
     case 'saved':
@@ -56,22 +78,38 @@ export function saveStatus(state: SyncState): SaveStatus | null {
   }
 }
 
-export type StorageAction = 'move' | 'show-newer' | 'choose' | 'reload';
+export type StorageAction = 'move' | 'show-newer' | 'choose' | 'reload' | 'snapshots' | 'export';
 
 export interface StorageMessage {
   text: string;
-  action: StorageAction;
-  button: string;
+  // Left out when there is nothing to do but wait.
+  action?: StorageAction;
+  button?: string;
+  // It stays until somebody has read it, so it needs a way to be put away.
+  canDismiss?: boolean;
+  // Above the tabs, where it takes room. Only for the offer to move this
+  // browser's dashboard, which is there from the first paint: everything else
+  // would move the panes under somebody's finger.
+  inPage?: boolean;
+  // Only worth saying when it lasts.
+  late?: boolean;
 }
 
-// The slim bar. At most one thing at a time, and only things to act on.
-// Losing the connection is not one: the edits wait and go out by themselves.
-export function storageMessage(state: SyncState): StorageMessage | null {
+// The slim bar. At most one thing at a time, the most pressing one first.
+export function storageMessage(state: SyncState, isEditing: boolean): StorageMessage | null {
+  const { problem } = state;
   if (state.phase === 'conflict') {
     return {
       text: 'This dashboard was also changed on another device. Your changes are not saved yet.',
       action: 'choose',
       button: 'Choose',
+    };
+  }
+  if (state.sharedWaiting) {
+    return {
+      text: 'Another dashboard is now saved in Home Assistant for every device. Yours stays in this browser.',
+      action: 'show-newer',
+      button: 'Show the shared one',
     };
   }
   if (state.newerWaiting) {
@@ -81,21 +119,90 @@ export function storageMessage(state: SyncState): StorageMessage | null {
       button: 'Show it',
     };
   }
+  if (state.moving) {
+    let text = 'Saving in Home Assistant';
+    if (problem === 'offline') {
+      text = 'This dashboard will be saved in Home Assistant when the connection is back.';
+    } else if (problem) {
+      text = 'This dashboard will be saved as soon as Home Assistant answers.';
+    }
+    return { text, inPage: !state.shared };
+  }
   if (state.canMove) {
     return {
-      text: 'This dashboard is saved in this browser only.',
+      text: 'This dashboard is saved in this browser only. Save it in Home Assistant to show it on every device.',
       action: 'move',
       button: 'Save in Home Assistant',
+      // Shared already: Home Assistant has lost it, which can happen any time.
+      inPage: !state.shared,
     };
   }
-  if (state.problem === 'outdated') {
+  if (problem === 'outdated') {
     return {
       text: 'This screen runs an older Realm than the one that saved this dashboard.',
       action: 'reload',
       button: 'Reload',
     };
   }
+  // In edit mode the toolbar says it. After Done nothing else would, and the new
+  // version is on screen as if it were everybody's.
+  if (!isEditing && state.unsaved && problem) {
+    const reason = LONG_REASONS[problem];
+    const text = FINAL.has(problem)
+      ? `Your last changes are not saved: ${reason}. Realm tries again after the next change.`
+      : `Your last changes are not saved yet: ${reason}.`;
+    return { text: state.keepsEdits ? text : `${text} Keep this page open, or they are lost.`, late: true };
+  }
+  if (state.swapped) {
+    return {
+      text: 'Realm now shows the dashboard shared by every device. Yours is kept in this browser.',
+      ...(state.canEdit
+        ? { action: 'snapshots', button: 'Open Snapshots' }
+        : { action: 'export', button: 'Export yours' }),
+      canDismiss: true,
+    };
+  }
   return null;
+}
+
+// ---- putting another dashboard in the place of this one ----
+// Said the same way wherever it can be done: Reset, Import and Snapshots.
+const EVERY_DEVICE = 'This replaces the dashboard on every device.';
+
+export function restoreQuestion(shared: boolean): string {
+  return shared ? `Restore? ${EVERY_DEVICE}` : 'Restore? Current layout will be replaced.';
+}
+
+export interface Replacement {
+  // Null: not asked. An import into this browser alone never was, picking the
+  // file is enough of an answer.
+  question: string | null;
+  // The snapshot that is saved first. Only for a shared dashboard: there it is
+  // somebody else's work too.
+  snapshot: string | null;
+  done: ToastRequest;
+}
+
+export function replacement(what: 'reset' | 'import', shared: boolean): Replacement {
+  const question =
+    what === 'reset' ? 'Reset to the tabs Realm comes with?' : 'Import the dashboard from this file?';
+  const snapshot = what === 'reset' ? 'Before reset' : 'Before import';
+  const title = what === 'reset' ? 'Dashboard reset' : 'Dashboard imported';
+  // Longer than after a deleted tile. There is more to look at before anyone
+  // knows whether they wanted this.
+  const durationMs = 12_000;
+  if (!shared) {
+    return {
+      question: what === 'reset' ? question : null,
+      snapshot: null,
+      done: { kind: 'info', title, durationMs },
+    };
+  }
+  return {
+    question: `${question} ${EVERY_DEVICE} A snapshot of the current one is saved first.`,
+    snapshot,
+    done: { kind: 'info', title, detail: `The one before is in Snapshots: "${snapshot}".`, durationMs },
+  };
 }
 
 const CODE_REASONS: Partial<Record<string, string>> = {
