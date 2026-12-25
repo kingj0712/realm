@@ -49,7 +49,8 @@ export function landingWords(
   if (!landing) return 'Let go to cancel';
   switch (landing.kind) {
     case 'free':
-      return held ? spanName(held) : countOf(landing.rects.length);
+      // The size it gets there, which can be a smaller one than it would like.
+      return held ? spanName(landing.rects[0]) : countOf(landing.rects.length);
     case 'swap':
       return `Swap with ${nameOf(landing.with)}`;
     case 'row':

@@ -1203,13 +1203,12 @@
 }
 .grid-tile__missing {
   height: 100%;
-  background: var(--surface-container-low);
-  border: 1px dashed var(--status-alarm);
   padding: var(--space-3);
-  color: var(--status-alarm);
-  font: var(--type-label);
-  text-transform: uppercase;
+  background: var(--bg-pane);
+  border: 1px dashed var(--line-required);
   border-radius: var(--radius-md);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
 }
 
 /* Reduced motion (prefers-reduced-motion: reduce).

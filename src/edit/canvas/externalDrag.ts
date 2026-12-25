@@ -21,6 +21,7 @@ import { follow } from './follow';
 import type { Point } from './geometry';
 import { sameLanding, type Landing } from './landing';
 import { landBrought, openCanvas, type Bringing } from './pointer';
+import type { Span } from './sizes';
 
 export type DropPlace =
   // A place of its own, or a new row. placePane(spec, landing) puts it there.
@@ -32,6 +33,8 @@ export type DropPlace =
   | { kind: 'pane'; id: string };
 
 export interface ExternalDrag extends Brought {
+  // Other sizes it is good at, the largest first, for a gap it does not fit in.
+  smaller?: readonly Span[];
   // An area: it lands between two sections and nowhere else.
   asSection?: boolean;
   // Panes that can take it. Dropping it there gives { kind: 'pane' }.
@@ -79,7 +82,8 @@ export function beginExternalDrag(
   if (!canvas || event.button !== 0) return () => undefined;
   const { label, icon, w, h } = drag;
   const what: Brought = { label, icon, w: Math.min(w, canvas.metrics.cols), h };
-  const bringing: Bringing = { what, asSection: drag.asSection, uses: drag.canUse, id: uid() };
+  const { asSection, smaller, canUse: uses } = drag;
+  const bringing: Bringing = { what, asSection, smaller, uses, id: uid() };
   const landingNow = () => {
     const { busy } = canvasStore.getState();
     return busy?.kind === 'bring' ? busy.landing : null;

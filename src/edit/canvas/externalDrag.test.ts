@@ -5,6 +5,7 @@ import { canvasStore, leaveCanvas } from './canvasStore';
 import { beginExternalDrag, type DropPlace, type ExternalDrag } from './externalDrag';
 import { setOpenCanvas } from './pointer';
 import { panes } from './testPanes';
+import { landingWords } from './words';
 
 // The way the panel will use it: an element, a press on it, and what comes back. The grid
 // is 1368 wide at (36, 104), as on a desktop.
@@ -79,6 +80,31 @@ describe('something from outside', () => {
     fire('pointerup', ...cell(2, 2));
     expect(places).toMatchObject([{ kind: 'place', landing: { rects: [{ x: 6, y: 2, w: 3, h: 4 }] } }]);
     expect(canvasStore.getState().busy).toBeNull();
+  });
+
+  it('takes a smaller size where the one it would like has no room, and only there', () => {
+    const { places } = hold({
+      w: 6,
+      h: 8,
+      smaller: [
+        { w: 3, h: 8 },
+        { w: 6, h: 4 },
+      ],
+    });
+    fire('pointerdown', 1500, 300, row);
+    // Beside two panes of one cell, over the next header.
+    fire('pointermove', ...cell(2, 2));
+    const { busy } = canvasStore.getState();
+    expect(busy).toMatchObject({ landing: { rects: [{ w: 6, h: 4 }] } });
+    if (busy?.kind === 'bring') expect(landingWords(busy.landing, busy.what, String)).toBe('Wide');
+    // Under the last pane there is room for all of it.
+    fire('pointermove', ...cell(0, 14));
+    expect(canvasStore.getState().busy).toMatchObject({ landing: { rects: [{ w: 6, h: 8 }] } });
+    fire('pointermove', ...cell(2, 2));
+    fire('pointerup', ...cell(2, 2));
+    expect(places).toMatchObject([
+      { kind: 'place', landing: { kind: 'free', rects: [{ x: 6, y: 2, w: 6, h: 4 }] } },
+    ]);
   });
 
   it('goes on a pane that can use it, and only on such a one', () => {

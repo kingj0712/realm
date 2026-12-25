@@ -3,6 +3,8 @@ import type { PointerEvent } from 'react';
 import type { House } from '../../house';
 import type { LayoutItem } from '../types';
 import { beginExternalDrag } from '../canvas/externalDrag';
+import { smallerSpans } from '../canvas/sizes';
+import { specOf } from '../looks';
 import { bringOf, putAt, takenBy, type Bring, type Subject } from './bring';
 import { hintDone } from './hint';
 
@@ -29,7 +31,7 @@ export function holdSubject(
     w: bring.w,
     h: bring.h,
     asSection: bring.kind === 'section',
-    canUse: bring.kind === 'pane' ? canUse : undefined,
+    ...(bring.kind === 'pane' && { canUse, smaller: smallerSpans(specOf(bring.offer), bring) }),
     onDrop: (place) => {
       hintDone();
       putAt(bring, subject, place, house);

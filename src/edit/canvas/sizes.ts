@@ -49,6 +49,16 @@ export const spanName = (span: Span): string => {
   return cls ? NAMES[cls] : 'Own size';
 };
 
+// The sizes it is good at that take less room than `span`, the largest first: for a gap that
+// is too small for what a new pane would like to have.
+export function smallerSpans(pane: Sized, span: Span): Span[] {
+  const area = ({ w, h }: Span) => w * h;
+  return sizesFor(pane)
+    .map((cls) => SIZE[cls])
+    .filter((size) => area(size) < area(span))
+    .sort((a, b) => area(b) - area(a));
+}
+
 // The narrowest and the lowest it is good at.
 export function leastSpan(pane: Sized): Span {
   const spans = sizesFor(pane).map((cls) => SIZE[cls]);

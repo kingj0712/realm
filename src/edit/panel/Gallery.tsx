@@ -5,6 +5,7 @@ import { useTouchPx } from '../../components/pane';
 import { SamplesShown } from '../../hass';
 import { useHouse, type House } from '../../house';
 import { beginExternalDrag } from '../canvas/externalDrag';
+import { smallerSpans } from '../canvas/sizes';
 import { looksFor, specOf, type Look, type Offer } from '../looks';
 import { TILE_BY_TYPE } from '../tileRegistry';
 import { thingsIn } from '../sections/plan';
@@ -47,11 +48,13 @@ const Near: FC<{ width: number; children: ReactNode }> = ({ width, children }) =
 };
 
 function holdLook(e: PointerEvent<HTMLElement>, look: Look, house: House): void {
-  const { w, h } = specOf(emptyOffer(look));
+  const spec = specOf(emptyOffer(look));
+  const { w, h } = spec;
   beginExternalDrag(e, {
     label: look.name,
     w,
     h,
+    smaller: smallerSpans(spec, spec),
     onDrop: (place) => {
       // The best guess at once. Another one is a press away, in the settings.
       const { ready, offers } = stockOf(look, house);

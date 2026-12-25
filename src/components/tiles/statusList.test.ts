@@ -17,6 +17,14 @@ const gone = (name: string) => item(name, false, { unknown: true, word: 'Offline
 describe('rollUp', () => {
   const say = (...items: ListItem[]) => rollUp(items).text;
 
+  it('does not call samples offline', () => {
+    const sample = { word: 'Demo', unknown: true };
+    expect(say({ ...item('a', false), ...sample }, { ...item('b', false), ...sample })).toBe('Sample data');
+    expect(
+      say({ ...item('a', false), ...sample }, { ...item('b', false), word: 'Offline', unknown: true }),
+    ).toBe('Offline');
+  });
+
   it('answers the question the list is there for', () => {
     expect(say(item('a', true), item('b', false), item('c', true))).toBe('2 open');
     expect(say(item('a', false), item('b', false))).toBe('All closed');

@@ -2,6 +2,7 @@
 // Pure; the tile only draws it.
 import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
+import { describeMissing } from '../../format/missing';
 import { capital } from '../../format/text';
 import type { GlyphKind } from '../pane';
 import { fitLine } from '../pane/fitLine';
@@ -26,6 +27,8 @@ export interface ListItem {
 
 // A door that is open is a state for five minutes. After that somebody forgot it.
 export const OPEN_GRACE_MS = 5 * 60_000;
+
+const SAMPLE = describeMissing('demo');
 
 const only = (words: readonly string[]): string | null =>
   words.length > 0 && words.every((w) => w === words[0]) ? words[0] : null;
@@ -52,6 +55,8 @@ export function rollUp(items: readonly ListItem[]): RollUp {
   const restWord = lower(only((rest.length > 0 ? rest : items).map((i) => i.words.rest)) ?? 'Clear');
 
   const say = (): string => {
+    // The Showcase in a real house: nobody there is offline, they are samples.
+    if (items.every((i) => i.word === SAMPLE.pill)) return SAMPLE.line;
     if (known.length === 0) return 'Offline';
     // One row: its own word is the answer.
     if (items.length === 1) return known[0].word;

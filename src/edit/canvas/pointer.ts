@@ -3,7 +3,7 @@
 // where it is, tells the store (canvasStore.ts) when the answer changes, and changes the
 // document once, when it is let go.
 
-import { CANONICAL_COLS, collides, type GridItem, type LayoutChange } from '../../layout/grid';
+import { CANONICAL_COLS, collides, type LayoutChange } from '../../layout/grid';
 import { activeTabOf, getDashboardStore } from '../../state';
 import type { LayoutItem } from '../types';
 import { canvasStore, setCanvas, type Brought, type Busy } from './canvasStore';
@@ -299,13 +299,15 @@ export interface Bringing {
   what: Brought;
   // An area lands between two sections and nowhere else.
   asSection?: boolean;
+  // Sizes to try where there is no room for it.
+  smaller?: readonly Span[];
   uses?: (item: LayoutItem) => boolean;
   // The id the landing gives the new pane.
   id: string;
 }
 
 // Where it would land with the pointer there. Null: not on the canvas.
-export function landBrought({ what, asSection, uses, id }: Bringing, at: Point): Landing | null {
+export function landBrought({ what, asSection, smaller, uses, id }: Bringing, at: Point): Landing | null {
   const canvas = open;
   if (!canvas) return null;
   const { root, metrics } = canvas;
@@ -316,17 +318,27 @@ export function landBrought({ what, asSection, uses, id }: Bringing, at: Point):
   const items = openItems();
   const pointer = cellAt(now, metrics);
   if (asSection) return landSection(items, pointer.y, COLS);
-  const box = boxOf({ x: 0, y: 0, w: what.w, h: what.h }, metrics);
-  const fresh: GridItem = { id, x: 0, y: 0, w: what.w, h: what.h };
-  return landAt({
-    items,
-    held: { rects: [fresh], lead: id },
-    // Held in its middle, but never by more than a hand's width from its top: the pointer
-    // is what is aimed with, not the middle of something big.
-    at: cellAt({ x: now.x - box.width / 2, y: now.y - Math.min(box.height / 2, 60) }, metrics),
-    pointer,
-    cols: COLS,
-    stepX: stepX(metrics),
-    uses: uses && ((one) => uses(items.find((it) => it.id === one)!)),
-  });
+  const landAs = ({ w, h }: Span): Landing => {
+    const box = boxOf({ x: 0, y: 0, w, h }, metrics);
+    return landAt({
+      items,
+      held: { rects: [{ id, x: 0, y: 0, w, h }], lead: id },
+      // Held in its middle, but never by more than a hand's width from its top: the pointer
+      // is what is aimed with, not the middle of something big.
+      at: cellAt({ x: now.x - box.width / 2, y: now.y - Math.min(box.height / 2, 60) }, metrics),
+      pointer,
+      cols: COLS,
+      stepX: stepX(metrics),
+      uses: uses && ((one) => uses(items.find((it) => it.id === one)!)),
+    });
+  };
+  const landing = landAs(what);
+  if (landing.kind !== 'none') return landing;
+  // Somebody points at a gap, and it is too small for the size this would like to have. In
+  // a smaller one it is good at as well there may be room.
+  for (const span of smaller ?? []) {
+    const small = landAs(span);
+    if (small.kind === 'free') return small;
+  }
+  return landing;
 }
