@@ -72,7 +72,7 @@ const Task: FC<TaskProps> = ({ item, command, now, low = false }) => {
   const done = isDone(item);
   // On its way: the box shows what was asked for, in the color of a request.
   const wanted = askedText(command, item.uid) === (done ? 'needs_action' : 'completed');
-  const late = isLate(item, now);
+  const late = isLate(item, now, locale);
   return (
     <div
       className={`task${low ? ' task--low' : ''}${done ? ' is-done' : ''}${late ? ' is-late' : ''}${wanted ? ' is-asked' : ''}`}
@@ -96,6 +96,7 @@ const Task: FC<TaskProps> = ({ item, command, now, low = false }) => {
 export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, showCompleted = true }) => {
   const display = useEntityDisplay(entityId);
   const command = useCommand(entityId);
+  const { locale } = useHassEnv();
   const { cls } = usePaneSize();
   const touch = useTouchPx();
   const now = useMinute() - MINUTE_MS;
@@ -135,7 +136,7 @@ export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, sho
     );
   }
 
-  const late = todo.filter((i) => isLate(i, now)).length;
+  const late = todo.filter((i) => isLate(i, now, locale)).length;
   const progress = done.length > 0 ? `${done.length} of ${items.length} done` : '';
   const line =
     cls === 'S' && names ? names : [late > 0 ? `${late} late` : '', progress].filter(Boolean).join(', ');

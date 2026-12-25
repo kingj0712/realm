@@ -5,6 +5,8 @@
 // elevation (y), which are two unrelated scales, so the dot floated off the
 // curve. Now there is one input, a time fraction, and the dot is evaluated on
 // the same curve the path draws.
+import type { FormatLocale } from '../../format/locale';
+import { partsAt, viewZone } from '../../format/zone';
 
 const DAY_MS = 86_400_000;
 
@@ -136,7 +138,7 @@ export function readSunDay(state: string, attributes: Record<string, unknown>, n
 
 // Where a moment stands in its own day, 0 at midnight and 1 at the next one.
 // Local time, on the clock and not in elapsed hours.
-export function dayShare(at: number): number {
-  const d = new Date(at);
-  return (d.getHours() * 60 + d.getMinutes()) / 1440;
+export function dayShare(at: number, locale?: FormatLocale): number {
+  const { hour, minute } = partsAt(at, viewZone(locale));
+  return (hour * 60 + minute) / 1440;
 }

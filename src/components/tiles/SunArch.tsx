@@ -1,5 +1,6 @@
 import type { FC } from 'react';
-import { HOUR_MS } from '../../hass';
+import { partsAt, viewZone } from '../../format/zone';
+import { HOUR_MS, useHassEnv } from '../../hass';
 import { sunArcFor, sunArcPath, sunArcPoint, type SunDay } from './sunArc';
 
 interface SunArchProps {
@@ -15,16 +16,18 @@ interface SunArchProps {
 // The part behind the sun is lit and the rest is track, like the fill of a gauge.
 // At night there is no sun in it: the arc is what is to come.
 export const SunArch: FC<SunArchProps> = ({ width, height, day, hours = false }) => {
+  const { locale } = useHassEnv();
   const radius = width >= 200 ? 9 : 6;
   const arc = sunArcFor(width, height - 1, radius + 2);
   const sun = day.fraction == null ? null : sunArcPoint(arc, day.fraction);
   const ticks: Array<{ at: number; long: boolean }> = [];
   if (hours && day.rise != null && day.dayMs) {
     // Whole hours on the clock, not hours since sunrise. 6, 12 and 18 are longer.
-    const first = new Date(day.rise);
-    first.setMinutes(0, 0, 0);
-    for (let t = first.getTime() + HOUR_MS; t < day.rise + day.dayMs; t += HOUR_MS) {
-      ticks.push({ at: (t - day.rise) / day.dayMs, long: new Date(t).getHours() % 6 === 0 });
+    const zone = viewZone(locale);
+    const { minute, second } = partsAt(day.rise, zone);
+    const whole = day.rise - (minute * 60 + second) * 1000;
+    for (let t = whole + HOUR_MS; t < day.rise + day.dayMs; t += HOUR_MS) {
+      ticks.push({ at: (t - day.rise) / day.dayMs, long: partsAt(t, zone).hour % 6 === 0 });
     }
   }
   const cx = width / 2;

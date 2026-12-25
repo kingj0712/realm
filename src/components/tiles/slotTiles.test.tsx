@@ -72,6 +72,32 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('ValueTile with something that is no number', () => {
+  it('says when a timestamp is, and never cuts the end of it off', () => {
+    const alarm = entity('sensor.alarm', '2026-12-25T11:08:00+00:00', { device_class: 'timestamp' });
+    const { text } = mount(<ValueTile entityId="sensor.alarm" />, [alarm]);
+    expect(text('.hero-word')).toBe('Tomorrow 06:08');
+    expect(text('.context-line')).toBe('Fri, Dec 25');
+    cleanup();
+    const day = entity('sensor.pickup', '2026-12-27', { device_class: 'date' });
+    expect(mount(<ValueTile entityId="sensor.pickup" />, [day]).text('.hero-word')).toBe('Sun');
+  });
+
+  it('is an alarm when the word is one', () => {
+    const status = (id: string, state: string, attributes = {}) => {
+      const { q } = mount(<ValueTile entityId={id} />, [entity(id, state, attributes)]);
+      const found = ['alarm', 'warn', 'idle'].find((s) => q(`.tile--${s}`));
+      cleanup();
+      return found;
+    };
+    expect(status('alarm_control_panel.h', 'triggered')).toBe('alarm');
+    expect(status('binary_sensor.smoke', 'on', { device_class: 'smoke' })).toBe('alarm');
+    expect(status('binary_sensor.door', 'on', { device_class: 'door' })).toBe('warn');
+    expect(status('alarm_control_panel.h', 'armed_away')).toBe('idle');
+    expect(status('sensor.mode', 'eco')).toBe('idle');
+  });
+});
+
 describe('ValueTile context', () => {
   const temp = entity('sensor.temp', '54', { unit_of_measurement: '\u00b0F', device_class: 'temperature' });
   const day = { 'sensor.temp': hourly(30, (h) => (h === 5 ? 61 : h === 12 ? 42 : 50)) };

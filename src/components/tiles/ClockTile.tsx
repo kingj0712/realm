@@ -2,6 +2,7 @@ import type { CSSProperties, FC, ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { useEntity, useHassEnv } from '../../hass';
 import { formatClock, formatDate, uses12HourClock } from '../../format/time';
+import { calendarDate } from '../../format/zone';
 import { usePaneSize, usePaneValue } from '../pane';
 import { microFits } from '../pane/fit';
 import { clockFit, timeWidth } from './clockFit';
@@ -79,8 +80,14 @@ export const ClockTile: FC<ClockTileProps> = ({ label = 'Time', icon, showSecond
       />
     );
   }
+  const today = calendarDate(now.getTime(), locale);
   const month = (
-    <WeekGrid weeks={monthWeeks(now, firstWeekday(locale))} now={now.getTime()} month={now} locale={locale} />
+    <WeekGrid
+      weeks={monthWeeks(today, firstWeekday(locale))}
+      now={now.getTime()}
+      month={today}
+      locale={locale}
+    />
   );
   return (
     <BaseTile label={label} icon={icon}>

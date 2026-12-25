@@ -1,9 +1,18 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
+import {
+  DAY_MS,
+  MINUTE_MS,
+  useEntityDisplay,
+  useHassEnv,
+  useHistoryPoints,
+  useHistorySummary,
+} from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { dateStateOf } from '../../format/entityDate';
 import { stateText } from '../../format/stateText';
+import { formatClock, formatDate, formatWhen, isDateOnly } from '../../format/time';
 import { joinUnitText } from '../../format/value';
 import {
   ContextLine,
@@ -24,6 +33,7 @@ import {
   useHeld,
   useListsFigures,
   useMicroFits,
+  useMinute,
   usePaneSize,
   useStateWindow,
   type Thresholds,
@@ -55,11 +65,14 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
   const { locale } = env;
 
   const reading = display.missing ? null : readingOf(display.entity, env, precision);
-  const text = display.missing
-    ? ''
-    : (reading?.text ??
-      stateText(display.entity, { formatEntityState: env.formatEntityState, language: locale?.language })
-        .text);
+  // Only a date is written against the time of now, but the hook runs for all.
+  const now = useMinute() - MINUTE_MS;
+  const date = display.missing || reading ? null : dateStateOf(display.entity);
+  const said =
+    display.missing || reading || date
+      ? null
+      : stateText(display.entity, { formatEntityState: env.formatEntityState, language: locale?.language });
+  const text = reading?.text ?? said?.text ?? formatWhen(date, { locale, now });
   const unit = reading?.unit ?? '';
   // Hooks run before the missing check, so they always run. An empty id reads
   // no history.
@@ -86,13 +99,35 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
   );
   const frame = { entityId, label: friendly, icon, onClick: () => setOpen(true) };
 
-  if (!reading) {
-    const word = isWord(entity.state);
+  // The next alarm of a phone, a pickup day: how far off it is, and the date under it.
+  if (date) {
+    const day = formatDate(date, { locale, weekday: true, now });
+    const clock = isDateOnly(date) ? '' : formatClock(date, { locale });
+    const line = [day, text.includes(clock) ? '' : clock].filter(Boolean).join(', ');
+    const short = clock || formatDate(date, { locale, now });
     return (
       <>
         <BaseTile
           {...frame}
-          status="idle"
+          primary={<StateWord text={text} short={{ text: short }} active />}
+          context={<ContextLine>{line}</ContextLine>}
+        />
+        {modal}
+      </>
+    );
+  }
+
+  if (!reading) {
+    const word = isWord(entity.state);
+    // An alarm panel that has been triggered is one here too. Only what somebody has to
+    // see: the rest of a pane that shows a word is calm.
+    const serious = said?.status === 'alarm' || said?.status === 'warn' ? said.status : 'idle';
+    return (
+      <>
+        <BaseTile
+          {...frame}
+          status={serious}
+          since={entity.last_changed}
           primary={word ? <StateWord text={text} active /> : <Hero value={text} />}
           context={held && <ContextLine>{`For ${held}`}</ContextLine>}
           flex={

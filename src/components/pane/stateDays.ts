@@ -1,3 +1,5 @@
+import type { FormatLocale } from '../../format/locale';
+import { dayStart } from '../../format/zone';
 import type { StateSegment } from '../../hass';
 
 // One calendar day of a state's history, for StateDays. `from` and `to` are
@@ -10,10 +12,13 @@ export interface StateDay {
 
 // The last `count` local days, oldest first, today last. A segment that crosses
 // midnight is cut there, so each row stands alone.
-export function splitDays(segments: readonly StateSegment[], now: number, count: number): StateDay[] {
-  const today = new Date(now);
-  const midnight = (offset: number) =>
-    new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset).getTime();
+export function splitDays(
+  segments: readonly StateSegment[],
+  now: number,
+  count: number,
+  locale?: FormatLocale,
+): StateDay[] {
+  const midnight = (offset: number) => dayStart(now, offset, locale);
   return Array.from({ length: count }, (_, i) => {
     const from = midnight(i - count + 1);
     const to = midnight(i - count + 2);

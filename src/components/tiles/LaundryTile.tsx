@@ -3,7 +3,7 @@ import { BaseTile, type TileStatus } from './BaseTile';
 import { Drum, type MachineKind } from './Drum';
 import { MissingTile } from './MissingTile';
 import { TileModal } from './TileModal';
-import { leftParts, phaseOf, programOf, readCycle, type MachinePhase } from './cycle';
+import { beganAt, leftParts, phaseOf, phaseWith, programOf, readCycle, type MachinePhase } from './cycle';
 import { DAY_ROW, planMachines, type MachinePlan } from './laundry';
 import {
   DAY_MS,
@@ -23,7 +23,6 @@ import {
   StatusGlyph,
   TagRow,
   hasStateHistory,
-  heldSince,
   isKnownState,
   readingOf,
   useHeld,
@@ -77,12 +76,10 @@ function useMachine({ entityId, finishEntityId = '' }: MachineConfig) {
     return { known: false as const, word: display.missing.pill ?? 'No device', segments };
   }
   const entity = display.entity;
-  const phase = phaseOf(entity.state);
-  const began = heldSince(entity.state, Date.parse(entity.last_changed), segments);
-  const cycle =
-    phase === 'working'
-      ? readCycle({ entity, finish, startedAt: began.atLeast ? null : began.since, now: minute - MINUTE_MS })
-      : null;
+  const now = minute - MINUTE_MS;
+  const phase = phaseWith(entity.state, finish, now);
+  const startedAt = beganAt(entity, segments);
+  const cycle = phase === 'working' ? readCycle({ entity, finish, startedAt, now }) : null;
   return {
     known: true as const,
     phase,
@@ -271,14 +268,15 @@ export const LaundryTile: FC<LaundryTileProps> = ({
       ),
     ),
   );
-  const states = useEntities(machines.map((m) => m.entityId)).map((e) => e?.state ?? '');
+  const now = useMinute() - MINUTE_MS;
+  const watched = useEntities(machines.flatMap((m) => [m.entityId, m.finishEntityId ?? '']));
+  const phases = machines.map((_, i) => phaseWith(watched[i * 2]?.state ?? '', watched[i * 2 + 1], now));
 
   if (washer.missing && dryer.missing) {
     return <MissingTile label={label} icon={icon} state={washer.missing} />;
   }
-  const broken = states.findIndex((s) => phaseOf(s) === 'fault');
-  const status: TileStatus =
-    broken >= 0 ? 'warn' : states.some((s) => phaseOf(s) === 'working') ? 'info' : 'idle';
+  const broken = phases.indexOf('fault');
+  const status: TileStatus = broken >= 0 ? 'warn' : phases.includes('working') ? 'info' : 'idle';
 
   return (
     <>

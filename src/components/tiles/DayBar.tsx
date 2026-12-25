@@ -22,9 +22,10 @@ const pct = (share: number) => `${share * 100}%`;
 export const DayBar: FC<DayBarProps> = ({ day, now, locale, full = false }) => {
   const { rise, set, dawn, dusk, noon } = day;
   if (rise == null || set == null) return null;
-  const at = dayShare(now);
-  const from = dayShare(rise);
-  const to = dayShare(set);
+  const share = (t: number) => dayShare(t, locale);
+  const at = share(now);
+  const from = share(rise);
+  const to = share(set);
   // Near the poles sunset can be after midnight. Then there is no one stretch of
   // light to draw.
   if (!(from < to)) return null;
@@ -33,14 +34,14 @@ export const DayBar: FC<DayBarProps> = ({ day, now, locale, full = false }) => {
     ...(full && noon != null ? [{ name: 'Noon', at: noon }] : []),
     { name: 'Sunset', at: set },
   ];
-  const first = dawn != null && dayShare(dawn) < from ? dayShare(dawn) : from;
-  const last = dusk != null && dayShare(dusk) > to ? dayShare(dusk) : to;
+  const first = dawn != null && share(dawn) < from ? share(dawn) : from;
+  const last = dusk != null && share(dusk) > to ? share(dusk) : to;
   return (
     <div className={`day-bar${full ? ' day-bar--full' : ''}`}>
       {full && (
         <div className="day-bar__names">
           {marks.map((m) => (
-            <span key={m.name} style={{ left: pct(dayShare(m.at)) }}>
+            <span key={m.name} style={{ left: pct(share(m.at)) }}>
               {m.name}
             </span>
           ))}
@@ -57,7 +58,7 @@ export const DayBar: FC<DayBarProps> = ({ day, now, locale, full = false }) => {
       </div>
       <div className="day-bar__times">
         {marks.map((m) => (
-          <span key={m.name} style={{ left: pct(dayShare(m.at)) }}>
+          <span key={m.name} style={{ left: pct(share(m.at)) }}>
             {!full && <span className="sr-only">{m.name} </span>}
             {formatClock(m.at, { locale })}
           </span>

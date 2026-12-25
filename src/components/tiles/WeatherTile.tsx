@@ -75,7 +75,7 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   const tempUnit = (entity && attrText(entity, 'temperature_unit')) ?? '\u00b0F';
   const text = temp == null ? '--' : formatNumber(temp, 0, locale);
   const condition = entity ? stateText('weather', entity.state) : '';
-  const days = readForecast(entity?.attributes.forecast, now);
+  const days = readForecast(entity?.attributes.forecast, now, locale);
   // Today's own high and low are the line under the number, so the columns start
   // with tomorrow.
   const today = days.find((d) => d.daysAhead === 0);

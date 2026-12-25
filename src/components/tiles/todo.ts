@@ -27,19 +27,19 @@ export function readTasks(entity: HassEntity | null): TodoItem[] | null {
   return items.filter((i): i is TodoItem => i != null && typeof i.summary === 'string');
 }
 
-export function isLate(item: TodoItem, now: number): boolean {
+export function isLate(item: TodoItem, now: number, locale?: FormatLocale): boolean {
   if (!item.due || isDone(item)) return false;
   // A day that is not over yet is not late.
   return isDateOnly(item.due)
-    ? calendarDaysBetween(now, parseHaDate(item.due)) < 0
-    : parseHaDate(item.due).getTime() < now;
+    ? calendarDaysBetween(now, item.due, locale) < 0
+    : parseHaDate(item.due, locale).getTime() < now;
 }
 
 // "Tomorrow", "Mon 3:00 PM", "2 d late". Empty without a date.
 export function dueText(item: TodoItem, now: number, locale?: FormatLocale): string {
   if (!item.due || isDone(item)) return '';
-  const days = calendarDaysBetween(now, parseHaDate(item.due));
-  if (isLate(item, now)) return days < 0 ? `${-days} d late` : 'Late';
+  const days = calendarDaysBetween(now, item.due, locale);
+  if (isLate(item, now, locale)) return days < 0 ? `${-days} d late` : 'Late';
   return formatWhen(item.due, { locale, now });
 }
 

@@ -58,7 +58,7 @@ function mount(
   const text = (selector: string) => (q(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const all = (selector: string) =>
     [...container.querySelectorAll(selector)].map((n) => (n.textContent ?? '').replace(/\s+/g, ' ').trim());
-  return { q, text, all, container, store };
+  return { q, text, all, store, container };
 }
 
 const calm = (q: (s: string) => Element | null) =>
@@ -296,6 +296,30 @@ describe('CalendarTile', () => {
   const calendar = (attributes: Record<string, unknown>, state = 'on') =>
     entity('calendar.home', state, attributes);
 
+  it('knows when an event is on that was written on the clock of another zone', () => {
+    // Nine to eleven in Berlin is three to five in the morning here.
+    const vet = calendar(
+      { message: 'Vet', start_time: '2026-12-25 09:00:00', end_time: '2026-12-25 11:00:00' },
+      'off',
+    );
+    const line = (hour: number, minute: number, locale: object = {}) => {
+      vi.setSystemTime(new Date(2026, 11, 25, hour, minute));
+      const { text, store } = mount(<CalendarTile entityId="calendar.home" />, [vet]);
+      act(() =>
+        store.setEnv({
+          locale: { language: 'en', time_format: '24', house_zone: 'Europe/Berlin', ...locale },
+        }),
+      );
+      const seen = text('.context-line') || text('.missing-state__line');
+      cleanup();
+      return seen;
+    };
+    expect(line(2, 0)).toBe('Today 03:00');
+    expect(line(4, 0)).toBe('Now, until 05:00');
+    expect(line(4, 0, { time_zone: 'server' })).toBe('Now, until 11:00');
+    expect(line(5, 30)).toBe('No upcoming events');
+  });
+
   it('reads on past an entry that is none', () => {
     const { text } = mount(<CalendarTile entityId="calendar.home" />, [
       calendar({ all_events: [null, 'x', events[0]] }),
@@ -358,6 +382,16 @@ describe('CountdownTile', () => {
     );
   });
 
+  it('counts to an entity that is a date itself', () => {
+    const wake = entity('sensor.phone_alarm', '2026-12-25T11:00:00+00:00', { device_class: 'timestamp' });
+    expect(mount(<CountdownTile entityId="sensor.phone_alarm" />, [wake]).text('.hero-word')).toBe(
+      'Tomorrow',
+    );
+    cleanup();
+    const trip = entity('input_datetime.trip', '2027-01-03 08:00:00', { has_date: true });
+    expect(mount(<CountdownTile entityId="input_datetime.trip" />, [trip]).text('.hero')).toBe('10days');
+  });
+
   it('asks for a date when it has none, and names a gone entity', () => {
     expect(mount(<CountdownTile label="Trip" />).text('.missing-state__line')).toBe('No date set');
     cleanup();
@@ -378,6 +412,18 @@ describe('TrashScheduleTile', () => {
     expect(text('.hero-note__text')).toBe('Yard waste');
     expect(text('.context-line')).toBe('Sat, Dec 26');
     expect(q('.status-glyph--advisory')).toBeNull();
+  });
+
+  it('reads a sensor that is the date', () => {
+    const at = (state: string, device_class: string) => {
+      const { text, q } = mount(tile, [entity('sensor.trash', state, { device_class })]);
+      const seen = [text('.hero'), text('.context-line'), q('.week-grid') != null];
+      cleanup();
+      return seen;
+    };
+    expect(at('2026-12-27', 'date')).toEqual(['3days', 'Sun, Dec 27', true]);
+    // Midnight in Detroit, as Home Assistant writes it.
+    expect(at('2026-12-27T05:00:00+00:00', 'timestamp')).toEqual(['3days', 'Sun, Dec 27', true]);
   });
 
   it('counts from the date, not from a count that is a day old', () => {

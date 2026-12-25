@@ -3,6 +3,7 @@
 // not pixels, so a low pane got eight numbers and a wide one four.
 import { formatClock, formatDate } from '../../format/time';
 import type { FormatLocale } from '../../format/locale';
+import { partsAt, timeAt, viewZone } from '../../format/zone';
 import { DAY_MS, HOUR_MS, MINUTE_MS, type HistoryPoint } from '../../hass';
 
 export interface ValueTicks {
@@ -66,13 +67,13 @@ export const hourText = (t: number, locale: FormatLocale | undefined) =>
   formatClock(t, { locale }).replace(':00', '');
 
 // Ticks on whole local hours, days or minutes, at most `most` of them.
-// Notes to self: counted with Date parts and not by adding hours, so they stay on
+// Notes to self: counted with the parts of the clock and not by adding hours, so they stay on
 // the hour across a daylight saving change.
 export function timeTicks(start: number, end: number, most: number, locale?: FormatLocale): TimeTick[] {
   const span = end - start;
   if (!(span > 0) || most < 1) return [];
-  const first = new Date(start);
-  const [y, mo, d] = [first.getFullYear(), first.getMonth(), first.getDate()];
+  const zone = viewZone(locale);
+  const { year: y, month: mo, day: d, hour: h } = partsAt(start, zone);
   const collect = (at: (i: number) => number, text: (t: number) => string): TimeTick[] => {
     const out: TimeTick[] = [];
     for (let i = 0; ; i += 1) {
@@ -84,20 +85,20 @@ export function timeTicks(start: number, end: number, most: number, locale?: For
   for (const step of MINUTE_STEPS) {
     if (span / (step * MINUTE_MS) > most) continue;
     return collect(
-      (i) => new Date(y, mo, d, first.getHours(), i * step).getTime(),
+      (i) => timeAt(zone, y, mo, d, h, i * step),
       (t) => formatClock(t, { locale }),
     );
   }
   for (const step of HOUR_STEPS) {
     if (span / (step * HOUR_MS) > most) continue;
     return collect(
-      (i) => new Date(y, mo, d, i * step).getTime(),
+      (i) => timeAt(zone, y, mo, d, i * step),
       (t) => hourText(t, locale),
     );
   }
   const step = DAY_STEPS.find((s) => span / (s * DAY_MS) <= most) ?? Math.ceil(span / DAY_MS / most);
   return collect(
-    (i) => new Date(y, mo, d + i * step).getTime(),
+    (i) => timeAt(zone, y, mo, d + i * step),
     (t) => formatDate(t, { locale, year: false }),
   );
 }

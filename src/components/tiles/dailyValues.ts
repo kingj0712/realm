@@ -13,14 +13,16 @@
 //   may be 9 given. Days before the first known one are left off, and the pane
 //   says how many there are.
 import type { HassEntity } from '../../types';
-import { intlLanguage, type FormatLocale } from '../../format/locale';
-import { formatDate } from '../../format/time';
+import type { FormatLocale } from '../../format/locale';
+import { formatDate, formatWeekday } from '../../format/time';
+import { dayStart } from '../../format/zone';
 import { joinUnitText, parseNumber } from '../../format/value';
 import {
   DAY_MS,
   MINUTE_MS,
   counted,
   meterKind,
+  useHassEnv,
   useStateHistory,
   type MeterKind,
   type StateSegment,
@@ -35,11 +37,6 @@ export interface DayValue {
   today: boolean;
 }
 
-const midnight = (now: number, daysAgo: number): number => {
-  const d = new Date(now);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysAgo).getTime();
-};
-
 const trimStart = (days: DayValue[]): DayValue[] => {
   const first = days.findIndex((d) => d.value != null);
   return first < 0 ? [] : days.slice(first);
@@ -47,14 +44,14 @@ const trimStart = (days: DayValue[]): DayValue[] => {
 
 // The last `count` entries of a list that ends today. Anything in it that is not
 // a number is a day without a reading.
-export function daysFromList(raw: unknown, now: number, count: number): DayValue[] {
+export function daysFromList(raw: unknown, now: number, count: number, locale?: FormatLocale): DayValue[] {
   if (!Array.isArray(raw)) return [];
   const list = raw.slice(-count);
   return trimStart(
     list.map((v, i) => {
       const daysAgo = list.length - 1 - i;
       return {
-        from: midnight(now, daysAgo),
+        from: dayStart(now, -daysAgo, locale),
         value: typeof v === 'number' && Number.isFinite(v) ? v : null,
         today: daysAgo === 0,
       };
@@ -73,12 +70,13 @@ export function daysFromHistory(
   now: number,
   count: number,
   meter: MeterKind | null,
+  locale?: FormatLocale,
 ): DayValue[] {
   const days = Array.from({ length: count }, (_, i) => {
     const daysAgo = count - 1 - i;
     return {
-      from: midnight(now, daysAgo),
-      to: midnight(now, daysAgo - 1),
+      from: dayStart(now, -daysAgo, locale),
+      to: dayStart(now, 1 - daysAgo, locale),
       daysAgo,
       sum: 0,
       held: 0,
@@ -119,12 +117,13 @@ export function useDailyValues(
   const listed = entity != null && attribute != null && attribute in entity.attributes;
   const recorded = entity && !listed ? entity.entity_id : '';
   const segments = useStateHistory(recorded, count * DAY_MS);
+  const { locale } = useHassEnv();
   // `useMinute` is the end of this minute, which at 23:59 is tomorrow.
   const now = useMinute() - MINUTE_MS;
   if (!entity) return [];
   return listed
-    ? daysFromList(entity.attributes[attribute], now, count)
-    : daysFromHistory(segments, now, count, meterKind(entity.attributes));
+    ? daysFromList(entity.attributes[attribute], now, count, locale)
+    : daysFromHistory(segments, now, count, meterKind(entity.attributes), locale);
 }
 
 export interface DaysSummary {
@@ -161,19 +160,9 @@ export const isAmount = (entity: HassEntity): boolean =>
   AMOUNTS.has(attrText(entity, 'device_class') ?? '') ||
   /Wh$/.test(attrText(entity, 'unit_of_measurement') ?? '');
 
-const WEEKDAYS = new Map<string, Intl.DateTimeFormat>();
-
 // "Thu", or "T" where a day is 13px wide.
-export function weekdayText(ms: number, width: 'short' | 'narrow', locale: FormatLocale | undefined): string {
-  const language = intlLanguage(locale);
-  const key = `${language ?? ''}|${width}`;
-  let f = WEEKDAYS.get(key);
-  if (!f) {
-    f = new Intl.DateTimeFormat(language, { weekday: width });
-    WEEKDAYS.set(key, f);
-  }
-  return f.format(ms);
-}
+export const weekdayText = (ms: number, style: 'short' | 'narrow', locale: FormatLocale | undefined) =>
+  formatWeekday(ms, { locale, style });
 
 // The whole of one day in words, for a tooltip: "Thu, Dec 24: 38 kWh".
 export function dayTitle(

@@ -1,4 +1,5 @@
 import type { FormatLocale } from '../../format/locale';
+import { dayStart, isoDay } from '../../format/zone';
 import {
   calendarDaysBetween,
   formatClock,
@@ -23,10 +24,17 @@ const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 // Safari only reads that with a T in it.
 const iso = (v: unknown): string => text(v).replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, '$1T');
 
-function toEvent(raw: Record<string, unknown>, title: string, from: string, to: string, allDay: boolean) {
-  const start = parseHaDate(from);
+function toEvent(
+  raw: Record<string, unknown>,
+  title: string,
+  from: string,
+  to: string,
+  allDay: boolean,
+  locale: FormatLocale | undefined,
+) {
+  const start = parseHaDate(from, locale);
   if (!title || Number.isNaN(start.getTime())) return null;
-  const end = to ? parseHaDate(to) : null;
+  const end = to ? parseHaDate(to, locale) : null;
   const event: AgendaEvent = {
     key: `${from}|${title}`,
     title,
@@ -40,10 +48,9 @@ function toEvent(raw: Record<string, unknown>, title: string, from: string, to: 
 
 // When it is over. An all-day event with no end takes its day, a timed one its
 // moment. (The end of an all-day event is the day after its last.)
-function overAt(e: AgendaEvent): number {
+function overAt(e: AgendaEvent, locale: FormatLocale | undefined): number {
   if (e.end) return e.end.getTime();
-  if (!e.allDay) return e.start.getTime();
-  return new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate() + 1).getTime();
+  return e.allDay ? dayStart(e.start.getTime(), 1, locale) : e.start.getTime();
 }
 
 // What is on now and what comes next, soonest first.
@@ -51,18 +58,22 @@ function overAt(e: AgendaEvent): number {
 // A plain Home Assistant calendar entity has only its current or next event, in
 // message, start_time and end_time. That is one event, and it is true, so the pane
 // shows it until the list can be fetched.
-export function readAgenda(attributes: Record<string, unknown>, now: number): AgendaEvent[] {
+export function readAgenda(
+  attributes: Record<string, unknown>,
+  now: number,
+  locale?: FormatLocale,
+): AgendaEvent[] {
   const list = Array.isArray(attributes.all_events)
     ? attributes.all_events
         .filter((e): e is Record<string, unknown> => typeof e === 'object' && e !== null)
-        .map((e) => toEvent(e, text(e.summary), iso(e.start), iso(e.end), isDateOnly(iso(e.start))))
-    : [readOwn(attributes)];
+        .map((e) => toEvent(e, text(e.summary), iso(e.start), iso(e.end), isDateOnly(iso(e.start)), locale))
+    : [readOwn(attributes, locale)];
   return list
-    .filter((e): e is AgendaEvent => e != null && overAt(e) > now)
+    .filter((e): e is AgendaEvent => e != null && overAt(e, locale) > now)
     .sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
-function readOwn(attributes: Record<string, unknown>) {
+function readOwn(attributes: Record<string, unknown>, locale: FormatLocale | undefined) {
   const allDay = attributes.all_day === true;
   const day = (v: unknown) => (allDay ? iso(v).slice(0, 10) : iso(v));
   return toEvent(
@@ -71,21 +82,19 @@ function readOwn(attributes: Record<string, unknown>) {
     day(attributes.start_time),
     day(attributes.end_time),
     allDay,
+    locale,
   );
 }
-
-const dateOnly = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export const isOn = (e: AgendaEvent, now: number) => e.start.getTime() <= now;
 
 // "Today", "Tomorrow", "Sat", "Jan 4". One that started earlier and still runs
 // belongs to today.
 export function dayOf(e: AgendaEvent, now: number, locale: FormatLocale | undefined): string {
-  const ahead = calendarDaysBetween(now, e.start);
+  const ahead = calendarDaysBetween(now, e.start, locale);
   // "Jan 4", with no year: this is a list of the coming weeks.
   if (ahead >= 7) return formatDate(e.start, { locale, year: false });
-  return formatWhen(dateOnly(ahead < 0 ? new Date(now) : e.start), { locale, now });
+  return formatWhen(isoDay(ahead < 0 ? now : e.start.getTime(), locale), { locale, now });
 }
 
 export const timeOf = (e: AgendaEvent, locale: FormatLocale | undefined): string =>

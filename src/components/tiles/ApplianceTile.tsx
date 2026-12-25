@@ -3,7 +3,7 @@ import { mdiFridge, mdiSnowflake } from '@mdi/js';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { RingSide, useRingRoom } from './ringSide';
-import { leftParts, phaseOf, programOf, readCycle } from './cycle';
+import { beganAt, leftParts, phaseOf, phaseWith, programOf, readCycle } from './cycle';
 import { MINUTE_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import { sentenceCase } from '../../format/stateText';
 import { formatClock } from '../../format/time';
@@ -20,7 +20,6 @@ import {
   amountStat,
   attrText,
   hasStateHistory,
-  heldSince,
   isKnownState,
   readingOf,
   useLampLead,
@@ -99,7 +98,7 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
   const { locale } = env;
   const attributes = display.missing ? {} : display.entity.attributes;
   const state = display.entity?.state ?? '';
-  const phase = phaseOf(state);
+  const phase = phaseWith(state, finish, minute - MINUTE_MS);
   const text = phase === 'done' ? 'Done' : sentenceCase(state);
   const degrees = (display.entity && attrText(display.entity, 'unit')) ?? '\u00b0F';
   const whole = (n: number) => formatNumber(n, 0, locale);
@@ -107,12 +106,11 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
   // What it is working on: the time that is left, or the heat it is making.
   let reading: Reading | null = null;
   if (display.entity && phase === 'working') {
-    const began = heldSince(state, Date.parse(display.entity.last_changed), segments);
     const cycle = showTimeRemaining
       ? readCycle({
           entity: display.entity,
           finish,
-          startedAt: began.atLeast ? null : began.since,
+          startedAt: beganAt(display.entity, segments),
           now: minute - MINUTE_MS,
         })
       : null;

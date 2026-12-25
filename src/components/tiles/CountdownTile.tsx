@@ -4,7 +4,9 @@ import { MissingTile } from './MissingTile';
 import { DAY_MS, HOUR_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import { describeMissing } from '../../format/missing';
 import { formatClock, formatDate, formatDuration } from '../../format/time';
-import { ContextLine, Hero, StateWord, usePaneValue } from '../pane';
+import { dateStateOf } from '../../format/entityDate';
+import { calendarDate } from '../../format/zone';
+import { ContextLine, Hero, StateWord, attrText, usePaneValue } from '../pane';
 import { heroRoom } from '../pane/fit';
 import { clockText, nextTarget, timeLeft, type Repeat, type TimeLeft } from './countdown';
 import { fitLine } from '../pane/fitLine';
@@ -15,7 +17,8 @@ import { weeksThatFit } from './weekRoom';
 import { firstWeekday, weeksAround } from './weeks';
 
 interface CountdownTileProps {
-  // Provide either an entity (reads target_iso/repeat attributes) or direct props.
+  // Either an entity (a date, a timestamp, or one with target_iso and repeat
+  // attributes) or direct props.
   entityId?: string;
   label?: string;
   icon?: ReactNode;
@@ -69,13 +72,16 @@ export const CountdownTile: FC<CountdownTileProps> = ({
   const { locale } = useHassEnv();
   const weeks = usePaneValue(weeksThatFit);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? 'Countdown';
-  const iso = targetIso ?? (entity?.attributes.target_iso as string | undefined);
+  // Its own attribute, or the entity is a date itself: the next alarm of a phone, an
+  // input_datetime.
+  const iso =
+    targetIso ?? (entity ? (attrText(entity, 'target_iso') ?? dateStateOf(entity) ?? undefined) : undefined);
   const attr = entity?.attributes.repeat;
   const mode = typeof attr === 'string' && attr in EVERY ? (attr as Repeat) : repeat;
 
   // It only counts seconds while it shows them.
   const minute = useTime(false).getTime();
-  const near = iso ? nextTarget(iso, mode, minute) : null;
+  const near = iso ? nextTarget(iso, mode, minute, locale) : null;
   const soon = near != null && !near.allDay && near.at.getTime() - minute < HOUR_MS + 60_000;
   const now = Math.max(minute, useTime(soon && near.at.getTime() > minute).getTime());
 
@@ -88,13 +94,13 @@ export const CountdownTile: FC<CountdownTileProps> = ({
         : describeMissing('needs-setup', { line: 'No date set', action: 'Set a date' });
     return <MissingTile label={friendly} icon={icon} state={missing} />;
   }
-  const target = nextTarget(iso, mode, now);
+  const target = nextTarget(iso, mode, now, locale);
   if (!target) {
     const state = describeMissing('needs-setup', { line: `${iso} is not a date`, action: 'Set a date' });
     return <MissingTile label={friendly} icon={icon} state={state} />;
   }
 
-  const left = timeLeft(target, now);
+  const left = timeLeft(target, now, locale);
   const text =
     left.kind === 'span'
       ? formatDuration(left.ms, { locale })
@@ -123,7 +129,12 @@ export const CountdownTile: FC<CountdownTileProps> = ({
         // A date that has gone by has no place in the weeks ahead.
         weeks > 0 && left.kind !== 'past' ? (
           <WeekGrid
-            weeks={weeksAround(new Date(now), target.at, weeks, firstWeekday(locale))}
+            weeks={weeksAround(
+              calendarDate(now, locale),
+              calendarDate(target.at.getTime(), locale),
+              weeks,
+              firstWeekday(locale),
+            )}
             now={now}
             mark={target.at}
             locale={locale}

@@ -2,37 +2,23 @@
 // others last did. Pure; the tile draws it.
 import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
-import { DAY_MS, HOUR_MS, MINUTE_MS, type StateSegment } from '../../hass';
+import { DAY_MS, MINUTE_MS, type StateSegment } from '../../hass';
 import type { FormatLocale } from '../../format/locale';
 import { formatAge, formatElapsed, formatSince } from '../../format/time';
-import { parseNumber } from '../../format/value';
 import type { HassEntity } from '../../types';
 import { amountStat, isKnownState, tallyStates, type Stat } from '../pane';
 import { FRAME, GROUP_GAP, NUMERAL_PX, TOUCH_FINE, roomUnderLead, columnsAtL, stripsFit } from '../pane/fit';
+import { endOf } from './cycle';
 import { roundSpan } from './people';
 import { rollUp, type ListItem, type RollUp } from './statusList';
 
 export const isWatering = (state: string) => state === 'on' || state === 'open' || state === 'opening';
 
-const UNIT_MS: Record<string, number> = { s: 1000, sec: 1000, min: MINUTE_MS, h: HOUR_MS };
-
-// When the run ends, from whatever the controller offers: a timer helper, a
-// sensor that holds the time it ends, or one that counts down in minutes. Null
-// when it does not say, or when that moment has passed.
+// When the run ends, from whatever the controller offers (endOf). Null when it does
+// not say, or when that moment has passed.
 export function endOfRun(entity: HassEntity | null, now: number): number | null {
-  if (!entity) return null;
-  const { state, attributes } = entity;
-  let end = NaN;
-  const left = parseNumber(state);
-  if (entity.entity_id.startsWith('timer.')) {
-    if (state === 'active') end = Date.parse(String(attributes.finishes_at ?? ''));
-  } else if (left != null) {
-    const unit = UNIT_MS[String(attributes.unit_of_measurement ?? '')];
-    if (unit && left > 0) end = Date.parse(entity.last_updated) + left * unit;
-  } else if (/^\d{4}-\d\d-\d\d[T ]/.test(state)) {
-    end = Date.parse(state);
-  }
-  return Number.isFinite(end) && end > now ? end : null;
+  const end = endOf(entity);
+  return end != null && end > now ? end : null;
 }
 
 export interface Zone extends ListItem {

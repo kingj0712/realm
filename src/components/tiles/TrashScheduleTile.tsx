@@ -13,7 +13,9 @@ import { MissingTile } from './MissingTile';
 import { MINUTE_MS, useEntityDisplay, useHassEnv } from '../../hass';
 import { sentenceCase, stateText } from '../../format/stateText';
 import { calendarDaysBetween, formatDate, parseHaDate } from '../../format/time';
+import { dateStateOf } from '../../format/entityDate';
 import { parseNumber } from '../../format/value';
+import { calendarDate } from '../../format/zone';
 import { Icon } from '../Icon';
 import { ContextLine, Hero, StateWord, attrText, useMinute, usePaneSize, usePaneValue } from '../pane';
 import { numeralWidth, wordWidth } from '../pane/fit';
@@ -55,11 +57,11 @@ export const TrashScheduleTile: FC<TrashScheduleTileProps> = ({ entityId, label,
   // once a night is a day off until it does. Without a date its own count.
   // parseHaDate keeps '2026-05-16' on that day (new Date() reads it as UTC and
   // showed the day before in any zone west of it).
-  const iso = entity && attrText(entity, 'next_date');
-  const date = iso ? parseHaDate(iso) : null;
+  const iso = entity && (attrText(entity, 'next_date') ?? dateStateOf(entity));
+  const date = iso ? parseHaDate(iso, locale) : null;
   const known = date != null && !Number.isNaN(date.getTime());
   const days = known
-    ? calendarDaysBetween(now, date)
+    ? calendarDaysBetween(now, date, locale)
     : (parseNumber(entity?.attributes.days_until) ?? parseNumber(entity?.state));
   const type = sentenceCase((entity && attrText(entity, 'next_type')) ?? 'Trash');
   const word = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : null;
@@ -108,7 +110,12 @@ export const TrashScheduleTile: FC<TrashScheduleTileProps> = ({ entityId, label,
       flex={
         weeks > 0 && known ? (
           <WeekGrid
-            weeks={weeksAround(new Date(now), date, Math.min(MAX_WEEKS[cls], weeks), firstWeekday(locale))}
+            weeks={weeksAround(
+              calendarDate(now, locale),
+              calendarDate(date.getTime(), locale),
+              Math.min(MAX_WEEKS[cls], weeks),
+              firstWeekday(locale),
+            )}
             now={now}
             mark={date}
             locale={locale}

@@ -5,6 +5,7 @@ import { paneSizeFor } from '../../layout/paneSize';
 import { DAY_MS } from '../../hass';
 import type { FormatLocale } from '../../format/locale';
 import { formatAge, formatClock, formatWhen } from '../../format/time';
+import { isoDay } from '../../format/zone';
 import type { HassEntity } from '../../types';
 import { FRAME, INSET_X, roomUnderLead } from '../pane/fit';
 
@@ -15,13 +16,6 @@ export interface FeedEvent {
   level: 'info' | 'warn' | 'alarm';
   text: string;
 }
-
-const pad = (n: number) => String(n).padStart(2, '0');
-// The local calendar day, the way Home Assistant writes one.
-const dayOf = (ms: number) => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
 
 // Newest first, whatever order they come in.
 export function readFeed(entity: HassEntity | null): FeedEvent[] {
@@ -67,6 +61,7 @@ export function byDay(
   locale?: FormatLocale,
   after?: FeedEvent,
 ): FeedLine[] {
+  const dayOf = (ms: number) => isoDay(ms, locale);
   let current = after ? (after.at == null ? '' : dayOf(after.at)) : dayOf(now);
   return events.flatMap((event): FeedLine[] => {
     const day = event.at == null ? current : dayOf(event.at);

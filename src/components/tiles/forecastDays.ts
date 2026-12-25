@@ -1,3 +1,4 @@
+import type { FormatLocale } from '../../format/locale';
 import { calendarDaysBetween } from '../../format/time';
 import { parseNumber } from '../../format/value';
 
@@ -13,13 +14,13 @@ export interface ForecastDay {
   daysAhead: number;
 }
 
-export function readForecast(raw: unknown, now: number): ForecastDay[] {
+export function readForecast(raw: unknown, now: number, locale?: FormatLocale): ForecastDay[] {
   if (!Array.isArray(raw)) return [];
   const days: ForecastDay[] = [];
   for (const entry of raw as Array<Record<string, unknown>>) {
     const at = typeof entry?.datetime === 'string' ? entry.datetime : '';
     const hi = parseNumber(entry?.temperature);
-    const daysAhead = calendarDaysBetween(now, at);
+    const daysAhead = calendarDaysBetween(now, at, locale);
     // Yesterday's entry stays in the list until the service updates.
     if (hi == null || !(daysAhead >= 0)) continue;
     const chance = parseNumber(entry.precipitation_probability);

@@ -68,8 +68,9 @@ class RealmPanel extends HTMLElement {
     // update: the store ignores it unless one of the three was replaced.
     // The formatter is only passed on when it really is a function (it is
     // missing before HA 2023.9).
+    const house_zone = value.config?.time_zone;
     this.store.setEnv({
-      locale: value.locale,
+      locale: house_zone ? { ...(value.locale ?? { language: '' }), house_zone } : value.locale,
       entities: value.entities,
       formatEntityState: typeof value.formatEntityState === 'function' ? value.formatEntityState : undefined,
     });

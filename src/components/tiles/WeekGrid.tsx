@@ -1,10 +1,11 @@
 import type { FC } from 'react';
 import type { FormatLocale } from '../../format/locale';
 import { calendarDaysBetween, formatDate, formatWeekday } from '../../format/time';
+import { calendarDate, floating } from '../../format/zone';
 import { usePaneSize } from '../../layout/PaneContext';
 
 interface WeekGridProps {
-  // From weeks.ts.
+  // From weeks.ts. Days and not moments (format/zone.ts), like `month`.
   weeks: readonly (readonly Date[])[];
   now: number;
   locale: FormatLocale | undefined;
@@ -18,8 +19,10 @@ const sameDay = (a: Date, b: Date | undefined) => b != null && calendarDaysBetwe
 
 // A few weeks of calendar, today outlined and one day filled in. Numerals and
 // nothing else, so a date gets a place in the week without another word.
-export const WeekGrid: FC<WeekGridProps> = ({ weeks, now, locale, mark, month }) => {
-  const today = new Date(now);
+export const WeekGrid: FC<WeekGridProps> = ({ weeks, now, locale: given, mark, month }) => {
+  const today = calendarDate(now, given);
+  const marked = mark && calendarDate(mark.getTime(), given);
+  const locale = floating(given);
   const named = usePaneSize().w !== 'narrow' && month == null;
   return (
     <div className="week-grid" aria-hidden>
@@ -33,7 +36,7 @@ export const WeekGrid: FC<WeekGridProps> = ({ weeks, now, locale, mark, month })
           {week.map((d) => {
             if (month && d.getMonth() !== month.getMonth()) return <span key={d.getTime()} />;
             const classes = ['week-grid__day'];
-            if (sameDay(d, mark)) classes.push('is-marked');
+            if (sameDay(d, marked)) classes.push('is-marked');
             else if (sameDay(d, today)) classes.push('is-today');
             else if (d < today) classes.push('is-past');
             if (named && d.getDate() === 1) classes.push('is-first');

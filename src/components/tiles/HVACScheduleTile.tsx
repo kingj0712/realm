@@ -7,6 +7,7 @@ import { EntityDetailModal } from '../EntityDetailModal';
 import type { FormatLocale } from '../../format/locale';
 import { describeMissing } from '../../format/missing';
 import { formatClock } from '../../format/time';
+import { floating, houseZone, partsAt } from '../../format/zone';
 import { formatNumber, parseNumber } from '../../format/value';
 import { Pane } from '../../layout/PaneContext';
 import { paneSizeFor, type PaneBox } from '../../layout/paneSize';
@@ -33,7 +34,7 @@ interface HVACScheduleTileProps {
 }
 
 const clock = (minute: number, locale: FormatLocale | undefined) =>
-  formatClock(new Date(2026, 0, 1, 0, minute), { locale });
+  formatClock(new Date(2026, 0, 1, 0, minute), { locale: floating(locale) });
 
 // What the thermostat is set to now, until when, and the whole day under it. The
 // number is the plan, not the room: the pane's name says schedule.
@@ -44,12 +45,13 @@ export const HVACScheduleTile: FC<HVACScheduleTileProps> = ({ entityId, label, i
   const [open, setOpen] = useState(false);
   const listed = useListsFigures();
   const roomForAxis = useRoomFor(WELL_MIN);
-  const clockNow = new Date(useMinute() - 1);
+  // The schedule is the house's, also when somebody looks at it from another zone.
+  const clockNow = partsAt(useMinute() - 1, houseZone(locale));
 
   const blocks = scheduleBlocks(display.entity?.attributes.schedule);
   // A sensor may say which hour it is in. Otherwise the wall clock does.
   const hour = parseNumber(display.entity?.attributes.current_hour);
-  const now = hour == null ? clockNow.getHours() * 60 + clockNow.getMinutes() : hour * 60 + 30;
+  const now = hour == null ? clockNow.hour * 60 + clockNow.minute : hour * 60 + 30;
   const current = blockAt(blocks, now);
   const decimals = blocks.some((b) => !Number.isInteger(b.value)) ? 1 : 0;
   const format = (v: number) => formatNumber(v, decimals, locale);
@@ -206,7 +208,7 @@ const ScheduleChart: FC<ScheduleChartProps> = ({ blocks, now, format, plain = fa
               className={hour === 0 ? 'is-start' : hour === 24 ? 'is-end' : undefined}
               style={{ left: `${(hour / 24) * 100}%` }}
             >
-              {hourText(new Date(2026, 0, 1, hour).getTime(), locale)}
+              {hourText(new Date(2026, 0, 1, hour).getTime(), floating(locale))}
             </span>
           ))}
         </div>

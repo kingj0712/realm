@@ -1,5 +1,6 @@
 import type { FC } from 'react';
-import { formatClock, formatElapsed, formatSince } from '../../format/time';
+import { formatClock, formatElapsed, formatSince, formatWeekday } from '../../format/time';
+import { floating } from '../../format/zone';
 import { DAY_MS, MINUTE_MS, useHassEnv, useStateHistory, type StateSegment } from '../../hass';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { useMinute } from './clock';
@@ -110,17 +111,6 @@ export const StateLog: FC<{
   );
 };
 
-const DAY_NAMES = new Map<string, Intl.DateTimeFormat>();
-function dayName(ms: number, language: string | undefined): string {
-  const key = language ?? '';
-  let f = DAY_NAMES.get(key);
-  if (!f) {
-    f = new Intl.DateTimeFormat(language, { weekday: 'short' });
-    DAY_NAMES.set(key, f);
-  }
-  return f.format(ms);
-}
-
 // The last few days, one row each, midnight to midnight. A habit (the garage
 // opens at eight and at six) shows as a column.
 export const StateDays: FC<{
@@ -134,7 +124,7 @@ export const StateDays: FC<{
   // `now` is the end of this minute. Taken as it is, the last minute before
   // midnight would already be tomorrow, and drop the oldest day.
   // A recorder that starts on Tuesday gets no row for Monday.
-  const days = splitDays(segments, now - MINUTE_MS, count).filter((day) => day.to > known);
+  const days = splitDays(segments, now - MINUTE_MS, count, locale).filter((day) => day.to > known);
   return (
     <div className="state-days">
       {days.map((day) => {
@@ -148,7 +138,7 @@ export const StateDays: FC<{
         if (known > day.from) runs.unshift({ state: '', start: day.from, end: known, kind: 'gap' });
         return (
           <div key={day.from} className={`state-days__row${now <= day.to ? ' is-today' : ''}`}>
-            <span className="state-days__name">{dayName(day.from, locale?.language)}</span>
+            <span className="state-days__name">{formatWeekday(day.from, { locale })}</span>
             <div className="state-strip__track" style={{ width: `${width}%` }}>
               {runs.map((s) => (
                 <span
@@ -163,7 +153,9 @@ export const StateDays: FC<{
       })}
       <div className="state-days__foot" aria-hidden>
         {[0, 6, 12, 18].map((hour) => (
-          <span key={hour}>{formatClock(new Date(2026, 0, 1, hour), { locale }).replace(':00', '')}</span>
+          <span key={hour}>
+            {formatClock(new Date(2026, 0, 1, hour), { locale: floating(locale) }).replace(':00', '')}
+          </span>
         ))}
       </div>
     </div>

@@ -6,6 +6,7 @@ import { MINUTE_MS, useEntityDisplay, useHassEnv, useStateHistory, DAY_MS } from
 import { EntityDetailModal } from '../EntityDetailModal';
 import { formatClock, formatDate, formatSince, formatWhen } from '../../format/time';
 import { parseNumber } from '../../format/value';
+import { isoDay } from '../../format/zone';
 import {
   ContextLine,
   Hero,
@@ -28,11 +29,6 @@ interface MailboxTileProps {
 const WEEK_MS = 7 * DAY_MS;
 const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-const localDay = (t: number) => {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
 // The week's post, a line per delivery: which day, when, how much.
 const DeliveryLog: FC<{ rows: readonly Delivery[]; now: number }> = ({ rows, now }) => {
   const { locale } = useHassEnv();
@@ -44,7 +40,7 @@ const DeliveryLog: FC<{ rows: readonly Delivery[]; now: number }> = ({ rows, now
         rowPx={cls === 'M' || cls === 'W' ? 20 : 24}
         render={(d) => (
           <div key={d.at} className="agenda__row agenda__row--post">
-            <span className="agenda__day">{formatWhen(localDay(d.at), { locale, now })}</span>
+            <span className="agenda__day">{formatWhen(isoDay(d.at, locale), { locale, now })}</span>
             <span className="agenda__time">{formatClock(d.at, { locale })}</span>
             <span className="agenda__what">
               {d.count} {noun(d.count, 'item', 'items')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leftParts, parseRemaining, phaseOf, programOf, readCycle } from './cycle';
+import { beganAt, endOf, leftParts, parseRemaining, phaseOf, phaseWith, programOf, readCycle } from './cycle';
 import { MINUTE_MS } from '../../hass/historySeries';
 import type { HassEntity } from '../../types';
 
@@ -49,6 +49,21 @@ describe('readCycle', () => {
     expect(read(washer({ completion_time: at(48) }), null, finish)?.minutesLeft).toBe(30);
   });
 
+  it('takes the minutes left for what they are, not for a year', () => {
+    const left = (state: string, unit?: string) => ({
+      ...washer({ unit_of_measurement: unit }, 3),
+      entity_id: 'sensor.washer_left',
+      state,
+    });
+    // Said three minutes ago.
+    expect(read(washer({}), null, left('48', 'min'))?.minutesLeft).toBe(45);
+    expect(read(washer({}), null, left('1.5', 'h'))?.minutesLeft).toBe(87);
+    // Without a unit nobody knows what 48 is. It is not 2048.
+    expect(read(washer({}), null, left('48'))).toBeNull();
+    expect(read(washer({ completion_time: '48' }))).toBeNull();
+    expect(endOf(left('5', 'min'))).toBe(NOW + 2 * MINUTE_MS);
+  });
+
   it('counts down a remaining time from when the device said it', () => {
     expect(read(washer({ time_remaining: '0:48' }, 8))?.minutesLeft).toBe(40);
   });
@@ -91,6 +106,47 @@ it('sorts states into what they mean for a machine', () => {
     'rest',
     'rest',
   ]);
+});
+
+it('knows the words of the makers', () => {
+  const all = (...states: string[]) => [...new Set(states.map(phaseOf))];
+  // miele, whirlpool, smartthings, home_connect, and somebody's template.
+  expect(
+    all('in_use', 'running_maincycle', 'cycle_washing', 'wash', 'rinse', 'ai_spin', 'run', 'Running'),
+  ).toEqual(['working']);
+  expect(all('program_ended', 'complete', 'finish', 'Finished')).toEqual(['done']);
+  expect(all('failure', 'hard_stop_or_error', 'Error')).toEqual(['fault']);
+  expect(all('waiting_to_start', 'standby', 'delay_wash', 'ready', 'pause')).toEqual(['rest']);
+});
+
+it('takes an end that is still to come for a program that runs', () => {
+  const done = (minutes: number) => ({ ...washer({}), entity_id: 'sensor.done', state: at(minutes) });
+  expect(phaseWith('werkend', done(30), NOW)).toBe('working');
+  expect(phaseWith('werkend', done(-30), NOW)).toBe('rest');
+  expect(phaseWith('werkend', null, NOW)).toBe('rest');
+  // These have one too, and stand still.
+  for (const state of ['delay_wash', 'waiting_to_start', 'paused', 'off']) {
+    expect(phaseWith(state, done(30), NOW)).toBe('rest');
+  }
+  expect(phaseWith('failure', done(30), NOW)).toBe('fault');
+});
+
+it('counts a program from its first stage, not from the one it is in', () => {
+  const stage = (state: string, from: number, to: number) => ({
+    state,
+    start: NOW + from * MINUTE_MS,
+    end: NOW + to * MINUTE_MS,
+  });
+  const segments = [
+    stage('standby', -300, -40),
+    stage('cycle_filling', -40, -35),
+    stage('cycle_washing', -35, -10),
+    stage('cycle_rinsing', -10, 0),
+  ];
+  const rinsing = { ...washer({}), state: 'cycle_rinsing', last_changed: at(-10) };
+  expect(beganAt(rinsing, segments)).toBe(NOW - 40 * MINUTE_MS);
+  // The history does not go back to the start of it.
+  expect(beganAt(rinsing, segments.slice(1))).toBeNull();
 });
 
 it('does not take a dash for a program', () => {

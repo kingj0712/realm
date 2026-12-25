@@ -5,8 +5,8 @@
 // - The clock format comes from the HA profile (hass.locale.time_format):
 //   '12', '24', 'language' (whatever the HA language uses) or 'system'
 //   (whatever the browser uses). No locale at all behaves like 'system'.
-// - Times are shown in the browser's time zone. The HA profile setting
-//   time_zone: 'server' is not handled yet (it needs hass.config.time_zone).
+// - Times are shown in the browser's time zone, or in the one of the house when the HA
+//   profile says so (time_zone: 'server'). Which is which is in zone.ts.
 // - The hand-written words ("12 min ago", "Yesterday", "left") are English.
 //   Any other language goes through Intl, so a German install gets German.
 // - HA sends date-only strings ('2026-05-16') for all-day events and pickup
@@ -16,6 +16,7 @@
 //   judge a steady sensor by last_updated: since HA 2024.3 a report that does
 //   not change the value moves last_reported and leaves last_updated alone.
 import { intlLanguage, isEnglish, wordLanguage, type FormatLocale } from './locale';
+import { houseZone, partsAt, timeAt, viewZone } from './zone';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -25,6 +26,7 @@ const DAY = 24 * HOUR;
 export type DateInput = Date | number | string;
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const NO_ZONE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 
 // True for a bare calendar date like '2026-05-16'. HA sends these for all-day
 // calendar events and for things like a trash pickup date. They carry no time
@@ -37,10 +39,16 @@ export function isDateOnly(s: string): boolean {
 // new Date(s) treats a date-only string as UTC midnight, which is the evening
 // before anywhere west of UTC (a Saturday pickup rendered as Friday in
 // Michigan). Build date-only strings from their parts in local time instead.
-// Anything with a time in it goes through the normal parser untouched.
-export function parseHaDate(s: string): Date {
-  const m = DATE_ONLY.exec(s);
-  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(s);
+// A time without a zone ("2026-12-25 09:00:00", as a calendar entity and an
+// input_datetime write it) is on the clock of the house. Read on the clock of a tablet
+// in Berlin, a visit in Detroit at nine was over before it began.
+// Anything that names its zone goes through the normal parser untouched.
+export function parseHaDate(s: string, locale?: FormatLocale): Date {
+  const day = DATE_ONLY.exec(s);
+  if (day) return new Date(timeAt(viewZone(locale), +day[1], +day[2] - 1, +day[3]));
+  const m = NO_ZONE.exec(s);
+  if (!m) return new Date(s);
+  return new Date(timeAt(houseZone(locale), +m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0)));
 }
 
 // True when a duration string means "nothing left": '0:00', '00:00',
@@ -57,9 +65,10 @@ export function isZeroDuration(s: string): boolean {
 
 // null for anything that is not a real point in time, so every formatter
 // below can return '' and leave the fallback text to the caller.
-function toDate(input: DateInput | null | undefined): Date | null {
+function toDate(input: DateInput | null | undefined, locale?: FormatLocale): Date | null {
   if (input == null || input === '') return null;
-  const d = input instanceof Date ? input : typeof input === 'string' ? parseHaDate(input) : new Date(input);
+  const d =
+    input instanceof Date ? input : typeof input === 'string' ? parseHaDate(input, locale) : new Date(input);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
@@ -101,13 +110,15 @@ const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 // Intl formatters are slow to build and a clock pane asks every second, so
 // each (language, options) pair is built once.
 function dateFormatter(
-  language: string | undefined,
+  locale: FormatLocale | undefined,
   options: Intl.DateTimeFormatOptions,
 ): Intl.DateTimeFormat {
-  const key = `${language ?? ''}|${JSON.stringify(options)}`;
+  const language = intlLanguage(locale);
+  const timeZone = viewZone(locale);
+  const key = `${language ?? ''}|${timeZone ?? ''}|${JSON.stringify(options)}`;
   let formatter = dateFormatters.get(key);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(language, options);
+    formatter = new Intl.DateTimeFormat(language, { ...options, timeZone });
     dateFormatters.set(key, formatter);
   }
   return formatter;
@@ -124,14 +135,14 @@ export interface ClockOptions {
 // 12h uses a bare hour (8:47 PM, not 08:47 PM). 24h pads it (08:47), and uses
 // the h23 cycle so midnight is 00:05, never 24:05.
 export function formatClock(date: DateInput | null | undefined, opts: ClockOptions = {}): string {
-  const d = toDate(date);
+  const d = toDate(date, opts.locale);
   if (!d) return '';
   const twelve = opts.hour12 ?? uses12HourClock(opts.locale);
   const options: Intl.DateTimeFormatOptions = twelve
     ? { hour: 'numeric', minute: '2-digit', hour12: true }
     : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
   if (opts.seconds) options.second = '2-digit';
-  return dateFormatter(intlLanguage(opts.locale), options).format(d);
+  return dateFormatter(opts.locale, options).format(d);
 }
 
 // ---- dates ---------------------------------------------------------------
@@ -148,14 +159,15 @@ export interface DateOptions {
 // "May 14", "Thu, Dec 24", "May 14, 2025". Word order follows the language
 // (en-GB gives "14 May").
 export function formatDate(date: DateInput | null | undefined, opts: DateOptions = {}): string {
-  const d = toDate(date);
+  const d = toDate(date, opts.locale);
   if (!d) return '';
   const year = opts.year ?? 'auto';
-  const withYear = year === 'auto' ? d.getFullYear() !== nowDate(opts.now).getFullYear() : year;
+  const yearOf = (at: Date) => partsAt(at.getTime(), viewZone(opts.locale)).year;
+  const withYear = year === 'auto' ? yearOf(d) !== yearOf(nowDate(opts.now)) : year;
   const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
   if (opts.weekday) options.weekday = 'short';
   if (withYear) options.year = 'numeric';
-  return dateFormatter(intlLanguage(opts.locale), options).format(d);
+  return dateFormatter(opts.locale, options).format(d);
 }
 
 // "Thu", or "Thursday" and "T" when asked. The name of a day by itself, for the
@@ -164,21 +176,23 @@ export function formatWeekday(
   date: DateInput | null | undefined,
   opts: { locale?: FormatLocale; style?: 'short' | 'long' | 'narrow' } = {},
 ): string {
-  const d = toDate(date);
+  const d = toDate(date, opts.locale);
   if (!d) return '';
-  return dateFormatter(intlLanguage(opts.locale), { weekday: opts.style ?? 'short' }).format(d);
+  return dateFormatter(opts.locale, { weekday: opts.style ?? 'short' }).format(d);
 }
 
 // Whole calendar days from `from` to `to` in local time: 0 the same day, 1
 // tomorrow, -1 yesterday. Counted on dates, not on elapsed hours, so 23:50 to
 // 00:10 is one day and a 23 or 25 hour day (daylight saving) is still one.
-export function calendarDaysBetween(from: DateInput, to: DateInput): number {
-  const a = toDate(from);
-  const b = toDate(to);
+export function calendarDaysBetween(from: DateInput, to: DateInput, locale?: FormatLocale): number {
+  const a = toDate(from, locale);
+  const b = toDate(to, locale);
   if (!a || !b) return NaN;
-  const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
-  const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
-  return Math.round((utcB - utcA) / DAY);
+  const utc = (d: Date) => {
+    const { year, month, day } = partsAt(d.getTime(), viewZone(locale));
+    return Date.UTC(year, month, day);
+  };
+  return Math.round((utc(b) - utc(a)) / DAY);
 }
 
 // Milliseconds since `date`. Negative for a time in the future, NaN for an
@@ -274,12 +288,12 @@ export function formatAge(date: DateInput | null | undefined, opts: RelativeOpti
 // "Sat" or "May 16". Another year adds the year. Empty string for an invalid
 // date.
 export function formatWhen(date: DateInput | null | undefined, opts: RelativeOptions = {}): string {
-  const d = toDate(date);
-  if (!d) return '';
   const { locale } = opts;
+  const d = toDate(date, locale);
+  if (!d) return '';
   const now = nowDate(opts.now);
   const allDay = typeof date === 'string' && isDateOnly(date);
-  const days = calendarDaysBetween(now, d);
+  const days = calendarDaysBetween(now, d, locale);
 
   if (!allDay) {
     const diff = d.getTime() - now.getTime();
@@ -292,7 +306,7 @@ export function formatWhen(date: DateInput | null | undefined, opts: RelativeOpt
 
   if (days === 0) return allDay ? dayWord(0, locale) : clock;
   if (days === -1 || days === 1) return join(dayWord(days, locale));
-  if (Math.abs(days) < 7) return join(dateFormatter(intlLanguage(locale), { weekday: 'short' }).format(d));
+  if (Math.abs(days) < 7) return join(dateFormatter(locale, { weekday: 'short' }).format(d));
   return formatDate(d, { locale, now });
 }
 
@@ -300,14 +314,14 @@ export function formatWhen(date: DateInput | null | undefined, opts: RelativeOpt
 // "14:02" today, "Wed 14:02" in the last week, "May 14" before that. No
 // relative words, so it stays true while the pane sits there unrefreshed.
 export function formatSince(date: DateInput | null | undefined, opts: RelativeOptions = {}): string {
-  const d = toDate(date);
-  if (!d) return '';
   const { locale } = opts;
+  const d = toDate(date, locale);
+  if (!d) return '';
   const now = nowDate(opts.now);
-  const days = Math.abs(calendarDaysBetween(now, d));
+  const days = Math.abs(calendarDaysBetween(now, d, locale));
   const clock = formatClock(d, { locale });
   if (days === 0) return clock;
-  if (days < 7) return `${dateFormatter(intlLanguage(locale), { weekday: 'short' }).format(d)} ${clock}`;
+  if (days < 7) return `${dateFormatter(locale, { weekday: 'short' }).format(d)} ${clock}`;
   return formatDate(d, { locale, now });
 }
 

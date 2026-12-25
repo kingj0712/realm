@@ -46,7 +46,10 @@ const TANK_MIN_PANE = 300;
 const WORDS = ['Standby', 'Running'];
 const WORKING = new Set(['running', 'exercising', 'on', 'starting', 'cooldown', 'cooling_down']);
 const FAULTY = new Set(['fault', 'error', 'alarm', 'failed']);
-const works = (state: string) => WORKING.has(state);
+// Integrations and template sensors do not agree on capitals.
+const plain = (state: string) => state.trim().toLowerCase();
+const works = (state: string) => WORKING.has(plain(state));
+const failed = (state: string) => FAULTY.has(plain(state));
 
 // "Ran, 7 d: 20 min": did it do its weekly test? Only when the week is known.
 function weekStat(segments: readonly StateSegment[], locale: FormatLocale | undefined): Stat | null {
@@ -80,13 +83,13 @@ export const GeneratorTile: FC<GeneratorTileProps> = ({ entityId, label, icon })
 
   const { state, attributes } = entity;
   const working = works(state);
-  const fault = FAULTY.has(state);
+  const fault = failed(state);
   const fuel = parseNumber(attributes.fuel_level);
   const fuelStatus = fuel == null ? 'idle' : evaluateThresholds(fuel, FUEL);
   // Running and exercising are activity. A fault, or a tank that has to be filled
   // before the next outage, is something to look at soon and not this minute.
   const status: TileStatus =
-    fault || fuelStatus === 'warn' ? 'warn' : working ? 'info' : state === 'standby' ? 'ok' : 'idle';
+    fault || fuelStatus === 'warn' ? 'warn' : working ? 'info' : plain(state) === 'standby' ? 'ok' : 'idle';
 
   const text = sentenceCase(state);
   const age = formatAge(attrText(entity, 'last_run'), { locale, now });
@@ -113,7 +116,7 @@ export const GeneratorTile: FC<GeneratorTileProps> = ({ entityId, label, icon })
   const days = (cls === 'L' || cls === 'XL' || (cls === 'T' && !tank)) && ran && (
     <StateDays
       segments={segments}
-      tone={(s) => (!isKnownState(s) ? 'gap' : works(s) ? 'active' : FAULTY.has(s) ? 'warn' : 'rest')}
+      tone={(s) => (!isKnownState(s) ? 'gap' : works(s) ? 'active' : failed(s) ? 'warn' : 'rest')}
       days={7}
     />
   );

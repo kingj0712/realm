@@ -66,7 +66,8 @@ function sameLocale(a: HassLocale | undefined, b: HassLocale | undefined): boole
     a.time_format === b.time_format &&
     a.date_format === b.date_format &&
     a.time_zone === b.time_zone &&
-    a.first_weekday === b.first_weekday
+    a.first_weekday === b.first_weekday &&
+    a.house_zone === b.house_zone
   );
 }
 
