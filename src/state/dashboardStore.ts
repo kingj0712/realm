@@ -69,6 +69,8 @@ export interface DashboardActions {
   resizeTileBy(id: string, dw: number, dh: number): boolean;
 
   importLayout(rawText: string): void;
+  // Go back to a saved version, as one undo step. Throws when it is damaged.
+  restoreVersion(version: unknown): void;
   resetLayout(): void;
   undo(): void;
   redo(): void;
@@ -77,6 +79,11 @@ export interface DashboardActions {
   restoreSnapshot(id: string): void;
   renameSnapshot(id: string, name: string): void;
   deleteSnapshot(id: string): void;
+
+  // The same dashboard, changed somewhere else. Not edits made here, so they
+  // leave no undo step.
+  replaceDocument(doc: DashboardState): void;
+  replaceSnapshots(snapshots: LayoutSnapshot[]): void;
 }
 
 export interface DashboardStore {
@@ -134,6 +141,13 @@ function replaceTab(doc: DashboardState, tabId: string, fn: (tab: Tab) => Tab): 
     return next;
   });
   return changed ? { ...doc, tabs } : doc;
+}
+
+// The tab someone is looking at stays open when the document around it is
+// swapped, as long as the new one still has it.
+function keepOpenTab(next: DashboardState, openTabId: string): DashboardState {
+  if (next.activeTabId === openTabId || !next.tabs.some((t) => t.id === openTabId)) return next;
+  return { ...next, activeTabId: openTabId };
 }
 
 function sameRect(a: LayoutItem, b: { x: number; y: number; w: number; h: number }): boolean {
@@ -358,6 +372,17 @@ export function createDashboardStore({
         set({ selectedTileId: null });
       },
 
+      restoreVersion: (version) => {
+        const state = migrate(structuredClone(version));
+        if (!state) throw new Error('This snapshot is damaged and cannot be restored.');
+        // Snapshots shared between devices do not say which tab was open.
+        const saysTab = typeof (version as Partial<DashboardState>).activeTabId === 'string';
+        // A restore is one undo step, so restoring the wrong snapshot is
+        // recoverable with Ctrl+Z.
+        edit((doc) => (saysTab ? state : keepOpenTab(state, doc.activeTabId)));
+        set({ selectedTileId: null });
+      },
+
       resetLayout: () => {
         edit(() => makeDefault());
         set({ selectedTileId: null });
@@ -387,19 +412,24 @@ export function createDashboardStore({
 
       restoreSnapshot: (id) => {
         const snap = get().snapshots.find((s) => s.id === id);
-        if (!snap) return;
-        const state = migrate(structuredClone(snap.state));
-        if (!state) throw new Error('This snapshot is damaged and cannot be restored.');
-        // A restore is one undo step, so restoring the wrong snapshot is
-        // recoverable with Ctrl+Z.
-        edit(() => state);
-        set({ selectedTileId: null });
+        if (snap) actions.restoreVersion(snap.state);
       },
 
       renameSnapshot: (id, name) =>
         set({ snapshots: get().snapshots.map((s) => (s.id === id ? { ...s, name } : s)) }),
 
       deleteSnapshot: (id) => set({ snapshots: get().snapshots.filter((s) => s.id !== id) }),
+
+      // The undo steps go too. They lead back to documents from before the
+      // other device's change, so an undo here would quietly take that change
+      // out again.
+      replaceDocument: (doc) => {
+        const next = keepOpenTab(doc, get().history.present.activeTabId);
+        set({ history: createHistory(next) });
+        keepSelectionValid();
+      },
+
+      replaceSnapshots: (snapshots) => set({ snapshots }),
     };
 
     return {
