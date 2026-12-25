@@ -43,6 +43,7 @@ After the first deploy, HA needs a full restart (not just YAML reload) for `pane
 - **Tile catalog + descriptions + recent-round changelog + future ideas + open questions:** `WIKI.md` — **read first**.
 - **Tile components:** `src/components/tiles/*` (~60 tile types now).
 - **Mock store + entities + service handlers:** `src/hass/MockHass.ts`.
+- **Live data that is not in a state** (forecasts, calendars, to-do items, events, long history): `src/hass/live/*`, contract in `docs/design/live-data.md`. One subscription per question, shared, retried, and the same hook for samples.
 - **Edit infrastructure:** `src/edit/*`
   - `tileCommands.ts` — registry-aware commands on top of the store: `addTileOfType`, `removeTileWithUndo`, `tileDisplayName`
   - `useEditorShortcuts.ts` — Overview keyboard shortcuts
