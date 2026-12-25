@@ -2,6 +2,12 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { useEntity } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { heatmapLevel, heatmapRange, heatmapSeries } from './heatmapScale';
+
+// Legend numbers: whole values as they are, anything else to one decimal.
+function fmtLegend(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
 
 interface HeatmapTileProps {
   entityId: string;
@@ -29,18 +35,19 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
       </BaseTile>
     );
 
-  const series = (entity.attributes[historyAttribute] as number[] | undefined) ?? [];
+  // Not a cast: the attribute can be anything, so it is checked (see
+  // heatmapSeries). A non-array reads as an empty series, "no data" below.
+  const series = heatmapSeries(entity.attributes[historyAttribute]);
   const unit = (entity.attributes.unit_of_measurement as string | undefined) ?? '';
-  if (!series.length)
+  // Color runs from the data's own min to its max (see heatmapScale.ts).
+  const range = heatmapRange(series);
+  if (!range)
     return (
       <BaseTile label={friendly} icon={icon} pill="empty">
         <div>no data</div>
       </BaseTile>
     );
 
-  const max = Math.max(...series, 1);
-  const min = Math.min(...series, 0);
-  const range = max - min || 1;
   const pill = `${series.length}D`;
 
   return (
@@ -49,22 +56,34 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
         <div className="heatmap-tile">
           <div className="heatmap-tile__grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
             {series.map((v, i) => {
-              const t = (v - min) / range;
-              const opacity = (0.15 + t * 0.85).toFixed(2);
+              // A gap in the data stays an empty cell. It must not borrow a
+              // color, which would read as a measured low.
+              if (typeof v !== 'number' || !Number.isFinite(v)) {
+                return (
+                  <span key={i} className="heatmap-tile__cell heatmap-tile__cell--empty" title="no data" />
+                );
+              }
+              // Same 0.15 to 1 ramp as .heatmap-tile__legend-bar, so the ends
+              // of the legend are the min and max cells.
+              const opacity = (0.15 + heatmapLevel(v, range) * 0.85).toFixed(2);
               return (
                 <span
                   key={i}
                   className="heatmap-tile__cell"
                   style={{ background: `rgba(34, 211, 238, ${opacity})` }}
-                  title={`${v} ${unit}`}
+                  title={unit ? `${v} ${unit}` : String(v)}
                 />
               );
             })}
           </div>
+          {/* Low end, ramp, high end with the unit: reads as "22 to 45 kWh". */}
           <div className="heatmap-tile__legend">
-            <span className="heatmap-tile__legend-label">LOW {min}</span>
+            <span className="heatmap-tile__legend-value">{fmtLegend(range.min)}</span>
             <div className="heatmap-tile__legend-bar" />
-            <span className="heatmap-tile__legend-label">{max} HIGH</span>
+            <span className="heatmap-tile__legend-value">
+              {fmtLegend(range.max)}
+              {unit && <span className="heatmap-tile__legend-unit"> {unit}</span>}
+            </span>
           </div>
         </div>
       </BaseTile>

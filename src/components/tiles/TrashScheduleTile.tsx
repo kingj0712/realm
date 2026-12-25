@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity } from '../../hass';
+import { parseHaDate } from '../../format/time';
 
 interface TrashScheduleTileProps {
   entityId: string;
@@ -11,7 +12,10 @@ interface TrashScheduleTileProps {
 function fmtDate(iso: string | undefined): string {
   if (!iso) return '---';
   try {
-    return new Date(iso)
+    // next_date is usually date-only ('2026-05-16'). parseHaDate keeps it on
+    // that calendar day; new Date() would read it as UTC and show the day
+    // before in any zone west of UTC.
+    return parseHaDate(iso)
       .toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
       .toUpperCase();
   } catch {

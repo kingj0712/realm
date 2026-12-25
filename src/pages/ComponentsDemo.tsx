@@ -199,6 +199,7 @@ export const ComponentsDemo: FC = () => (
           icon={<Icon path={mdiHome} />}
           lockEntityId="lock.tesla_model3_lock"
           climateEntityId="climate.tesla_model3_climate"
+          startEntityId="button.tesla_model3_remote_start"
         />
       </div>
     </section>
@@ -220,19 +221,30 @@ export const ComponentsDemo: FC = () => (
     <section className="demo-section">
       <h2 className="demo-section__title">SankeyTile (NEW)</h2>
       <p className="demo-section__note">
-        Power flow with proportional ribbons between sources and consumers.
+        Power flow with proportional ribbons between sources and consumers. A negative reading moves to the
+        other column: the battery is listed as a source and shows as a consumer while it charges. The second
+        pane lists one circuit only, so the rest of the supply shows as Unmetered.
       </p>
-      <div className="demo-grid demo-grid--multi">
+      {/* Same grid as EnergyFlowTile below, so the two panes sit side by side
+          at a width a dashboard would really give them. */}
+      <div className="demo-grid demo-grid--energy">
         <SankeyTile
           icon={<Icon path={mdiTransmissionTower} />}
           sources={[
             { entityId: 'sensor.grid_power', label: 'GRID' },
             { entityId: 'sensor.solar_power', label: 'SOLAR' },
+            { entityId: 'sensor.battery_power', label: 'BATTERY' },
           ]}
-          consumers={[
-            { entityId: 'sensor.home_consumption', label: 'HOME' },
-            { entityId: 'sensor.power_consumption', label: 'CIRCUITS' },
+          consumers={[{ entityId: 'sensor.home_consumption', label: 'HOME' }]}
+        />
+        <SankeyTile
+          label="POWER FLOW (ONE CIRCUIT)"
+          icon={<Icon path={mdiTransmissionTower} />}
+          sources={[
+            { entityId: 'sensor.grid_power', label: 'GRID' },
+            { entityId: 'sensor.solar_power', label: 'SOLAR' },
           ]}
+          consumers={[{ entityId: 'sensor.power_consumption', label: 'CIRCUITS' }]}
         />
       </div>
     </section>
@@ -471,7 +483,9 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">ColorPickerTile</h2>
-      <p className="demo-section__note">Hue strip + brightness. Commits rgb_color on release.</p>
+      <p className="demo-section__note">
+        Hue strip + brightness. Commits hs_color on release, keeping the bulb's saturation.
+      </p>
       <div className="demo-grid">
         <ColorPickerTile entityId="light.living_room_accent" icon={<Icon path={mdiPalette} />} />
       </div>

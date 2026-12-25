@@ -2,6 +2,7 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { isZeroDuration } from '../../format/time';
 
 interface ApplianceTileProps {
   entityId: string;
@@ -45,7 +46,9 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
   const status: TileStatus = state === 'fault' || state === 'error' ? 'alarm' : isActive ? 'info' : 'idle';
 
   const cycle = entity.attributes.cycle as string | undefined;
-  const timeRemaining = entity.attributes.time_remaining as string | undefined;
+  // Some integrations report this as a number, so normalize to text once.
+  const rawRemaining = entity.attributes.time_remaining as string | number | undefined;
+  const timeRemaining = rawRemaining != null ? String(rawRemaining) : undefined;
   const power = entity.attributes.power_w as number | undefined;
   const currentTemp = entity.attributes.current_temp as number | undefined;
   const targetTemp = entity.attributes.target_temp as number | undefined;
@@ -70,7 +73,9 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
               <span className="appliance-tile__row-val">{cycle}</span>
             </div>
           )}
-          {showTimeRemaining && timeRemaining && timeRemaining !== '00:00' && (
+          {/* Hide the row when nothing is left. Compare the parsed duration,
+              not the text: idle devices say '0:00' as often as '00:00'. */}
+          {showTimeRemaining && timeRemaining && !isZeroDuration(timeRemaining) && (
             <div className="appliance-tile__row">
               <span className="appliance-tile__row-label">REMAINING</span>
               <span className="appliance-tile__row-val">{timeRemaining}</span>

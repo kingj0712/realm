@@ -391,10 +391,12 @@
   font: var(--type-value);
   color: var(--on-surface);
 }
+/* Notes to self, for every *__unit class in this file: units print exactly
+   as Home Assistant reports them (kW, kWh, Mbps). Do not add text-transform
+   here. Uppercase turned kWh into KWH and makes mW and MW the same thing. */
 .value-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 
@@ -635,7 +637,6 @@
 .bar-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 
@@ -782,7 +783,6 @@
 .gauge-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
   margin-top: 2px;
 }
@@ -842,7 +842,6 @@
 .donut-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
   margin-top: 2px;
 }
@@ -865,13 +864,19 @@
 .sparkline-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 .sparkline-tile__svg {
   width: 100%;
   height: 30px;
   overflow: visible;
+  /* Draw-in: wipe the chart open from the left.
+     Notes to self: this used to be a stroke-dasharray: 400 trick on the line.
+     With vector-effect: non-scaling-stroke the dash length is in screen
+     pixels, so on any chart wider than about 400px the line simply stopped.
+     A clip does not care how wide the chart is. The negative insets leave room
+     for the stroke, which overhangs the box by half its width. */
+  animation: spark-reveal 0.7s ease-out 0.05s backwards;
 }
 .sparkline-tile__line {
   fill: none;
@@ -880,14 +885,14 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-  stroke-dasharray: 400;
-  stroke-dashoffset: 400;
-  animation: spark-draw 0.7s ease-out 0.05s forwards;
 }
 
-@keyframes spark-draw {
+@keyframes spark-reveal {
+  from {
+    clip-path: inset(-2px 100% -2px -2px);
+  }
   to {
-    stroke-dashoffset: 0;
+    clip-path: inset(-2px -2px -2px -2px);
   }
 }
 .sparkline-tile__area {
@@ -1091,7 +1096,6 @@
   font-size: 9px;
   font-weight: 600;
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
   margin-left: 1px;
 }
@@ -1178,7 +1182,6 @@
 .slider-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 
@@ -1266,8 +1269,12 @@
 }
 
 /* ClockTile. Container-query sizing so the time scales with the tile rather
-   than overflowing when h is small. Falls back gracefully on browsers without
-   container query support thanks to the fixed clamp() min/max. */
+   than overflowing when h is small.
+   Notes to self: the fallback is the plain font-size written BEFORE each
+   clamp(). A browser without cq units throws away the whole clamp() line (the
+   px min and max inside it do not save it), so without a declaration in front
+   the time would drop to the inherited body size. Keep the order: fixed size
+   first, cq size second. */
 .clock-tile {
   flex: 1;
   display: flex;
@@ -1280,6 +1287,7 @@
 }
 .clock-tile__time {
   font-family: var(--font-mono);
+  font-size: 24px;
   font-size: clamp(18px, 38cqh, 36px);
   font-weight: 700;
   color: var(--on-surface);
@@ -1288,6 +1296,7 @@
   white-space: nowrap;
 }
 .clock-tile__date {
+  /* The font shorthand carries the fallback size (11px) for the line below. */
   font: var(--type-label);
   font-size: clamp(10px, 14cqh, 13px);
   color: var(--on-surface-muted);
@@ -1296,85 +1305,10 @@
   white-space: nowrap;
 }
 
-/* PlotTile (hand-rolled chart with axes) */
+/* PlotTile demo grid. The tile's own styles are in the ECharts PlotTile
+   block further down. */
 .demo-grid--plot {
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-}
-
-.plot-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.plot-tile__head {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-.plot-tile__num {
-  font: var(--type-value);
-  color: var(--on-surface);
-}
-.plot-tile__unit {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.plot-tile__range {
-  margin-left: auto;
-  font: var(--type-label-sm);
-  color: var(--on-surface-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.plot-tile__svg {
-  width: 100%;
-  height: 120px;
-  display: block;
-}
-.plot-tile__grid {
-  stroke: rgba(255, 255, 255, 0.04);
-  stroke-width: 1;
-}
-.plot-tile__axis-label {
-  font-family: var(--font-mono);
-  font-size: 8px;
-  fill: var(--on-surface-muted);
-}
-.plot-tile__axis-label--y {
-  text-anchor: end;
-}
-
-.plot-tile__line {
-  fill: none;
-  stroke: var(--status-info);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.plot-tile__area {
-  fill: var(--status-info);
-  opacity: 0.12;
-}
-.plot-tile__svg--ok .plot-tile__line {
-  stroke: var(--status-ok);
-}
-.plot-tile__svg--ok .plot-tile__area {
-  fill: var(--status-ok);
-}
-.plot-tile__svg--warn .plot-tile__line {
-  stroke: var(--status-warn);
-}
-.plot-tile__svg--warn .plot-tile__area {
-  fill: var(--status-warn);
-}
-.plot-tile__svg--alarm .plot-tile__line {
-  stroke: var(--status-alarm);
-}
-.plot-tile__svg--alarm .plot-tile__area {
-  fill: var(--status-alarm);
 }
 
 /* WeatherTile */
@@ -2051,6 +1985,8 @@
   font-size: 10px;
   font-weight: 700;
   color: var(--accent);
+  /* "All day" is authored in natural case; times are already capitals. */
+  text-transform: uppercase;
 }
 .calendar-tile__summary {
   font: var(--type-body);
@@ -2344,7 +2280,7 @@
   font-weight: 700;
   fill: var(--on-surface-muted);
 }
-.wind-tile__arrow {
+.wind-tile__marker {
   fill: var(--status-info);
 }
 .wind-tile__speed {
@@ -2431,14 +2367,24 @@
   aspect-ratio: 1;
   border-radius: 2px;
 }
+.heatmap-tile__cell--empty {
+  /* A day with no reading: outlined, never filled. */
+  border: var(--border-subtle);
+}
 .heatmap-tile__legend {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+}
+.heatmap-tile__legend-value {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.heatmap-tile__legend-unit {
+  /* Unit verbatim, in the label face like the other unit classes. */
+  font-family: var(--font-display);
 }
 .heatmap-tile__legend-bar {
   flex: 1;
@@ -2478,7 +2424,6 @@
 .network-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 .network-tile__ping {
@@ -2781,6 +2726,7 @@
   flex-direction: column;
   gap: 1px;
 }
+.generator-tile__fuel-label,
 .generator-tile__meta-label {
   font: var(--type-label-sm);
   color: var(--on-surface-faint);
@@ -2960,7 +2906,6 @@
 .history-bars__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 .history-bars__range {
@@ -3012,12 +2957,12 @@
   height: 100%;
 }
 .lightfan-tile__btn {
-  /* The older ".lightfan-tile" block further down (search "LightFanTile" a
-     second time) still wins and turns the root into a full-height flex column,
-     so the two buttons are stacked, not side by side. flex: 1 lets them share
-     that height instead of sitting under the header with a blank strip below
-     (36px in a 3x8 pane). Harmless once the old block is deleted and the grid
-     above applies again: grid items ignore flex. */
+  /* Notes to self: flex: 1 does nothing today. It was for the older
+     ".lightfan-tile" block that used to sit further down, win by source order
+     and stack the two buttons in a full-height flex column (flex: 1 let them
+     share that height). That block is deleted, so the grid above applies: the
+     buttons sit side by side and fill the pane height as grid items, and grid
+     items ignore flex. Safe to drop with the next LightFan change. */
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -3122,7 +3067,6 @@
 .plot-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 .plot-tile__range {
@@ -4537,6 +4481,8 @@
   color: var(--on-surface-muted);
   font: var(--type-label-sm);
   font-family: var(--font-mono);
+  /* Mode words come from stateText() in natural case ("Heat/Cool"). */
+  text-transform: uppercase;
   letter-spacing: 0.06em;
   cursor: pointer;
 }
@@ -4682,127 +4628,6 @@
   }
 }
 
-/* LightFanTile */
-.lightfan-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-top: var(--space-1);
-}
-.lightfan-tile__row {
-  display: grid;
-  grid-template-columns: 48px 1fr auto;
-  gap: var(--space-2);
-  align-items: center;
-}
-.lightfan-tile__row-label {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-}
-.lightfan-tile__row-value {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--on-surface);
-  min-width: 36px;
-  text-align: right;
-}
-.lightfan-tile__slider {
-  --slider-pct: 0%;
-  --slider-fg: var(--status-info);
-  width: 100%;
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  height: 16px;
-  cursor: pointer;
-}
-.lightfan-tile__slider::-webkit-slider-runnable-track {
-  height: 5px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--slider-fg) 0%,
-    var(--slider-fg) var(--slider-pct),
-    var(--surface-container-highest) var(--slider-pct),
-    var(--surface-container-highest) 100%
-  );
-}
-.lightfan-tile__slider::-moz-range-track {
-  height: 5px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--slider-fg) 0%,
-    var(--slider-fg) var(--slider-pct),
-    var(--surface-container-highest) var(--slider-pct),
-    var(--surface-container-highest) 100%
-  );
-}
-.lightfan-tile__slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  background: var(--on-surface);
-  border: 2px solid var(--slider-fg);
-  border-radius: 50%;
-  margin-top: -4px;
-  cursor: grab;
-}
-.lightfan-tile__slider::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  background: var(--on-surface);
-  border: 2px solid var(--slider-fg);
-  border-radius: 50%;
-  cursor: grab;
-}
-.lightfan-tile__speeds {
-  display: flex;
-  gap: 2px;
-}
-.lightfan-tile__speed {
-  flex: 1;
-  background: var(--surface-container);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 3px;
-  padding: 3px;
-  color: var(--on-surface-muted);
-  font: var(--type-label-sm);
-  font-family: var(--font-mono);
-  cursor: pointer;
-}
-.lightfan-tile__speed:hover {
-  color: var(--accent);
-}
-.lightfan-tile__speed--active {
-  background: var(--status-info-bg);
-  color: var(--status-info);
-  border-color: var(--status-info-border);
-}
-.lightfan-tile__meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.lightfan-tile__dir {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
-  padding: 2px 6px;
-  color: var(--on-surface-muted);
-  font: var(--type-label-sm);
-  font-family: var(--font-mono);
-  cursor: pointer;
-}
-.lightfan-tile__dir:hover {
-  color: var(--accent);
-}
-.lightfan-tile__presets {
-  font: var(--type-label-sm);
-  color: var(--on-surface-faint);
-}
-
 /* CurtainTile */
 .curtain-tile {
   display: flex;
@@ -4930,7 +4755,6 @@
 .speedtest-tile__unit {
   font: var(--type-label-sm);
   color: var(--on-surface-muted);
-  text-transform: uppercase;
   letter-spacing: 0.08em;
 }
 .speedtest-tile__ping {
@@ -5155,9 +4979,13 @@
   font: var(--type-label-sm);
   font-family: var(--font-mono);
 }
-.vehicle-tile__btn:hover {
+.vehicle-tile__btn:hover:not(:disabled) {
   color: var(--accent);
   border-color: var(--accent);
+}
+.vehicle-tile__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .vehicle-tile__btn--active {
   background: var(--status-info-bg);
@@ -5262,17 +5090,37 @@
 .sankey-tile__ribbon--alarm {
   fill: var(--status-alarm);
 }
+/* The Unmetered node balances the two columns. It is not a real meter, so the
+   node, its ribbons and its label stay neutral and never take a status color. */
+.sankey-tile__ribbon--unmetered {
+  fill: var(--on-surface-faint);
+}
+.sankey-tile__group--unmetered .sankey-tile__node {
+  fill: var(--on-surface-faint);
+}
+.sankey-tile__group--unmetered .sankey-tile__label {
+  fill: var(--on-surface-muted);
+}
 .sankey-tile__label {
   font-family: var(--font-display);
   font-size: 10px;
   font-weight: 600;
   fill: var(--on-surface-variant);
   letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 .sankey-tile__value {
   font-family: var(--font-mono);
   font-size: 9px;
   fill: var(--on-surface-muted);
+}
+.sankey-tile__empty {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--on-surface-muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 /* CountdownTile */
@@ -5499,6 +5347,7 @@
 }
 .weather-detail__current-cond {
   font: var(--type-label);
+  text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--on-surface-variant);
 }
@@ -5564,6 +5413,7 @@
 }
 .weather-detail__forecast-cond {
   font: var(--type-label-sm);
+  text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--on-surface-muted);
   text-align: center;
@@ -6076,6 +5926,7 @@
   font-family: var(--font-mono);
   font-size: 20px;
   font-weight: 700;
+  text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--on-surface);
 }
@@ -6118,6 +5969,7 @@
   color: var(--on-surface);
   font-family: var(--font-mono);
   font-size: 13px;
+  text-transform: uppercase;
   letter-spacing: 0.06em;
   cursor: pointer;
   min-width: 64px;
@@ -6353,8 +6205,12 @@
   letter-spacing: 0.06em;
   cursor: pointer;
 }
-.vehicle-modal__btn:hover {
+.vehicle-modal__btn:hover:not(:disabled) {
   border-color: rgba(255, 255, 255, 0.24);
+}
+.vehicle-modal__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .vehicle-modal__btn--active {
   background: var(--status-info-bg);
@@ -7273,4 +7129,63 @@
 .grid-tile--editing:hover > .react-resizable-handle,
 .grid-tile--selected > .react-resizable-handle {
   opacity: 1;
+}
+
+/* Reduced motion (prefers-reduced-motion: reduce).
+   Notes to self: this block has to stay LAST in the file. It wins by source
+   order, using the same selectors as the animated rules above, so a rule
+   added below it would switch its animation back on.
+
+   Only the loops stop. Each one keeps a still version of its cue: an alarm is
+   a steady ring plus its left bar, REC is a steady dot, the equalizer is four
+   bars that do not move. One cue has no still version yet, see the energy
+   flow note below.
+
+   The one-shots (toast-in, scene-flash, grid-tile-flash, spark-reveal) are
+   left alone on purpose. They are short and run once, on a tap or as a chart
+   first paints. PlotTile's ECharts draw-in is set in JS, not here. */
+@media (prefers-reduced-motion: reduce) {
+  /* Alarm pane and alarm chip: hold the ring at the top of the pulse. */
+  .tile--alarm {
+    animation: none;
+    box-shadow: 0 0 0 1px var(--status-alarm-border);
+  }
+  .alarm-chip {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--status-alarm-border);
+  }
+
+  /* Alarm dot and camera REC dot: lit, not blinking. */
+  .alarm-tile__pulse,
+  .camera-tile__rec-dot {
+    animation: none;
+  }
+
+  /* Energy flow: an active line keeps its color and dashes, they just stop
+     marching. Battery direction is still labeled (CHG / DSG). Grid import
+     versus export was only ever shown by which way the dashes ran, so that
+     is not visible here until the pane prints the word (P-EnergyFlow-7). */
+  .flow-line--active,
+  .flow-line--reverse {
+    animation: none;
+  }
+
+  /* Media equalizer: bars rest at their four different heights. */
+  .media-tile__eq span {
+    animation: none;
+  }
+
+  /* Vacuum ring, laundry drum and the radar placeholder's sweep: drawn, not
+     turning. The state text beside each still says what it is doing. */
+  .vacuum-tile__spinner,
+  .laundry-tile__drum--spinning,
+  .radar-tile__sweep {
+    animation: none;
+  }
+
+  /* Purifier glow: held at the middle of its breathing range. */
+  .air-tile__flow {
+    animation: none;
+    opacity: 0.55;
+  }
 }

@@ -3,6 +3,7 @@ import { BaseTile, type TileStatus } from './BaseTile';
 import { TileModal } from './TileModal';
 import { PlotTile } from './PlotTile';
 import { useEntity, useHass } from '../../hass';
+import { stateText } from '../../format/stateText';
 
 interface ClimateThermostatTileProps {
   entityId: string;
@@ -82,13 +83,15 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
     store.callService('climate', 'set_temperature', { temperature: next }, { entity_id: entityId });
   };
 
+  // Mode, fan and preset words come from stateText in natural case
+  // ("Heat/Cool", not HEAT_COOL). The capitals are CSS on the button classes.
   return (
     <>
       <BaseTile
         label={friendly}
         status={status}
         icon={icon}
-        pill={showAction ? action.toUpperCase() : undefined}
+        pill={showAction ? stateText('climate', action) : undefined}
         onClick={() => setModalOpen(true)}
       >
         <div className="thermo-tile">
@@ -125,7 +128,7 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
                       className={`thermo-tile__btn${mode === m ? ` thermo-tile__btn--active thermo-tile__btn--active-${m}` : ''}`}
                       onClick={call('set_hvac_mode', { hvac_mode: m })}
                     >
-                      {m.toUpperCase()}
+                      {stateText('climate', m)}
                     </button>
                   ))}
                 </div>
@@ -142,7 +145,7 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
                       className={`thermo-tile__btn${fanMode === m ? ' thermo-tile__btn--active' : ''}`}
                       onClick={call('set_fan_mode', { fan_mode: m })}
                     >
-                      {m.toUpperCase()}
+                      {stateText('climate', m)}
                     </button>
                   ))}
                 </div>
@@ -159,7 +162,7 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
                       className={`thermo-tile__btn${presetMode === p ? ' thermo-tile__btn--active' : ''}`}
                       onClick={call('set_preset_mode', { preset_mode: p })}
                     >
-                      {p.toUpperCase()}
+                      {stateText('climate', p)}
                     </button>
                   ))}
                 </div>
@@ -172,7 +175,9 @@ export const ClimateThermostatTile: FC<ClimateThermostatTileProps> = ({
         <ClimateThermostatModal
           entityId={entityId}
           title={friendly}
-          pill={showAction ? action.toUpperCase() : undefined}
+          // The modal pill has no CSS uppercase (other tiles put values with
+          // units in it), so this one spot still capitalizes in code.
+          pill={showAction ? stateText('climate', action).toUpperCase() : undefined}
           temperatureHistoryEntityId={temperatureHistoryEntityId}
           onClose={() => setModalOpen(false)}
         />
@@ -287,7 +292,7 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
           <div className="thermo-modal__hero-cell">
             <div className="thermo-modal__hero-label">ACTION</div>
             <div className={`thermo-modal__hero-action thermo-modal__hero-action--${action}`}>
-              {action.toUpperCase()}
+              {stateText('climate', action)}
             </div>
           </div>
         </div>
@@ -303,7 +308,7 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
                   className={`thermo-modal__btn${mode === m ? ` thermo-modal__btn--active thermo-modal__btn--active-${m}` : ''}`}
                   onClick={call('set_hvac_mode', { hvac_mode: m })}
                 >
-                  {m.toUpperCase()}
+                  {stateText('climate', m)}
                 </button>
               ))}
             </div>
@@ -320,7 +325,7 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
                   className={`thermo-modal__btn${fanMode === m ? ' thermo-modal__btn--active' : ''}`}
                   onClick={call('set_fan_mode', { fan_mode: m })}
                 >
-                  {m.toUpperCase()}
+                  {stateText('climate', m)}
                 </button>
               ))}
             </div>
@@ -337,7 +342,7 @@ const ClimateThermostatModal: FC<ClimateThermostatModalProps> = ({
                   className={`thermo-modal__btn${presetMode === p ? ' thermo-modal__btn--active' : ''}`}
                   onClick={call('set_preset_mode', { preset_mode: p })}
                 >
-                  {p.toUpperCase()}
+                  {stateText('climate', p)}
                 </button>
               ))}
             </div>

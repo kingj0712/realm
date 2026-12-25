@@ -2,6 +2,7 @@ import type { ChangeEvent, CSSProperties, FC, ReactNode } from 'react';
 import { useState } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity, useHass } from '../../hass';
+import { hsToRgb, rgbToHs, type Hs, type Rgb } from '../../format/color';
 
 interface ColorPickerTileProps {
   entityId: string;
@@ -9,56 +10,20 @@ interface ColorPickerTileProps {
   icon?: ReactNode;
 }
 
-// Convert hue (0..360) at full saturation/value to RGB.
-function hueToRgb(h: number): [number, number, number] {
-  const c = 1;
-  const hp = (h % 360) / 60;
-  const x = c * (1 - Math.abs((hp % 2) - 1));
-  let r: number, g: number, b: number;
-  if (hp < 1) {
-    r = c;
-    g = x;
-    b = 0;
-  } else if (hp < 2) {
-    r = x;
-    g = c;
-    b = 0;
-  } else if (hp < 3) {
-    r = 0;
-    g = c;
-    b = x;
-  } else if (hp < 4) {
-    r = 0;
-    g = x;
-    b = c;
-  } else if (hp < 5) {
-    r = x;
-    g = 0;
-    b = c;
-  } else {
-    r = c;
-    g = 0;
-    b = x;
+// What the light is showing right now, as HA reports it. hs_color is the
+// direct answer; rgb_color is the fallback for integrations that only send
+// that. A light that is off (or has never had a color) reports neither.
+function readColor(attrs: Record<string, unknown>): { hs: Hs; rgb: Rgb } | null {
+  const hs = attrs.hs_color;
+  const rgb = attrs.rgb_color;
+  const isNumbers = (v: unknown, n: number): v is number[] =>
+    Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+  if (isNumbers(rgb, 3)) {
+    const c: Rgb = [rgb[0], rgb[1], rgb[2]];
+    return { hs: isNumbers(hs, 2) ? [hs[0], hs[1]] : rgbToHs(c[0], c[1], c[2]), rgb: c };
   }
-  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
-}
-
-// Convert RGB back to hue (0..360). Ignores saturation/value.
-function rgbToHue(r: number, g: number, b: number): number {
-  const rn = r / 255,
-    gn = g / 255,
-    bn = b / 255;
-  const max = Math.max(rn, gn, bn);
-  const min = Math.min(rn, gn, bn);
-  if (max === min) return 0;
-  const d = max - min;
-  let h: number;
-  if (max === rn) h = ((gn - bn) / d) % 6;
-  else if (max === gn) h = (bn - rn) / d + 2;
-  else h = (rn - gn) / d + 4;
-  h *= 60;
-  if (h < 0) h += 360;
-  return h;
+  if (isNumbers(hs, 2)) return { hs: [hs[0], hs[1]], rgb: hsToRgb(hs[0], hs[1]) };
+  return null;
 }
 
 export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, icon }) => {
@@ -76,15 +41,26 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
     );
   }
 
-  const rgb = entity.attributes.rgb_color as [number, number, number] | undefined;
-  const realHue = rgb ? Math.round(rgbToHue(rgb[0], rgb[1], rgb[2])) : 0;
+  // Notes to self: the swatch is the bulb's real color. It used to be rebuilt
+  // from the hue alone at full saturation, so a pastel bulb showed vivid and a
+  // white one showed red.
+  const color = readColor(entity.attributes);
+  const realHue = color ? Math.round(color.hs[0]) : 0;
+  // Saturation to keep when only the hue changes. A bulb with no color yet (or
+  // sitting on pure white) has none to keep, and hue at 0% saturation is still
+  // white, so the slider would look dead. Picking a hue there means "give me
+  // that color", which is full saturation.
+  const keepSaturation = color && color.hs[1] >= 1 ? color.hs[1] : 100;
   const brightnessRaw = entity.attributes.brightness as number | undefined;
   const realBright = brightnessRaw != null ? Math.round((brightnessRaw / 255) * 100) : 100;
 
   const hue = dragHue ?? realHue;
   const bright = dragBright ?? realBright;
-  const [r, g, b] = hueToRgb(hue);
-  const previewRgb = `rgb(${r}, ${g}, ${b})`;
+  // While dragging, preview the hue under the thumb at the saturation the
+  // commit will send. At rest, show exactly what the light reports. A light
+  // reporting no color gets an empty swatch, not an invented one.
+  const preview = dragHue != null ? hsToRgb(dragHue, keepSaturation) : (color?.rgb ?? null);
+  const previewRgb = preview ? `rgb(${preview[0]}, ${preview[1]}, ${preview[2]})` : undefined;
   const isOn = entity.state === 'on';
   const status: TileStatus = isOn ? 'info' : 'idle';
 
@@ -93,8 +69,15 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
 
   const commitHue = () => {
     if (dragHue == null) return;
-    const [rr, gg, bb] = hueToRgb(dragHue);
-    store.callService('light', 'turn_on', { rgb_color: [rr, gg, bb] }, { entity_id: entityId });
+    // hs_color changes the hue and leaves the saturation where it was. The old
+    // call sent a full-saturation rgb_color, which wiped a pastel setting the
+    // moment the slider was touched.
+    store.callService(
+      'light',
+      'turn_on',
+      { hs_color: [dragHue, Math.round(keepSaturation * 10) / 10] },
+      { entity_id: entityId },
+    );
     setDragHue(null);
   };
 
@@ -112,11 +95,12 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
     <BaseTile label={friendly} status={status} icon={icon} pill={isOn ? 'ON' : 'OFF'}>
       <div className="color-picker-tile">
         <div className="color-picker-tile__swatch-row">
-          <div className="color-picker-tile__swatch" style={{ background: previewRgb }} />
+          <div
+            className="color-picker-tile__swatch"
+            style={previewRgb ? { background: previewRgb } : undefined}
+          />
           <div className="color-picker-tile__readout">
-            <span className="color-picker-tile__rgb">
-              rgb({r}, {g}, {b})
-            </span>
+            <span className="color-picker-tile__rgb">{previewRgb ?? 'no color'}</span>
             <span className="color-picker-tile__bright">{bright}% bright</span>
           </div>
         </div>
@@ -146,7 +130,8 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
           onKeyUp={commitBright}
           style={
             {
-              ['--slider-fg' as string]: previewRgb,
+              // With no color the track keeps the stylesheet's default fill.
+              ...(previewRgb ? { ['--slider-fg' as string]: previewRgb } : {}),
               ['--slider-pct' as string]: `${bright}%`,
             } as CSSProperties
           }

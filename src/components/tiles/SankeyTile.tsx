@@ -2,23 +2,21 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { TileModal } from './TileModal';
 import { useEntities } from '../../hass';
-
-interface SankeyNode {
-  entityId: string;
-  label: string;
-}
+import { layoutSankey } from './sankeyLayout';
+import { readSankey, type SankeyNodeSpec, type SankeyReading } from './sankeyInput';
 
 interface SankeyTileProps {
   label?: string;
   icon?: ReactNode;
-  sources: SankeyNode[];
-  consumers: SankeyNode[];
+  sources: SankeyNodeSpec[];
+  consumers: SankeyNodeSpec[];
 }
 
-// Hand-rolled Sankey: each side stacks proportional rectangles. A cubic bezier
-// ribbon connects each source segment to each consumer segment. Width is
-// proportional to a (uniform) split — real per-device allocation would need
-// submetering from HA.
+// Hand-rolled Sankey. Reading the entities (signs, units) lives in
+// sankeyInput.ts and the geometry in sankeyLayout.ts, both pure and unit
+// tested. This file only subscribes and draws what those two return.
+// The split between consumers is proportional (src_i * con_j / total), not
+// measured: real per-device allocation would need submetering from HA.
 export const SankeyTile: FC<SankeyTileProps> = ({ label = 'POWER FLOW', icon, sources, consumers }) => {
   const [open, setOpen] = useState(false);
   return (
@@ -43,96 +41,110 @@ export const SankeyTile: FC<SankeyTileProps> = ({ label = 'POWER FLOW', icon, so
 };
 
 interface SankeyContentProps {
-  sources: SankeyNode[];
-  consumers: SankeyNode[];
+  sources: SankeyNodeSpec[];
+  consumers: SankeyNodeSpec[];
 }
+
+// Drawing constants for the 300 x 160 viewBox. Labels sit in the gutters
+// outside the two node columns; ribbons run between the columns.
+// Both gutters are 72 units (SRC_X - LABEL_PAD on the left, the mirror of it
+// on the right). They were 52, which fit "UNMETERED" in Barlow Condensed (51
+// units) with one to spare. Before the web font arrives, or on a tablet with
+// no internet, the fallback font is wider (67 units measured on Windows): the
+// first two letters fell outside the svg and the label read "METERED".
+// If you change the label font or its letter-spacing, measure again.
+const BOX = { top: 10, height: 140, gap: 2 };
+const NODE_W = 8;
+const SRC_X = 76;
+const CON_X = 216;
+const LABEL_PAD = 4;
+
+// Ribbon color still follows source order. Role-based colors are a later
+// change; the only rule added here is that anything touching the Unmetered
+// node is neutral, because it is not a real meter.
+const RIBBON_TONES = ['info', 'warn', 'ok'];
+
+// Units are printed as HA reports them (kW stays kW).
+const fmt = (value: number, unit: string) => (unit ? `${value.toFixed(1)} ${unit}` : value.toFixed(1));
 
 const SankeyContent: FC<SankeyContentProps> = ({ sources, consumers }) => {
   // One hook call for all nodes: useEntity inside .map() breaks hook order
   // when the node list changes length.
   const ents = useEntities([...sources, ...consumers].map((n) => n.entityId));
-  const srcEnts = sources.map((node, i) => ({ node, ent: ents[i] }));
-  const conEnts = consumers.map((node, i) => ({ node, ent: ents[sources.length + i] }));
+  // input.sources is not always the `sources` prop: a node with a negative
+  // reading has moved to the other column (see sankeyInput.ts).
+  const input = readSankey(sources, consumers, ents);
+  const layout = layoutSankey(input.sources, input.consumers, BOX);
+  // The layout keeps the order it was given and puts the Unmetered node last,
+  // so a real node's unit is at the same index. Unmetered has no entity: it
+  // gets the shared unit, which is '' when the nodes do not agree on one.
+  const unitOf = (side: SankeyReading[], i: number) => side[i]?.unit ?? input.unit;
 
-  const srcVals = srcEnts.map(({ node, ent }) => {
-    const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
-    return { label: node.label, value: Number.isFinite(v) ? v : 0 };
-  });
-  const conVals = conEnts.map(({ node, ent }) => {
-    const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
-    return { label: node.label, value: Number.isFinite(v) ? v : 0 };
-  });
-
-  const srcTotal = srcVals.reduce((a, b) => a + b.value, 0) || 1;
-  const conTotal = conVals.reduce((a, b) => a + b.value, 0) || 1;
-  const usableH = 140;
-  const top = 10;
-
-  // Stack each side's bars top-down, proportional to value, 2px apart.
-  const stack = (vals: Array<{ label: string; value: number }>, total: number) => {
-    const rects: Array<{ y: number; h: number; label: string; value: number }> = [];
-    let y = top;
-    for (const v of vals) {
-      const h = (v.value / total) * usableH;
-      rects.push({ y, h, label: v.label, value: v.value });
-      y += h + 2;
-    }
-    return rects;
-  };
-  const srcRects = stack(srcVals, srcTotal);
-  const conRects = stack(conVals, conTotal);
-
-  const ribbons: Array<{ d: string; key: string; status: string }> = [];
-  for (let ci = 0; ci < conRects.length; ci++) {
-    const con = conRects[ci];
-    let conCursor = con.y;
-    for (let si = 0; si < srcRects.length; si++) {
-      const src = srcRects[si];
-      const share = (con.h / usableH) * src.h;
-      const srcSegY = src.y + (ci * src.h) / Math.max(conRects.length, 1);
-      const srcSegH = src.h / Math.max(conRects.length, 1);
-      const conSegY = conCursor;
-      const conSegH = share;
-      conCursor += conSegH;
-      const x1 = 60;
-      const x2 = 240;
-      const cx = (x1 + x2) / 2;
-      const d = `M ${x1},${srcSegY} C ${cx},${srcSegY} ${cx},${conSegY} ${x2},${conSegY} L ${x2},${conSegY + conSegH} C ${cx},${conSegY + conSegH} ${cx},${srcSegY + srcSegH} ${x1},${srcSegY + srcSegH} Z`;
-      const status = si === 0 ? 'info' : si === 1 ? 'warn' : 'ok';
-      ribbons.push({ d, key: `${si}-${ci}`, status });
-    }
+  if (layout.total <= 0) {
+    return (
+      <text x="150" y="84" textAnchor="middle" className="sankey-tile__empty">
+        No power flowing
+      </text>
+    );
   }
+
+  const x1 = SRC_X + NODE_W;
+  const x2 = CON_X;
+  const cx = (x1 + x2) / 2;
 
   return (
     <>
-      {ribbons.map((r) => (
-        <path key={r.key} className={`sankey-tile__ribbon sankey-tile__ribbon--${r.status}`} d={r.d} />
-      ))}
-      {srcRects.map((s, i) => (
-        <g key={`s-${i}`}>
-          <rect x="50" y={s.y} width="10" height={s.h} className="sankey-tile__node" />
-          <text x="46" y={s.y + s.h / 2 + 3} textAnchor="end" className="sankey-tile__label">
+      {layout.ribbons.map((r) => {
+        const unmetered = layout.sources[r.source].unmetered || layout.consumers[r.consumer].unmetered;
+        const tone = unmetered ? 'unmetered' : RIBBON_TONES[r.source % RIBBON_TONES.length];
+        // Same thickness (r.h) at both ends: top edge left to right, then the
+        // bottom edge back.
+        const d =
+          `M ${x1},${r.sourceY} C ${cx},${r.sourceY} ${cx},${r.consumerY} ${x2},${r.consumerY} ` +
+          `L ${x2},${r.consumerY + r.h} C ${cx},${r.consumerY + r.h} ${cx},${r.sourceY + r.h} ${x1},${r.sourceY + r.h} Z`;
+        return (
+          <path
+            key={`${r.source}-${r.consumer}`}
+            className={`sankey-tile__ribbon sankey-tile__ribbon--${tone}`}
+            d={d}
+          />
+        );
+      })}
+      {layout.sources.map((s, i) => (
+        <g key={`s-${i}`} className={s.unmetered ? 'sankey-tile__group--unmetered' : undefined}>
+          <rect x={SRC_X} y={s.y} width={NODE_W} height={s.h} className="sankey-tile__node" />
+          <text x={SRC_X - LABEL_PAD} y={s.y + s.h / 2 + 3} textAnchor="end" className="sankey-tile__label">
             {s.label}
           </text>
-          <text x="46" y={s.y + s.h / 2 + 12} textAnchor="end" className="sankey-tile__value">
-            {s.value.toFixed(1)}
+          <text x={SRC_X - LABEL_PAD} y={s.y + s.h / 2 + 12} textAnchor="end" className="sankey-tile__value">
+            {fmt(s.value, unitOf(input.sources, i))}
           </text>
         </g>
       ))}
-      {conRects.map((c, i) => (
-        <g key={`c-${i}`}>
+      {layout.consumers.map((c, i) => (
+        <g key={`c-${i}`} className={c.unmetered ? 'sankey-tile__group--unmetered' : undefined}>
           <rect
-            x="240"
+            x={CON_X}
             y={c.y}
-            width="10"
+            width={NODE_W}
             height={c.h}
             className="sankey-tile__node sankey-tile__node--con"
           />
-          <text x="254" y={c.y + c.h / 2 + 3} textAnchor="start" className="sankey-tile__label">
+          <text
+            x={CON_X + NODE_W + LABEL_PAD}
+            y={c.y + c.h / 2 + 3}
+            textAnchor="start"
+            className="sankey-tile__label"
+          >
             {c.label}
           </text>
-          <text x="254" y={c.y + c.h / 2 + 12} textAnchor="start" className="sankey-tile__value">
-            {c.value.toFixed(1)}
+          <text
+            x={CON_X + NODE_W + LABEL_PAD}
+            y={c.y + c.h / 2 + 12}
+            textAnchor="start"
+            className="sankey-tile__value"
+          >
+            {fmt(c.value, unitOf(input.consumers, i))}
           </text>
         </g>
       ))}
@@ -142,8 +154,8 @@ const SankeyContent: FC<SankeyContentProps> = ({ sources, consumers }) => {
 
 interface SankeyModalProps {
   title: string;
-  sources: SankeyNode[];
-  consumers: SankeyNode[];
+  sources: SankeyNodeSpec[];
+  consumers: SankeyNodeSpec[];
   onClose: () => void;
 }
 
@@ -153,27 +165,9 @@ interface SankeyModalProps {
 // is easier to read in a modal.
 const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose }) => {
   const ents = useEntities([...sources, ...consumers].map((n) => n.entityId));
-  const srcRows = sources.map((node, i) => ({ node, ent: ents[i] }));
-  const conRows = consumers.map((node, i) => ({ node, ent: ents[sources.length + i] }));
-
-  const srcVals = srcRows.map(({ node, ent }) => {
-    const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
-    return {
-      entityId: node.entityId,
-      label: node.label,
-      value: Number.isFinite(v) ? v : 0,
-      unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '',
-    };
-  });
-  const conVals = conRows.map(({ node, ent }) => {
-    const v = ent ? Math.abs(parseFloat(ent.state)) : 0;
-    return {
-      entityId: node.entityId,
-      label: node.label,
-      value: Number.isFinite(v) ? v : 0,
-      unit: (ent?.attributes?.unit_of_measurement as string | undefined) ?? '',
-    };
-  });
+  // Same reader as the pane, so the table and the ribbons cannot disagree
+  // about which column a node is in or what unit it is in.
+  const { sources: srcVals, consumers: conVals, unit } = readSankey(sources, consumers, ents);
   const srcTotal = srcVals.reduce((a, b) => a + b.value, 0);
   const conTotal = conVals.reduce((a, b) => a + b.value, 0);
   const srcSorted = [...srcVals].sort((a, b) => b.value - a.value);
@@ -185,17 +179,11 @@ const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose 
         <div className="sankey-modal__totals">
           <div className="sankey-modal__total">
             <span className="sankey-modal__total-label">SOURCES TOTAL</span>
-            <span className="sankey-modal__total-value">
-              {srcTotal.toFixed(1)}
-              {srcVals[0]?.unit && ` ${srcVals[0].unit}`}
-            </span>
+            <span className="sankey-modal__total-value">{fmt(srcTotal, unit)}</span>
           </div>
           <div className="sankey-modal__total">
             <span className="sankey-modal__total-label">LOADS TOTAL</span>
-            <span className="sankey-modal__total-value">
-              {conTotal.toFixed(1)}
-              {conVals[0]?.unit && ` ${conVals[0].unit}`}
-            </span>
+            <span className="sankey-modal__total-value">{fmt(conTotal, unit)}</span>
           </div>
         </div>
 
@@ -214,14 +202,7 @@ const SankeyModal: FC<SankeyModalProps> = ({ title, sources, consumers, onClose 
   );
 };
 
-interface SankeyRow {
-  entityId: string;
-  label: string;
-  value: number;
-  unit: string;
-}
-
-const SankeyRows: FC<{ rows: SankeyRow[]; total: number; accent: 'ok' | 'info' }> = ({
+const SankeyRows: FC<{ rows: SankeyReading[]; total: number; accent: 'ok' | 'info' }> = ({
   rows,
   total,
   accent,
@@ -233,9 +214,7 @@ const SankeyRows: FC<{ rows: SankeyRow[]; total: number; accent: 'ok' | 'info' }
         <div key={r.entityId} className="sankey-modal__row">
           <div className="sankey-modal__row-head">
             <span className="sankey-modal__row-label">{r.label}</span>
-            <span className="sankey-modal__row-value">
-              {r.value.toFixed(1)} {r.unit}
-            </span>
+            <span className="sankey-modal__row-value">{fmt(r.value, r.unit)}</span>
           </div>
           <div className="sankey-modal__bar">
             <div

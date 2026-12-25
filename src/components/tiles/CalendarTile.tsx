@@ -2,6 +2,7 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { useEntity } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { isDateOnly, parseHaDate } from '../../format/time';
 
 interface Event {
   start: string;
@@ -18,10 +19,15 @@ interface CalendarTileProps {
 
 function fmtDate(iso: string): { day: string; time: string } {
   try {
-    const d = new Date(iso);
+    // All-day events start on a date-only string. parseHaDate keeps them on
+    // their own day (new Date() reads them as UTC, a day early west of UTC),
+    // and they have no start time to print.
+    const d = parseHaDate(iso);
     return {
       day: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase(),
-      time: d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+      time: isDateOnly(iso)
+        ? 'All day'
+        : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
     };
   } catch {
     return { day: '---', time: '--:--' };

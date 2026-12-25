@@ -19,6 +19,11 @@ export const BaseTile: FC<BaseTileProps> = ({ label, status = 'idle', pill, icon
 
   const handleKey = onClick
     ? (e: KeyboardEvent<HTMLDivElement>) => {
+        // Only keys pressed on the tile itself open it. keydown bubbles, so
+        // without this guard Enter or Space on a button inside the tile (a
+        // thermostat stepper, a vehicle lock) was swallowed here and opened
+        // the modal instead of pressing that button.
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onClick();
