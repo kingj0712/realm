@@ -111,8 +111,9 @@ interface HistoryProbe {
   calls: RecordedCall[];
 }
 
+// These sensors have a unit, so the first row is to come with it (no no_attributes).
 const HISTORY_PATH =
-  /^history\/period\/\d{4}-\d\d-\d\dT[\d:.]+Z\?filter_entity_id=([a-z0-9_.]+)&end_time=[^&]+&minimal_response&no_attributes$/;
+  /^history\/period\/\d{4}-\d\d-\d\dT[\d:.]+Z\?filter_entity_id=([a-z0-9_.]+)&end_time=[^&]+&minimal_response$/;
 
 // Give the panel a new `hass`, as HA does on every state change. Its callApi
 // records each call and answers like the recorder: one full state at the

@@ -7,36 +7,29 @@
 //   the agreement. Or, for a sensor without one, which is nearly every real
 //   sensor, the recorder. The pane used to cut the last 24 hours into 14 pieces
 //   there and call them 14 days.
+// - They are the days of the house, whoever looks from where: its meters start over at
+//   that midnight, and a list in an attribute was made there. So `from` is a floating
+//   date and is printed with floating(locale), see format/zone.ts.
 // - A day the recorder does not know is null, and is drawn as a gap. A bar of
 //   zero would say nothing was used.
-// - The recorder keeps ten days unless it is told otherwise, so 28 days asked for
-//   may be 9 given. Days before the first known one are left off, and the pane
+// - A sensor with a state_class has its days in the statistics, for good. Of any other
+//   the recorder has ten, unless it is told otherwise, so 28 days asked for may be 9
+//   given. Days before the first known one are left off, and the pane
 //   says how many there are.
 import type { HassEntity } from '../../types';
 import type { FormatLocale } from '../../format/locale';
 import { formatDate, formatWeekday } from '../../format/time';
-import { dayStart } from '../../format/zone';
-import { joinUnitText, parseNumber } from '../../format/value';
-import {
-  DAY_MS,
-  MINUTE_MS,
-  counted,
-  meterKind,
-  useHassEnv,
-  useStateHistory,
-  type MeterKind,
-  type StateSegment,
-} from '../../hass';
+import { floating, houseDate, houseZone } from '../../format/zone';
+import { joinUnitText } from '../../format/value';
+import { MINUTE_MS, meterKind, useHassEnv, useHistoryDays, type HistoryDay, type LiveView } from '../../hass';
 import { attrText } from '../pane';
 import { useMinute } from '../pane/clock';
 
-export interface DayValue {
-  // Local midnight the day began at.
-  from: number;
-  value: number | null;
-  today: boolean;
-}
+// As the cache has them, but `from` is a floating date: the day itself, not the moment it
+// began.
+export type DayValue = HistoryDay;
 
+// Days before the first known one are left off.
 const trimStart = (days: DayValue[]): DayValue[] => {
   const first = days.findIndex((d) => d.value != null);
   return first < 0 ? [] : days.slice(first);
@@ -47,62 +40,15 @@ const trimStart = (days: DayValue[]): DayValue[] => {
 export function daysFromList(raw: unknown, now: number, count: number, locale?: FormatLocale): DayValue[] {
   if (!Array.isArray(raw)) return [];
   const list = raw.slice(-count);
+  const last = houseDate(now, locale);
   return trimStart(
     list.map((v, i) => {
       const daysAgo = list.length - 1 - i;
       return {
-        from: dayStart(now, -daysAgo, locale),
+        from: new Date(last.getFullYear(), last.getMonth(), last.getDate() - daysAgo).getTime(),
         value: typeof v === 'number' && Number.isFinite(v) ? v : null,
         today: daysAgo === 0,
       };
-    }),
-  );
-}
-
-// Less of a finished day than this and its figure is of a morning, not a day.
-const MIN_KNOWN = 0.75;
-
-// The recorded states of a sensor, a figure per local day. A meter gives what it
-// counted that day (less than nothing for a net meter on a sunny one), a reading gives
-// its average.
-export function daysFromHistory(
-  segments: readonly StateSegment[],
-  now: number,
-  count: number,
-  meter: MeterKind | null,
-  locale?: FormatLocale,
-): DayValue[] {
-  const days = Array.from({ length: count }, (_, i) => {
-    const daysAgo = count - 1 - i;
-    return {
-      from: dayStart(now, -daysAgo, locale),
-      to: dayStart(now, 1 - daysAgo, locale),
-      daysAgo,
-      sum: 0,
-      held: 0,
-      used: 0,
-    };
-  });
-  let at = 0;
-  let before: number | null = null;
-  for (const s of segments) {
-    const v = parseNumber(s.state);
-    if (v == null) continue;
-    while (at < days.length && days[at].to <= s.start) at += 1;
-    if (at >= days.length) break;
-    if (meter && before != null && s.start >= days[at].from) days[at].used += counted(before, v, meter);
-    before = v;
-    for (let d = at; d < days.length && days[d].from < s.end; d += 1) {
-      const held = Math.min(s.end, days[d].to) - Math.max(s.start, days[d].from);
-      if (held <= 0) continue;
-      days[d].sum += v * held;
-      days[d].held += held;
-    }
-  }
-  return trimStart(
-    days.map(({ from, to, daysAgo, sum, held, used }) => {
-      const known = daysAgo === 0 ? held > 0 : held >= (to - from) * MIN_KNOWN;
-      return { from, value: !known ? null : meter ? used : sum / held, today: daysAgo === 0 };
     }),
   );
 }
@@ -113,18 +59,27 @@ export function useDailyValues(
   entity: HassEntity | null,
   attribute: string | undefined,
   count: number,
-): readonly DayValue[] {
-  const listed = entity != null && attribute != null && attribute in entity.attributes;
-  const recorded = entity && !listed ? entity.entity_id : '';
-  const segments = useStateHistory(recorded, count * DAY_MS);
+): LiveView<readonly DayValue[]> {
   const { locale } = useHassEnv();
+  const listed = entity != null && attribute != null && attribute in entity.attributes;
+  const recorded = useHistoryDays(
+    entity && !listed ? entity.entity_id : '',
+    count,
+    entity && meterKind(entity.attributes),
+    houseZone(locale),
+  );
   // `useMinute` is the end of this minute, which at 23:59 is tomorrow.
   const now = useMinute() - MINUTE_MS;
-  if (!entity) return [];
-  return listed
-    ? daysFromList(entity.attributes[attribute], now, count, locale)
-    : daysFromHistory(segments, now, count, meterKind(entity.attributes), locale);
+  if (listed) {
+    return { phase: 'ready', data: daysFromList(entity.attributes[attribute], now, count, locale) };
+  }
+  if (recorded.phase !== 'ready') return recorded;
+  const days = recorded.data.map((day) => ({ ...day, from: houseDate(day.from, locale).getTime() }));
+  return { phase: 'ready', data: trimStart(days) };
 }
+
+// Where the days would be, when Home Assistant would not say.
+export const NO_HISTORY = 'History not available';
 
 export interface DaysSummary {
   count: number; // days with a figure, today included
@@ -162,7 +117,7 @@ export const isAmount = (entity: HassEntity): boolean =>
 
 // "Thu", or "T" where a day is 13px wide.
 export const weekdayText = (ms: number, style: 'short' | 'narrow', locale: FormatLocale | undefined) =>
-  formatWeekday(ms, { locale, style });
+  formatWeekday(ms, { locale: floating(locale), style });
 
 // The whole of one day in words, for a tooltip: "Thu, Dec 24: 38 kWh".
 export function dayTitle(
@@ -172,5 +127,5 @@ export function dayTitle(
   locale: FormatLocale | undefined,
 ): string {
   const text = day.value == null ? 'no data' : joinUnitText(format(day.value), unit);
-  return `${formatDate(day.from, { locale, weekday: true })}: ${text}${day.today ? ' so far' : ''}`;
+  return `${formatDate(day.from, { locale: floating(locale), weekday: true })}: ${text}${day.today ? ' so far' : ''}`;
 }

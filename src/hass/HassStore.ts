@@ -6,15 +6,22 @@ import type {
   HassLocale,
   ServiceTarget,
 } from '../types';
-import { HistoryCache, type DemoHistoryProvider, type LiveHistoryProvider } from './HistoryCache';
+import {
+  HistoryCache,
+  type DaysWanted,
+  type DemoHistoryProvider,
+  type LiveHistoryProvider,
+} from './HistoryCache';
 import {
   DEFAULT_HISTORY_WINDOW_MS,
+  type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
   type StateSegment,
 } from './historySeries';
 import { LiveLink } from './live/link';
 import { SharedLive } from './live/shared';
+import { createStatisticsSource } from './live/statistics';
 import { uid } from './uid';
 
 type EntityListener = (entity: HassEntity | null) => void;
@@ -88,6 +95,13 @@ function errorText(e: unknown): string {
   return typeof message === 'string' && message ? message : String(e);
 }
 
+// Somebody picked another unit for this entity. One that is offline may have none for a
+// moment, and that is no other one, going or coming back.
+function isAnotherUnit(before: HassEntity, now: HassEntity): boolean {
+  const [was, is] = [before.attributes.unit_of_measurement, now.attributes?.unit_of_measurement];
+  return typeof was === 'string' && typeof is === 'string' && was !== is;
+}
+
 // Per-entity pub/sub keyed by entity_id. Designed to back useSyncExternalStore:
 // each subscriber gets called when its entity_id changes, so React re-renders
 // only the components whose entity actually moved.
@@ -123,6 +137,10 @@ export class HassStore {
 
   constructor(initialStates: Record<string, HassEntity> = {}) {
     this.states = { ...initialStates };
+    this.history.setStatistics(
+      createStatisticsSource(this.link, (entityId) => this.getEntity(entityId)),
+      (listener) => this.link.watch(listener),
+    );
   }
 
   getEntity(entityId: string): HassEntity | null {
@@ -338,6 +356,11 @@ export class HassStore {
     return this.history.summary(entityId, span);
   }
 
+  // A figure per day of the house, see useHistoryDays.
+  getHistoryDays(entityId: string, wanted: DaysWanted): readonly HistoryDay[] | 'waiting' | 'error' {
+    return this.history.days(entityId, wanted);
+  }
+
   // Fill the cache for the last `windowMs`. Concurrent callers share one
   // request. Resolves when the cache is current; never rejects.
   loadHistory(entityId: string, windowMs: number = DEFAULT_HISTORY_WINDOW_MS): Promise<void> {
@@ -345,13 +368,15 @@ export class HassStore {
   }
 
   // Called when a history read for this entity may have changed. Subscribing
-  // also starts the load and keeps the series fresh while mounted.
+  // also starts the load and keeps the series fresh while mounted. `states` for a
+  // timeline, which cannot be made from the statistics.
   subscribeHistory(
     entityId: string,
     listener: () => void,
     windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
+    states: boolean = false,
   ): () => void {
-    return this.history.subscribe(entityId, listener, windowMs);
+    return this.history.subscribe(entityId, listener, windowMs, states);
   }
 
   // Bulk update from a real HA `hass.states` snapshot. Live is authoritative,
@@ -366,18 +391,15 @@ export class HassStore {
       const live = liveStates[id];
       // An empty text is a state: a text helper somebody has cleared.
       if (live?.state == null) continue;
-      if (!this.liveEntityIds.has(id)) {
-        this.liveEntityIds.add(id);
-        // First time HA owns this id: any generated demo history cached
-        // under it is fiction now.
-        this.history.reset(id);
-      }
+      const isNew = !this.liveEntityIds.has(id);
+      this.liveEntityIds.add(id);
       const prev = this.states[id];
       const stateChanged = live.state !== prev?.state;
       // The same state from a later moment: it was left and came back while this
       // screen slept. A door that says Closed for a day was opened an hour ago.
       const cameBack = !stateChanged && live.last_changed != null && live.last_changed !== prev.last_changed;
       if (
+        !isNew &&
         prev &&
         !stateChanged &&
         !cameBack &&
@@ -398,6 +420,10 @@ export class HassStore {
         last_updated: live.last_updated ?? now,
         context: live.context ?? prev?.context ?? { id: uid(), user_id: null, parent_id: null },
       };
+      // The first time HA owns this id any generated demo history under it is fiction. And
+      // when somebody picks another unit, everything we hold is in the old one. After the
+      // line above: what to ask for depends on what the entity is.
+      if (isNew || isAnotherUnit(prev, live)) this.history.reset(id);
       // HA's own timestamp, so the point lines up with fetched history.
       if (stateChanged) this.history.record(id, Date.parse(this.states[id].last_changed), live.state);
       else if (cameBack) this.history.missed(id, live.state);

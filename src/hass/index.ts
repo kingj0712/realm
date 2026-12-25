@@ -5,6 +5,7 @@ export { useEntity, useEntities } from './useEntity';
 export { useHassEnv } from './useHassEnv';
 export {
   useHistory,
+  useHistoryDays,
   useHistoryPoints,
   useHistorySummary,
   useStateHistories,
@@ -17,12 +18,14 @@ export {
   MINUTE_MS,
   counted,
   meterKind,
+  type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
   type MeterKind,
   type StateSegment,
 } from './historySeries';
 export { createLiveHistoryProvider } from './liveHistory';
+export type { LiveView } from './live/shared';
 export { siblingId } from './sibling';
 export { getEntityDisplayState, type EntityDisplayState } from './entityDisplayState';
 export { useClassifier, useEntityDisplay } from './useEntityDisplay';

@@ -1,18 +1,27 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { dayTitle, isAmount, summarizeDays, useDailyValues, weekdayText, type DayValue } from './dailyValues';
+import { DayFigures } from './dayFigures';
+import {
+  NO_HISTORY,
+  dayTitle,
+  isAmount,
+  summarizeDays,
+  useDailyValues,
+  weekdayText,
+  type DayValue,
+} from './dailyValues';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { describeMissing } from '../../format/missing';
 import { stateText } from '../../format/stateText';
 import { formatDate } from '../../format/time';
+import { floating } from '../../format/zone';
 import { joinUnitText } from '../../format/value';
 import {
   ContextLine,
   Hero,
   StateWord,
-  Stats,
   WELL_MIN,
   readingOf,
   useListsFigures,
@@ -55,7 +64,8 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
   const [open, setOpen] = useState(false);
   const { locale } = env;
   const perRow = Math.max(1, Math.round(cols));
-  const days = useDailyValues(display.missing ? null : display.entity, historyAttribute, DAYS);
+  const { phase, data } = useDailyValues(display.missing ? null : display.entity, historyAttribute, DAYS);
+  const days = data ?? [];
   const reading = display.missing ? null : readingOf(display.entity, env);
   // Color runs from the data's own min to its max (see heatmapScale.ts).
   const range = heatmapRange(days.map((d) => d.value));
@@ -75,7 +85,7 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
 
   const amount = isAmount(entity);
   const sum = summarizeDays(days, amount);
-  if (!range || !sum)
+  if (phase === 'ready' && !(range && sum))
     return (
       <MissingTile
         label={friendly}
@@ -86,8 +96,40 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
 
   const unit = reading?.unit ?? '';
   const text = reading?.text ?? stateText(entity).text;
+  const frame = {
+    entityId,
+    label: friendly,
+    icon,
+    onClick: () => setOpen(true),
+    primary: reading ? (
+      <Hero value={reading.text} shorter={reading.shorter} unit={unit} />
+    ) : (
+      <StateWord text={text} />
+    ),
+  };
+  const modal = open && (
+    <EntityDetailModal
+      entityId={entityId}
+      title={friendly}
+      pill={joinUnitText(text, unit)}
+      onClose={() => setOpen(false)}
+    />
+  );
+  // On their way, or refused. The number is there already.
+  if (!range || !sum) {
+    return (
+      <>
+        <BaseTile
+          {...frame}
+          context={phase === 'error' ? <ContextLine>{NO_HISTORY}</ContextLine> : undefined}
+        />
+        {modal}
+      </>
+    );
+  }
+
   const grid = { days, range, format, unit };
-  const date = (ms: number) => formatDate(ms, { locale, year: false });
+  const date = (ms: number) => formatDate(ms, { locale: floating(locale), year: false });
   // The same cells as the bars of the same sensor: a value, and the day it was. Where
   // they are listed the scale of the colors only says which end is which.
   const exact = reading?.format ?? ((v: number) => format(Math.round(v)));
@@ -102,18 +144,8 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
   return (
     <>
       <BaseTile
-        entityId={entityId}
-        label={friendly}
-        icon={icon}
+        {...frame}
         meta={roomBeside ? undefined : `${days.length} d`}
-        onClick={() => setOpen(true)}
-        primary={
-          reading ? (
-            <Hero value={reading.text} shorter={reading.shorter} unit={unit} />
-          ) : (
-            <StateWord text={text} />
-          )
-        }
         context={
           under ? (
             <div className="spark-under">
@@ -144,16 +176,9 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
             <HeatGrid {...grid} cols={14} />
           )
         }
-        attrs={<Stats items={stats} />}
+        attrs={<DayFigures items={stats} hero={{ text, unit }} />}
       />
-      {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={joinUnitText(text, unit)}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      {modal}
     </>
   );
 };
@@ -206,7 +231,7 @@ const HeatGrid: FC<HeatGridProps> = ({ days, range, format, unit, cols, names = 
     return width >= 30 && (under - 16) / rows >= 22;
   });
   const last = days.slice(-cols);
-  const row = (d: DayValue[]) => formatDate(d[0].from, { locale, year: false });
+  const row = (d: DayValue[]) => formatDate(d[0].from, { locale: floating(locale), year: false });
   const weekRows = Array.from({ length: rows }, (_, i) =>
     days.slice(Math.max(0, i * cols - lead), (i + 1) * cols - lead),
   );
