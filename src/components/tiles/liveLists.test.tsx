@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { StrictMode, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOUR_MS, HassProvider, HassStore, MINUTE_MS, createMockStore } from '../../hass';
+import { HOUR_MS, HassProvider, HassStore, MINUTE_MS, SamplesShown, createMockStore } from '../../hass';
 import { FakeConnection, fakeEntity, fakeHass } from '../../hass/live/fakeHass';
 import { Pane } from '../../layout/PaneContext';
 import type { HassEntity } from '../../types';
@@ -368,6 +368,32 @@ describe('NotificationFeedTile in a real house', () => {
     expect(text('.headline')).toBe('Front door opened');
   });
 
+  it('has everything back at once when the house was half there for a moment', async () => {
+    const { text, all, sync, notified, happened } = house(feed, [door(), leak()]);
+    await settle();
+    notified('current', note('backup', 'Backup done', '', HOUR_MS));
+    happened(
+      past({
+        'binary_sensor.front': [
+          [24 * HOUR_MS, 'off'],
+          [3 * HOUR_MS, 'on'],
+        ],
+        'binary_sensor.leak': [
+          [24 * HOUR_MS, 'off'],
+          [2 * HOUR_MS, 'on'],
+        ],
+      }),
+    );
+    const before = [text('.headline'), ...all('.feed__text')];
+    // What a page sees when Home Assistant starts again.
+    sync(lamp);
+    expect(text('.headline')).toBe('Backup done');
+    sync(lamp, door());
+    expect(all('.feed__text')).toEqual(['Front door opened']);
+    sync(lamp, door(), leak());
+    expect([text('.headline'), ...all('.feed__text')]).toEqual(before);
+  });
+
   it('dismisses a notification, and has no button on anything else', async () => {
     const { getByRole, calls, inWindow, notified, happened } = house(feed, [door()]);
     await settle();
@@ -469,9 +495,9 @@ describe('NotificationFeedTile in a real house', () => {
 });
 
 describe('NotificationFeedTile in the demo', () => {
-  function demo(ui: ReactElement) {
+  function demo(ui: ReactElement, store = createMockStore()) {
     const { container, getByRole } = render(
-      <HassProvider store={createMockStore()}>
+      <HassProvider store={store}>
         <Pane initial={{ w: 680, h: 328 }}>{ui}</Pane>
       </HassProvider>,
     );
@@ -499,5 +525,22 @@ describe('NotificationFeedTile in the demo', () => {
     act(() => fireEvent.click(getByRole('button', { name: 'Dismiss, Dryer finished' })));
     expect(said()).toHaveLength(6);
     expect(said()).not.toContain('Dryer finished');
+  });
+
+  it('stays a sample in the catalog of a real install', () => {
+    const store = createMockStore();
+    const live = vi.fn();
+    store.setLiveServiceHandler(live);
+    store.syncFromLive({ 'light.hall': fakeEntity('light.hall', 'on') });
+    const catalog = (
+      <SamplesShown>
+        <NotificationFeedTile />
+      </SamplesShown>
+    );
+    const { getByRole, said } = demo(catalog, store);
+    act(() => fireEvent.click(getByRole('button')));
+    act(() => fireEvent.click(getByRole('button', { name: 'Dismiss, Dryer finished' })));
+    expect(said()).toHaveLength(6);
+    expect(live).not.toHaveBeenCalled();
   });
 });

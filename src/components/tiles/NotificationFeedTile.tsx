@@ -3,6 +3,7 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { TileModal } from './TileModal';
 import {
+  FEED_COLUMN_PX,
   byDay,
   clockText,
   isDay,
@@ -57,14 +58,14 @@ interface NotificationFeedTileProps {
 
 const isSerious = (event: FeedEvent) => event.level !== 'info';
 
-// When, how serious, what. Nothing serious is a small dim dot: the eye runs down
-// the column and stops at the marks.
+// Nothing serious is a small dim dot: the eye runs down the column and stops at the marks.
 const Mark: FC<{ level: FeedEvent['level'] }> = ({ level }) => (
   <span className="feed__mark">
     {level === 'info' ? <span className="feed__dot" /> : <StatusGlyph kind={level} size={14} />}
   </span>
 );
 
+// When, how serious, what.
 const Line: FC<{ line: FeedLine; time: FeedPlan['time'] }> = ({ line, time: place }) => {
   const { locale } = useHassEnv();
   if (isDay(line)) return <div className="feed__day">{line.day}</div>;
@@ -310,7 +311,7 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({
       <ListSlot
         rows={lines}
         rowPx={rowPx}
-        columnPx={columns > 1 ? 260 : undefined}
+        columnPx={columns > 1 ? FEED_COLUMN_PX : undefined}
         heading={isDay}
         first={(line) => !isDay(line) && isSerious(line.event)}
         render={(line) => <Line key={line.key} line={line} time={time} />}

@@ -12,7 +12,7 @@ import {
   type Zone,
 } from './irrigation';
 import { fitTable, tableOf, type TableCell } from './areaTable';
-import { byDay, isDay, lastDay } from './feed';
+import { byDay, isDay, lastDay, planFeed, readFeedPlan } from './feed';
 import { homeStats, lastMove, planPeople, readPeoplePlan, stayedPut, type Person } from './people';
 import { planMetrics, readMetricPlan } from './metrics';
 import { fitLine } from '../pane/fitLine';
@@ -263,6 +263,14 @@ describe('notifications', () => {
     ]);
     // Under a headline of yesterday, yesterday goes without saying.
     expect(byDay([event('c', 22)], NOW, en, event('b', 20)).some(isDay)).toBe(false);
+  });
+
+  it('makes two columns only where two fit', () => {
+    const plan = (w: number) => readFeedPlan(planFeed({ w, h: 328 }, 8, 8));
+    expect(plan(680)).toMatchObject({ columns: 2, rowPx: 32 });
+    // 1440 with the sidebar of Home Assistant: eight lines under each other, or most of
+    // them are left out over an empty half.
+    expect(plan(572)).toMatchObject({ columns: 1, rowPx: 24 });
   });
 
   it('counts the serious ones of the last day, worst first', () => {
