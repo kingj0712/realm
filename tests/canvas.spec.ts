@@ -485,6 +485,21 @@ test.describe('everything a drag does, by a press', () => {
     await expect(page.locator('[data-hold]:focus, [data-testid="edit-add-tile"]:focus')).toHaveCount(1);
   });
 
+  test('a pane that waits for a partner can go in the meantime', async ({ page }) => {
+    await open(page);
+    await edit(page);
+    await tile(page, 'one').click();
+    await page.locator('[data-testid="pane-move"]').click();
+    await page.getByRole('button', { name: 'Swap with...' }).click();
+    await expect(page.locator('.edit-dock__asks')).toContainText('trades places with one');
+    await page.keyboard.press('Delete');
+    await expect(tile(page, 'one')).toHaveCount(0);
+    // Nothing waits any more, and every pane can be pressed again.
+    await expect(page.locator('.edit-dock__asks')).toHaveCount(0);
+    await expect(page.locator('.pane-over.is-out')).toHaveCount(0);
+    await expect(page.locator('[data-testid="edit-add-tile"]')).toBeVisible();
+  });
+
   test('Size: the ones this pane is good at', async ({ page }) => {
     await open(page);
     await edit(page);

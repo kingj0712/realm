@@ -101,6 +101,12 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
     [tabId],
   );
 
+  // Deleted while it waited, by an undo or on another device: nobody is left to trade with.
+  const isLost = swapping !== null && !items.some((it) => it.id === swapping);
+  useEffect(() => {
+    if (isLost) setCanvas({ swapping: null });
+  }, [isLost]);
+
   useEffect(() => {
     setFriendlyNames((id) => hass.getEntity(id)?.attributes.friendly_name as string | undefined);
   }, [hass]);

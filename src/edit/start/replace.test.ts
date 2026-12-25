@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bigHouse, demoHouse, sampleHouse } from '../../house/fixtures';
+import { bigHouse, demoHouse, sampleHouse, smallHouse } from '../../house/fixtures';
 import type { Thing } from '../../house';
 import { findEntityIds } from '../entityRemap';
 import { SAMPLE_LAYOUTS } from '../sampleLayouts';
@@ -96,6 +96,25 @@ describe('what a tab has that this house does not', () => {
       }
     }
   });
+});
+
+it('looks for a part of a pane on the device of that pane, and nowhere else', () => {
+  const robot = (has: readonly string[]) =>
+    smallHouse({
+      Den: {
+        Robot: ['vacuum | | docked', ...has],
+        Remote: ['sensor | Battery | 80 | battery % m', 'event | Action | unknown'],
+      },
+    });
+  const pane = item('VacuumTile', { entityId: 'vacuum.robot', batteryEntityId: 'sensor.robot_old_battery' });
+  // There is one battery in the house, and it is that of the remote.
+  const [lost] = straysIn([pane], robot([])).things;
+  expect(lost).toMatchObject({ id: 'sensor.robot_old_battery', offers: [] });
+  expect(lost.best).toBeUndefined();
+  const remote = robot([]).things.get('sensor.remote_battery')!;
+  expect(lost.fits(remote)).toBe(false);
+  const [found] = straysIn([pane], robot(['sensor | Charge | 60 | battery % m'])).things;
+  expect(found.best?.id).toBe('sensor.robot_charge');
 });
 
 describe('replacing them', () => {

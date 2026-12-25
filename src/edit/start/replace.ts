@@ -12,7 +12,7 @@
 //   were made for the other one, so they go with it (dropOn, the same as dropping it there).
 import { sampleHouse, type House, type Thing } from '../../house';
 import { findEntityIds, replaceEntityIds } from '../entityRemap';
-import { dropOn, lookOfType, type Look, type Props } from '../looks';
+import { dropOn, lookOfType, optionsFor, type Look, type Props } from '../looks';
 import { fillWhole, likeness, likes, namesInHouse } from '../sections';
 import { TILE_BY_TYPE } from '../tileRegistry';
 import type { LayoutItem } from '../types';
@@ -125,10 +125,26 @@ const paneName = ({ type, props }: LayoutItem, sample: House): string => {
   );
 };
 
+const beside = new WeakMap<Place, Thing[] | null>();
+function offersBeside(place: Place, house: House): Thing[] | null {
+  const known = beside.get(place);
+  if (known !== undefined) return known;
+  const { look, item, id } = place;
+  const main = look?.mainProp && house.things.get(String(item.props[look.mainProp]));
+  const slot = look?.slots.find((one) => item.props[one.prop] === id);
+  const offers = main && slot ? optionsFor(slot, main, house) : null;
+  beside.set(place, offers);
+  return offers;
+}
+
 // 0 when it cannot stand there at all.
 function pointsOf(place: Place, was: Thing | undefined, thing: Thing, house: House): number {
   const { look, role, id } = place;
   if (!thing.reported) return 0;
+  // The rest of the pane is here: the robot, whose battery got another id. Then it is one of
+  // what the panel would offer for that place, and never the battery of a remote.
+  const near = role === 'part' && offersBeside(place, house);
+  if (near) return near.includes(thing) ? 2 + (near.length - near.indexOf(thing)) / near.length : 0;
   const alike = alikeTo(was, place, thing);
   if (role === 'main' && look?.main) {
     if (was) return likes(look, was, thing, house);
