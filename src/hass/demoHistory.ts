@@ -38,6 +38,8 @@ const DEMO_BURN_PER_DAY: Record<string, number> = {
   // Below zero it fills up: a disk only ever does.
   'sensor.ha_disk': -0.3,
 };
+// Rooms with a thermostat: they drift a degree or two, not ten.
+const DEMO_STEADY = new Set(['sensor.main_floor_temperature']);
 // Idle most of the day and busy for minutes at a time.
 const DEMO_BUSY = /_cpu$/;
 // Going back in time the level climbs to this, and before that the tank was
@@ -58,6 +60,8 @@ const DEMO_OPPOSITE: Record<string, string> = {
   unlocked: 'locked',
   home: 'not_home',
   not_home: 'home',
+  docked: 'cleaning',
+  cleaning: 'docked',
 };
 
 // FNV-1a. Only needs to spread entity ids across the 32-bit seed space.
@@ -128,6 +132,9 @@ function spellMs(entity: HassEntity, state: string, random: () => number): numbe
   const between = (lo: number, hi: number) => Math.round(lo + random() * (hi - lo));
   const cls = String(entity.attributes.device_class ?? '');
   const resting = RESTING.has(state);
+  // A robot goes out once a day, for half an hour or so.
+  if (state === 'cleaning') return between(25 * MINUTE_MS, 65 * MINUTE_MS);
+  if (state === 'docked') return between(18 * HOUR_MS, 27 * HOUR_MS);
   if (HAZARDS.has(cls)) return resting ? between(3 * DAY_MS, 9 * DAY_MS) : between(10 * MINUTE_MS, HOUR_MS);
   if (OPENINGS.has(cls))
     return resting ? between(HOUR_MS, 7 * HOUR_MS) : between(2 * MINUTE_MS, 25 * MINUTE_MS);
@@ -180,7 +187,8 @@ function startTrack(entity: HassEntity, now: number): Track {
     // Network traffic moves a lot more than a temperature does.
     const jumpy = entity.attributes.device_class === 'data_rate' ? 5 : 1;
     const busy = DEMO_BUSY.test(entity.entity_id) ? 8 : 1;
-    const swing = Math.max(Math.abs(current) * 0.05, 0.5) * jumpy * busy;
+    const steady = DEMO_STEADY.has(entity.entity_id) ? 0.2 : 1;
+    const swing = Math.max(Math.abs(current) * 0.05, 0.5) * jumpy * busy * steady;
     const limits = historyLimits(current, entity.attributes);
     const { lo } = limits;
     // A line reads about its best when nothing else is using it, so the past

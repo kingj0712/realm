@@ -29,9 +29,11 @@ export function findCutOrOverprinted(): string[] {
       // A decimal point or a colon is pulled in between its digits on purpose.
       if (!text || /^[.,:]$/.test(text) || parent.closest('.sr-only') || style.visibility === 'hidden')
         continue;
-      // Behind an ellipsis the text goes on where nobody sees it.
-      const clip =
-        style.textOverflow === 'ellipsis' ? parent.getBoundingClientRect() : { left: -1e6, right: 1e6 };
+      // Behind an ellipsis the text goes on where nobody sees it, to the right or, in
+      // a title cut after two lines, below.
+      const box = parent.getBoundingClientRect();
+      const clip = style.textOverflow === 'ellipsis' ? box : { left: -1e6, right: 1e6 };
+      const floor = style.webkitLineClamp === 'none' ? 1e6 : box.bottom;
       const range = document.createRange();
       range.selectNodeContents(node);
       // Line by line: one box around a text that runs on into the next column, or
@@ -44,7 +46,7 @@ export function findCutOrOverprinted(): string[] {
         const half = parseFloat(style.fontSize) * 0.36;
         const l = Math.max(box.left, clip.left);
         const r = Math.min(box.right, clip.right);
-        if (r > l) ink.push({ node, text, l, r, t: middle - half, b: middle + half });
+        if (r > l && middle < floor) ink.push({ node, text, l, r, t: middle - half, b: middle + half });
       }
     }
     ink.forEach((a, i) => {

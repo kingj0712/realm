@@ -8,18 +8,21 @@ import {
   mdiBed,
   mdiBeehiveOutline,
   mdiBell,
+  mdiBlinds,
   mdiBrightness6,
   mdiCalendarClock,
   mdiCalendarMonth,
   mdiCamera,
+  mdiCar,
+  mdiCarElectric,
   mdiChartBar,
   mdiChartLine,
   mdiCheckboxMultipleMarked,
   mdiClock,
   mdiCompass,
+  mdiCurtains,
   mdiDoor,
   mdiEngine,
-  mdiFan,
   mdiFire,
   mdiFlash,
   mdiGarage,
@@ -104,6 +107,7 @@ import {
   AirPurifierTile,
   LightFanTile,
   CurtainTile,
+  BlindsTile,
   NASTile,
   SpeedTestTile,
   StarlinkTile,
@@ -156,51 +160,97 @@ export const ComponentsDemo: FC = () => (
     <ControlsDemo />
 
     <section className="demo-section">
-      <h2 className="demo-section__title">ClimateThermostatTile (NEW)</h2>
+      <h2 className="demo-section__title">ClimateThermostatTile</h2>
       <p className="demo-section__note">
-        Full thermostat with mode/fan/preset buttons, current+target+humidity. More detail than SetpointTile.
+        The room, its target, mode and fan. With a room sensor it draws the day, without one a dial.
       </p>
-      <DemoGrid className="--multi">
-        <ClimateThermostatTile entityId="climate.thermostat_main" icon={<Icon path={mdiHomeThermometer} />} />
+      <DemoGrid size="M">
+        <ClimateThermostatTile
+          entityId="climate.thermostat_main"
+          temperatureHistoryEntityId="sensor.main_floor_temperature"
+          icon={<Icon path={mdiHomeThermometer} />}
+        />
+        <ClimateThermostatTile entityId="climate.sunroom" icon={<Icon path={mdiHomeThermometer} />} />
+      </DemoGrid>
+      <DemoGrid size="L" className="demo-grid--wide">
+        <ClimateThermostatTile
+          entityId="climate.thermostat_main"
+          temperatureHistoryEntityId="sensor.main_floor_temperature"
+          icon={<Icon path={mdiHomeThermometer} />}
+        />
+        <ClimateThermostatTile
+          entityId="climate.thermostat_main"
+          label="Main floor"
+          icon={<Icon path={mdiHomeThermometer} />}
+        />
       </DemoGrid>
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">AirPurifierTile (NEW)</h2>
+      <h2 className="demo-section__title">AirPurifierTile</h2>
       <p className="demo-section__note">
-        PM1/PM2.5/PM10 + filter life + fan presets. Animated airflow when active.
+        The air is the number and its word (US EPA breakpoints for PM2.5), the lamp and the sliders are the
+        machine.
       </p>
-      <DemoGrid className="--multi">
+      <DemoGrid size="M">
         <AirPurifierTile
           fanEntityId="fan.living_room_purifier"
           pm1EntityId="sensor.air_pm1"
           pm25EntityId="sensor.air_pm25"
           pm10EntityId="sensor.air_pm10"
           filterLifeEntityId="sensor.air_filter_life"
-          icon={<Icon path={mdiFan} />}
+        />
+        <AirPurifierTile
+          label="Workshop air"
+          fanEntityId="fan.workshop_purifier"
+          pm25EntityId="sensor.workshop_pm25"
+          filterLifeEntityId="sensor.workshop_filter_life"
+        />
+      </DemoGrid>
+      <DemoGrid size="L" className="demo-grid--wide">
+        <AirPurifierTile
+          fanEntityId="fan.living_room_purifier"
+          pm1EntityId="sensor.air_pm1"
+          pm25EntityId="sensor.air_pm25"
+          pm10EntityId="sensor.air_pm10"
+          filterLifeEntityId="sensor.air_filter_life"
         />
       </DemoGrid>
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">LightFanTile (NEW)</h2>
+      <h2 className="demo-section__title">LightFanTile</h2>
       <p className="demo-section__note">
-        Combined ceiling light + fan. Brightness slider, speed selector, direction toggle.
+        Two devices, two of everything: a lamp, a level, a day of history and a slider each.
       </p>
-      <DemoGrid className="--multi">
+      <DemoGrid size="M">
         <LightFanTile
+          label="Ceiling"
           lightEntityId="light.living_room_dimmer"
           fanEntityId="fan.ceiling_fan"
-          icon={<Icon path={mdiFan} />}
+        />
+        <LightFanTile
+          label="Porch ceiling"
+          lightEntityId="light.basement_workshop"
+          fanEntityId="fan.porch_fan"
         />
       </DemoGrid>
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">CurtainTile (NEW)</h2>
-      <p className="demo-section__note">Animated curtains that slide open/closed based on cover position.</p>
-      <DemoGrid>
-        <CurtainTile entityId="cover.living_room_curtains" icon={<Icon path={mdiWindowOpen} />} />
+      <h2 className="demo-section__title">CurtainTile · BlindsTile</h2>
+      <p className="demo-section__note">
+        A window that shows how far it is really open. Light comes in by day only.
+      </p>
+      <DemoGrid size="M">
+        <CurtainTile entityId="cover.living_room_curtains" icon={<Icon path={mdiCurtains} />} />
+        <CurtainTile entityId="cover.bedroom_curtains" icon={<Icon path={mdiCurtains} />} />
+        <BlindsTile entityId="cover.bedroom_blinds" icon={<Icon path={mdiBlinds} />} />
+        <BlindsTile entityId="cover.office_blinds" slatCount={8} icon={<Icon path={mdiBlinds} />} />
+      </DemoGrid>
+      <DemoGrid size="L" className="demo-grid--wide">
+        <CurtainTile entityId="cover.living_room_curtains" icon={<Icon path={mdiCurtains} />} />
+        <BlindsTile entityId="cover.bedroom_blinds" icon={<Icon path={mdiBlinds} />} />
       </DemoGrid>
     </section>
 
@@ -223,12 +273,25 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">VehicleTile (NEW)</h2>
-      <p className="demo-section__note">Car: battery + range + lock/start/climate controls.</p>
-      <DemoGrid>
+      <h2 className="demo-section__title">VehicleTile</h2>
+      <p className="demo-section__note">
+        How far it will go, the car with what is left in it, and what can be done from here.
+      </p>
+      <DemoGrid size="M">
         <VehicleTile
           entityId="sensor.tesla_model3"
-          icon={<Icon path={mdiHome} />}
+          icon={<Icon path={mdiCarElectric} />}
+          lockEntityId="lock.tesla_model3_lock"
+          climateEntityId="climate.tesla_model3_climate"
+          startEntityId="button.tesla_model3_remote_start"
+        />
+        <VehicleTile entityId="sensor.family_van" icon={<Icon path={mdiCarElectric} />} />
+        <VehicleTile entityId="sensor.farm_truck" icon={<Icon path={mdiCar} />} />
+      </DemoGrid>
+      <DemoGrid size="L" className="demo-grid--wide">
+        <VehicleTile
+          entityId="sensor.tesla_model3"
+          icon={<Icon path={mdiCarElectric} />}
           lockEntityId="lock.tesla_model3_lock"
           climateEntityId="climate.tesla_model3_climate"
           startEntityId="button.tesla_model3_remote_start"
@@ -365,7 +428,7 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">SceneButtonTile</h2>
-      <DemoGrid>
+      <DemoGrid size="S">
         <SceneButtonTile entityId="scene.good_morning" icon={<Icon path={mdiWeatherSunny} />} />
         <SceneButtonTile entityId="scene.movie_night" icon={<Icon path={mdiAutoFix} />} />
         <SceneButtonTile entityId="scene.bedtime" icon={<Icon path={mdiBed} />} />
@@ -423,9 +486,8 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">VacuumTile · BeehiveTile · IrrigationTile · GeneratorTile</h2>
+      <h2 className="demo-section__title">BeehiveTile · IrrigationTile · GeneratorTile</h2>
       <DemoGrid>
-        <VacuumTile entityId="vacuum.living_room" icon={<Icon path={mdiRobotVacuum} />} />
         <BeehiveTile
           weightEntityId="sensor.beehive_weight"
           tempEntityId="sensor.beehive_temp"
@@ -442,13 +504,6 @@ export const ComponentsDemo: FC = () => (
           ]}
         />
         <GeneratorTile entityId="sensor.generator" icon={<Icon path={mdiEngine} />} />
-      </DemoGrid>
-    </section>
-
-    <section className="demo-section">
-      <h2 className="demo-section__title">TimerTile</h2>
-      <DemoGrid>
-        <TimerTile entityId="timer.oven" icon={<Icon path={mdiTimerOutline} />} />
       </DemoGrid>
     </section>
 
@@ -527,20 +582,50 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">MediaPlayerTile</h2>
-      <p className="demo-section__note">
-        Track info + progress + transport. Animated equalizer when playing.
-      </p>
-      <DemoGrid className="--media">
+      <p className="demo-section__note">The cover, or a record whose arm is as far in as the song is.</p>
+      <DemoGrid size="M">
+        <MediaPlayerTile entityId="media_player.den" icon={<Icon path={mdiMusic} />} />
         <MediaPlayerTile entityId="media_player.living_room" icon={<Icon path={mdiMusic} />} />
+        <MediaPlayerTile entityId="media_player.tv" icon={<Icon path={mdiMusic} />} />
+        <MediaPlayerTile entityId="media_player.kitchen" icon={<Icon path={mdiMusic} />} />
+      </DemoGrid>
+      <DemoGrid size="L" className="demo-grid--wide">
+        <MediaPlayerTile entityId="media_player.living_room" icon={<Icon path={mdiMusic} />} />
+      </DemoGrid>
+    </section>
+
+    <section className="demo-section">
+      <h2 className="demo-section__title">VacuumTile</h2>
+      <p className="demo-section__note">The ring is the battery. The brush turns while it cleans.</p>
+      <DemoGrid size="M">
+        <VacuumTile entityId="vacuum.living_room" icon={<Icon path={mdiRobotVacuum} />} />
+        <VacuumTile entityId="vacuum.upstairs" icon={<Icon path={mdiRobotVacuum} />} />
+        <VacuumTile entityId="vacuum.workshop" icon={<Icon path={mdiRobotVacuum} />} />
+      </DemoGrid>
+    </section>
+
+    <section className="demo-section">
+      <h2 className="demo-section__title">TimerTile</h2>
+      <p className="demo-section__note">A turn of the dial is the whole time, the arc is what is left.</p>
+      <DemoGrid size="M">
+        <TimerTile entityId="timer.oven" icon={<Icon path={mdiTimerOutline} />} />
+        <TimerTile entityId="timer.tea" icon={<Icon path={mdiTimerOutline} />} />
+        <TimerTile entityId="timer.irrigation" icon={<Icon path={mdiTimerOutline} />} />
       </DemoGrid>
     </section>
 
     <section className="demo-section">
       <h2 className="demo-section__title">ColorPickerTile</h2>
       <p className="demo-section__note">
-        Hue strip + brightness. Commits hs_color on release, keeping the bulb's saturation.
+        A card of whites and colors, as big as the pane has room for. Any color in between is in the details.
       </p>
-      <DemoGrid>
+      <DemoGrid size="M">
+        <ColorPickerTile entityId="light.living_room_accent" icon={<Icon path={mdiPalette} />} />
+        <ColorPickerTile entityId="light.reading_lamp" icon={<Icon path={mdiPalette} />} />
+        <ColorPickerTile entityId="light.shelf_strip" icon={<Icon path={mdiPalette} />} />
+        <ColorPickerTile entityId="light.pantry" icon={<Icon path={mdiPalette} />} />
+      </DemoGrid>
+      <DemoGrid size="L" className="demo-grid--wide">
         <ColorPickerTile entityId="light.living_room_accent" icon={<Icon path={mdiPalette} />} />
       </DemoGrid>
     </section>
@@ -863,7 +948,7 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">SetpointTile</h2>
-      <DemoGrid>
+      <DemoGrid size="S">
         <SetpointTile entityId="climate.living_room" icon={<Icon path={mdiHomeThermometer} />} />
         <SetpointTile entityId="climate.bedroom" icon={<Icon path={mdiHomeThermometer} />} />
       </DemoGrid>

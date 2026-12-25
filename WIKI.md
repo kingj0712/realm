@@ -130,9 +130,9 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **AlarmTile** | Info | Active/clear alarm with pulsing outer glow when triggered and `●` indicator dot. |
 | **ToggleTile** | Control | A light or a switch: the lamp switches it, the rest of the pane opens the details. Since when, and how often in the last day. |
 | **ButtonTile** | Control | A state and the one thing to do about it. The verb follows the state (Open, Close, Stop, Unlock, Press) unless the pane sets its own words or service. |
-| **SetpointTile** | Control | Climate current → target with −/+ adjusters. Mode pill (heat/cool/off). |
+| **SetpointTile** | Control | A small thermostat: the room as the hero, the target between two buttons, the mode where there is height for it. Two targets in Heat/Cool. |
 | **SliderTile** | Control | A dimmable light: lamp, level, slider (`light.turn_on` with `brightness_pct` on release), four levels in a tall pane. |
-| **ColorPickerTile** | Control | Hue strip (rainbow gradient) + brightness slider. Swatch shows the light's real color; a hue change commits `hs_color` and keeps the current saturation. |
+| **ColorPickerTile** | Control | Brightness as the hero, the lamp in the light's color, and a card of whites and colors as big as the pane has room for. Hue, strength and white as sliders are in the details. |
 | **TankTile** | Visualization | Vertical tank SVG with animated liquid level. Color follows status thresholds. Tick marks at 25/50/75%. |
 | **GaugeTile** | Visualization | 270° arc gauge. Min/max range, smooth fill animation, thresholds. |
 | **DonutTile** | Visualization | Full radial percentage ring with center label. |
@@ -143,7 +143,7 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **HeatmapTile** | Visualization | Four weeks as a calendar, a row per week, today bottom right. Same two sources as HistoryBarsTile. |
 | **WeatherTile** | Info | Current condition icon + temp hero + humidity/wind/pressure strip + 3-day forecast row. |
 | **CameraTile** | Info | Camera viewport with corner brackets, REC dot pulse, live timestamp. NO-SIGNAL placeholder. |
-| **MediaPlayerTile** | Control | Album art + title/artist + progress + transport. Animated equalizer bars when playing. |
+| **MediaPlayerTile** | Control | Title, artist, cover, progress (drag to seek), transport and volume. Without a cover a record whose arm is as far in as the song is. Off and idle are states of their own. |
 | **EnergyFlowTile** | Visualization | Home use now and the mix it comes from, with a pipe per source. Thickness is power, dashes and arrow run its way, and a word says importing, exporting, charging. |
 | **ClockTile** | Info | Big mono time + day/date. Minute-aligned by default; optional seconds. |
 | **AreaListTile** | Group | Multiple entities per row, each cell typed (`value` / `binary` / `toggle`). The bedroom-style group tile. |
@@ -153,36 +153,36 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 | **CalendarTile** | Info | Upcoming events from a `calendar.*` entity with day/time + summary. |
 | **TodoListTile** | Info | Checkable items from a `todo.*` entity; clicking toggles status via `todo.update_item`. |
 | **PersonTile** | Info | Single person presence with avatar + zone + colored ring indicator. |
-| **SceneButtonTile** | Control | Large tap-to-activate scene button with flash animation on activation. |
+| **SceneButtonTile** | Control | One button that runs the scene, and when it last ran. From M up it lists what the scene sets (`entity_id`) and how that stands now. |
 | **NotificationFeedTile** | Info | Scrollable list of recent notifications with level dot (info/warn/alarm/ok). |
 | **WindCompassTile** | Visualization | Compass rose with a bearing marker on the rim + speed/unit center label. |
 | **SunMoonTile** | Visualization | Sunrise/sunset arc with the sun placed by time of day + sunrise/sunset times + moon phase glyph. |
 | **NetworkTile** | Info | Internet status with down/up Mbps and ping. Down arrow = info, up arrow = warn. |
 | **ServerStatsTile** | Info | CPU, RAM and disk of a host: three figures over three meters, and the day of CPU and RAM. |
-| **VacuumTile** | Control | Battery + state with start/stop/dock buttons. Spinner while active. |
+| **VacuumTile** | Control | What the robot is doing, a drawing with the battery as its ring, when it cleaned this week, and the buttons that make sense in its state. |
 | **BeehiveTile** | Homestead | Weight + temp + humidity with brood-temperature health check. |
 | **IrrigationTile** | Homestead | Per-zone running indicator, click to toggle. |
 | **TrashScheduleTile** | Homestead | Countdown days + next pickup date + type pill. |
 | **GeneratorTile** | Homestead | State pill + fuel bar (color by level) + last run + total runtime. |
 | **MailboxTile** | Homestead | Package count + mail count + last-delivery time. |
-| **TimerTile** | Info | Circular countdown ring with start/pause/cancel; ticks down each second. |
+| **TimerTile** | Info | A kitchen timer: the time left as the hero, a dial whose full turn is the whole time, start, pause, resume, cancel. |
 | **HVACScheduleTile** | Info | 24-hour stepped setpoint timeline with a current-hour cursor. |
-| **ClimateThermostatTile** | Control | Detailed thermostat: current/target+humidity, mode/fan/preset buttons. Boolean props (`showModeButtons`, `showFanButtons`, `showPresetButtons`, `showHumidity`, `showAction`) toggle each section. Use instead of SetpointTile for full control. |
-| **AirPurifierTile** | Control | PM1/2.5/10 + filter life bar + fan preset selector. Animated airflow when active. |
-| **LightFanTile** | Control | Combined ceiling light brightness slider + fan speed selector + direction toggle. |
-| **CurtainTile** | Control | Animated curtain panels that slide based on cover position. Position slider (0-100%) + OPEN/CLOSE buttons. |
+| **ClimateThermostatTile** | Control | The full thermostat: room, target, mode, fan, humidity. With `temperatureHistoryEntityId` it draws the day with the target in it, without one a dial. Booleans (`showModeButtons`, `showFanButtons`, `showPresetButtons`, `showHumidity`, `showAction`) say what the pane shows; the details always have everything. Drawn by `climatePane.tsx`, as SetpointTile is. |
+| **AirPurifierTile** | Control | PM2.5 and its word (US EPA breakpoints of 2024) as the hero, the lamp is the power, a slider the speed, then presets, the day's trend, PM1, PM10 and the filter. |
+| **LightFanTile** | Control | A ceiling fan with a light: two halves, each with a lamp, a level, a day (or week) of history and a slider. Presets and direction are in the details. |
+| **CurtainTile** | Control | A drawn window whose curtains stand where the real ones do, position slider, Open, Stop, Close. Shares `coverPane.tsx` with Blinds. |
 | **NASTile** | Info | Storage donut + read/write throughput + connected users. |
 | **SpeedTestTile** | Info | Down/up/ping with manual RUN TEST trigger (configurable service). |
 | **StarlinkTile** | Info | Throughput + ping + uptime + obstruction bar. |
 | **UDMTile** | Info | UniFi Dream Machine: WAN status, client count, throughput, uptime. |
-| **VehicleTile** | Control | Battery + range + lock/unlock/start/climate quick controls. Start needs `startEntityId` (button, script or switch) and is disabled without one. |
+| **VehicleTile** | Control | Charge or fuel as the hero, range, the car drawn with what is left in it, doors and climate in words. Buttons only for what is wired. Unlock and Start ask first. Start needs `startEntityId` (button, script or switch). |
 | **LaundryTile** | Info | Washer + dryer side-by-side with spinning-drum animation when running. Optional `washerExtras` / `dryerExtras` arrays add `{label, entityId}` rows below each appliance (door, mode, time remaining, etc.). |
 | **SankeyTile** | Visualization | Hand-rolled Sankey: sources → consumers on one shared scale, proportional ribbon widths, with an Unmetered node for whatever the two sides do not account for. A negative reading moves the node to the other column (grid export, battery charging), and W / kW / MW are converted to the first node's unit. |
 | **CountdownTile** | Info | D/H/M/S countdown to a target. Optional repeat (daily/weekly/monthly/yearly). |
 | **WeatherRadarTile** | Visualization | Iframe slot for windy/rainviewer; animated radar placeholder when no URL. |
 | **ApplianceTile** | Info | Generic Samsung/SmartThings appliance (cycle, time remaining, temps, door, power). |
 | **HomelabTile** | Info | Multi-host overview with CPU + RAM bars per host. |
-| **BlindsTile** | Control | Blinds descend from top of window, scale with cover position. Smooth CSS-animated SVG matrix transform. |
+| **BlindsTile** | Control | A drawn window whose blind hangs where the real one does, slats tilted if it reports a tilt. Position slider, Open, Stop, Close; the tilt is in the details. |
 | **WeeklyDigestTile** | Info | Pulls weekly digest text from a configurable endpoint. Default URL is empty so the tile shows a SAMPLE digest until you point it at your own service. Server must allow CORS from the HA origin. |
 | **EntityDetailModal** | (infra) | Generic detail modal — shows a chart + attributes table for an entity. Wire from any tile's `onClick`. Pattern: `useState(false)` → modal element conditional → onClick on BaseTile. |
 | **HeaderTile** | Misc | Section header text (no BaseTile chrome). Configurable text and optional subtitle. The rule is neutral: the old `accent` prop still loads from saved layouts but no longer colors anything. Drop above a group of tiles to label that section. Defaults to full width × 40px. |

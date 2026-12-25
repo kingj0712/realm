@@ -1,11 +1,14 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { usePaneValue } from '../../layout/PaneContext';
 import {
+  COL_GAP,
   TOUCH_COARSE,
   TOUCH_FINE,
+  bodyOver,
   capsWidth,
   fitsBeside,
   footPx,
+  heroRoom,
   listsFigures,
   numeralWidth,
   roomUnderLead,
@@ -30,6 +33,13 @@ export function useRoomFor(px: number, rows: number = 0): boolean {
   return usePaneValue(
     (box) => paneSizeFor(box.w, box.h).cls !== 'M' || roomUnderLead(box, footPx(box, rows, touch)) >= px,
   );
+}
+
+// Px of height a pane's body has over its `rows` rows of controls: for a picture
+// that stands beside the hero and has to be square.
+export function useRoomOver(rows: number): number {
+  const touch = useTouchPx();
+  return usePaneValue((box) => bodyOver(box, rows, touch));
 }
 
 // Does this pane list its figures (the `attrs` slot) next to a chart? Then the
@@ -61,6 +71,21 @@ export function useRoomBeside(
   return usePaneValue(
     (box) => paneSizeFor(box.w, box.h).cls !== 'S' || fitsBeside(box, width + lead, side, line),
   );
+}
+
+// Is there room for one of these words behind the number, on the same line, in the
+// smallest step of a state word? For a number that has a name (air quality).
+export function useRoomAfter(
+  hero: { value: string; unit?: string },
+  lead: number,
+  words: readonly string[],
+): boolean {
+  const widest = Math.max(0, ...words.map((word) => wordWidth(word, 'min')));
+  return usePaneValue((box) => {
+    const { h } = paneSizeFor(box.w, box.h);
+    const room = heroRoom(box, { graphic: false, micro: false, split: true });
+    return lead + numeralWidth(hero.value.length, hero.unit ?? '', h, h) + COL_GAP + widest <= room;
+  });
 }
 
 // --touch-min in px, for the arithmetic: 32 with a mouse, 48 with a finger.

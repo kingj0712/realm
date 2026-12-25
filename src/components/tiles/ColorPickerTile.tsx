@@ -1,8 +1,41 @@
-import type { ChangeEvent, CSSProperties, FC, ReactNode } from 'react';
-import { useState } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity, useHass } from '../../hass';
-import { hsToRgb, rgbToHs, type Hs, type Rgb } from '../../format/color';
+import { useState, type FC, type ReactNode } from 'react';
+import { BaseTile } from './BaseTile';
+import { MissingTile } from './MissingTile';
+import { Named } from './Named';
+import { ColorChart } from './ColorChart';
+import {
+  askedNumbers,
+  chartFor,
+  colorCommand,
+  colorName,
+  readColor,
+  readKelvin,
+  skillsOf,
+  whiteCommand,
+  whiteName,
+} from './lightColor';
+import { useEntityDisplay } from '../../hass';
+import { hsToRgb, kelvinToRgb, lampColor, type Hs } from '../../format/color';
+import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  ContextLine,
+  Hero,
+  Lamp,
+  Slider,
+  StateWord,
+  Switch,
+  brightnessOf,
+  dimCommand,
+  lampIcons,
+  switchCommand,
+  useCommand,
+  useLampLead,
+  usePaneSize,
+  usePaneValue,
+  useStateStory,
+  useTouchPx,
+} from '../pane';
+import { paneSizeFor } from '../../layout/paneSize';
 
 interface ColorPickerTileProps {
   entityId: string;
@@ -10,134 +43,227 @@ interface ColorPickerTileProps {
   icon?: ReactNode;
 }
 
-// What the light is showing right now, as HA reports it. hs_color is the
-// direct answer; rgb_color is the fallback for integrations that only send
-// that. A light that is off (or has never had a color) reports neither.
-function readColor(attrs: Record<string, unknown>): { hs: Hs; rgb: Rgb } | null {
-  const hs = attrs.hs_color;
-  const rgb = attrs.rgb_color;
-  const isNumbers = (v: unknown, n: number): v is number[] =>
-    Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x));
-  if (isNumbers(rgb, 3)) {
-    const c: Rgb = [rgb[0], rgb[1], rgb[2]];
-    return { hs: isNumbers(hs, 2) ? [hs[0], hs[1]] : rgbToHs(c[0], c[1], c[2]), rgb: c };
-  }
-  if (isNumbers(hs, 2)) return { hs: [hs[0], hs[1]], rgb: hsToRgb(hs[0], hs[1]) };
-  return null;
-}
+const percent = (value: number) => `${value}%`;
+const kelvins = (value: number) => `${value} K`;
+const rgb = (color: readonly number[]) => `rgb(${color.join(', ')})`;
 
+// The tracks show what is being chosen.
+const track = (colors: ReadonlyArray<readonly number[]>) =>
+  `linear-gradient(90deg, ${colors.map(rgb).join(', ')})`;
+const HUES = track([0, 60, 120, 180, 240, 300, 360].map((hue) => hsToRgb(hue, 100)));
+const strengths = (hue: number) => track([hsToRgb(hue, 0), hsToRgb(hue, 100)]);
+const whites = (min: number, max: number) =>
+  track([0, 0.25, 0.5, 0.75, 1].map((s) => kelvinToRgb(min + (max - min) * s)));
+
+// A light with colors. How bright is the number, the lamp has the light's color, and
+// the chart takes it to another one.
 export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, icon }) => {
-  const entity = useEntity(entityId);
-  const store = useHass();
-  const [dragHue, setDragHue] = useState<number | null>(null);
-  const [dragBright, setDragBright] = useState<number | null>(null);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const display = useEntityDisplay(entityId);
+  const command = useCommand(entityId);
+  const lead = useLampLead();
+  const touch = useTouchPx();
+  const { cls, w } = usePaneSize();
+  const [level, setLevel] = useState<number | null>(null);
+  const [tint, setTint] = useState<Hs | null>(null);
+  const [warmth, setWarmth] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const story = useStateStory({
+    entity: display.missing ? null : display.entity,
+    describe: (state) => ({
+      text: state === 'off' ? 'Off' : 'On',
+      tone: state === 'off' ? 'rest' : 'active',
+    }),
+    activeWord: 'On',
+    quiet: 'No change',
+  });
+  // Swatches across and down, none smaller than a press needs. In a short pane they
+  // stand beside the number, if there is room.
+  const chartSize = usePaneValue((box) => {
+    const { cls: size, h } = paneSizeFor(box.w, box.h);
+    const wide = size === 'L' || size === 'XL';
+    const w =
+      size === 'S'
+        ? box.w - 24 - 128
+        : size === 'W'
+          ? box.w - 24 - 432
+          : wide
+            ? (box.w - 56) / 2
+            : box.w - 24;
+    const rowPx = Math.max(36, touch);
+    const foot = h === 'tall' && !wide ? 16 + touch * 2 : 48;
+    const tall = size === 'S' ? 0 : size === 'W' ? 64 : wide ? box.h - 48 : box.h - 48 - 76 - 16 - foot;
+    const across = Math.min(8, Math.floor((w + 4) / rowPx));
+    return size === 'S' && across < 4 ? '0|0' : `${across}|${Math.max(1, Math.floor((tall + 4) / rowPx))}`;
+  });
+  const [columns, rowsDown] = chartSize.split('|').map(Number);
 
-  if (!entity) {
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div className="color-picker-tile">n/a</div>
-      </BaseTile>
-    );
-  }
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
+  const entity = display.entity;
 
-  // Notes to self: the swatch is the bulb's real color. It used to be rebuilt
-  // from the hue alone at full saturation, so a pastel bulb showed vivid and a
-  // white one showed red.
-  const color = readColor(entity.attributes);
-  const realHue = color ? Math.round(color.hs[0]) : 0;
-  // Saturation to keep when only the hue changes. A bulb with no color yet (or
-  // sitting on pure white) has none to keep, and hue at 0% saturation is still
-  // white, so the slider would look dead. Picking a hue there means "give me
-  // that color", which is full saturation.
-  const keepSaturation = color && color.hs[1] >= 1 ? color.hs[1] : 100;
-  const brightnessRaw = entity.attributes.brightness as number | undefined;
-  const realBright = brightnessRaw != null ? Math.round((brightnessRaw / 255) * 100) : 100;
+  const { attributes } = entity;
+  const on = entity.state !== 'off';
+  const skills = skillsOf(attributes);
+  const kelvin = on ? readKelvin(attributes) : null;
+  const color = on ? readColor(attributes) : null;
+  const pending = command.phase === 'pending';
 
-  const hue = dragHue ?? realHue;
-  const bright = dragBright ?? realBright;
-  // While dragging, preview the hue under the thumb at the saturation the
-  // commit will send. At rest, show exactly what the light reports. A light
-  // reporting no color gets an empty swatch, not an invented one.
-  const preview = dragHue != null ? hsToRgb(dragHue, keepSaturation) : (color?.rgb ?? null);
-  const previewRgb = preview ? `rgb(${preview[0]}, ${preview[1]}, ${preview[2]})` : undefined;
-  const isOn = entity.state === 'on';
-  const status: TileStatus = isOn ? 'info' : 'idle';
+  // ---- brightness ----
+  const reported = brightnessOf(entity);
+  const asked = typeof command.value === 'number' ? command.value : undefined;
+  const shown = level ?? asked ?? reported;
+  const wanted = command.value === 'on' || command.value === 'off' ? command.value === 'on' : on;
+  const toggle = () => command.send(switchCommand(entityId, !wanted));
+  const slider = (
+    <Slider
+      label={`${friendly} brightness`}
+      value={reported}
+      requested={asked}
+      format={percent}
+      pending={pending && asked != null}
+      onDraft={setLevel}
+      onCommit={(value) => command.send(dimCommand(value))}
+    />
+  );
 
-  const onHueChange = (e: ChangeEvent<HTMLInputElement>) => setDragHue(Number(e.target.value));
-  const onBrightChange = (e: ChangeEvent<HTMLInputElement>) => setDragBright(Number(e.target.value));
-
-  const commitHue = () => {
-    if (dragHue == null) return;
-    // hs_color changes the hue and leaves the saturation where it was. The old
-    // call sent a full-saturation rgb_color, which wiped a pastel setting the
-    // moment the slider was touched.
-    store.callService(
-      'light',
-      'turn_on',
-      { hs_color: [dragHue, Math.round(keepSaturation * 10) / 10] },
-      { entity_id: entityId },
-    );
-    setDragHue(null);
-  };
-
-  const commitBright = () => {
-    if (dragBright == null) return;
-    if (dragBright === 0) {
-      store.callService('light', 'turn_off', undefined, { entity_id: entityId });
-    } else {
-      store.callService('light', 'turn_on', { brightness_pct: dragBright }, { entity_id: entityId });
-    }
-    setDragBright(null);
-  };
-
-  return (
-    <BaseTile label={friendly} status={status} icon={icon} pill={isOn ? 'ON' : 'OFF'}>
-      <div className="color-picker-tile">
-        <div className="color-picker-tile__swatch-row">
-          <div
-            className="color-picker-tile__swatch"
-            style={previewRgb ? { background: previewRgb } : undefined}
-          />
-          <div className="color-picker-tile__readout">
-            <span className="color-picker-tile__rgb">{previewRgb ?? 'no color'}</span>
-            <span className="color-picker-tile__bright">{bright}% bright</span>
-          </div>
-        </div>
-        <input
-          type="range"
-          className="color-picker-tile__hue"
-          min={0}
-          max={360}
-          step={1}
-          value={hue}
-          onChange={onHueChange}
-          onMouseUp={commitHue}
-          onTouchEnd={commitHue}
-          onKeyUp={commitHue}
-          aria-label="hue"
-        />
-        <input
-          type="range"
-          className="color-picker-tile__bright-slider"
-          min={0}
-          max={100}
-          step={1}
-          value={bright}
-          onChange={onBrightChange}
-          onMouseUp={commitBright}
-          onTouchEnd={commitBright}
-          onKeyUp={commitBright}
-          style={
-            {
-              // With no color the track keeps the stylesheet's default fill.
-              ...(previewRgb ? { ['--slider-fg' as string]: previewRgb } : {}),
-              ['--slider-pct' as string]: `${bright}%`,
-            } as CSSProperties
+  // ---- color ----
+  const askedColor = askedNumbers(command.value, 'color') as Hs | null;
+  const askedKelvin = askedNumbers(command.value, 'white')?.[0];
+  const chart = (across: number, down: number) => (
+    <ColorChart
+      label={`${friendly} colors`}
+      swatches={chartFor(skills, across, down)}
+      columns={across}
+      hs={kelvin == null ? (color?.hs ?? null) : null}
+      kelvin={kelvin}
+      requested={command.value}
+      dim={!on}
+      onPick={(swatch) => command.send(swatch.spec)}
+    />
+  );
+  // Any color, for the details. A white has a hue nobody can see; start from red.
+  const hs: Hs = askedColor ?? color?.hs ?? [0, 0];
+  const mix = tint ?? hs;
+  const tune = (name: string, index: 0 | 1, background: string) => (
+    <Named name={name}>
+      <div className="color-slider">
+        <Slider
+          label={`${friendly} ${name.toLowerCase()}`}
+          value={Math.round(color?.hs[index] ?? 0)}
+          requested={askedColor?.[index]}
+          max={index === 0 ? 359 : 100}
+          format={(v) => (index === 0 ? colorName([v, 100]) : percent(v))}
+          track={background}
+          onDraft={(v) => setTint(v == null ? null : index === 0 ? [v, hs[1]] : [hs[0], v])}
+          // At 0% every hue is white. Choosing one means wanting to see it.
+          onCommit={(v) =>
+            command.send(colorCommand(index === 0 ? [v, hs[1] < 10 ? 100 : hs[1]] : [hs[0], v]))
           }
-          aria-label="brightness"
         />
       </div>
-    </BaseTile>
+    </Named>
+  );
+  const warm = skills.white && (
+    <div className="color-slider">
+      <Slider
+        label={`${friendly} white`}
+        value={kelvin ?? Math.round((skills.white.min + skills.white.max) / 200) * 100}
+        requested={askedKelvin}
+        min={skills.white.min}
+        max={skills.white.max}
+        step={50}
+        nudge={250}
+        format={kelvins}
+        track={whites(skills.white.min, skills.white.max)}
+        pending={pending && askedKelvin != null}
+        onDraft={setWarmth}
+        onCommit={(value) => command.send(whiteCommand(value))}
+      />
+    </div>
+  );
+
+  // What it shows, or what is being picked, in words.
+  const name = tint
+    ? colorName(tint)
+    : warmth != null
+      ? `${whiteName(warmth)}, ${kelvins(warmth)}`
+      : kelvin != null
+        ? whiteName(kelvin)
+        : color
+          ? colorName(color.hs)
+          : '';
+  const line =
+    name && tint == null && warmth == null
+      ? `${name}, ${w === 'narrow' ? '' : 'on '}${lower(story.line)}`
+      : name || story.line;
+
+  const short = cls === 'S' || cls === 'W';
+  // At M there is one block between the line and the slider: the chart, or the
+  // whites of a light that has nothing else.
+  const rows = short || (cls === 'M' && skills.color) ? [slider] : [slider, warm];
+  const field = !short || cls === 'W' ? skills.color && chart(columns, rowsDown) : null;
+  return (
+    <>
+      <BaseTile
+        entityId={entityId}
+        label={friendly}
+        status={on ? 'info' : 'idle'}
+        meta={story.held}
+        command={command}
+        onClick={() => setOpen(true)}
+        primary={
+          <>
+            <Lamp
+              state={on ? 'on' : 'off'}
+              pending={pending && (command.value === 'on' || command.value === 'off')}
+              {...lampIcons(icon, entityId)}
+              color={lampColor(entity)}
+              label={friendly}
+              onPress={toggle}
+            />
+            {shown > 0 || shown !== reported ? (
+              <Hero value={String(shown)} unit="%" requested={shown !== reported} lead={lead} />
+            ) : (
+              <StateWord text={on ? 'On' : 'Off'} words={['On', 'Off']} active={on} lead={lead} />
+            )}
+            {cls === 'S' && columns > 0 && chart(columns, 1)}
+          </>
+        }
+        context={<ContextLine>{line}</ContextLine>}
+        flex={
+          (cls === 'W' && field ? <div className="chart-line">{field}</div> : field) ||
+          (short ? undefined : story.flex)
+        }
+        flexAtXL={field ? 'side' : 'under'}
+        attrs={cls === 'M' || cls === 'T' || cls === 'W' ? undefined : story.attrs}
+        footerAtS="under"
+        footerRows={2}
+        footer={rows.filter(Boolean)}
+      />
+      {open && (
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={on ? 'On' : 'Off'}
+          onClose={() => setOpen(false)}
+          controls={
+            <>
+              <Named
+                name="Brightness"
+                aside={<Switch on={on} word={on ? 'On' : 'Off'} label={friendly} onChange={toggle} />}
+              >
+                {slider}
+              </Named>
+              {skills.color && tune('Color', 0, HUES)}
+              {skills.color && tune('Strength', 1, strengths(mix[0]))}
+              {warm && <Named name="White">{warm}</Named>}
+              <div className="color-chart-box">{chart(8, skills.color ? 3 : 1)}</div>
+            </>
+          }
+        />
+      )}
+    </>
   );
 };
+
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);

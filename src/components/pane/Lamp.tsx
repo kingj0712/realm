@@ -1,4 +1,4 @@
-import type { FC, KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { CSSProperties, FC, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { mdiAlert, mdiAlertBox } from '@mdi/js';
 import { usePaneSize } from '../../layout/PaneContext';
 import { Icon } from '../Icon';
@@ -31,6 +31,9 @@ interface LampProps {
   // A light that reports a color lights the lamp with it. Clamp it to 3:1
   // against the pane first (format/color.ts).
   color?: string;
+  // Seconds the glyph takes to turn once, while the thing itself turns (a fan).
+  // Faster means more; never under 2 (spec 8.4). Still under reduced motion.
+  turns?: number;
   // What it switches, for a screen reader: "Porch light". Not what a press does:
   // aria-pressed already says whether it is on.
   label: string;
@@ -44,7 +47,16 @@ interface LampProps {
 //   here, so it never also opens the pane's details.
 // - The lamp acts, anywhere else opens the details. A pane never does both with
 //   one press.
-export const Lamp: FC<LampProps> = ({ state, pending = false, icon, iconOn, color, label, onPress }) => {
+export const Lamp: FC<LampProps> = ({
+  state,
+  pending = false,
+  icon,
+  iconOn,
+  color,
+  turns,
+  label,
+  onPress,
+}) => {
   const { h } = usePaneSize();
   const on = state === 'on';
   const press = (e: MouseEvent) => {
@@ -52,11 +64,17 @@ export const Lamp: FC<LampProps> = ({ state, pending = false, icon, iconOn, colo
     onPress?.();
   };
   const keep = (e: KeyboardEvent) => e.stopPropagation();
+  const turning = on && turns != null;
   return (
     <button
       type="button"
-      className={`lamp lamp--${state}${pending ? ' is-pending' : ''}`}
-      style={on && color ? { backgroundColor: color } : undefined}
+      className={`lamp lamp--${state}${pending ? ' is-pending' : ''}${turning ? ' is-turning' : ''}`}
+      style={
+        {
+          backgroundColor: on ? color : undefined,
+          '--turn': turning ? `${Math.max(2, turns)}s` : undefined,
+        } as CSSProperties
+      }
       aria-label={label}
       aria-pressed={on}
       disabled={state === 'unavailable' || !onPress}

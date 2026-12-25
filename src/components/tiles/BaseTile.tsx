@@ -91,6 +91,14 @@ interface BaseTileProps {
   // the whole width. For a slider, which wants the width more than the pane
   // wants a second line.
   footerAtS?: 'beside' | 'under';
+  // How many rows of controls this pane wants, when that is more than the usual
+  // one (two in a tall pane). For a pane whose block under the hero IS its
+  // controls. It gets as many as fit; the first ones of `footer` stay.
+  footerRows?: number;
+  // 'side': at XL the flex block stands beside the hero, the figures and the
+  // controls, like it does at L, and not between them. For a picture or a chart
+  // that wants the height more than the width.
+  flexAtXL?: 'under' | 'side';
 
   // Everything an unmigrated tile draws.
   children?: ReactNode;
@@ -119,6 +127,8 @@ type SlotProps = Pick<
   | 'visual'
   | 'footer'
   | 'footerAtS'
+  | 'footerRows'
+  | 'flexAtXL'
   | 'command'
 >;
 
@@ -140,12 +150,17 @@ const Slots: FC<SlotProps> = ({
   visual,
   footer,
   footerAtS = 'beside',
+  footerRows,
+  flexAtXL = 'under',
   command,
 }) => {
   const { cls } = usePaneSize();
   const touch = useTouchPx();
   const wanted = (Array.isArray(footer) ? footer : [footer]).filter((row) => row != null && row !== false);
-  const rows = wanted.slice(0, usePaneValue(footRows));
+  const rows = wanted.slice(
+    0,
+    usePaneValue((box) => footRows(box, footerRows, touch)),
+  );
   const foot = usePaneValue((box) => footPx(box, rows.length, touch));
   const figures = usePaneValue((box) => listsFigures(box, foot));
   // A regular pane dragged very low has a hero, a line, and nothing under it.
@@ -180,6 +195,7 @@ const Slots: FC<SlotProps> = ({
   if (rows.length > 0) classes.push('has-foot');
   if (rows.length > 0 && short && !under) classes.push('has-side');
   if (under) classes.push('has-under');
+  if (cls === 'XL' && flexAtXL === 'side' && show.flex) classes.push('flex-beside');
   return (
     <FootContext.Provider value={foot}>
       <div className={classes.join(' ')}>

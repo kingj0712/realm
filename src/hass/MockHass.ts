@@ -8,7 +8,9 @@ import type { HassEntity } from '../types';
 import { createDemoHistory } from './demoHistory';
 import { HassStore } from './HassStore';
 import { uid } from './uid';
-import { hsToRgb, rgbToHs } from '../format/color';
+import { positionAt } from '../components/tiles/media';
+import { readTimer } from '../components/tiles/timer';
+import { hsToRgb, kelvinToRgb, rgbToHs } from '../format/color';
 import { BACKYARD, FRONT_PORCH } from './demoPictures';
 
 // ---- Demo clock -------------------------------------------------------------
@@ -185,6 +187,8 @@ export const CHANGED_MINS_AGO: Record<string, number> = {
   'switch.irrigation_zone_2': 18,
   'camera.backyard': 2,
   'vacuum.living_room': 190,
+  'vacuum.upstairs': 17,
+  'vacuum.workshop': 44,
   // Nothing has burned lately.
   'binary_sensor.smoke_basement': 41 * DAY_MIN,
   // The line has been up since the last outage, 26 days ago.
@@ -274,6 +278,33 @@ const initialStates: Record<string, HassEntity> = {
     rgb_color: [255, 128, 64],
     supported_color_modes: ['rgb'],
   }),
+  // The other three kinds of light a color pane meets: colors and whites, off,
+  // and whites alone.
+  'light.reading_lamp': ent('light.reading_lamp', 'on', {
+    friendly_name: 'Reading Lamp',
+    brightness: 166,
+    color_mode: 'color_temp',
+    color_temp_kelvin: 2700,
+    min_color_temp_kelvin: 2000,
+    max_color_temp_kelvin: 6500,
+    rgb_color: [255, 167, 88],
+    hs_color: [28.4, 65.5],
+    supported_color_modes: ['color_temp', 'hs'],
+  }),
+  'light.shelf_strip': ent('light.shelf_strip', 'off', {
+    friendly_name: 'Shelf Strip',
+    supported_color_modes: ['hs'],
+  }),
+  'light.pantry': ent('light.pantry', 'on', {
+    friendly_name: 'Pantry',
+    brightness: 230,
+    color_mode: 'color_temp',
+    color_temp_kelvin: 4000,
+    min_color_temp_kelvin: 2700,
+    max_color_temp_kelvin: 5000,
+    rgb_color: [255, 206, 166],
+    supported_color_modes: ['color_temp'],
+  }),
   'cover.garage_door': ent('cover.garage_door', 'closed', {
     friendly_name: 'Garage Door',
     device_class: 'garage',
@@ -327,6 +358,7 @@ const initialStates: Record<string, HassEntity> = {
     current_temperature: 68,
     temperature: 70,
     hvac_modes: ['off', 'heat', 'cool', 'auto'],
+    hvac_action: 'heating',
     min_temp: 50,
     max_temp: 85,
     target_temp_step: 1,
@@ -337,6 +369,7 @@ const initialStates: Record<string, HassEntity> = {
     current_temperature: 73,
     temperature: 68,
     hvac_modes: ['off', 'heat', 'cool', 'auto'],
+    hvac_action: 'cooling',
     min_temp: 50,
     max_temp: 85,
     target_temp_step: 1,
@@ -493,12 +526,54 @@ const initialStates: Record<string, HassEntity> = {
     media_position: 158,
     // media_position is only true at this instant. A tile that wants a moving
     // progress bar adds the time since then while the state is 'playing'.
-    // The play and pause handlers below do not re-stamp it yet.
     media_position_updated_at: rel(0),
     volume_level: 0.35,
     source: 'Spotify',
+    source_list: ['Spotify', 'Radio', 'TV', 'Line in'],
     entity_picture: null,
-    supported_features: 152431,
+    // Pause, seek, volume, mute, previous, next, on, off, source, play.
+    supported_features: 18879,
+  }),
+  // Off, a film that is paused, and a player that has only a title.
+  'media_player.kitchen': ent('media_player.kitchen', 'off', {
+    friendly_name: 'Kitchen Speaker',
+    supported_features: 18879,
+  }),
+  'media_player.tv': ent('media_player.tv', 'paused', {
+    friendly_name: 'Living Room TV',
+    media_title: 'The One Where the Whole House Watches the Moon Landing',
+    media_series_title: 'Homestead Nights',
+    media_season: 2,
+    media_episode: 7,
+    media_duration: 3260,
+    media_position: 1431,
+    media_position_updated_at: rel(-6),
+    volume_level: 0.6,
+    source: 'Plex',
+    supported_features: 18879,
+  }),
+  // The one with a cover, drawn here so that the demo loads nothing.
+  'media_player.den': ent('media_player.den', 'playing', {
+    friendly_name: 'Den',
+    media_title: 'Morning Chores',
+    media_artist: 'The Gate Hinges',
+    media_album_name: 'Frost Dates',
+    media_duration: 214,
+    media_position: 61,
+    media_position_updated_at: rel(0),
+    volume_level: 0.45,
+    is_volume_muted: false,
+    source: 'Radio',
+    source_list: ['Spotify', 'Radio', 'TV', 'Line in'],
+    entity_picture: `data:image/svg+xml,${encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><path fill="#1f3a4d" d="M0 0h300v300H0z"/><circle cx="206" cy="112" r="52" fill="#e8b04a"/><path fill="#2f5d50" d="M0 190l90-60 80 70 60-40 70 50v90H0z"/><path fill="#173029" d="M0 240l110-40 190 50v50H0z"/></svg>',
+    )}`,
+    supported_features: 18879,
+  }),
+  'media_player.office': ent('media_player.office', 'idle', {
+    friendly_name: 'Office Radio',
+    volume_level: 0.2,
+    supported_features: 16517,
   }),
 
   // -- new entities for the 20-tile expansion -------------------------------
@@ -561,9 +636,34 @@ const initialStates: Record<string, HassEntity> = {
   }),
 
   // Scenes
-  'scene.movie_night': ent('scene.movie_night', 'unknown', { friendly_name: 'Movie Night' }),
-  'scene.good_morning': ent('scene.good_morning', 'unknown', { friendly_name: 'Good Morning' }),
-  'scene.bedtime': ent('scene.bedtime', 'unknown', { friendly_name: 'Bedtime' }),
+  // As in HA: the state is the moment of the last run ('unknown' before the first),
+  // and entity_id lists what the scene sets.
+  'scene.movie_night': ent('scene.movie_night', rel(-2 * DAY_MIN - 85), {
+    friendly_name: 'Movie Night',
+    entity_id: [
+      'light.living_room_dimmer',
+      'light.living_room_accent',
+      'light.kitchen_main',
+      'cover.living_room_curtains',
+    ],
+  }),
+  'scene.good_morning': ent('scene.good_morning', rel(-STORY.goodMorning), {
+    friendly_name: 'Good Morning',
+    entity_id: [
+      'light.kitchen_main',
+      'cover.bedroom_blinds',
+      'cover.living_room_curtains',
+      'light.master_bedroom',
+      'switch.porch_light',
+      'fan.ceiling_fan',
+      'climate.living_room',
+    ],
+  }),
+  'scene.bedtime': ent('scene.bedtime', rel(-minsSinceClock(22, 40)), {
+    friendly_name: 'Bedtime',
+    entity_id: ['light.master_bedroom', 'light.kitchen_main', 'cover.bedroom_blinds'],
+  }),
+  // Never run, and it does not say what it sets.
   'scene.away_mode': ent('scene.away_mode', 'unknown', { friendly_name: 'Away Mode' }),
 
   // Notifications
@@ -664,7 +764,24 @@ const initialStates: Record<string, HassEntity> = {
     battery_level: 87,
     fan_speed: 'auto',
     fan_speed_list: ['eco', 'auto', 'performance'],
-    supported_features: 12347,
+    // Start, pause, stop, return home, suction, battery, locate.
+    supported_features: 12924,
+  }),
+  // One at work, and one that got no further.
+  'vacuum.upstairs': ent('vacuum.upstairs', 'cleaning', {
+    friendly_name: 'Upstairs Robot',
+    battery_level: 64,
+    fan_speed: 'performance',
+    fan_speed_list: ['eco', 'auto', 'performance'],
+    supported_features: 12924,
+  }),
+  'vacuum.workshop': ent('vacuum.workshop', 'error', {
+    friendly_name: 'Workshop Robot',
+    battery_level: 14,
+    fan_speed: 'auto',
+    fan_speed_list: ['eco', 'auto', 'performance'],
+    error: 'Brush is stuck',
+    supported_features: 12924,
   }),
 
   // Beehive
@@ -726,6 +843,11 @@ const initialStates: Record<string, HassEntity> = {
     remaining: '00:24:18',
     finishes_at: rel(STORY.ovenTimerLeft),
   }),
+  'timer.tea': ent('timer.tea', 'paused', {
+    friendly_name: 'Bread Proof',
+    duration: '0:45:00',
+    remaining: '0:12:40',
+  }),
   'timer.irrigation': ent('timer.irrigation', 'idle', {
     friendly_name: 'Irrigation',
     duration: '00:30:00',
@@ -762,6 +884,27 @@ const initialStates: Record<string, HassEntity> = {
     target_temp_step: 1,
   }),
 
+  // The room sensor behind it. Same reading as its current_temperature: the
+  // thermostat pane draws this one's history. Change both together.
+  'sensor.main_floor_temperature': ent('sensor.main_floor_temperature', '68.5', {
+    friendly_name: 'Main Floor Temp',
+    unit_of_measurement: '°F',
+    device_class: 'temperature',
+  }),
+  // A second one between two setpoints, resting.
+  'climate.sunroom': ent('climate.sunroom', 'heat_cool', {
+    friendly_name: 'Sunroom',
+    current_temperature: 71,
+    target_temp_low: 66,
+    target_temp_high: 74,
+    hvac_modes: ['off', 'heat', 'cool', 'heat_cool'],
+    hvac_action: 'idle',
+    unit_of_measurement: '°F',
+    min_temp: 50,
+    max_temp: 90,
+    target_temp_step: 1,
+  }),
+
   // AirPurifierTile
   'fan.living_room_purifier': ent('fan.living_room_purifier', 'on', {
     friendly_name: 'Air Purifier',
@@ -778,6 +921,24 @@ const initialStates: Record<string, HassEntity> = {
     unit_of_measurement: '%',
   }),
 
+  // A second one, for the other half of the scale: off, in bad air, with a filter
+  // that is due.
+  'fan.workshop_purifier': ent('fan.workshop_purifier', 'off', {
+    friendly_name: 'Workshop Purifier',
+    percentage: 0,
+    percentage_step: 33.33,
+    preset_modes: ['auto', 'sleep', 'turbo'],
+    preset_mode: null,
+  }),
+  'sensor.workshop_pm25': ent('sensor.workshop_pm25', '61', {
+    friendly_name: 'Workshop PM2.5',
+    unit_of_measurement: 'µg/m³',
+  }),
+  'sensor.workshop_filter_life': ent('sensor.workshop_filter_life', '6', {
+    friendly_name: 'Workshop Filter',
+    unit_of_measurement: '%',
+  }),
+
   // LightFanTile
   'fan.ceiling_fan': ent('fan.ceiling_fan', 'on', {
     friendly_name: 'Ceiling Fan',
@@ -788,6 +949,9 @@ const initialStates: Record<string, HassEntity> = {
     preset_mode: null,
   }),
 
+  // A switched one: no speeds, no presets.
+  'fan.porch_fan': ent('fan.porch_fan', 'off', { friendly_name: 'Porch Fan' }),
+
   // CurtainTile
   'cover.living_room_curtains': ent('cover.living_room_curtains', 'open', {
     friendly_name: 'Living Curtains',
@@ -796,7 +960,22 @@ const initialStates: Record<string, HassEntity> = {
     supported_features: 15,
   }),
 
+  'cover.bedroom_curtains': ent('cover.bedroom_curtains', 'closed', {
+    friendly_name: 'Bedroom Curtains',
+    device_class: 'curtain',
+    current_position: 0,
+    supported_features: 15,
+  }),
+
   // BlindsTile
+  // Down, with the slats half open: the only one that reports its tilt.
+  'cover.office_blinds': ent('cover.office_blinds', 'closed', {
+    friendly_name: 'Office Blinds',
+    device_class: 'blind',
+    current_position: 0,
+    current_tilt_position: 50,
+    supported_features: 255,
+  }),
   'cover.bedroom_blinds': ent('cover.bedroom_blinds', 'open', {
     friendly_name: 'Bedroom Blinds',
     device_class: 'blind',
@@ -852,6 +1031,23 @@ const initialStates: Record<string, HassEntity> = {
     locked: true,
     climate_on: false,
     charging: false,
+  }),
+  'sensor.family_van': ent('sensor.family_van', 'parked', {
+    friendly_name: 'Family Van',
+    battery_level: 41,
+    fuel_level: 88,
+    range_miles: 14,
+    charging: true,
+    locked: false,
+    climate_on: false,
+    odometer: 31245,
+    tire_pressure: 36,
+  }),
+  'sensor.farm_truck': ent('sensor.farm_truck', 'driving', {
+    friendly_name: 'Farm Truck',
+    fuel_level: 16,
+    range_miles: 58,
+    odometer: 128410,
   }),
   'lock.tesla_model3_lock': ent('lock.tesla_model3_lock', 'locked', { friendly_name: 'Tesla Lock' }),
   'climate.tesla_model3_climate': ent('climate.tesla_model3_climate', 'off', {
@@ -957,12 +1153,21 @@ export function createMockStore(): HassStore {
           else if (typeof brightAbs === 'number') attrs.brightness = brightAbs;
           // Like HA, keep hs_color and rgb_color in step whichever one the
           // caller sent, so a tile reading either sees the new color.
+          const kelvin = serviceData?.color_temp_kelvin;
           if (Array.isArray(rgb) && rgb.length === 3) {
             attrs.rgb_color = rgb;
             attrs.hs_color = rgbToHs(rgb[0], rgb[1], rgb[2]);
+            attrs.color_mode = 'hs';
           } else if (Array.isArray(hs) && hs.length === 2) {
             attrs.hs_color = hs;
             attrs.rgb_color = hsToRgb(hs[0], hs[1]);
+            attrs.color_mode = 'hs';
+          } else if (typeof kelvin === 'number') {
+            const white = kelvinToRgb(kelvin);
+            attrs.color_temp_kelvin = kelvin;
+            attrs.rgb_color = white;
+            attrs.hs_color = rgbToHs(white[0], white[1], white[2]);
+            attrs.color_mode = 'color_temp';
           }
           store.setEntity(id, { state: 'on', attributes: attrs });
           break;
@@ -1053,6 +1258,12 @@ export function createMockStore(): HassStore {
           }
           break;
         }
+        case 'cover.set_cover_tilt_position': {
+          const tilt = serviceData?.tilt_position;
+          if (typeof tilt === 'number')
+            store.setEntity(id, { attributes: { ...cur.attributes, current_tilt_position: tilt } });
+          break;
+        }
         case 'button.press':
           // As in HA, the state of a button is the time of its last press.
           store.setEntity(id, { state: new Date().toISOString() });
@@ -1072,24 +1283,70 @@ export function createMockStore(): HassStore {
           break;
         }
         case 'media_player.media_play':
-          store.setEntity(id, { state: 'playing' });
-          break;
         case 'media_player.media_pause':
-          store.setEntity(id, { state: 'paused' });
+        case 'media_player.media_play_pause': {
+          const plays = service === 'media_play_pause' ? cur.state !== 'playing' : service === 'media_play';
+          // As in HA, the position is stamped again whenever playing starts or stops.
+          store.setEntity(id, {
+            state: plays ? 'playing' : 'paused',
+            attributes: {
+              ...cur.attributes,
+              media_position: positionAt(cur, Date.now()),
+              media_position_updated_at: new Date().toISOString(),
+            },
+          });
           break;
-        case 'media_player.media_play_pause':
-          store.setEntity(id, { state: cur.state === 'playing' ? 'paused' : 'playing' });
+        }
+        case 'media_player.media_seek': {
+          const to = serviceData?.seek_position;
+          if (typeof to === 'number')
+            store.setEntity(id, {
+              attributes: {
+                ...cur.attributes,
+                media_position: to,
+                media_position_updated_at: new Date().toISOString(),
+              },
+            });
+          break;
+        }
+        case 'media_player.volume_set': {
+          const level = serviceData?.volume_level;
+          if (typeof level === 'number')
+            store.setEntity(id, {
+              attributes: { ...cur.attributes, volume_level: level, is_volume_muted: false },
+            });
+          break;
+        }
+        case 'media_player.volume_mute':
+          store.setEntity(id, {
+            attributes: { ...cur.attributes, is_volume_muted: serviceData?.is_volume_muted === true },
+          });
+          break;
+        case 'media_player.select_source':
+          store.setEntity(id, { attributes: { ...cur.attributes, source: serviceData?.source } });
+          break;
+        case 'media_player.turn_on':
+          store.setEntity(id, { state: 'idle' });
+          break;
+        case 'media_player.turn_off':
+          store.setEntity(id, { state: 'off' });
           break;
         case 'media_player.media_stop':
           store.setEntity(id, { state: 'idle' });
           break;
         case 'media_player.media_next_track':
         case 'media_player.media_previous_track':
-          store.setEntity(id, { attributes: { ...cur.attributes } });
+          // There is one song in the demo. Both start it over.
+          store.setEntity(id, {
+            attributes: {
+              ...cur.attributes,
+              media_position: 0,
+              media_position_updated_at: new Date().toISOString(),
+            },
+          });
           break;
         case 'scene.turn_on':
-          // Briefly flash last_changed so subscribers re-render
-          store.setEntity(id, { attributes: { ...cur.attributes } });
+          store.setEntity(id, { state: new Date().toISOString() });
           break;
         case 'todo.update_item': {
           const uidArg = serviceData?.item;
@@ -1105,21 +1362,49 @@ export function createMockStore(): HassStore {
         case 'vacuum.start':
           store.setEntity(id, { state: 'cleaning' });
           break;
+        case 'vacuum.pause':
+          store.setEntity(id, { state: 'paused' });
+          break;
+        case 'vacuum.set_fan_speed': {
+          const speed = serviceData?.fan_speed;
+          if (typeof speed === 'string')
+            store.setEntity(id, { attributes: { ...cur.attributes, fan_speed: speed } });
+          break;
+        }
         case 'vacuum.return_to_base':
           store.setEntity(id, { state: 'returning' });
           break;
         case 'vacuum.stop':
           store.setEntity(id, { state: 'idle' });
           break;
-        case 'timer.start':
-          store.setEntity(id, { state: 'active' });
+        // As in HA: a running timer says when it ends, a paused one what is left.
+        case 'timer.start': {
+          const { left } = readTimer(cur, Date.now());
+          const { remaining: _gone, ...rest } = cur.attributes;
+          store.setEntity(id, {
+            state: 'active',
+            attributes: { ...rest, finishes_at: new Date(Date.now() + left * 1000).toISOString() },
+          });
           break;
-        case 'timer.pause':
-          store.setEntity(id, { state: 'paused' });
+        }
+        case 'timer.pause': {
+          const { left } = readTimer(cur, Date.now());
+          const { finishes_at: _end, ...rest } = cur.attributes;
+          const two = (n: number) => String(n).padStart(2, '0');
+          store.setEntity(id, {
+            state: 'paused',
+            attributes: {
+              ...rest,
+              remaining: `${Math.floor(left / 3600)}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`,
+            },
+          });
           break;
-        case 'timer.cancel':
-          store.setEntity(id, { state: 'idle' });
+        }
+        case 'timer.cancel': {
+          const { finishes_at: _end, remaining: _left, ...rest } = cur.attributes;
+          store.setEntity(id, { state: 'idle', attributes: rest });
           break;
+        }
         default:
           break;
       }

@@ -48,6 +48,18 @@ export function rgbToHs(r: number, g: number, b: number): Hs {
   return [h, (d / max) * 100];
 }
 
+// The color of a white light by its temperature, close enough for a swatch and for
+// the track of a slider (the usual fit to the black body curve, 1000 to 10000 K).
+export function kelvinToRgb(kelvin: number): Rgb {
+  const t = Math.min(10_000, Math.max(1000, kelvin)) / 100;
+  const byte = (v: number) => Math.round(Math.min(255, Math.max(0, v)));
+  return [
+    t <= 66 ? 255 : byte(329.7 * (t - 60) ** -0.1332),
+    byte(t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * (t - 60) ** -0.0755),
+    t >= 66 ? 255 : t <= 19 ? 0 : byte(138.52 * Math.log(t - 10) - 305.04),
+  ];
+}
+
 // ---- a color to light a lamp with -------------------------------------------
 
 // Relative luminance and contrast, as WCAG 2 defines them.

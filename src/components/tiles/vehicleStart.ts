@@ -1,10 +1,14 @@
-// Works out which service the Vehicle tile's Start button should call.
+// What the Vehicle pane reads from its entities, and which service its Start button
+// calls.
 //
 // Notes to self: the old default was button.press aimed at the vehicle's
 // status SENSOR. A sensor is not a button, so Home Assistant rejected the call
 // after the user had already confirmed it. Start needs a target of its own.
 // When nothing is wired this returns null and the tile disables the button
 // instead of sending a call that cannot work.
+
+import type { HassEntity } from '../../types';
+import type { CommandSpec } from '../pane/command';
 
 export interface StartService {
   domain: string;
@@ -67,3 +71,42 @@ export function lockDisplay(lockState: string | undefined, sensorLocked: unknown
   if (typeof sensorLocked === 'boolean') return sensorLocked ? 'locked' : 'unlocked';
   return null;
 }
+
+export interface Vehicle {
+  // How full, in percent, and of what. Null when it says neither.
+  level: number | null;
+  kind: 'battery' | 'fuel';
+  // The tank of a hybrid, beside its battery.
+  fuel: number | null;
+  // In miles, as the attribute's name says.
+  range: number | null;
+  charging: boolean;
+  odometer: number | null;
+  tires: number | null;
+}
+
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+// What the status entity says about the car. An entity that is the battery sensor
+// itself says it with its state.
+export function readVehicle({ state, attributes: a }: HassEntity): Vehicle {
+  const own = a.unit_of_measurement === '%' && state.trim() !== '' ? num(Number(state)) : null;
+  const battery = num(a.battery_level) ?? own;
+  const fuel = num(a.fuel_level);
+  return {
+    level: battery ?? fuel,
+    kind: battery == null && fuel != null ? 'fuel' : 'battery',
+    fuel,
+    range: num(a.range_miles),
+    charging: a.charging === true || state === 'charging',
+    odometer: num(a.odometer),
+    tires: num(a.tire_pressure),
+  };
+}
+
+export const climateCommand = (on: boolean): CommandSpec => ({
+  domain: 'climate',
+  service: on ? 'turn_on' : 'turn_off',
+  says: on ? 'Climate on' : 'Climate off',
+  done: (e) => isClimateOn(e.state) === on,
+});

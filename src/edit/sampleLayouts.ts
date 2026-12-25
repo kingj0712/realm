@@ -266,6 +266,14 @@ function entryPoints(): PaneSpec {
 // the demo's gusts would show up next to a real wind.
 const windCompass = () => pane('WindCompassTile', 'M', { gustEntityId: 'sensor.wind_gust' });
 
+// Its room sensor is here and not in the registry defaults: on a real thermostat the
+// demo one would draw somebody else's room.
+function thermostat(): PaneSpec {
+  return pane('ClimateThermostatTile', 'M', {
+    temperatureHistoryEntityId: 'sensor.main_floor_temperature',
+  });
+}
+
 // Confirms before firing: moving a garage door is not a casual tap.
 function garageDoorButton(): PaneSpec {
   return pane('ButtonTile', 'S', {
@@ -399,12 +407,7 @@ export function smartHomeStarterLayout(): LayoutItem[] {
     ]),
 
     // Room controls plus the boiler gauge (is the heat actually running).
-    section('COMFORT', [
-      pane('ClimateThermostatTile', 'M'),
-      pane('LightFanTile', 'M'),
-      pane('BlindsTile', 'M'),
-      boilerGauge(),
-    ]),
+    section('COMFORT', [thermostat(), pane('LightFanTile', 'M'), pane('BlindsTile', 'M'), boilerGauge()]),
 
     // The UPS ring is the fourth column: three quarter-width panes would leave
     // a hole, and none of the other three can fill a half-width pane yet.
@@ -531,11 +534,7 @@ export function showcaseLayout(): LayoutItem[] {
     ]),
 
     // The schedule timeline is the one pane here that uses extra width.
-    section('COMFORT', [
-      pane('HVACScheduleTile', 'L'),
-      pane('ClimateThermostatTile', 'M'),
-      pane('AirPurifierTile', 'M'),
-    ]),
+    section('COMFORT', [pane('HVACScheduleTile', 'L'), thermostat(), pane('AirPurifierTile', 'M')]),
 
     // The two diagrams scale with their pane, so they get the XL pair. Tanks,
     // gauge and ring are capped at about 200px of drawing, which is M.

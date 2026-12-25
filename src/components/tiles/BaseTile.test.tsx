@@ -265,6 +265,38 @@ describe('BaseTile slots', () => {
     expect(rows(328)).toEqual(['second', 'main']);
   });
 
+  it('gives a pane that is nothing but controls as many rows as stand under its hero', () => {
+    const rows = (h: number, footerRows: number) => {
+      const { container } = render(
+        <Pane initial={{ w: 336, h }}>
+          <BaseTile label="Pane" primary="p" footerRows={footerRows} footer={['a', 'b', 'c']} />
+        </Pane>,
+      );
+      const found = container.querySelectorAll('.tile__foot-row').length;
+      cleanup();
+      return found;
+    };
+    expect([104, 188, 216, 328].map((h) => rows(h, 3))).toEqual([1, 1, 2, 3]);
+    // Wanting fewer than a tall pane would have gets fewer.
+    expect(rows(328, 1)).toBe(1);
+  });
+
+  it('stands the chart beside the controls at XL for a pane that asks, and nowhere else', () => {
+    const beside = (w: number, h: number, flexAtXL?: 'side') => {
+      const { container } = render(
+        <Pane initial={{ w, h }}>
+          <BaseTile label="Pane" primary="p" flex="f" footer="b" flexAtXL={flexAtXL} />
+        </Pane>,
+      );
+      const found = container.querySelector('.flex-beside') != null;
+      cleanup();
+      return found;
+    };
+    expect(beside(680, 328, 'side')).toBe(true);
+    expect(beside(680, 328)).toBe(false);
+    expect(beside(680, 216, 'side')).toBe(false);
+  });
+
   it('drops the chart of a low pane before its controls run into it', () => {
     // 188px: 60 under the hero, 48 of them for the controls.
     expect(shown(336, 188, { attrs: undefined, graphic: undefined })).toEqual(['lead', 'footer']);

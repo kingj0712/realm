@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bodyOver,
   daysThatFit,
   fitForms,
   fitNumeral,
@@ -11,6 +12,7 @@ import {
   heroRoom,
   listsFigures,
   microFits,
+  nameFits,
   numeralWidth,
   plotHeight,
   roomUnderLead,
@@ -223,6 +225,26 @@ describe('room for controls', () => {
     expect(footPx(box(328), 2, 48)).toBe(112);
     // Beside the hero, not under it.
     expect(footPx(box(104), 1, 32)).toBe(0);
+  });
+
+  it('takes as many rows as a pane of controls wants, if they stand clear of the hero', () => {
+    expect([104, 188, 216, 328].map((h) => footRows(box(h), 3))).toEqual([1, 1, 2, 3]);
+    // With a finger there is one at regular height.
+    expect(footRows(box(216), 3, 48)).toBe(1);
+    expect(footRows(box(328), 3, 48)).toBe(3);
+  });
+
+  it('knows what stands beside the hero over the controls', () => {
+    expect(bodyOver(box(216), 0, 32)).toBe(168);
+    expect(bodyOver(box(216), 1, 32)).toBe(120);
+    expect(bodyOver(box(216), 2, 32)).toBe(80);
+    // It asked for three and got two.
+    expect(bodyOver(box(216), 3, 32)).toBe(80);
+  });
+
+  it('drops the name in a button before it cuts the value', () => {
+    expect(nameFits('Mode', ['Off', 'Heat/Cool'], 152)).toBe(true);
+    expect(nameFits('Suction', ['Eco', 'Performance'], 151)).toBe(false);
   });
 
   it('leaves the spec its 40px for a chart over a row of buttons, and 24 on a touch screen', () => {

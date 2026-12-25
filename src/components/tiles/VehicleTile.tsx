@@ -1,15 +1,37 @@
-import { useState, type FC, type MouseEvent, type ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { TileModal } from './TileModal';
-import { ConfirmModal } from '../ConfirmModal';
-import { useEntity, useHass } from '../../hass';
+import { useState, type FC, type ReactNode } from 'react';
+import { mdiAirConditioner, mdiCarKey, mdiLock, mdiLockOpenVariant } from '@mdi/js';
+import { BaseTile } from './BaseTile';
+import { MissingTile } from './MissingTile';
+import { CarSide } from './CarSide';
 import {
+  climateCommand,
   isClimateOn,
   lockDisplay,
+  readVehicle,
   resolveStartCall,
-  type LockDisplay,
   type StartService,
 } from './vehicleStart';
+import { useEntity, useEntityDisplay, useHassEnv } from '../../hass';
+import { stateText } from '../../format/stateText';
+import { formatNumber } from '../../format/value';
+import { ConfirmModal } from '../ConfirmModal';
+import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  Button,
+  ContextLine,
+  Hero,
+  Meter,
+  Row,
+  StateWord,
+  Stats,
+  lockCommand,
+  useCommand,
+  usePaneSize,
+  usePaneValue,
+  useRoomBeside,
+  useTouchPx,
+  type Stat,
+} from '../pane';
 
 interface VehicleTileProps {
   entityId: string;
@@ -25,6 +47,11 @@ interface VehicleTileProps {
   startService?: StartService;
 }
 
+const LOW = 20;
+const CAR_PX = 132;
+
+// A car: how far it will go is the hero, the car itself the picture, and under it
+// what can be done from here. Unlocking and starting it ask first.
 export const VehicleTile: FC<VehicleTileProps> = ({
   entityId,
   label,
@@ -34,285 +61,226 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   startEntityId,
   startService,
 }) => {
-  const entity = useEntity(entityId);
+  const display = useEntityDisplay(entityId);
   const lock = useEntity(lockEntityId ?? '');
   const climate = useEntity(climateEntityId ?? '');
-  const store = useHass();
-  const [open, setOpen] = useState(false);
-  const [pendingStart, setPendingStart] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity)
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div>n/a</div>
-      </BaseTile>
-    );
-
-  const stateLabel = entity.state.toUpperCase();
-  const battery = entity.attributes.battery_level as number | undefined;
-  const range = entity.attributes.range_miles as number | undefined;
-  const charging = entity.attributes.charging as boolean | undefined;
-  // The lock and climate entities come first: they are what a command
-  // changes. The sensor's own locked / climate_on attributes are only a
-  // fallback for setups without those entities. Reading the attributes first
-  // meant the highlight never moved after a tap.
-  // lockShown is 'locked', 'unlocked' or null. null (locking, jammed,
-  // unavailable, nothing known) highlights neither button.
-  const lockShown = lockDisplay(lock?.state, entity.attributes.locked);
-  const climateOn = climate
-    ? isClimateOn(climate.state)
-    : ((entity.attributes.climate_on as boolean | undefined) ?? false);
-  // null when no start target is configured. The button is disabled then.
+  // null when no start target is configured. There is no button then.
   const startCall = resolveStartCall(entityId, startEntityId, startService);
-  const status: TileStatus = charging || entity.state === 'driving' ? 'info' : 'idle';
-  const batteryStatus: TileStatus =
-    battery != null ? (battery < 15 ? 'alarm' : battery < 30 ? 'warn' : 'ok') : 'idle';
+  const locking = useCommand(lockEntityId ?? '');
+  const cooling = useCommand(climateEntityId ?? '');
+  const starting = useCommand(startCall?.target ?? '');
+  const env = useHassEnv();
+  const { locale } = env;
+  const { cls, w } = usePaneSize();
+  // A small pane has no width for the car beside the number, nor for an icon in front
+  // of each of three words. There the level is a bar.
+  const slim = usePaneValue((box) => box.w < 290);
+  // Two rows over the buttons, in the column of an L pane as well.
+  const touch = useTouchPx();
+  const roomForBoth = usePaneValue((box) => box.h >= 280 || box.h - 48 - 64 - 16 - (16 + touch) >= 40);
+  const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState<'start' | 'unlock' | null>(null);
 
-  const callLock = (lockState: boolean) => (e: MouseEvent) => {
-    e.stopPropagation();
-    if (lockEntityId) {
-      store.callService('lock', lockState ? 'lock' : 'unlock', undefined, { entity_id: lockEntityId });
-    }
-  };
-  const remoteStart = (e: MouseEvent) => {
-    e.stopPropagation();
-    if (startCall) setPendingStart(true);
-  };
-  const confirmStart = () => {
-    setPendingStart(false);
-    if (!startCall) return;
-    store.callService(startCall.domain, startCall.service, undefined, { entity_id: startCall.target });
-  };
-  const toggleClimate = (e: MouseEvent) => {
-    e.stopPropagation();
-    if (climateEntityId) {
-      store.callService('climate', climateOn ? 'turn_off' : 'turn_on', undefined, {
-        entity_id: climateEntityId,
-      });
-    }
-  };
+  const entity = display.missing ? null : display.entity;
+  const car = entity && readVehicle(entity);
+  const opts = { formatEntityState: env.formatEntityState, language: locale?.language };
+  // The lock and climate entities come first: they are what a command changes. The
+  // sensor's own locked / climate_on attributes are only for setups without those
+  // entities. Reading the attributes first meant that nothing moved after a tap.
+  const lockShown = lockDisplay(lock?.state, entity?.attributes.locked);
+  const lockWord = lock ? stateText(lock, opts).text : lockShown && stateText('lock', lockShown);
+  const climateKnown = climate
+    ? climate.state !== 'unavailable' && climate.state !== 'unknown'
+    : typeof entity?.attributes.climate_on === 'boolean';
+  const climateOn = climate ? isClimateOn(climate.state) : entity?.attributes.climate_on === true;
+
+  const level = car?.level ?? null;
+  const text = level == null ? '' : formatNumber(level, 0, locale);
+  const range = car?.range == null ? '' : `${formatNumber(car.range, 0, locale)} mi`;
+  const word = entity ? (car?.charging ? 'Charging' : stateText(entity, opts).text) : '';
+  const short = cls === 'S' || cls === 'W';
+  const line = short
+    ? sentence([range, lockWord || ''])
+    : car?.kind === 'fuel'
+      ? range
+        ? `Fuel for ${range}`
+        : 'Fuel'
+      : range && `${range} range`;
+  const roomForCar = useRoomBeside(
+    level == null ? { words: [word] } : { value: text, unit: '%' },
+    0,
+    CAR_PX,
+    line,
+  );
+
+  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  if (!entity || !car) return <MissingTile label={friendly} icon={icon} state={display.missing!} />;
+
+  // ---- commands ----
+  const busy = [locking, cooling, starting].find((c) => c.phase !== 'idle') ?? locking;
+  const locked = lockShown === 'locked';
+  const lockIt = (on: boolean) => locking.send(lockCommand(on));
+  const lockButton = (on: boolean) => (
+    <Button
+      key={on ? 'lock' : 'unlock'}
+      label={on ? 'Lock' : 'Unlock'}
+      name={`${on ? 'Lock' : 'Unlock'} ${friendly}`}
+      icon={slim ? undefined : on ? mdiLock : mdiLockOpenVariant}
+      pending={locking.phase === 'pending'}
+      onPress={() => (on ? lockIt(true) : setAsking('unlock'))}
+    />
+  );
+  const climateButton = climateEntityId && climate && (
+    <Button
+      key="climate"
+      label="Climate"
+      name={`Turn the climate ${climateOn ? 'off' : 'on'}, ${friendly}`}
+      icon={slim ? undefined : mdiAirConditioner}
+      pending={cooling.phase === 'pending'}
+      onPress={() => cooling.send(climateCommand(!climateOn))}
+    />
+  );
+  const startButton = startCall && (
+    <Button
+      key="start"
+      label="Start"
+      name={`Start ${friendly}`}
+      icon={slim ? undefined : mdiCarKey}
+      pending={starting.phase === 'pending'}
+      onPress={() => setAsking('start')}
+    />
+  );
+  // Not known (jammed, offline): Lock, which is the one that is safe to be wrong
+  // about. The details have both.
+  const main = lockEntityId && lock && lockButton(!locked);
+  const keys = [main, climateButton, w === 'narrow' ? null : startButton].filter(Boolean);
+  const row = keys.length > 0 && <div className="vehicle-keys">{keys}</div>;
+
+  // ---- what is known about it ----
+  const low = level != null && level < LOW && !car.charging;
+  const picture = (
+    <CarSide level={level} low={low} charging={car.charging} driving={entity.state === 'driving'} />
+  );
+  const states = [
+    lockWord && <Row key="doors" name="Doors" word={lockWord} active={lockShown === 'unlocked'} />,
+    climateKnown && <Row key="climate" name="Climate" word={climateOn ? 'On' : 'Off'} active={climateOn} />,
+  ].filter(Boolean);
+  const figures: Stat[] = [];
+  if (car.kind === 'battery' && car.fuel != null)
+    figures.push({ label: 'Fuel', value: formatNumber(car.fuel, 0, locale), unit: '%' });
+  if (car.odometer != null)
+    figures.push({ label: 'Odometer', value: formatNumber(car.odometer, 0, locale), unit: 'mi' });
+  if (car.tires != null)
+    figures.push({ label: 'Tires', value: formatNumber(car.tires, 0, locale), unit: 'psi' });
+  const facts = (
+    <div className="vehicle-facts">
+      {roomForBoth ? states : states[0]}
+      {cls !== 'M' && figures.length > 0 && <Stats items={cls === 'L' ? [] : figures} as="rows" />}
+    </div>
+  );
+  const bar = level != null && (
+    <Meter
+      as="bar"
+      label={car.kind === 'fuel' ? 'Fuel' : 'Battery'}
+      value={level}
+      text={text}
+      unit="%"
+      thresholds={{ warn: { lt: LOW } }}
+    />
+  );
 
   return (
     <>
       <BaseTile
+        entityId={entityId}
         label={friendly}
-        status={status}
         icon={icon}
-        pill={charging ? 'CHARGING' : stateLabel}
+        status={low ? 'warn' : car.charging || entity.state === 'driving' ? 'info' : 'idle'}
+        word={level == null ? undefined : word}
+        command={busy}
         onClick={() => setOpen(true)}
-      >
-        <div className="vehicle-tile">
-          {battery != null && (
-            <div className="vehicle-tile__battery">
-              <div className="vehicle-tile__bat-bar">
-                <div
-                  className={`vehicle-tile__bat-fill vehicle-tile__bat-fill--${batteryStatus}`}
-                  style={{ width: `${battery}%` }}
-                />
+        primary={
+          <>
+            {level == null ? (
+              <StateWord text={word} words={[word]} active={entity.state === 'driving'} />
+            ) : (
+              <Hero value={text} unit="%" />
+            )}
+            {cls === 'M' && !slim && <span className="car-aside">{picture}</span>}
+          </>
+        }
+        context={line ? <ContextLine>{line}</ContextLine> : undefined}
+        micro={roomForCar ? picture : undefined}
+        flex={
+          cls === 'M' ? (
+            slim ? (
+              <div className="vehicle-slim">
+                {bar}
+                {states[0]}
               </div>
-              <span className={`vehicle-tile__bat-pct vehicle-tile__bat-pct--${batteryStatus}`}>
-                {battery}%
-              </span>
-              {range != null && <span className="vehicle-tile__range">{range} MI</span>}
-            </div>
-          )}
-          <div className="vehicle-tile__controls">
-            <button
-              type="button"
-              className={`vehicle-tile__btn${lockShown === 'locked' ? ' vehicle-tile__btn--active' : ''}`}
-              onClick={callLock(true)}
-              title="Lock"
-            >
-              🔒
-            </button>
-            <button
-              type="button"
-              className={`vehicle-tile__btn${lockShown === 'unlocked' ? ' vehicle-tile__btn--active' : ''}`}
-              onClick={callLock(false)}
-              title="Unlock"
-            >
-              🔓
-            </button>
-            <button
-              type="button"
-              className="vehicle-tile__btn"
-              onClick={remoteStart}
-              disabled={!startCall}
-              title={startCall ? 'Remote start' : 'Set a remote start entity in edit mode'}
-            >
-              START
-            </button>
-            <button
-              type="button"
-              className={`vehicle-tile__btn${climateOn ? ' vehicle-tile__btn--active' : ''}`}
-              onClick={toggleClimate}
-              title="Climate"
-            >
-              CLIM
-            </button>
-          </div>
-        </div>
-      </BaseTile>
-      {pendingStart && (
-        <ConfirmModal
-          title="Remote start"
-          message={`Start ${friendly} engine remotely?`}
-          confirmText="START"
-          tone="caution"
-          onCancel={() => setPendingStart(false)}
-          onConfirm={confirmStart}
+            ) : (
+              facts
+            )
+          ) : (
+            <div className="car-slot">{picture}</div>
+          )
+        }
+        flexAtXL="side"
+        attrs={cls === 'W' ? undefined : facts}
+        footer={cls === 'S' ? undefined : row || undefined}
+      />
+      {open && (
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={word}
+          onClose={() => setOpen(false)}
+          controls={
+            <>
+              <Stats
+                items={[
+                  ...(level == null
+                    ? []
+                    : [{ label: car.kind === 'fuel' ? 'Fuel' : 'Battery', value: text, unit: '%' }]),
+                  ...(car.range == null ? [] : [{ label: 'Range', value: range.slice(0, -3), unit: 'mi' }]),
+                  ...figures,
+                ]}
+                as="cells"
+              />
+              {states}
+              <div className="control-row">
+                {main && lockButton(true)}
+                {main && lockButton(false)}
+              </div>
+              <div className="control-row">
+                {climateButton}
+                {startButton}
+              </div>
+            </>
+          }
         />
       )}
-      {open && (
-        <VehicleModal
-          entity={entity}
-          title={friendly}
-          pill={charging ? 'CHARGING' : stateLabel}
-          battery={battery}
-          range={range}
-          lockShown={lockShown}
-          climateOn={climateOn}
-          charging={charging ?? false}
-          canStart={startCall != null}
-          onLock={callLock(true)}
-          onUnlock={callLock(false)}
-          onStart={remoteStart}
-          onToggleClimate={toggleClimate}
-          onClose={() => setOpen(false)}
+      {asking && (
+        <ConfirmModal
+          title={asking === 'start' ? 'Remote start' : 'Unlock'}
+          message={asking === 'start' ? `Start ${friendly} engine remotely?` : `Unlock ${friendly}?`}
+          confirmText={asking === 'start' ? 'Start' : 'Unlock'}
+          tone="caution"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            if (asking === 'unlock') lockIt(false);
+            else if (startCall)
+              starting.send({ domain: startCall.domain, service: startCall.service, says: 'Starting' });
+          }}
         />
       )}
     </>
   );
 };
 
-interface VehicleModalProps {
-  entity: { state: string; attributes: Record<string, unknown> };
-  title: string;
-  pill?: string;
-  battery?: number;
-  range?: number;
-  lockShown: LockDisplay;
-  climateOn: boolean;
-  charging: boolean;
-  canStart: boolean;
-  onLock: (e: MouseEvent) => void;
-  onUnlock: (e: MouseEvent) => void;
-  onStart: (e: MouseEvent) => void;
-  onToggleClimate: (e: MouseEvent) => void;
-  onClose: () => void;
-}
-
-const VehicleModal: FC<VehicleModalProps> = ({
-  entity,
-  title,
-  pill,
-  battery,
-  range,
-  lockShown,
-  climateOn,
-  charging,
-  canStart,
-  onLock,
-  onUnlock,
-  onStart,
-  onToggleClimate,
-  onClose,
-}) => {
-  const odometer = entity.attributes.odometer as number | undefined;
-  const fuel = entity.attributes.fuel_level as number | undefined;
-  const tirePressure = entity.attributes.tire_pressure as number | undefined;
-  const batteryStatus = battery != null ? (battery < 15 ? 'alarm' : battery < 30 ? 'warn' : 'ok') : 'idle';
-
-  return (
-    <TileModal title={title} pill={pill} onClose={onClose} size="lg">
-      <div className="vehicle-modal">
-        <div className="vehicle-modal__readings">
-          {battery != null && (
-            <div className="vehicle-modal__reading">
-              <div className="vehicle-modal__reading-label">BATTERY</div>
-              <div className="vehicle-modal__battery">
-                <div className="vehicle-modal__battery-bar">
-                  <div
-                    className={`vehicle-modal__battery-fill vehicle-modal__battery-fill--${batteryStatus}`}
-                    style={{ width: `${battery}%` }}
-                  />
-                </div>
-                <span className={`vehicle-modal__battery-pct vehicle-modal__battery-pct--${batteryStatus}`}>
-                  {battery}%
-                </span>
-              </div>
-              {charging && <div className="vehicle-modal__reading-note">Charging</div>}
-            </div>
-          )}
-          {range != null && (
-            <div className="vehicle-modal__reading">
-              <div className="vehicle-modal__reading-label">RANGE</div>
-              <div className="vehicle-modal__reading-value">
-                {range} <span className="vehicle-modal__reading-unit">MI</span>
-              </div>
-            </div>
-          )}
-          {fuel != null && (
-            <div className="vehicle-modal__reading">
-              <div className="vehicle-modal__reading-label">FUEL</div>
-              <div className="vehicle-modal__reading-value">
-                {fuel}
-                <span className="vehicle-modal__reading-unit unit--tight">%</span>
-              </div>
-            </div>
-          )}
-          {odometer != null && (
-            <div className="vehicle-modal__reading">
-              <div className="vehicle-modal__reading-label">ODOMETER</div>
-              <div className="vehicle-modal__reading-value">
-                {odometer.toLocaleString()} <span className="vehicle-modal__reading-unit">MI</span>
-              </div>
-            </div>
-          )}
-          {tirePressure != null && (
-            <div className="vehicle-modal__reading">
-              <div className="vehicle-modal__reading-label">TIRE PSI</div>
-              <div className="vehicle-modal__reading-value">{tirePressure}</div>
-            </div>
-          )}
-        </div>
-
-        <div className="vehicle-modal__controls">
-          <div className="vehicle-modal__controls-label">CONTROLS</div>
-          <div className="vehicle-modal__controls-row">
-            <button
-              type="button"
-              className={`vehicle-modal__btn${lockShown === 'locked' ? ' vehicle-modal__btn--active' : ''}`}
-              onClick={onLock}
-            >
-              LOCK
-            </button>
-            <button
-              type="button"
-              className={`vehicle-modal__btn${lockShown === 'unlocked' ? ' vehicle-modal__btn--active' : ''}`}
-              onClick={onUnlock}
-            >
-              UNLOCK
-            </button>
-            <button
-              type="button"
-              className="vehicle-modal__btn vehicle-modal__btn--accent"
-              onClick={onStart}
-              disabled={!canStart}
-              title={canStart ? undefined : 'Set a remote start entity in edit mode'}
-            >
-              REMOTE START
-            </button>
-            <button
-              type="button"
-              className={`vehicle-modal__btn${climateOn ? ' vehicle-modal__btn--active' : ''}`}
-              onClick={onToggleClimate}
-            >
-              CLIMATE {climateOn ? 'OFF' : 'ON'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </TileModal>
-  );
+// "192 mi, locked"
+const sentence = (parts: string[]) => {
+  const [first, ...rest] = parts.filter(Boolean);
+  return [first, ...rest.map((p) => p.charAt(0).toLowerCase() + p.slice(1))].filter(Boolean).join(', ');
 };

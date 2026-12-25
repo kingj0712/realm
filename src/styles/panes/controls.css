@@ -45,3 +45,1030 @@
 .controls-demo__kind > .row {
   height: var(--row-h-lg);
 }
+
+/* A control with its name over it, in the details. */
+.named-control {
+  display: grid;
+  gap: 0;
+}
+.named-control__name {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.named-control > :is(.slider, .stepper) {
+  height: var(--touch-min);
+}
+.named-control__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+/* A control in the flex slot of a strip stands on the line of the hero. */
+.flex-control {
+  display: flex;
+  align-items: center;
+  height: max(var(--hero-short), var(--control-h));
+}
+.flex-control > * {
+  flex: 1;
+  max-width: 448px;
+}
+/* Buttons in the 32px row under a short pane's hero: drawn a little lower than the
+   row, so they stand clear of the number. The touch size stays. */
+.has-under .tile__foot-row {
+  align-items: flex-end;
+  --control-h: calc(28px * var(--canvas-scale));
+}
+/* Down to the edge of the pane and no further, and up over the foot of the number. */
+.has-under .tile__foot-row .btn::after {
+  inset-block: calc(var(--control-h) + var(--edge-bottom) - var(--touch-min) - 1px)
+    calc(-1 * var(--edge-bottom));
+}
+
+/* ---- climate (climatePane.tsx) ------------------------------------------------ */
+
+.climate-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.climate-line > .context-line {
+  min-width: 0;
+}
+.climate-glyph {
+  flex: none;
+  display: inline-flex;
+}
+/* The mode colors of spec 6.1, on the glyph and nowhere else. */
+.climate-glyph--heat {
+  color: var(--status-warn);
+}
+.climate-glyph--cool {
+  color: var(--status-active);
+}
+.climate-aside {
+  align-self: flex-end;
+  margin: 0 0 var(--space-1) auto;
+}
+/* Beside a hero the number between the buttons keeps its width, so that 70 turning
+   into 70.5 moves neither. */
+.has-side .stepper__value {
+  min-width: calc(56px * var(--canvas-scale));
+}
+.climate-range {
+  display: flex;
+  gap: var(--space-4);
+}
+.climate-range > .stepper {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The controls of a thermostat are a cell wide, so MODE and HEAT/COOL fit in half
+   of it. */
+.pane[data-pane='L'] .tile__body--slots.has-foot.has-flex:has(.climate-line) {
+  grid-template-columns: var(--cell-w) minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+}
+
+.climate-scale__lane {
+  position: relative;
+  height: var(--strip-h);
+}
+.climate-scale__track,
+.climate-scale__band,
+.climate-scale__gap {
+  position: absolute;
+  bottom: 0;
+  height: var(--meter-h);
+  border-radius: var(--radius-sm);
+}
+.climate-scale__track {
+  inset-inline: 0;
+  background: var(--ink-track);
+}
+.climate-scale__band {
+  background: var(--ink-band);
+}
+.climate-scale__gap {
+  border-radius: 0;
+  background: var(--fill-normal);
+  transition:
+    left var(--motion-data) var(--ease-standard),
+    width var(--motion-data) var(--ease-standard);
+}
+.climate-scale__mark {
+  position: absolute;
+  bottom: var(--meter-h);
+  width: 1px;
+  height: 3px;
+  background: var(--stroke-faint);
+}
+.climate-scale__goal {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--ink-setpoint);
+  box-shadow: 0 0 0 1px var(--bg-pane);
+}
+.climate-scale__room {
+  position: absolute;
+  bottom: calc(var(--meter-h) + 1px);
+  width: 10px;
+  height: 7px;
+  margin-left: -5px;
+  transition: left var(--motion-data) var(--ease-standard);
+}
+.climate-scale__room svg {
+  display: block;
+  fill: var(--ink-pointer);
+  stroke: var(--bg-pane);
+  paint-order: stroke;
+}
+.climate-scale__ends {
+  display: flex;
+  justify-content: space-between;
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+
+/* Centered in its slot, like every round instrument. */
+.climate-dial {
+  position: relative;
+  margin: auto;
+}
+.climate-dial > svg {
+  display: block;
+  overflow: visible;
+}
+.climate-dial__band {
+  fill: none;
+  stroke: var(--ink-band);
+}
+.climate-dial__mark {
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+}
+.climate-dial__goal {
+  stroke: var(--ink-setpoint);
+  stroke-width: 3px;
+}
+.climate-dial__room {
+  stroke: var(--ink-pointer);
+  stroke-width: 3px;
+}
+/* The middle of the digits on the center of the ring, the name over them. */
+.climate-dial__center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(calc(var(--hero-regular) * -0.5 - var(--lh-16) * 0.75));
+  --hero-size: var(--hero-regular);
+}
+.climate-dial__name {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.climate-dial__num {
+  position: relative;
+  font: var(--hero-weight-lg) var(--hero-regular) / 1 var(--font-hero);
+  letter-spacing: var(--track-tight);
+  color: var(--on-surface);
+}
+.climate-dial--small .climate-dial__center {
+  transform: translateY(calc(var(--hero-short) * -0.5 - var(--lh-16)));
+  --hero-size: var(--hero-short);
+}
+.climate-dial--small .climate-dial__num {
+  font-size: var(--hero-short);
+  font-weight: var(--hero-weight);
+}
+.climate-dial__num.is-asked {
+  color: var(--accent);
+}
+/* Out of the flow, so the number itself is what is centered. */
+.climate-dial__num .unit {
+  position: absolute;
+  left: 100%;
+  --unit-size: var(--unit-regular);
+}
+.climate-dial__controls {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* ---- covers (coverPane.tsx) ----------------------------------------------------- */
+
+/* A window, and what hangs in it. --open is 0 to 1. Notes to self: everything is
+   placed in px and percent of the window itself, so the frame, the slats and the
+   folds keep their line weight at 32px and at 300. */
+.window {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  container-type: size;
+  --pitch: 10px;
+  /* Two panes of glass, with the light of the day in them. */
+  background:
+    linear-gradient(var(--line-control), var(--line-control)) center / 1px 100% no-repeat,
+    linear-gradient(var(--status-active-bg-strong), var(--status-active-bg-strong)),
+    var(--bg-well);
+}
+.window.is-night {
+  background:
+    linear-gradient(var(--line-control), var(--line-control)) center / 1px 100% no-repeat,
+    var(--bg-well);
+}
+.window-slot {
+  flex: 1;
+  min-height: 0;
+}
+/* In a short pane the same window is the square in front of the hero. */
+.annunciator--window {
+  background: none;
+}
+.window--mini {
+  border-width: 1.5px;
+  --pitch: 6px;
+}
+/* Covers want a window that is wider than a tank. */
+.tile:has(> .tile__body > .tile__graphic > .window) {
+  --graphic-w: min(136px * var(--canvas-scale), 42%);
+}
+.pane[data-pane-w='narrow'] .tile:has(> .tile__body > .tile__graphic > .window) {
+  --graphic-w: var(--graphic-w-narrow);
+}
+
+.blind {
+  position: absolute;
+  inset: 0 0 auto;
+  /* The head rail and the bottom rail never go away. */
+  height: calc(9px + (1 - var(--open)) * (100% - 9px));
+  overflow: hidden;
+  transition: height var(--motion-data) var(--ease-standard);
+}
+.blind__slats {
+  position: absolute;
+  inset: 0;
+  /* A closed slat covers its pitch but for a line; tilted open it is a third. */
+  --slat: calc((var(--pitch) - 1.5px) * (1 - 0.66 * var(--tilt)));
+  background: repeating-linear-gradient(
+    var(--stroke-faint) 0 1px,
+    var(--cover-fabric) 1px var(--slat),
+    var(--cover-shade) var(--slat) calc(var(--slat) + 1.5px),
+    transparent calc(var(--slat) + 1.5px) var(--pitch)
+  );
+}
+.blind__slats::before,
+.blind__rail {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 4px;
+  background: var(--stroke-faint);
+}
+.blind__slats::before {
+  top: 0;
+}
+.blind__rail {
+  bottom: 0;
+  height: 3px;
+  background: var(--on-surface-variant);
+  box-shadow: 0 -1px 0 var(--bg-well);
+}
+
+/* The panel is a tenth of the window when it is all the way open: cloth does not
+   go anywhere. Its folds are percentages of the panel. */
+.curtain {
+  position: absolute;
+  top: 5px;
+  bottom: 3px;
+  width: calc(9% + (1 - var(--open)) * 41.5%);
+  background: linear-gradient(
+      90deg,
+      var(--stroke-faint) 0 1px,
+      var(--cover-fabric) 1px 62%,
+      var(--cover-shade) 62%
+    )
+    0 0 / calc(100% / 6) 100%;
+  transition: width var(--motion-data) var(--ease-standard);
+}
+@container (min-width: 200px) {
+  .curtain {
+    background-size: calc(100% / 9) 100%;
+  }
+}
+.window--mini .curtain {
+  top: 3px;
+  bottom: 1px;
+  background-size: calc(100% / 3) 100%;
+}
+.curtain--left {
+  left: 0;
+}
+.curtain--right {
+  right: 0;
+  transform: scaleX(-1);
+}
+.curtain-rod {
+  position: absolute;
+  inset: 2px 0 auto;
+  height: 3px;
+  background: var(--on-surface-variant);
+}
+.window--mini .curtain-rod {
+  inset: 1px 0 auto;
+  height: 2px;
+}
+
+/* Where it was asked to go, in the operator's color, until it is there. */
+.window__asked {
+  position: absolute;
+  border: 0 solid var(--accent);
+}
+.window__asked--down {
+  inset: calc(9px + (1 - var(--asked)) * (100% - 9px) - 2px) 0 auto;
+  border-top-width: 2px;
+}
+.window__asked--apart {
+  inset: 0 calc(9% + (1 - var(--asked)) * 41.5%);
+  border-inline-width: 2px;
+}
+.pane[data-pane='L'] .tile__body--slots.has-foot.has-flex:has(.window) {
+  grid-template-columns: var(--cell-w) minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+}
+
+/* XL: one row of controls in the two columns of the pane, an option on the left and
+   the buttons on the right. */
+.control-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+}
+/* A row of buttons in the details. */
+.control-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.control-row > * {
+  flex: 1 1 0;
+}
+
+/* ---- color (ColorPickerTile, ColorChart) ------------------------------------------ */
+
+.color-chart {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--space-1);
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.color-chart.is-dim {
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .color-chart.is-dim:hover {
+    opacity: 1;
+  }
+}
+/* In a short pane they stand at the right end of the hero's line, on its foot. */
+.tile__primary > .color-chart {
+  flex: none;
+  align-self: flex-end;
+  grid-template-columns: repeat(var(--columns), calc(32px * var(--canvas-scale)));
+  height: var(--lamp-short);
+  margin-left: auto;
+}
+.swatch {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+/* The gap around it belongs to it. */
+.swatch::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-half));
+}
+/* What the light shows: a frame inside the swatch, with a dark line that keeps it
+   visible on white. */
+.swatch.is-current {
+  box-shadow:
+    inset 0 0 0 2px var(--on-surface),
+    inset 0 0 0 4px var(--bg-pane);
+}
+.swatch.is-asked {
+  outline: 1px dashed var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .swatch:hover {
+    filter: brightness(1.15);
+  }
+}
+.swatch:active {
+  filter: brightness(0.8);
+}
+/* In the details it has no pane to fill. */
+.color-chart-box {
+  display: flex;
+  height: 116px;
+}
+.color-chart-box > .color-chart {
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.color-slider {
+  height: 100%;
+  min-height: var(--touch-min);
+  --slider-track-h: calc(8px * var(--canvas-scale));
+}
+/* A slider has no width of its own to stand beside a chart with. */
+.pane[data-pane='W'] .has-side.has-flex .tile__foot-row > .slider {
+  min-width: 200px;
+}
+.pane[data-pane='L'] .tile__body--slots.has-foot.has-flex:has(.color-chart) {
+  grid-template-columns: var(--cell-w) minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+}
+
+/* One line of swatches beside the hero of a strip. */
+.chart-line {
+  display: flex;
+  height: var(--hero-short);
+}
+
+/* ---- two devices in one pane (LightFanTile) ------------------------------------------ */
+
+/* Two halves with a hairline between them, like two panes would stand. */
+.duo {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+}
+.duo--tall {
+  background: linear-gradient(var(--line-divider), var(--line-divider)) center / 1px 100% no-repeat;
+}
+.tile__visual:has(> .duo) {
+  min-height: 0;
+}
+.duo--tall,
+.duo--stacked {
+  align-self: stretch;
+  min-height: 0;
+}
+.duo--tall > .duo__half {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.duo--stacked {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  row-gap: var(--stack-group);
+}
+.pane[data-pane-w='narrow'] .duo {
+  column-gap: var(--space-4);
+}
+.duo__history {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--stack-group);
+}
+.duo__history > .state-strip {
+  width: 100%;
+}
+.duo__control {
+  flex: none;
+  height: var(--touch-min);
+}
+.duo--tall .duo__control {
+  margin-top: auto;
+}
+.duo__beside {
+  flex: 1;
+  align-self: stretch;
+  margin-left: var(--space-4);
+}
+/* The hours under a week of 100px bars: every other one. */
+.pane[data-pane='T'] .duo .state-days__foot > :nth-child(even) {
+  visibility: hidden;
+}
+/* Two lamps, two zones: the second one does not run to the edge of the pane. */
+.duo__half + .duo__half .lamp::after {
+  left: calc(-1 * var(--space-2));
+}
+/* Over each other: the zone of the one ends where the other begins. */
+.duo--stacked .lamp::after {
+  bottom: calc(-1 * var(--space-2));
+}
+/* The green line goes under the half that was asked. */
+.tile.is-confirmed .duo__lead:not(.is-done) :is(.hero__num, .hero-word)::after {
+  display: none;
+}
+
+/* ---- robot vacuum (RobotVacuum) -------------------------------------------------------- */
+
+.robot {
+  display: block;
+  width: 100%;
+  max-height: 100%;
+  fill: none;
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+.robot > :is(.robot__body, .robot__line) {
+  vector-effect: non-scaling-stroke;
+}
+/* Not on these two: a stroke that does not scale measures its dashes in screen px,
+   and 87% came out as 75 in a tall pane. */
+.robot__track,
+.robot__charge {
+  stroke-width: 5px;
+  stroke-linecap: butt;
+}
+.robot__track {
+  stroke: var(--ink-track);
+}
+.robot__charge {
+  stroke: var(--fill-in-band);
+  transition: stroke-dasharray var(--motion-data) var(--ease-standard);
+}
+.robot__charge.is-low {
+  stroke: var(--status-warn);
+}
+.robot__body {
+  fill: var(--bg-control);
+  stroke: var(--line-required);
+}
+.robot__line {
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+}
+.robot__eye {
+  fill: var(--on-surface-variant);
+}
+.robot__brush {
+  stroke: var(--on-surface-variant);
+  stroke-width: 1.5px;
+  fill: var(--on-surface-variant);
+  transform-origin: 69px 22px;
+}
+.robot__brush.is-turning {
+  animation: robot-brush 2s linear infinite;
+}
+@keyframes robot-brush {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.robot__dock {
+  stroke: var(--on-surface);
+  stroke-width: 4px;
+}
+
+/* ---- media (MediaPlayerTile, MediaArt) --------------------------------------------------- */
+
+/* The cover says how wide its column is (the px come from the pane, see artPx). */
+.pane .tile__body--slots.has-graphic:has(:is(.media-slot, .dial-slot)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+/* S: a small one at the end of the line. */
+.pane[data-pane='S'] .tile__body--slots.has-micro:has(.tile__micro > :is(.media-slot, .dial-slot)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.tile__micro > :is(.media-slot, .dial-slot) {
+  height: 100%;
+  aspect-ratio: 1;
+}
+/* Wide: the cover over the whole height, everything else to its right. */
+.pane:is([data-pane='L'], [data-pane='XL']) .tile__body--slots.has-graphic:has(:is(.media-slot, .dial-slot)) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'graphic lead' 'graphic attrs' 'graphic .' 'graphic foot';
+}
+.pane:is([data-pane='L'], [data-pane='XL'])
+  .tile__body--slots.has-graphic.has-foot:has(:is(.media-slot, .dial-slot))
+  > .tile__footer {
+  max-width: none;
+}
+.media-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+/* A title is a name: as it is written, and two lines of it before it is cut. */
+.tile__primary:has(> .media-title) {
+  align-items: flex-end;
+  height: auto;
+  min-height: var(--hero-step);
+}
+.tile__primary:has(> .media-title)::before {
+  display: none;
+}
+.media-title {
+  min-width: 0;
+  font: var(--weight-label) var(--fs-value) / calc(22px * var(--canvas-scale)) var(--font-display);
+  color: var(--on-surface);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.pane:is([data-pane='S'], [data-pane='W']) .media-title {
+  -webkit-line-clamp: 1;
+  line-height: var(--lamp-short);
+}
+.pane[data-pane='T'] .media-title {
+  font-size: var(--hero-word-short);
+  line-height: calc(28px * var(--canvas-scale));
+}
+.pane[data-pane='XL'] .media-title {
+  font-size: var(--hero-word-regular);
+  line-height: calc(36px * var(--canvas-scale));
+}
+.pane[data-pane-w='narrow'][data-pane-h='tall'] .media-title {
+  font-size: var(--fs-value);
+  line-height: calc(22px * var(--canvas-scale));
+  -webkit-line-clamp: 4;
+}
+.media-by {
+  color: var(--on-surface-variant);
+}
+.mono-meta {
+  font: var(--type-stamp);
+}
+
+.media-transport,
+.media-volume,
+.media-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.media-transport {
+  gap: var(--space-4);
+}
+.media-transport__keys {
+  display: flex;
+  gap: var(--space-2);
+}
+.media-transport__keys:only-child {
+  flex: 1;
+  min-width: 0;
+}
+.media-transport__keys:only-child > .btn {
+  flex: 1 1 0;
+  width: auto;
+}
+.media-transport > .media-volume {
+  flex: 1;
+}
+.btn--play {
+  width: calc(2 * var(--control-h));
+}
+.media-volume > .slider,
+.media-progress > .slider {
+  flex: 1;
+  height: var(--touch-min);
+}
+.media-progress {
+  font: var(--type-stamp);
+  color: var(--on-surface-variant);
+}
+.media-progress > .is-asked {
+  color: var(--accent);
+}
+/* The steps at the ends are for a brightness, not for a song. */
+.media-progress .slider__end {
+  display: none;
+}
+.media-progress__bar {
+  flex: 1;
+  height: var(--slider-track-h);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+}
+.media-progress__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fill-normal);
+}
+.media-detail > .media-title {
+  margin-bottom: var(--space-1);
+}
+
+.record {
+  fill: none;
+  stroke-width: 2px;
+}
+.record__disc {
+  fill: var(--bg-control);
+  stroke: var(--line-required);
+}
+.record__groove {
+  stroke: var(--line-control);
+  stroke-width: 1px;
+}
+.record__label > circle {
+  fill: var(--status-active);
+}
+.record__label > path {
+  stroke: var(--on-status);
+}
+.record__label {
+  transform-origin: 46px 50px;
+}
+.record__label.is-turning {
+  animation: record-turn 4s linear infinite;
+}
+@keyframes record-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.record__hole {
+  fill: var(--bg-pane);
+}
+.record__pivot {
+  fill: var(--on-surface-variant);
+}
+.record__arm {
+  stroke: var(--on-surface-variant);
+  stroke-linecap: round;
+}
+/* It stands still: nothing on it is lit. */
+.record.is-idle .record__label > circle {
+  fill: var(--ink-track);
+}
+.record.is-idle .record__label > path {
+  stroke: var(--stroke-faint);
+}
+
+/* ---- air purifier ------------------------------------------------------------------------- */
+
+/* What the number means, behind it on its line. */
+.grade {
+  margin-left: var(--col-gap);
+  font: var(--weight-label) var(--fs-hero-min) / 1 var(--font-display);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.purifier-figures {
+  max-width: var(--cell-w);
+}
+
+/* ---- vehicle (VehicleTile, CarSide) ----------------------------------------------------------- */
+
+.car {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+.car > path,
+.car > rect {
+  vector-effect: non-scaling-stroke;
+}
+.car__ground {
+  stroke: var(--line-control);
+  stroke-width: 1px;
+}
+.car__body {
+  fill: var(--bg-control);
+  stroke: var(--line-required);
+}
+.car__line {
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+}
+.car__cell {
+  fill: var(--bg-well);
+}
+.car__charge {
+  fill: var(--fill-in-band);
+  transition: width var(--motion-data) var(--ease-standard);
+}
+.car__charge.is-low {
+  fill: var(--status-warn);
+}
+.car__wheel > circle {
+  fill: var(--bg-well);
+  stroke: var(--line-required);
+}
+.car__wheel > path {
+  stroke: var(--stroke-faint);
+  stroke-width: 1.5px;
+}
+.car.is-driving .car__wheel {
+  animation: car-wheel 2s linear infinite;
+}
+@keyframes car-wheel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* What goes in comes along the cable, toward the car. */
+.car__cable {
+  stroke: var(--status-active);
+  stroke-dasharray: 4 3;
+  animation: car-cable 2s linear infinite;
+}
+@keyframes car-cable {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 14px;
+  }
+}
+/* M: beside the hero and its line, as in a short pane. */
+.car-aside {
+  align-self: flex-start;
+  flex: none;
+  width: calc(165px * var(--canvas-scale));
+  height: calc(var(--hero-step) + var(--stack-tight) + var(--lh-16));
+  margin-left: auto;
+}
+/* On the floor of the pane, where the buttons beside it stand. */
+.car-slot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.vehicle-facts > .stats {
+  margin-top: var(--stack-row);
+}
+.vehicle-facts,
+.vehicle-slim {
+  display: flex;
+  flex-direction: column;
+}
+.vehicle-facts > .row,
+.vehicle-slim > .row {
+  height: var(--row-h-compact);
+}
+.vehicle-slim {
+  gap: var(--space-3);
+}
+.vehicle-slim > .meter__bar {
+  flex: none;
+}
+.vehicle-keys {
+  container: keys / inline-size;
+  display: flex;
+  gap: var(--space-2);
+}
+.vehicle-keys > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Three of them in a small pane, already without their icons. */
+@container keys (max-width: 288px) {
+  .vehicle-keys > .btn {
+    padding: 0 var(--space-1);
+  }
+}
+/* Beside a chart they have no width to share, only their own. */
+.has-side .vehicle-keys {
+  container-type: normal;
+}
+.has-side .vehicle-keys > .btn {
+  flex: none;
+}
+
+/* ---- timer (TimerTile, TimerDial) ---------------------------------------------------------------- */
+
+.timer-dial {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+.timer-dial__track,
+.timer-dial__left {
+  stroke-width: 7px;
+}
+.timer-dial__track {
+  stroke: var(--ink-track);
+}
+.timer-dial__left {
+  stroke: var(--ink-band);
+}
+/* Lit while it runs. */
+.timer-dial.is-running > .timer-dial__left {
+  stroke: var(--fill-normal);
+}
+.timer-dial__mark {
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.timer-dial__knob {
+  fill: var(--bg-control);
+  stroke: var(--line-required);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.timer-dial__hand {
+  stroke: var(--ink-pointer);
+  stroke-width: 2.5px;
+}
+.timer-bar {
+  height: var(--meter-h);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+}
+.timer-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-band);
+}
+.timer-bar.is-running > span {
+  background: var(--fill-normal);
+}
+.pane[data-pane='W'] .timer-bar {
+  margin-top: calc((var(--hero-short) - var(--meter-h)) / 2);
+}
+/* Round, so centered in the slot it has to itself. */
+.tile__flex > .dial-slot {
+  margin: auto;
+}
+
+/* ---- scene ---------------------------------------------------------------------------------------- */
+
+/* The button is the hero, so it is as high as one. */
+.tile__primary > .scene-button {
+  flex: 1 1 0;
+  align-self: stretch;
+  height: auto;
+}
+.scene-button::after {
+  inset: calc((var(--hero-step, var(--control-h)) - var(--touch-min)) / 2 - 1px) -1px;
+}
+.scene-button__icon {
+  display: inline-flex;
+  color: var(--on-surface-variant);
+}
+.scene-button__icon > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* The wide panes of the Components page, under the small ones of the same tile. */
+.demo-grid--wide {
+  grid-template-columns: repeat(auto-fill, minmax(min(600px, 100%), 1fr));
+}
+.demo-grid + .demo-grid {
+  margin-top: var(--space-2);
+}
+
+/* ---- reduced motion: stays last ------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .climate-scale__gap,
+  .climate-scale__room,
+  .blind,
+  .curtain,
+  .robot__charge,
+  .car__charge {
+    transition: none;
+  }
+  .robot__brush.is-turning,
+  .record__label.is-turning,
+  .car.is-driving .car__wheel,
+  .car__cable {
+    animation: none;
+  }
+}

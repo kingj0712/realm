@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type FC, type KeyboardE
 import { mdiChevronDown } from '@mdi/js';
 import { observeSize } from '../../layout/observeSize';
 import { Icon } from '../Icon';
-import { segmentsFit } from './fit';
+import { nameFits, segmentsFit } from './fit';
 import { Menu, type Option } from './Menu';
 
 interface SegmentedProps {
@@ -16,6 +16,9 @@ interface SegmentedProps {
   // The option asked for, while the device has not reported it.
   requested?: string;
   onSelect: (value: string) => void;
+  // Print the name over it, in both forms: for the details, where "Auto, On,
+  // Circulate" among four other controls does not say that it is about the fan.
+  showName?: boolean;
   pending?: boolean;
   disabled?: boolean;
 }
@@ -36,23 +39,26 @@ export const Segmented: FC<SegmentedProps> = ({
   value,
   requested,
   onSelect,
+  showName = false,
   pending = false,
   disabled = false,
 }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const [asMenu, setAsMenu] = useState(false);
+  const [form, setForm] = useState<'row' | 'button' | 'value'>('row');
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const labels = options.map((o) => o.label).join('\n');
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = (w: number) => setAsMenu(!segmentsFit(labels.split('\n'), w));
+    const all = labels.split('\n');
+    const fit = (w: number) =>
+      setForm(segmentsFit(all, w) ? 'row' : nameFits(label, all, w) ? 'button' : 'value');
     // By hand first: the observer reports after the first paint (see ListSlot).
     if (el.clientWidth > 0) fit(el.clientWidth);
     return observeSize(el, fit);
-  }, [labels]);
+  }, [labels, label]);
 
   const close = useCallback(() => {
     setAnchor(null);
@@ -65,9 +71,16 @@ export const Segmented: FC<SegmentedProps> = ({
   const shown = options.find((o) => o.value === (requested ?? value));
   const state = `${pending ? ' is-pending' : ''}${requested != null && requested !== value ? ' is-asked' : ''}`;
 
-  if (asMenu) {
+  const name = showName && (
+    <span className="segmented__name" aria-hidden>
+      {label}
+    </span>
+  );
+
+  if (form !== 'row') {
     return (
       <div ref={ref} className="segmented">
+        {name}
         <button
           ref={opener}
           type="button"
@@ -81,7 +94,7 @@ export const Segmented: FC<SegmentedProps> = ({
             setAnchor(e.currentTarget.getBoundingClientRect());
           }}
         >
-          <span className="btn__name">{label}</span>
+          {form === 'button' && !showName && <span className="btn__name">{label}</span>}
           {shown && <span className="btn__label">{shown.label}</span>}
           <Icon path={mdiChevronDown} size={16} />
         </button>
@@ -124,6 +137,7 @@ export const Segmented: FC<SegmentedProps> = ({
 
   return (
     <div ref={ref} className="segmented">
+      {name}
       <div className={`segmented__row${state}`} role="radiogroup" aria-label={label} onKeyDown={move}>
         {options.map((o, i) => (
           <button

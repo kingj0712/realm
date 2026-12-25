@@ -1,7 +1,28 @@
-import type { FC, ReactNode, MouseEvent } from 'react';
-import { useEffect, useState } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity, useHass } from '../../hass';
+import { useState, type FC, type ReactNode } from 'react';
+import { mdiPause, mdiPlay } from '@mdi/js';
+import { BaseTile } from './BaseTile';
+import { MissingTile } from './MissingTile';
+import { TimerDial } from './TimerDial';
+import { clockTime } from './media';
+import { TIMER_COMMANDS, readTimer } from './timer';
+import { useSecond } from './useSecond';
+import { useEntityDisplay, useHassEnv } from '../../hass';
+import { formatClock, formatDuration } from '../../format/time';
+import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  Button,
+  ContextLine,
+  Hero,
+  Lamp,
+  StateWord,
+  Stats,
+  useCommand,
+  useLampLead,
+  usePaneSize,
+  usePaneValue,
+  useRoomBeside,
+  useRoomOver,
+} from '../pane';
 
 interface TimerTileProps {
   entityId: string;
@@ -9,91 +30,152 @@ interface TimerTileProps {
   icon?: ReactNode;
 }
 
-function parseDuration(s: string | undefined): number {
-  if (!s) return 0;
-  const parts = s.split(':').map((p) => parseInt(p, 10));
-  if (parts.some((n) => Number.isNaN(n))) return 0;
-  const [h = 0, m = 0, sec = 0] = parts;
-  return h * 3600 + m * 60 + sec;
-}
+const NOTHING = { state: 'idle', attributes: {} } as never;
 
-function fmtRemaining(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
-  return `${m}:${sec.toString().padStart(2, '0')}`;
-}
-
-// Circle geometry for the countdown ring
-const RADIUS = 38;
-const CIRC = 2 * Math.PI * RADIUS;
-
+// A countdown. The time left is the hero and is never inside the dial: a number that
+// is read across the kitchen should not be the size of what fits in a ring.
 export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
-  const entity = useEntity(entityId);
-  const store = useHass();
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  const [now, setNow] = useState(() => Date.now());
+  const display = useEntityDisplay(entityId);
+  const { locale } = useHassEnv();
+  const command = useCommand(entityId);
+  const lead = useLampLead();
+  const { cls, w } = usePaneSize();
+  const [open, setOpen] = useState(false);
+  const entity = display.missing ? null : display.entity;
+  const now = useSecond(entity?.state === 'active');
+  const timer = readTimer(entity ?? NOTHING, now);
+  // The dial: over the whole height of a wide pane, over the buttons beside the
+  // number at M, and under the number in a tall one, which is where the height is.
+  const over = useRoomOver(1);
+  const dialPx = usePaneValue((box) => {
+    const width = box.w - 24;
+    if (box.w >= 480) return Math.floor(Math.min(box.h - 48, width * 0.45));
+    return Math.floor(cls === 'T' ? Math.min(over - 76 - 16, width) : Math.min(over, width * 0.42));
+  });
 
-  useEffect(() => {
-    if (entity?.state !== 'active') return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [entity?.state]);
+  // A small one at the end of a short pane, unless the number needs the width.
+  const roomForDial = useRoomBeside({ value: clockTime(timer.left) }, lead, 132);
 
-  if (!entity)
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div>n/a</div>
-      </BaseTile>
-    );
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  if (!entity) return <MissingTile label={friendly} icon={icon} state={display.missing!} />;
 
-  const state = entity.state;
-  const duration = parseDuration(entity.attributes.duration as string | undefined);
-  const finishesAt = entity.attributes.finishes_at as string | undefined;
-  let remaining = parseDuration(entity.attributes.remaining as string | undefined);
-  if (state === 'active' && finishesAt) {
-    remaining = Math.max(0, (new Date(finishesAt).getTime() - now) / 1000);
-  }
+  const { state, left, total, ends } = timer;
+  const running = state === 'active';
+  const pending = command.phase === 'pending';
+  const send = (what: keyof typeof TIMER_COMMANDS) => command.send(TIMER_COMMANDS[what]);
+  const button = (what: keyof typeof TIMER_COMMANDS, verb: string) => (
+    <Button
+      key={what}
+      label={verb}
+      name={`${verb} ${friendly}`}
+      pending={pending && command.value === what}
+      onPress={() => send(what)}
+    />
+  );
+  // Home Assistant puts a timer that ran out back to idle. Until it has, it is done.
+  const main = timer.over
+    ? button('start', 'Start again')
+    : running
+      ? button('pause', 'Pause')
+      : button('start', state === 'paused' ? 'Resume' : 'Start');
+  const buttons = state === 'idle' ? [main] : [main, button('cancel', timer.over ? 'Clear' : 'Cancel')];
 
-  const pct = duration > 0 ? Math.max(0, Math.min(1, remaining / duration)) : 0;
-  const status: TileStatus = state === 'active' ? 'info' : 'idle';
-
-  const call = (service: string) => (e: MouseEvent) => {
-    e.stopPropagation();
-    store.callService('timer', service, undefined, { entity_id: entityId });
-  };
-
+  const word = timer.over ? 'Done' : state === 'paused' ? 'Paused' : undefined;
+  const whole = total > 0 ? formatDuration(total * 1000, { locale }) : '';
+  const line = timer.over
+    ? `Done at ${formatClock(ends, { locale })}`
+    : running && ends != null
+      ? `Ends ${formatClock(ends, { locale })}`
+      : state === 'paused'
+        ? // Not when it would end: that moves on for as long as nobody presses Resume.
+          `Of ${whole}`
+        : whole && `Runs for ${whole}`;
+  const figures =
+    state === 'idle' || !whole
+      ? []
+      : [
+          ...(running ? [{ label: 'Set for', value: clockTime(total) }] : []),
+          { label: 'Elapsed', value: clockTime(total - left) },
+        ];
+  const share = state === 'idle' || total === 0 ? 0 : Math.min(1, left / total);
+  const short = cls === 'S' || cls === 'W';
+  const slim = w === 'narrow';
+  // The hero knows about a graphic of the usual width. This one can be wider.
+  const inFront = short ? lead : cls === 'M' ? Math.max(0, dialPx - 96) : 0;
+  const dial = (
+    <div className="dial-slot" style={{ width: dialPx, height: dialPx }}>
+      <TimerDial left={share} minutes={total / 60} running={running} />
+    </div>
+  );
   return (
-    <BaseTile label={friendly} status={status} icon={icon} pill={state.toUpperCase()}>
-      <div className="timer-tile">
-        <svg className="timer-tile__svg" viewBox="0 0 100 100" aria-hidden>
-          <circle cx="50" cy="50" r={RADIUS} className="timer-tile__bg" />
-          <circle
-            cx="50"
-            cy="50"
-            r={RADIUS}
-            className={`timer-tile__fg timer-tile__fg--${status}`}
-            transform="rotate(-90 50 50)"
-            style={{ strokeDasharray: CIRC, strokeDashoffset: CIRC * (1 - pct) }}
-          />
-        </svg>
-        <div className="timer-tile__center">
-          <div className="timer-tile__remaining">{fmtRemaining(remaining)}</div>
-          <div className="timer-tile__controls">
-            <button type="button" className="timer-tile__btn" onClick={call('start')} aria-label="start">
-              ▶
-            </button>
-            <button type="button" className="timer-tile__btn" onClick={call('pause')} aria-label="pause">
-              ⏸
-            </button>
-            <button type="button" className="timer-tile__btn" onClick={call('cancel')} aria-label="cancel">
-              ✕
-            </button>
-          </div>
-        </div>
-      </div>
-    </BaseTile>
+    <>
+      <BaseTile
+        entityId={entityId}
+        label={friendly}
+        icon={short ? undefined : icon}
+        status={running ? 'info' : 'idle'}
+        word={word}
+        command={command}
+        onClick={() => setOpen(true)}
+        primary={
+          <>
+            {short && (
+              <Lamp
+                state={running ? 'on' : 'off'}
+                pending={pending}
+                icon={mdiPlay}
+                iconOn={mdiPause}
+                label={`${running ? 'Pause' : state === 'paused' ? 'Resume' : 'Start'} ${friendly}`}
+                onPress={() => send(running ? 'pause' : 'start')}
+              />
+            )}
+            {state === 'idle' ? (
+              <StateWord text="Idle" lead={inFront} />
+            ) : (
+              <Hero value={clockTime(left)} lead={inFront} />
+            )}
+          </>
+        }
+        context={<ContextLine>{line}</ContextLine>}
+        micro={
+          roomForDial ? (
+            <div className="dial-slot">
+              <TimerDial left={share} minutes={total / 60} running={running} />
+            </div>
+          ) : undefined
+        }
+        graphic={slim || cls === 'T' ? undefined : dial}
+        flex={
+          cls === 'T' ? (
+            dial
+          ) : slim || cls === 'W' ? (
+            <div className={`timer-bar${running ? ' is-running' : ''}`}>
+              <span style={{ width: `${share * 100}%` }} />
+            </div>
+          ) : undefined
+        }
+        attrs={
+          !slim && cls !== 'T' && figures.length > 0 ? (
+            <Stats items={figures} as={cls === 'XL' ? 'cells' : 'rows'} />
+          ) : undefined
+        }
+        footer={
+          cls === 'S' ? undefined : cls === 'W' && state !== 'idle' ? (
+            button('cancel', 'Cancel')
+          ) : cls === 'W' ? undefined : (
+            <>{buttons}</>
+          )
+        }
+      />
+      {open && (
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={word ?? (running ? 'Running' : 'Idle')}
+          onClose={() => setOpen(false)}
+          controls={<div className="control-row">{buttons}</div>}
+        />
+      )}
+    </>
   );
 };

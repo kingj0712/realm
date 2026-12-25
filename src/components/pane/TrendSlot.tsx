@@ -31,6 +31,9 @@ interface TrendSlotProps {
   zero?: boolean;
   // The small one beside a short pane's hero: line and band, no numbers.
   micro?: boolean;
+  // What the line is steered to (a thermostat's target), in the operator's color.
+  // Always inside the picture.
+  setpoint?: number | null;
   // The real low and high of the window (useHistorySummary), printed under the
   // plot. Leave it out where the pane already lists them. Do not take them from
   // `points`: those are averages.
@@ -64,6 +67,7 @@ export const TrendSlot: FC<TrendSlotProps> = ({
   minSpan = 0,
   zero = false,
   micro = false,
+  setpoint,
   range,
 }) => {
   const { cls, h } = usePaneSize();
@@ -72,7 +76,9 @@ export const TrendSlot: FC<TrendSlotProps> = ({
   const lineOnly = usePaneValue((box) => micro || (cls === 'M' && roomUnderLead(box, foot) < WELL_MIN));
   // The plot's height decides which limit numbers fit. All of that is worked out
   // in here, so a resize re-renders the trend only when a number comes or goes.
-  const drawn = hasTrend(points) ? drawing(points, windowMs, buckets, now, thresholds, minSpan, zero) : null;
+  const drawn = hasTrend(points)
+    ? drawing(points, windowMs, buckets, now, thresholds, minSpan, zero, setpoint)
+    : null;
   const labeled = usePaneValue((box) =>
     lineOnly || !drawn ? '' : labelsThatFit(drawn.limits, plotHeight(box, foot)).join(),
   );
@@ -108,6 +114,9 @@ export const TrendSlot: FC<TrendSlotProps> = ({
                 y2={l.at}
               />
             ))}
+          {setpoint != null && (
+            <line className="trend__setpoint" x1="0" x2="100" y1={y(setpoint)} y2={y(setpoint)} />
+          )}
           <path className="trend__area" d={paths.area} />
           <path className="trend__line" d={paths.line} />
           {past
@@ -166,6 +175,7 @@ function drawing(
   thresholds: Thresholds | undefined,
   minSpan: number,
   zero: boolean,
+  setpoint: number | null | undefined,
 ) {
   const full = trendWindow(now, windowMs, buckets);
   // A recorder that holds ten days of a thirty day window gets a ten day axis,
@@ -174,6 +184,7 @@ function drawing(
   const window = { ...full, start: full.end - covered };
 
   const values = points.map((p) => p.v);
+  if (setpoint != null) values.push(setpoint);
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   const band = bandOf(thresholds);

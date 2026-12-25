@@ -296,6 +296,23 @@
   max-width: 280px;
 }
 
+/* XL with the picture beside the controls: two cells, like two panes would sit. */
+.pane[data-pane='XL'] .tile__body--slots.flex-beside {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead flex' 'attrs flex' '. flex' 'foot flex';
+  column-gap: var(--col-gap-split);
+}
+.pane[data-pane='XL'] .flex-beside > .tile__flex {
+  margin-top: 0;
+}
+.pane[data-pane='XL'] .flex-beside .tile__foot-row:has(> .btn) {
+  gap: var(--space-2);
+}
+.pane[data-pane='XL'] .flex-beside .tile__foot-row > .btn {
+  max-width: none;
+}
+
 /* With no chart to take the width, the figures would. A label and its value stay
    within one glance (4.8). */
 .pane[data-pane='W'] .tile__body--slots:not(.has-flex) > .tile__attrs,
@@ -315,6 +332,14 @@
 .pane[data-pane='L'] .tile__body--slots.has-graphic.has-flex {
   grid-template-columns: var(--graphic-w) minmax(var(--lead-min), auto) minmax(0, 1fr);
   grid-template-areas: 'graphic lead flex' 'graphic attrs flex' 'foot foot foot';
+}
+/* L with a graphic, a chart and controls: the controls stand under the graphic and
+   the hero they belong to, and the chart keeps the whole height. */
+.pane[data-pane='L'] .tile__body--slots.has-graphic.has-flex.has-foot {
+  grid-template-areas: 'graphic lead flex' 'graphic attrs flex' 'foot foot flex';
+}
+.pane[data-pane='L'] .tile__body--slots.has-graphic.has-foot:not(.has-flex) > .tile__footer {
+  max-width: var(--cell-w);
 }
 .pane[data-pane-w='narrow'] .tile__body--slots.has-graphic {
   grid-template-columns: var(--graphic-w-narrow) minmax(0, 1fr);
@@ -658,6 +683,11 @@
 }
 .trend__limit {
   stroke: var(--line-required);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.trend__setpoint {
+  stroke: var(--ink-setpoint);
   stroke-width: 1px;
   vector-effect: non-scaling-stroke;
 }
@@ -1305,6 +1335,11 @@
   /* From inside the 1px stroke. */
   inset: calc((var(--control-h) - var(--touch-min)) / 2 - 1px) -1px;
 }
+/* A square is narrower than a finger as well as lower: its target takes half the gap
+   on both sides. */
+.btn--square::after {
+  inset-inline: calc((var(--control-h) - var(--touch-min)) / 2 - 1px);
+}
 .btn__label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1368,6 +1403,13 @@
 
 .segmented {
   min-width: 0;
+}
+.segmented__name {
+  display: block;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
 }
 .segmented__row {
   display: flex;
@@ -1798,6 +1840,15 @@
 .lamp--on:enabled:active {
   filter: brightness(0.8);
 }
+/* A fan turns while the fan turns. */
+.lamp.is-turning > svg {
+  animation: lamp-turn var(--turn) linear infinite;
+}
+@keyframes lamp-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
 /* A window, not a control: no stroke, no pointer. */
 .annunciator {
   background: var(--ink-track);
@@ -1868,7 +1919,8 @@
   .switch__knob {
     transition: none;
   }
-  .tile.is-confirmed .tile__primary :is(.hero__num, .hero-word)::after {
+  .tile.is-confirmed .tile__primary :is(.hero__num, .hero-word)::after,
+  .lamp.is-turning > svg {
     animation: none;
   }
 }

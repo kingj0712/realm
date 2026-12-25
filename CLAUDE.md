@@ -78,7 +78,7 @@ After the first deploy, HA needs a full restart (not just YAML reload) for `pane
 
 ## Migrating a tile to slots
 
-`ValueTile` (a number), `StatusTile` (a word), `TankTile` (a graphic), `GaugeTile` (a dial) and `NetworkTile` (two numbers) are the references, and for panes you operate or that hold rows: `ToggleTile` (a lamp), `ButtonTile` (a word and a verb), `SliderTile` (two rows of controls), `StatusListTile` (a list) and `ServerStatsTile` (meters). Steps:
+`ValueTile` (a number), `StatusTile` (a word), `TankTile` (a graphic), `GaugeTile` (a dial) and `NetworkTile` (two numbers) are the references, and for panes you operate or that hold rows: `ToggleTile` (a lamp), `ButtonTile` (a word and a verb), `SliderTile` (two rows of controls), `StatusListTile` (a list) and `ServerStatsTile` (meters). For equipment with a drawing: `coverPane.tsx`, `VacuumTile`, `VehicleTile`, `MediaPlayerTile`; for a pane that is all controls: `climatePane.tsx`. Steps:
 
 1. **Hooks first, then the missing check.** `useEntityDisplay`, `useHassEnv`, `usePaneSize`, history hooks (pass `''` when there is nothing to read), then `if (display.missing) return <MissingTile ... />`.
 2. **Read the state** with `readingOf(entity, env, precision)` (`value`, `text`, `unit`, `format`, `formatLimit`; null when it is a word) or `stateText`.
@@ -111,8 +111,9 @@ command.send(switchCommand(entityId, !on));
 - `Slider`: how much. Fill is reported, handle is asked for; sends on release. `track` for a hue or a color temperature. `<Slider label="Position" value={60} requested={asked} format={percent} onCommit={set} />`
 - `Stepper` with `useSetpoint()`: a number in steps, a run of presses is one command. Leave `text` out when the hero is that number (`<Hero requested={setpoint.asked}>`).
 - `Switch`: on/off inside something else: a Row, a footer, the details.
+- `Lamp turns={seconds}` turns its glyph while a fan turns; `Segmented showName` prints its name over it, for the details; a `Segmented` that is one button drops its name before it cuts its value.
 
-**Where they go.** `footer={row}`, or an array of rows with the main one first (two in a tall pane, one elsewhere, the main one at the bottom edge). At S and W the row stands to the right of the hero: ask `useRoomBeside({ words }, lead, buttonsWidth(['Open']), line)` first and leave the footer out when it says no; the lamp still works, and `<EntityDetailModal controls={...}>` has them all. A slider sets `footerAtS="under"` and takes the context line's place there. A block above a footer has 48px less (64 with a finger): `useRoomFor(px, rows)`. A pane with a `command` or a `footer` is a group and its label is the button that opens it, so never put `role="button"` around controls.
+**Where they go.** `footer={row}`, or an array of rows with the main one first (two in a tall pane, one elsewhere, the main one at the bottom edge). At S and W the row stands to the right of the hero: ask `useRoomBeside({ words }, lead, buttonsWidth(['Open']), line)` first and leave the footer out when it says no; the lamp still works, and `<EntityDetailModal controls={...}>` has them all. A slider sets `footerAtS="under"` and takes the context line's place there. A pane that is nothing but controls (a thermostat, a cover) passes `footerRows={2}` or `3` and gets as many as stand under its hero; `useRoomOver(rows)` is the height left beside the hero for a square picture. `flexAtXL="side"` stands the chart or the picture beside the controls at XL, as at L. A block above a footer has 48px less (64 with a finger): `useRoomFor(px, rows)`. A pane with a `command` or a `footer` is a group and its label is the button that opens it, so never put `role="button"` around controls.
 
 **On/off history.** `useStateStory({ entity, describe, activeWord, quiet, words, lead, note })` gives `held`, `line`, `micro`, `flex` and `attrs` for anything with a state word. `isRestState(state)` says which word is the quiet one.
 

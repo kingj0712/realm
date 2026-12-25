@@ -37,6 +37,20 @@ describe('Lamp', () => {
   });
 });
 
+describe('Lamp of something that turns', () => {
+  const lamp = (state: 'on' | 'off', turns?: number) =>
+    render(<Lamp state={state} icon="M0 0" label="Fan" turns={turns} />).container.querySelector<HTMLElement>(
+      '.lamp',
+    )!;
+
+  it('turns while it is on, and never faster than the slowest alarm blinks', () => {
+    expect(lamp('on', 4).className).toContain('is-turning');
+    expect(lamp('on', 0.5).style.getPropertyValue('--turn')).toBe('2s');
+    expect(lamp('off', 4).className).not.toContain('is-turning');
+    expect(lamp('on').className).not.toContain('is-turning');
+  });
+});
+
 describe('ListSlot', () => {
   const rows = Array.from({ length: 84 }, (_, i) => i);
   const list = <ListSlot rows={rows} render={(i) => <div key={i} className="row" />} />;

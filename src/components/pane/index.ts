@@ -59,10 +59,19 @@ export {
   uptimeStats,
 } from './spells';
 export { TREND_MIN, WELL_MIN } from './fit';
-export { buttonsWidth, useListsFigures, useRoomBeside, useRoomFor, useTouchPx } from './room';
+export {
+  buttonsWidth,
+  useListsFigures,
+  useRoomAfter,
+  useRoomBeside,
+  useRoomFor,
+  useRoomOver,
+  useTouchPx,
+} from './room';
 export { attrText, readingOf, type Reading } from './reading';
 export { HeroParts, type HeroPart } from './HeroParts';
 export { MirrorTrend } from './MirrorTrend';
 export { Dial } from './Dial';
-export { dialSizeFor } from './dialGeometry';
+export { dialGeometry, dialPoint, dialSizeFor, fractionOf } from './dialGeometry';
+export { Digits } from './Digits';
 export { Vessel } from './Vessel';

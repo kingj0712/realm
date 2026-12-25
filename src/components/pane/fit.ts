@@ -187,6 +187,10 @@ export const TREND_MIN = 28;
 // two there is still room for a bare line.
 export const WELL_MIN = TREND_MIN + WELL_PAD + TREND_FOOT;
 
+// --touch-min in px, with a mouse and with a finger.
+export const TOUCH_FINE = 32;
+export const TOUCH_COARSE = 48;
+
 const frameOf = (h: PaneHeight) => (h === 'short' ? FRAME_SHORT : FRAME);
 
 // Px between the context line and the bottom of the pane, less the group gap:
@@ -198,8 +202,14 @@ export function roomUnderLead(box: PaneBox, foot: number = 0): number {
 }
 
 // Rows of controls a pane has room for (spec 7.6): one, and two in a tall pane.
-export function footRows(box: PaneBox): number {
-  return paneSizeFor(box.w, box.h).h === 'tall' ? 2 : 1;
+// A pane that is nothing but controls (a thermostat, a cover) says how many it
+// `wants`, and gets as many as stand under its hero without touching it.
+export function footRows(box: PaneBox, wants?: number, touch: number = TOUCH_FINE): number {
+  const { h } = paneSizeFor(box.w, box.h);
+  if (wants == null || h === 'short') return h === 'tall' ? 2 : 1;
+  let rows = Math.max(1, wants);
+  while (rows > 1 && roomUnderLead(box, footPx(box, rows, touch)) < 0) rows -= 1;
+  return rows;
 }
 
 // What `rows` rows of controls and the gap above them cost the block under the
@@ -209,8 +219,10 @@ export function footPx(box: PaneBox, rows: number, touch: number): number {
   if (rows === 0 || paneSizeFor(box.w, box.h).h === 'short') return 0;
   return GROUP_GAP + rows * touch + (touch > TOUCH_FINE ? 0 : (rows - 1) * 8);
 }
-export const TOUCH_FINE = 32;
-export const TOUCH_COARSE = 48;
+
+// The height of the body over the controls, for as many of the `rows` as fit.
+export const bodyOver = (box: PaneBox, rows: number, touch: number): number =>
+  box.h - frameOf(paneSizeFor(box.w, box.h).h) - footPx(box, rows && footRows(box, rows, touch), touch);
 
 // Does the range strip get the numbers under it? They cost the trend below them
 // 16px, so not while that would push it under its minimum.
@@ -269,6 +281,11 @@ export function listsFigures(box: PaneBox, foot: number = 0): boolean {
 
 const SEGMENT_MIN = 56;
 const SEGMENTS_MAX = 4;
+
+// Does one button have room for its name next to the longest thing it can say? If
+// not, the value is what stays. 12px in from each side, 6 between, a 16px arrow.
+export const nameFits = (name: string, labels: readonly string[], width: number): boolean =>
+  capsWidth(name) + Math.max(0, ...labels.map(capsWidth)) + 24 + 12 + 16 + 2 <= width;
 
 // Do these options fit beside each other in `width` px? They are all as wide as
 // the widest, so one long word can turn the row into a single button. An

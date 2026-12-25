@@ -125,6 +125,11 @@
   --ink-pointer: var(--on-surface);
   --ink-setpoint: var(--accent);
 
+  /* Cloth and slats in the drawing of a window: light enough to stand out from the
+     glass, and no color, because it is not a level. */
+  --cover-fabric: var(--on-surface-dim);
+  --cover-shade: var(--surface-container-highest);
+
   /* Series. Same hexes the charts draw today. Charts still hardcode their
      colors; move them onto these names when a chart is next touched.
      --series-1 is sky on purpose: a plain trend should not imply "checked and
