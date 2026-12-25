@@ -192,6 +192,18 @@ describe('BarTile', () => {
     expect(labels(S)).toEqual(['0', '10', '25', '100']);
     // In half a phone the 10 would touch the 0.
     expect(labels([175, 104])).toEqual(['0', '25', '100']);
+    // Of two that touch each other, the one it is past.
+    const { container } = mount(
+      <BarTile
+        entityId="sensor.sump"
+        min={0}
+        max={20}
+        thresholds={{ warn: { gt: 10 }, alarm: { gt: 12 } }}
+      />,
+      [sump],
+      { size: [175, 104] },
+    );
+    expect(container.querySelector('.level-strip__labels')?.textContent).toContain('12');
   });
 
   it('marks its limits and turns with them', () => {

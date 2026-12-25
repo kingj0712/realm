@@ -137,15 +137,16 @@ const LevelStrip: FC<LevelStripProps> = ({ value, min, max, status, thresholds, 
   const limits = limitsOf(thresholds).filter((l) => l.value > min && l.value < max);
   const band = bandOf(thresholds);
   const edges = limits.filter((l) => l.value === band?.lo || l.value === band?.hi);
-  // The ends first, they are the scale. Then the edges of what is normal, then
-  // the rest. One that would touch a number already placed is left out. Counted in px:
+  // The ends first, they are the scale. Then the limit it is past, which is why the pane
+  // is red, the edges of what is normal, and the rest. One that would touch a number already placed is left out. Counted in px:
   // as a share of the scale the alarm at 10 went without its number on a bar of 656px.
+  const passed = limits.filter((l) => l.status === status);
   const px = usePaneValue((box) => {
     const { cls } = paneSizeFor(box.w, box.h);
     return cls === 'W' || cls === 'L' ? LEAD_MIN : Math.floor(box.w) - 24;
   });
   const labels: Array<{ at: number; value: number; from: number; to: number }> = [];
-  for (const v of [min, max, ...[...edges, ...limits].map((l) => l.value)]) {
+  for (const v of [min, max, ...[...passed, ...edges, ...limits].map((l) => l.value)]) {
     const wide = lineWidth(format(v));
     const middle = Math.min(px - wide / 2, Math.max(wide / 2, (at(v) / 100) * px));
     const [from, to] = [middle - wide / 2, middle + wide / 2];
