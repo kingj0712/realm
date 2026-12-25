@@ -517,6 +517,9 @@ describe('daysOf', () => {
   it('knows what a meter showed when the first day began', () => {
     const series = readings([at(-1, 2), '5000'], [at(0, 10), '5012'], [at(1, 8), '5015']);
     expect(values(daysOf(series, midnights, NOW, 'up'))).toEqual([12, 3, 0]);
+    // Also when it moved on the stroke of midnight.
+    const sharp = readings([at(-1, 23), '100'], [at(0), '105']);
+    expect(values(daysOf(sharp, midnights, NOW, 'up'))).toEqual([5, 0, 0]);
   });
 
   it('does not make up a day that was missed, or one it only saw the evening of', () => {

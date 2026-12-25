@@ -266,7 +266,9 @@ describe('without statistics', () => {
 
   it('does the same when it is refused, and changes over when it no longer is', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { store, asked, answer } = house({ statistics: () => Promise.reject({ code: 'unknown_error' }) });
+    const { store, sync, asked, answer } = house({
+      statistics: () => Promise.reject({ code: 'unknown_error' }),
+    });
     store.subscribeHistory(ID, () => {}, MONTH);
     await settle();
     expect(asked).toEqual([24, 720]);
@@ -274,6 +276,9 @@ describe('without statistics', () => {
     answer.statistics = (_message, from) => ({ [ID]: hoursOf(from, T0 - 70 * MINUTE_MS) });
     await vi.advanceTimersByTimeAsync(MINUTE_MS);
     expect(store.getHistoryPoints(ID, 120, MONTH)).toHaveLength(120);
+    // The ten days that stood in are let go with the next reading.
+    sync({ ...oil({}, '101'), last_changed: new Date(Date.now()).toISOString() });
+    expect(store.getStateHistory(ID, MONTH).length).toBeLessThan(150);
   });
 
   it('says so to a pane that had its day already', async () => {
@@ -368,6 +373,25 @@ describe('the days', () => {
     const found = days(store, 28);
     if (typeof found === 'string') throw new Error(found);
     expect(found.filter((day) => day.value != null)).toHaveLength(9);
+  });
+
+  it('are there when the answer adds nothing to what came in meanwhile', async () => {
+    let release!: (value: RawPoint[]) => void;
+    const { store, sync } = house({
+      entity: oil({ state_class: undefined }),
+      readings: () => new Promise((resolve) => (release = resolve)),
+    });
+    const told = vi.fn();
+    store.subscribeHistory(ID, told, 28 * DAY_MS + HOUR_MS);
+    await settle();
+    sync({ ...oil({ state_class: undefined }, '101'), last_changed: new Date(T0).toISOString() });
+    // One reading, and nobody knows yet whether that is all there is.
+    expect(days(store, 28)).toBe('waiting');
+    told.mockClear();
+    release([]);
+    await settle();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(days(store, 28)).toHaveLength(28);
   });
 
   it('are not there when nobody would say, which is not the same as none', async () => {
