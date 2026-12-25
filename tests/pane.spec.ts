@@ -77,6 +77,9 @@ async function open(page: Page, items: Item[]) {
       JSON.stringify({ version: 5, activeTabId: 't1', tabs: [{ id: 't1', name: 'Panes', items: list }] }),
     );
   }, items);
+  // By way of an empty page: the address is the same as the last time, and then the
+  // browser stays where it is and shows the panes from before.
+  await page.goto('about:blank');
   await page.goto('/#/');
   await expect(page.locator('.grid-tile').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -179,13 +182,9 @@ test.describe('pane type', () => {
         pane(page, id)
           .locator('.hero-word')
           .evaluate((el) => getComputedStyle(el).fontSize);
-      // Until the fonts are in, a word is measured in another one and may come out a
-      // size larger or smaller, so not at the first look.
-      await expect(async () => {
-        const closed = await size('status');
-        expect(await size('alarm'), `leak, ${w}x${h} at ${screen}`).toBe(closed);
-        expect(await size('clear'), `clear, ${w}x${h} at ${screen}`).toBe(closed);
-      }).toPass({ timeout: 5000 });
+      const closed = await size('status');
+      expect(await size('alarm'), `leak, ${w}x${h} at ${screen}`).toBe(closed);
+      expect(await size('clear'), `clear, ${w}x${h} at ${screen}`).toBe(closed);
     }
   });
 
