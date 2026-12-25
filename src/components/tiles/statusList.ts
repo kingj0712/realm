@@ -74,7 +74,7 @@ export function rollUp(items: readonly ListItem[]): RollUp {
     words,
     // "1 unlocked" does not fit there. The row under it, or the line, has the name.
     short: {
-      text: active.length === 1 && activeWord.length > 6 ? capital(activeWord) : withoutAll(text),
+      text: active.length === 1 && activeWord.length >= 6 ? capital(activeWord) : withoutAll(text),
       words: words.map(withoutAll),
     },
   };

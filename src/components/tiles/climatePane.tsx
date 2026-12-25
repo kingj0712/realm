@@ -333,7 +333,8 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   }
 
   // Nothing to set and nothing to read: when it ran is what there is to show.
-  if (!flex && wordy && !known && cls !== 'M' && modes.length > 1 && hasStateHistory(modes)) {
+  const historic = !flex && wordy && !known && cls !== 'M' && modes.length > 1 && hasStateHistory(modes);
+  if (historic) {
     const running = (state: string) => state !== 'off';
     flex = (
       <StateHistory
@@ -387,7 +388,8 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
           </div>
         }
         flex={flex}
-        flexAtXL="side"
+        // A week beside the list of its changes wants the whole width.
+        flexAtXL={historic ? 'under' : 'side'}
         // At T the trend needs the height, and it has the high and the low in it.
         attrs={
           trend && stats.length > 0 && cls !== 'T' && cls !== 'M' ? (

@@ -39,6 +39,10 @@ describe('rollUp', () => {
 
   it('has a short form without the "all" for a phone pane', () => {
     expect(rollUp([item('a', false), item('b', false)]).short.text).toBe('Closed');
+    // A count of one gives way to a long word, never to a short one.
+    const jammed = item('lock', true, { words: { active: 'Jammed', rest: 'Locked' } });
+    expect(rollUp([jammed, item('b', false)]).short.text).toBe('Jammed');
+    expect(rollUp([item('a', true), item('b', false)]).short.text).toBe('1 open');
   });
 });
 
