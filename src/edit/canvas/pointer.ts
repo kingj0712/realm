@@ -5,13 +5,15 @@
 
 import { CANONICAL_COLS, collides, type LayoutChange } from '../../layout/grid';
 import { activeTabOf, getDashboardStore } from '../../state';
+import { sameJson } from '../../state/sync/content';
 import type { LayoutItem } from '../types';
 import { canvasStore, setCanvas, type Brought, type Busy } from './canvasStore';
 import { follow } from './follow';
 import { STEP_Y, boxOf, cellAt, stepX, type Metrics, type Point } from './geometry';
-import { tellWhere } from './commands';
+import { byHand, tellWhere } from './commands';
 import { dropHeld, landAt, landSection, nearestRow, sameLanding, type Landing } from './landing';
 import { liftPanes } from './lift';
+import { withSection } from './sections';
 import { isSectionHeader, sectionOf, sectionsOf } from '../../layout/sections';
 import { freeSpan, nearestSpan, offeredSpans, reachableSpans, spanName, type Edge, type Span } from './sizes';
 import { pxText } from './words';
@@ -70,7 +72,10 @@ function drop(ids: readonly string[], header?: string): (() => void) | null {
   const change = (now: LayoutItem[]): LayoutItem[] =>
     landing && ids.every((id) => now.some((it) => it.id === id)) ? dropHeld(now, landing, COLS, header) : now;
   const items = openItems();
-  return change(items) === items ? null : () => actions().changeItems(change);
+  // Back where it was, by whatever way. Then there is nothing to draw, and no step to undo.
+  if (sameJson(change(items), items)) return null;
+  const inHand = header ? withSection(items, [header], COLS).map((it) => it.id) : ids;
+  return () => byHand(inHand, () => actions().changeItems(change));
 }
 
 export function startMove(e: PointerEvent, id: string): void {

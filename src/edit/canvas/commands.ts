@@ -12,7 +12,7 @@ import { orderOn, withOrder, type NarrowBreakpoint } from '../../layout/phoneOrd
 import { activeTabOf, getDashboardStore, type NewTileSpec } from '../../state';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
 import { canvasStore, say, setCanvas } from './canvasStore';
-import { changeBetween, done } from './changes';
+import { changeBetween, done, rememberHand } from './changes';
 import { clipboard } from './clipboard';
 import { insertHeld, swapRects, type Landing } from './landing';
 import { after, atEnd, neighborOf, resizeAlone, settle, stepPanes, toSection, type Direction } from './moves';
@@ -82,8 +82,13 @@ export const redoLast = (): void => step('redo');
 
 // Undo, and go where it happened. What comes back above the part of the page somebody looks
 // at has not come back for them, and they press again.
+//
+// Notes to self: every document in the history says which tab was open when it was left, and
+// that is not the one it was changed on. Somebody deletes a pane on Home, looks at the
+// garage and deletes one there: two times Undo was right, and then Redo took the pane from
+// Home while the garage was on the screen.
 function step(way: 'undo' | 'redo'): void {
-  const { history, actions } = store();
+  const { history, actions, isEditing } = store();
   const other = way === 'undo' ? history.past.at(-1) : history.future[0];
   if (!other) return;
   const change =
@@ -93,7 +98,14 @@ function step(way: 'undo' | 'redo'): void {
   takeDown = null;
   actions[way]();
   if (!change) return;
-  const { verb, what, panes } = change;
+  const { verb, what, panes, tabs } = change;
+  const open = history.present.activeTabId;
+  const left = store().history.present.tabs.map((tab) => tab.id);
+  const where = [open, ...tabs].find((id) => tabs.includes(id) && left.includes(id));
+  if (where) actions.switchTab(where);
+  // From a message after Done. Nothing is selected then, or edit mode would start with a
+  // pane in the hand that nobody has pressed, and the next Delete would be about it.
+  if (!isEditing) return;
   const isBack = way === 'undo' && verb === 'delete';
   say(
     isBack
@@ -145,6 +157,15 @@ function refuse(id: string, text: string): void {
 
 // ---- moving ----
 
+// Move them, and remember which ones it was.
+export function byHand(ids: readonly string[], move: () => void): void {
+  const before = store().history.present.tabs;
+  move();
+  const { present } = store().history;
+  if (present.tabs !== before) rememberHand(present, ids);
+}
+const idsOf = (panes: readonly LayoutItem[]) => panes.map((it) => it.id);
+
 export function moveSelected(direction: Direction): void {
   const { actions, selectedIds } = store();
   const header = selectedHeader();
@@ -155,7 +176,9 @@ export function moveSelected(direction: Direction): void {
       refuse(header.id, direction === 'up' ? 'Already the first section' : 'Already the last section');
       return;
     }
-    actions.changeItems((items) => moveSection(items, header.id, before, COLS), `nudge:${header.id}`);
+    byHand(idsOf(selection()), () =>
+      actions.changeItems((items) => moveSection(items, header.id, before, COLS), `nudge:${header.id}`),
+    );
     goTo(header.id);
     say(`${tileDisplayName(header)} moved ${direction}`);
     return;
@@ -165,10 +188,12 @@ export function moveSelected(direction: Direction): void {
     if (selectedIds.length > 0) refuse(selectedIds.at(-1)!, 'No room');
     return;
   }
-  actions.changeItems((items) => {
-    const byId = new Map(step.rects.map((r) => [r.id, r]));
-    return items.map((it) => ({ ...it, ...byId.get(it.id) }));
-  }, `nudge:${selectedIds.join()}`);
+  byHand(selectedIds, () =>
+    actions.changeItems((items) => {
+      const byId = new Map(step.rects.map((r) => [r.id, r]));
+      return items.map((it) => ({ ...it, ...byId.get(it.id) }));
+    }, `nudge:${selectedIds.join()}`),
+  );
   goTo(selectedIds.at(-1)!);
   const partner = step.kind === 'swapped' ? itemOf(step.with) : undefined;
   say(partner ? `Traded places with ${tileDisplayName(partner)}` : `Moved ${direction}`);
@@ -180,7 +205,7 @@ export function swapPanes(one: string, other: string): void {
   const rects = a && b && swapRects(a, b);
   if (!rects) return;
   const { actions } = store();
-  actions.commitLayout(rects);
+  byHand([one], () => actions.commitLayout(rects));
   actions.selectTile(one);
   goTo(one);
   say(`${tileDisplayName(a)} and ${tileDisplayName(b)} traded places`);
@@ -197,7 +222,7 @@ export function moveSelectedToSection(headerId: string): void {
   const header = itemOf(headerId);
   if (!header) return;
   const panes = selection();
-  actions.changeItems((items) => toSection(items, selectedIds, headerId));
+  byHand(selectedIds, () => actions.changeItems((items) => toSection(items, selectedIds, headerId)));
   say(`${nameOf(panes)} moved to ${tileDisplayName(header)}`);
 }
 
@@ -412,7 +437,9 @@ export function moveInOrder(id: string, by: -1 | 1, bp: NarrowBreakpoint): void 
   const order = orderOn(openItems(), bp);
   const next = steppedOrder(order, id, by);
   if (!next) return;
-  store().actions.changeItems((items) => withOrder(items, bp, next), `order:${bp}:${id}`);
+  byHand(heldInOrder(order, id), () =>
+    store().actions.changeItems((items) => withOrder(items, bp, next), `order:${bp}:${id}`),
+  );
   const item = order.find((it) => it.id === id)!;
   say(`${tileDisplayName(item)}, place ${next.indexOf(id) + 1} of ${next.length}`);
 }
@@ -422,21 +449,26 @@ export function moveInOrderTo(id: string, at: number, bp: NarrowBreakpoint): voi
   const order = orderOn(openItems(), bp);
   const next = droppedOrder(order, id, at);
   if (!next) return;
-  store().actions.changeItems((items) => withOrder(items, bp, next));
+  byHand(heldInOrder(order, id), () => store().actions.changeItems((items) => withOrder(items, bp, next)));
   const item = order.find((it) => it.id === id)!;
   say(`${tileDisplayName(item)}, place ${next.indexOf(id) + 1} of ${next.length}`);
 }
 
-// Null when that is where it stands. A header goes with everything up to the next one. Pure.
-export function droppedOrder(order: readonly LayoutItem[], id: string, at: number): string[] | null {
+// A header goes with everything up to the next one.
+function heldInOrder(order: readonly LayoutItem[], id: string): string[] {
   const from = order.findIndex((it) => it.id === id);
+  if (from < 0 || !isSectionHeader(order[from], COLS)) return [id];
+  const next = order.findIndex((it, i) => i > from && isSectionHeader(it, COLS));
+  return idsOf(order.slice(from, next < 0 ? order.length : next));
+}
+
+// Null when that is where it stands. Pure.
+export function droppedOrder(order: readonly LayoutItem[], id: string, at: number): string[] | null {
+  const ids = idsOf(order);
+  const from = ids.indexOf(id);
   if (from < 0) return null;
-  const isHeader = (it: LayoutItem) => isSectionHeader(it, COLS);
-  const next = order.findIndex((it, i) => i > from && isHeader(it));
-  const to = isHeader(order[from]) ? (next < 0 ? order.length : next) : from + 1;
-  if (at >= from && at <= to) return null;
-  const ids = order.map((it) => it.id);
-  const held = ids.slice(from, to);
+  const held = heldInOrder(order, id);
+  if (at >= from && at <= from + held.length) return null;
   const rest = (part: string[]) => part.filter((one) => !held.includes(one));
   return [...rest(ids.slice(0, at)), ...held, ...rest(ids.slice(at))];
 }

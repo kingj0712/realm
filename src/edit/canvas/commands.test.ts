@@ -5,6 +5,7 @@ import { orderOn } from '../../layout/phoneOrder';
 import { activeTabOf, getDashboardStore } from '../../state';
 import type { LayoutItem } from '../types';
 import { canvasStore } from './canvasStore';
+import { changeBetween, doing } from './changes';
 import {
   copySelected,
   droppedOrder,
@@ -53,6 +54,7 @@ beforeEach(() => {
     (toast) => gone.push(toast),
   );
   actions.changeItems(() => asItems('H', 'abcd', 'H', 'eeff'));
+  actions.setEditing(true);
   // The one of the test before went with that.
   gone = [];
 });
@@ -196,6 +198,104 @@ describe('undo goes where it happened', () => {
     expect(ids()).not.toContain(id);
     expect(ids()).toContain(goTo());
     expect(said()).toMatch(/^Undone: added /);
+  });
+
+  describe('on the tab it happened on', () => {
+    const open = () => store.getState().history.present.activeTabId;
+    let [one, two] = ['', ''];
+    beforeEach(() => {
+      [one, two] = ['one', 'two'];
+      actions.replaceDocument({
+        version: 5,
+        activeTabId: one,
+        tabs: [
+          { id: one, name: 'Home', items: asItems('H', 'abcd'), alarmEntities: [] },
+          { id: two, name: 'Garage', items: asItems('H', 'efgh'), alarmEntities: [] },
+        ],
+      });
+      actions.switchTab(one);
+    });
+
+    it('also when somebody has looked at another one in between', () => {
+      removeTiles(['b']);
+      actions.switchTab(two);
+      undoLast();
+      expect([open(), store.getState().selectedTileId]).toEqual([one, 'b']);
+      redoLast();
+      expect(open()).toBe(one);
+      expect(ids()).not.toContain('b');
+      expect(goTo()).toBe('a');
+      undoLast();
+      actions.switchTab(two);
+      redoLast();
+      expect(open()).toBe(one);
+      actions.switchTab(two);
+      undoLast();
+      expect([open(), store.getState().selectedTileId]).toEqual([one, 'b']);
+    });
+
+    it('one after the other, there and back', () => {
+      removeTiles(['b']);
+      actions.switchTab(two);
+      removeTiles(['g']);
+      const seen: string[] = [];
+      for (const step of [undoLast, undoLast, redoLast, redoLast]) {
+        step();
+        seen.push(open());
+      }
+      expect(seen).toEqual([two, one, one, two]);
+    });
+
+    it('of what went from one to the other it stays where somebody looks', () => {
+      actions.selectTile('b');
+      moveSelectedToTab(two);
+      undoLast();
+      expect([open(), store.getState().selectedTileId]).toEqual([one, 'b']);
+      actions.switchTab(two);
+      redoLast();
+      expect([open(), store.getState().selectedTileId]).toEqual([two, 'b']);
+    });
+
+    it('and on the tab itself, as long as there is one', () => {
+      actions.renameTab(two, 'Barn');
+      undoLast();
+      expect(open()).toBe(two);
+      actions.switchTab(two);
+      actions.deleteTab(two);
+      expect(open()).toBe(one);
+      undoLast();
+      expect(open()).toBe(two);
+      redoLast();
+      expect(open()).toBe(one);
+      undoLast();
+    });
+  });
+
+  it('selects nothing outside edit mode: nobody has anything in the hand there', () => {
+    actions.selectTile('H1');
+    removeSelected();
+    actions.setEditing(false);
+    shown.at(-1)!.action!.run();
+    expect(ids()).toContain('H1');
+    expect(store.getState().selectedIds).toEqual([]);
+    actions.setEditing(true);
+    expect(store.getState().selectedIds).toEqual([]);
+  });
+
+  it('knows which section was moved, also when it is the larger one', () => {
+    actions.changeItems(() => asItems('H', 'abc.', 'H', 'e...'));
+    actions.selectTile('H1');
+    moveSelected('down');
+    const { past, present } = store.getState().history;
+    expect(doing(changeBetween(past.at(-1)!, present)!)).toMatch(/ and its 3 panes$/);
+    undoLast();
+    expect(store.getState().selectedTileId).toBe('H1');
+    redoLast();
+    expect(store.getState().selectedTileId).toBe('H1');
+    // The same on a phone, by its order.
+    moveInOrder('H1', -1, 'xs');
+    undoLast();
+    expect(store.getState().selectedTileId).toBe('H1');
   });
 
   it('goes on with the next row in a list, and not with what is near on a desk', () => {

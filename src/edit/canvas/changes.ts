@@ -3,7 +3,7 @@
 //
 // Notes to self: nothing is written down when something is changed. The history holds whole
 // documents, also from an import or another tab, and what is different between two of them
-// is all there is to say.
+// is all there is to say. With one exception, see rememberHand.
 import { sameJson } from '../../state/sync/content';
 import type { DashboardState, Tab } from '../../state';
 import { isSectionHeader, readingOrder } from '../../layout/sections';
@@ -28,10 +28,23 @@ export interface Change {
   what: string;
   // The panes it was about. A deleted one is in the document before.
   panes: readonly LayoutItem[];
+  // The ids of the tabs it was on. None when it was about the whole dashboard.
+  tabs: readonly string[];
 }
+type OnTab = Omit<Change, 'tabs'>;
 
-export const doing = ({ verb, what }: Change): string => `${verb} ${what}`;
-export const done = ({ verb, what }: Change): string => `${DONE[verb]} ${what}`;
+// What was in the hand when a step was made: the ids, by the tabs that came out of it.
+//
+// Notes to self: a section that goes down past a smaller one and that smaller one going up
+// give the same page, and Undo said and selected the wrong one of the two. Nothing in the
+// two documents tells. The list of tabs is the key because it stays the same object as long
+// as nothing is changed, also when somebody looks at another tab.
+const hands = new WeakMap<readonly Tab[], ReadonlySet<string>>();
+export const rememberHand = ({ tabs }: DashboardState, ids: readonly string[]): void =>
+  void hands.set(tabs, new Set(ids));
+
+export const doing = ({ verb, what }: OnTab): string => `${verb} ${what}`;
+export const done = ({ verb, what }: OnTab): string => `${DONE[verb]} ${what}`;
 
 export function nameOf(panes: readonly LayoutItem[]): string {
   if (panes.length === 1) return tileDisplayName(panes[0]);
@@ -40,7 +53,7 @@ export function nameOf(panes: readonly LayoutItem[]): string {
     ? `${tileDisplayName(first)} and its ${countOf(rest.length)}`
     : countOf(panes.length);
 }
-const about = (verb: Verb, panes: readonly LayoutItem[], what = nameOf(panes)): Change => ({
+const about = (verb: Verb, panes: readonly LayoutItem[], what = nameOf(panes)): OnTab => ({
   verb,
   what,
   panes,
@@ -105,7 +118,7 @@ export function movedInOrder(before: readonly LayoutItem[], after: readonly Layo
   return [];
 }
 
-function changeIn(before: Tab, after: Tab): Change | null {
+function changeIn(before: Tab, after: Tab, hand?: ReadonlySet<string>): OnTab | null {
   if (before.name !== after.name) return about('rename', [], `the tab ${after.name}`);
   const old = new Map(before.items.map((it) => [it.id, it]));
   const now = new Set(after.items.map((it) => it.id));
@@ -124,9 +137,16 @@ function changeIn(before: Tab, after: Tab): Change | null {
   const sized = touched.filter((it) => old.get(it.id)!.w !== it.w || old.get(it.id)!.h !== it.h);
   if (sized.length > 0) return about('resize', sized);
   const moved = touched.filter((it) => old.get(it.id)!.x !== it.x || old.get(it.id)!.y !== it.y);
-  if (moved.length > 0) return about('move', heldOf(before.items, after.items, moved));
+  const inHand = (panes: readonly LayoutItem[]) => panes.filter((it) => hand?.has(it.id));
+  if (moved.length > 0) {
+    const held = readingOrder(inHand(moved));
+    return about('move', held.length > 0 ? held : heldOf(before.items, after.items, moved));
+  }
   const listed = movedInOrder(before.items, after.items);
-  if (listed.length > 0) return about('move', listed);
+  if (listed.length > 0) {
+    const held = readingOrder(inHand(after.items));
+    return about('move', held.length > 0 ? held : listed);
+  }
   return sameJson(before.alarmEntities ?? [], after.alarmEntities ?? [])
     ? null
     : about('change', [], `the alarms of ${after.name}`);
@@ -140,17 +160,25 @@ export function changeBetween(before: DashboardState, after: DashboardState): Ch
   const now = new Set(after.tabs.map((tab) => tab.id));
   const added = after.tabs.filter((tab) => !old.has(tab.id));
   const gone = before.tabs.filter((tab) => !now.has(tab.id));
+  const on = (tabs: readonly Tab[]) => tabs.map((tab) => tab.id);
   if (added.length > 0) {
     // New ones take the place of the empty one they were made on.
     if (gone.some((tab) => !isBlank(tab)) && gone.length === before.tabs.length)
-      return about('replace', [], 'the dashboard');
-    return about('add', [], added.length === 1 ? `the tab ${added[0].name}` : `${added.length} tabs`);
+      return { ...about('replace', [], 'the dashboard'), tabs: [] };
+    const what = added.length === 1 ? `the tab ${added[0].name}` : `${added.length} tabs`;
+    return { ...about('add', [], what), tabs: on(added) };
   }
-  if (gone.length > 0) return about('delete', [], `the tab ${gone[0].name}`);
+  if (gone.length > 0) return { ...about('delete', [], `the tab ${gone[0].name}`), tabs: on(gone) };
 
-  const changes = after.tabs.flatMap((tab) => changeIn(old.get(tab.id)!, tab) ?? []);
+  const hand = hands.get(after.tabs);
+  const changes = after.tabs.flatMap((tab) => {
+    const change = changeIn(old.get(tab.id)!, tab, hand);
+    return change ? { ...change, tabs: [tab.id] } : [];
+  });
+  if (changes.length === 0) return null;
+  const tabs = changes.flatMap((change) => change.tabs);
   // Gone from one and new on another: it went there.
   const there = changes.find((change) => change.verb === 'add');
-  if (there && changes.some((change) => change.verb === 'delete')) return { ...there, verb: 'move' };
-  return changes[0] ?? null;
+  if (there && changes.some((change) => change.verb === 'delete')) return { ...there, verb: 'move', tabs };
+  return { ...changes[0], tabs };
 }

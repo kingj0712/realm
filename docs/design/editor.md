@@ -245,7 +245,7 @@ How it is made:
 - **react-grid-layout only places the panes.** It can neither trade two of them nor say why a drop was refused. The gestures are ours, on pointer events: `follow.ts` follows one pointer (press or rest, edge scrolling, Escape), `pointer.ts` has the gestures, `lift.ts` moves what is held by hand on the element, so no pane is drawn again while it moves.
 - **Where something lands is one pure function**, `landAt` in `landing.ts`: a free place, a swap, a pane that can use it, or a new row at the nearest edge (`nearestRow`). It never says no. `dropHeld` and `insertHeld` make the new tab out of that answer. `moves.ts` does the same for the keyboard and the Move menu.
 - **`canvasStore.ts`** knows what is held and where it would land, and nothing else does. It changes only when the answer does. `useCanvasBusy()` is true while something is held: what lies over the canvas makes way.
-- **`changes.ts`** says what is different between two documents, in words: for the title of Undo, and for going there after it (`undoLast`, `redoLast`). Nothing is written down when something is changed.
+- **`changes.ts`** says what is different between two documents, in words: for the title of Undo, and for going there after it (`undoLast`, `redoLast`), on the tab where it happened. Nothing is written down when something is changed, but for what was in the hand (`byHand`): Kitchen going down past Hall and Hall going up give the same page.
 - **`commands.ts`** is everything that can be done to the panes of the open tab. Each one is a single undo step, says what it did to a screen reader, and leaves the focus somewhere.
 
 For what comes from outside, such as a row of the panel:
