@@ -14,6 +14,7 @@ import {
   LOOKS,
   looksFor,
   looksForPane,
+  offersOf,
   placesOf,
   sizesOf,
   specOf,
@@ -27,7 +28,7 @@ const houses: Array<[name: string, house: House]> = [
 ];
 const [recorded, large, sample] = houses.map(([, house]) => house);
 const everything = (house: House): Array<Thing | Device> => [...house.things.values(), ...house.devices];
-const offersOf = (house: House): Offer[] => everything(house).flatMap((one) => looksFor(one, house));
+const allOffers = (house: House): Offer[] => everything(house).flatMap((one) => looksFor(one, house));
 const deviceNamed = (house: House, name: string): Device => house.devices.find((d) => d.name === name)!;
 
 describe('the table', () => {
@@ -66,7 +67,7 @@ describe('the table', () => {
 });
 
 describe.each(houses)('in the %s house', (_, house) => {
-  const offers = offersOf(house);
+  const offers = allOffers(house);
 
   it('has a look for everything', () => {
     expect(everything(house).filter((one) => looksFor(one, house).length === 0)).toEqual([]);
@@ -239,6 +240,43 @@ describe('the first guess', () => {
   });
 });
 
+describe('what there is for a look', () => {
+  const names = (house: House, id: string) =>
+    offersOf(lookById(id)!, house).map((o) => o.props.label ?? o.main?.name);
+
+  it('is the devices it fits, best first', () => {
+    expect(names(large, 'car')).toEqual(['Model Y', 'X5']);
+    // The generator has a tank as well. The fuel of a car can be drawn as one, and comes last.
+    expect(names(large, 'tank').slice(0, 5).sort()).toEqual([
+      'Generator',
+      'Oil tank',
+      'Propane tank',
+      'Rainwater cistern',
+      'Water softener',
+    ]);
+    expect(names(large, 'thermostat')).toHaveLength(15);
+    expect(names(recorded, 'car')).toEqual([]);
+  });
+
+  it('comes ready made where it is about the whole house', () => {
+    expect(offersOf(lookById('energy')!, large)[0].props).toMatchObject({
+      solarEntityId: 'sensor.home_battery_solar_power',
+    });
+    expect(offersOf(lookById('people')!, large)[0].props.personIds).toHaveLength(4);
+    expect(offersOf(lookById('table')!, large)[0].props.rows).not.toHaveLength(0);
+    expect(names(recorded, 'clock')).toEqual(['Clock']);
+    // There is nothing to show without an address, and nobody can guess that.
+    expect(names(large, 'radar')).toEqual([]);
+  });
+
+  it('shows the same entity once', () => {
+    for (const look of LOOKS) {
+      const mains = offersOf(look, large).flatMap((o) => o.main?.id ?? []);
+      expect(new Set(mains).size, look.id).toBe(mains.length);
+    }
+  });
+});
+
 describe('limits', () => {
   const props = (house: House, id: string, look: string) =>
     looksFor(house.things.get(id)!, house).find((o) => o.look.id === look)!.props;
@@ -272,7 +310,7 @@ describe('limits', () => {
 
   it('is on a scale the reading is on', () => {
     for (const house of [recorded, large, sample]) {
-      for (const { look, main, props: p } of offersOf(house)) {
+      for (const { look, main, props: p } of allOffers(house)) {
         if (look.id !== 'dial' || !main!.reported) continue;
         const value = Number(main!.seen.state);
         expect([main!.id, value >= (p.min as number), value <= (p.max as number)]).toEqual([

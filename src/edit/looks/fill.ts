@@ -3,7 +3,7 @@
 import type { Device, House, Thing } from '../../house';
 import type { NewTileSpec } from '../../state/dashboardStore';
 import { SIZE, type SizeClass } from '../types';
-import { classIs, deviceOf, interestOf } from './about';
+import { classIs, deviceOf, interestOf, isA } from './about';
 import { labelsFor, mixOf } from './labels';
 import { iconFor } from './scales';
 import { LOOKS } from './table';
@@ -150,9 +150,9 @@ const isDevice = (subject: Thing | Device): subject is Device => 'things' in sub
 // never the first: somebody who drops one number wants a number.
 const SECOND = 44;
 
-function offersForThing(thing: Thing, house: House): Offer[] {
+function offersForThing(thing: Thing, house: House, looks: readonly Look[]): Offer[] {
   const device = deviceOf(thing, house);
-  return LOOKS.flatMap((look) => {
+  return looks.flatMap((look) => {
     if (!look.main) return [];
     if (look.main(thing, house) > 0) {
       const filled = fillLook(look, thing, house);
@@ -182,10 +182,10 @@ const leads = (look: Look, thing: Thing, device: Device, house: House): number =
   );
 };
 
-function offersForDevice(device: Device, house: House): Offer[] {
+function offersForDevice(device: Device, house: House, looks: readonly Look[]): Offer[] {
   const things = thingsOfDevice(device, house);
   const onlyApart = things.every((thing) => thing.category);
-  return LOOKS.flatMap((look) => {
+  return looks.flatMap((look) => {
     if (!look.main) {
       const list = listOfDevice(look, device, house);
       if (list) {
@@ -221,9 +221,34 @@ function offersForDevice(device: Device, house: House): Offer[] {
 
 // Every look this can have, the first guess first. A device gives panes about the device,
 // an entity panes about itself.
-export function looksFor(subject: Thing | Device, house: House): Offer[] {
-  const offers = isDevice(subject) ? offersForDevice(subject, house) : offersForThing(subject, house);
+export function looksFor(subject: Thing | Device, house: House, looks: readonly Look[] = LOOKS): Offer[] {
+  const offers = isDevice(subject)
+    ? offersForDevice(subject, house, looks)
+    : offersForThing(subject, house, looks);
   return offers.sort((a, b) => b.score - a.score);
+}
+
+// The other way round, for the gallery: what there is in the house for one look, best
+// first. A pane about several things at once, or about none, comes ready made.
+export function offersOf(look: Look, house: House): Offer[] {
+  const label = look.name;
+  const people = look.id === 'people' ? [...house.things.values()].filter((t) => isA(t, 'person')) : [];
+  const ready =
+    people.length > 0
+      ? fillList(look, people, label, house).props
+      : look.compose?.([...house.things.values()], house);
+  const whole = ready ? [offer(look, { props: { label, icon: look.icon, ...ready }, parts: [] }, 200)] : [];
+  const devices = house.devices.flatMap((device) => looksFor(device, house, [look]));
+  // Then every entity it can be about that is not in there yet. A pane about a whole
+  // machine once per machine: a hybrid is one car, with its battery and with its tank.
+  const isWhole = look.slots.some((slot) => slot.from === 'device');
+  const taken = new Set(devices.flatMap((o) => [o.main?.id, isWhole ? o.main?.deviceId : undefined]));
+  const things = [...house.things.values()].flatMap((thing) =>
+    taken.has(thing.id) || (thing.deviceId && taken.has(thing.deviceId))
+      ? []
+      : looksFor(thing, house, [look]).filter((o) => o.main === thing),
+  );
+  return [...whole, ...[...devices, ...things].sort((a, b) => b.score - a.score)];
 }
 
 export const firstLook = (subject: Thing | Device, house: House): Offer | undefined =>

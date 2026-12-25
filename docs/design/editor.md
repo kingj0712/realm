@@ -129,6 +129,7 @@ interface Slot {
 | A device with several readings: a boiler, a fridge, a thermometer that has the humidity as well, the ink of a printer | Readings, the up to four somebody looks at, under short names | Number for each |
 | A power strip, an aquarium: several switches | Table, a switch per row | Toggle for each |
 
+- **The other way round**, for the gallery: `offersOf(look, house)` lists what there is in the house for one look, best first. A pane about the whole house comes ready made.
 - **A dropped device** gives the one best pane over all its entities. The inspector then lists what is left ("Also on this device") with a plus on each.
 - **Switching looks** (`carry`) takes everything over by role: the main entity, the slots both have, name, icon, limits, precision, minimum and maximum. A name or an icon that came with the look goes with it. What the new look has no place for is in the `kept` that comes back; the editor holds on to it until the pane is deselected and hands it in again, so switching back brings everything back, to the letter when nothing was changed in between.
 - **Limits** come along for kinds everybody agrees on: a battery warns at 20 and alarms at 10, a freezer above 15 °F (-9 °C). A battery is one that somebody has to change: a phone, a car and the battery of the house are empty now and then, and that is no news. A tank of something that has to be bought keeps the marks of its pane (25 and 10), a rain barrel has none. For everything else there are none. An invented limit is a false alarm.
