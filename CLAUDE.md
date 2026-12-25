@@ -80,6 +80,9 @@ The same with `requirements-oldest.txt` (and without the two `ruff` commands) ru
 - **Tile components:** `src/components/tiles/*` (~60 tile types now).
 - **Mock store + entities + service handlers:** `src/hass/MockHass.ts`.
 - **Live data that is not in a state** (forecasts, calendars, to-do items, events, long history): `src/hass/live/*`, contract in `docs/design/live-data.md`. The pure parts are `forecast.ts`, `calendar.ts`, `todo.ts`, `events.ts` and `statistics.ts`, recorded messages are in `live/fixtures/`, and `fakeHass.ts` answers by hand in a test.
+- **The house** (`src/house/`): floors, areas, devices and things, read from the registries of `hass` (`HassStore.setRegistries`) by `buildHouse`, with `searchHouse` and the hook `useHouse()`. Pure but for the hook, and only read when somebody asks. `fixtures/demo-house.json` is a recorded Home Assistant with the names its own frontend gives, `fixtures/largeHouse.ts` a made-up one of 2,500 entities. A new demo entity needs a device in `sampleHouse.ts`.
+- **Looks** (`src/edit/looks/`, contract in `docs/design/editor.md` section 4): `table.ts` has a row for every pane type (a new type needs one), `about.ts` knows what a thing is, `fill.ts` makes the guess (`looksFor`, `firstLook`), `carry.ts` switches, `pane.ts` is what an inspector asks. After a change read the diff of `looks/fixtures/first-looks-*.txt` and `sections/fixtures/home-*.txt` as the person who owns that device, then keep it with `npx vitest run looks.report sections -u`.
+- **Sections:** `src/layout/sections.ts` reads and moves what stands between two headers, `src/edit/sections/` builds them: `packSection`, `buildSection`, `buildHome`, `fitTemplate`. The store has an action for each move, all one undo step.
 - **Edit infrastructure:** `src/edit/*`
   - `tileCommands.ts` — registry-aware commands on top of the store: `addTileOfType`, `removeTileWithUndo`, `tileDisplayName`
   - `useEditorShortcuts.ts` — Overview keyboard shortcuts

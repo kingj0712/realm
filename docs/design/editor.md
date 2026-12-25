@@ -4,7 +4,7 @@ Status: contract for the build. How edit mode looks and moves is in `visual-lang
 
 ## 1. The idea
 
-Today somebody picks one of 61 pane types, gets it filled with sample data, and then types or searches an entity id for each of its fields. That is backwards. Nobody thinks "I need a donut". They think "the sump pump", "the bedroom", "is the garage closed".
+Today somebody picks one of 60 pane types, gets it filled with sample data, and then types or searches an entity id for each of its fields. That is backwards. Nobody thinks "I need a donut". They think "the sump pump", "the bedroom", "is the garage closed".
 
 So the editor starts from the house. Home Assistant already knows it: floors, areas, the devices in them, and the entities each device has.
 
@@ -19,7 +19,7 @@ The person never sees an entity id unless they want to, never writes JSON, and n
 
 1. **Show first, ask later.** Every action makes something at once, with the best guess. Changing it is one step away, and Undo takes it back as one step.
 2. **A guess is explained.** The inspector says where a value came from ("From the same device") and offers the others.
-3. **Home Assistant's words.** Names, areas, icons and units come from there and follow it. A pane stores a name of its own only when somebody typed one, or when it stands in the section of its area and repeats the area's name ("Basement temperature" in Basement is "Temperature").
+3. **Home Assistant's words.** Names, areas, icons and units come from there and follow it. A pane stores a name of its own in three cases only. Somebody typed one. It stands in the section of its area and would repeat the area's name ("Basement temperature" in Basement is "Temperature"). Or a whole device was dropped and the entity in the middle of the pane is called something else: the pane of a car is "Model Y" and not "Model Y Battery level", that of a contact "Front door" and not "Front door Door".
 4. **Everything by drag also works by a press**, and by the keyboard.
 5. **Nothing is offered that will not work.** A look the entity cannot fill is not in the list. An entity that has never reported comes last and says so.
 6. **Hidden stays hidden.** What is hidden or disabled in Home Assistant does not appear. Diagnostic and configuration entities stand under "More" of their device.
@@ -28,40 +28,52 @@ The person never sees an entity id unless they want to, never writes JSON, and n
 
 ## 3. The house
 
-`src/house/`, pure except for one hook.
+`src/house/`, pure except for one hook (`useHouse()`; `houseOf(store)` outside React).
 
-`hass` has the registries in memory: `floors`, `areas`, `devices`, `entities` (the display list: device, area, category, hidden, platform, translation key). `main.tsx` hands them to the store, which ignores them unless one was replaced. Without Home Assistant there is a sample house for the demo entities, so the editor can be used and tested in `npm run dev`.
+`hass` has the registries in memory: `floors`, `areas`, `devices`, `entities` (the display list: device, area, category, hidden, platform, translation key). `main.tsx` hands them to the store, which ignores them unless one was replaced. The house is read when somebody asks for it and again when a registry changed, when an entity came or went, or when what describes one changed (name, class, unit, features). A state never does that: what a thing says right now comes from `useEntity`. Without Home Assistant there is a sample house for the demo entities, so the editor can be used and tested in `npm run dev`. A house has either real things or samples, never both.
 
 ```ts
 interface House {
   floors: Floor[]; // by level, then name
   areas: Area[]; // each with its floor, or none
-  devices: Device[];
+  devices: Device[]; // with something to show, by name
   things: Map<string, Thing>; // by entity id
+  unplaced: Device[]; // not in a room: devices without one, and services
+  kinds: Kind[]; // neither device nor room: scenes, helpers, automations, by kind
 }
 interface Thing {
   id: string;
   name: string; // friendly name
   short: string; // without the name of its device, or of its area
+  itself: boolean; // it is the device: the light of a lamp
   domain: string;
   deviceClass?: string;
   stateClass?: string;
   unit?: string;
   numeric: boolean;
   features: number;
+  colorModes?: string[];
+  platform?: string; // which integration, and its own word for the thing:
+  key?: string; //      both the same in every language
   category?: 'config' | 'diagnostic';
   deviceId?: string;
   areaId?: string; // its own, else that of its device
-  reported: boolean;
-  live: boolean;
+  reported: boolean; // it has something to say: not "unknown", not offline
+  live: boolean; // from Home Assistant, not a sample
+  seen: { state; attributes }; // when the house was read. For guesses, never to be shown
 }
 ```
 
+An area and a device carry their `things`, and an area its `devices`.
+
 - An entity's own area wins over its device's.
 - An area can name its own temperature and humidity sensor. They win over any other in that area.
-- Devices without entities, and service devices (add-ons, integrations, Home Assistant itself), are left out of the areas and stand under "Not in a room".
+- A device without anything to show is left out altogether: there is nothing to drop. Service devices (add-ons, integrations, Home Assistant itself) stand under "Not in a room", unless somebody gave one an area.
+- A part of a device (an outlet of a power strip, `parent_device_id`, new in 2026) is a device of its own and stands where the other one stands, unless it was moved.
+- The insides of Home Assistant (speech, notifiers, zones, transmitters) are not in the house. They have a state and nothing to look at.
+- Names are those of the frontend. An entity's own name comes without its device in front since Home Assistant has `next_name_part`; before that Realm takes it off. `src/house/fixtures/demo-house.json` has the answers of the real frontend for a whole house.
 - What has neither device nor area (helpers, templates, scripts) is grouped by kind under "Not in a room".
-- 2,500 entities have to be built in under 20 ms and searched in under 5 ms per key.
+- 2,500 entities have to be built in under 20 ms and searched in under 5 ms per key (`searchHouse`, over names, areas, devices, ids and what the thing is).
 
 ## 4. Looks
 
@@ -70,31 +82,36 @@ A **look** is a pane type together with what it needs and what it can take. It i
 ```ts
 interface Look {
   id: string;
-  type: string; // of the registry
+  type: string; // of the registry. One look per type
   name: string; // "Dial"
-  main: Match; // what it is about
-  mainProp: string; // entityId, fanEntityId, ...
+  purpose: Purpose; // for the gallery: readings, states, controls, devices, lists, house, page
+  main?: Match; // what it is about
+  mainProp?: string; // entityId, fanEntityId, ...
   slots: Slot[]; // the rest, filled from the same device or area
   needs?: string[]; // slots without which it is not offered
+  members?: Members; // a list: which prop, how many, one entry of it
+  compose?: (things, house) => Props | null; // about several things at once: energy, rooms
   sizes: SizeClass[]; // the ones it is good at, best first
-  props?: (thing: Thing, house: House) => Record<string, unknown>; // min, max, limits, icon
-  fits: (thing: Thing, filled: number) => number; // 0 = not offered, higher = first
+  sizesFor?: (props) => SizeClass[]; // where that hangs on how many rows it has
+  props?: (thing: Thing, house: House) => Props; // min, max, limits
+  fits: (thing, filled, whole, house) => number; // 0 = not offered, higher = first
 }
 interface Slot {
   prop: string;
   role: string; // battery, humidity, download, lock, finish: shared between looks
   name: string; // "Download speed"
-  match: Match;
-  from: 'device' | 'area';
+  match: Match; // 0 = does not fit, the highest is taken
+  from: 'device' | 'area' | 'house'; // the device always goes first
 }
 ```
 
-- Every one of the 61 types is in the table, also those about the whole house (Sankey, Energy, Presence, Notifications). Those have no main entity: they fill themselves from the house and are offered in the gallery and by the starter, not for a dropped sensor.
-- **First guess.** The most specific look that can be filled wins: a look that fills four slots from the same device beats one that shows a number. Some fixed points:
+- Every one of the 60 types is in the table, also those about the whole house (Sankey, Energy, Presence, Notifications). Those have no main entity: they fill themselves from the house and are offered in the gallery and by the starter, not for a dropped sensor. A list (Readings, Status list, Table) is offered for a device that has several of a kind.
+- Every look has a size that is 12 columns wide, or a section with one pane in it could not be closed. All 59 were looked at across the page before they got one.
+- **First guess.** For a dropped **device** the most specific look that can be filled wins: one that fills four slots from the same device beats one that shows a number. A dropped **entity** stays what it is: the battery of a car is a number, and the pane of the whole car is offered beside it. Only where the entity is the machine (its status, its fan) does the pane of the machine come first. Some fixed points:
 
 | Dropped | First | Also |
 | --- | --- | --- |
-| Temperature, humidity, any reading | Number (S) | Trend, Dial, Ring for %, Bar, Plot |
+| Temperature, humidity, any reading | Number (S) | Trend, Dial, Ring for %, Bar, Chart |
 | A level of a tank, oil, propane, salt | Tank (M) | Number, Bar, Ring, Trend |
 | A meter that only goes up | Daily bars (M) | Number, Calendar map |
 | Smoke, water, CO, gas, glass | Alarm (S) | Status |
@@ -102,25 +119,31 @@ interface Slot {
 | Light: on and off, dimmable, with colors | Toggle, Slider, Color | each other |
 | Switch | Toggle (S) | |
 | Lock, garage door, gate | Button (S) | Status |
-| Blind, curtain, awning | Blinds, Curtain (M) | Button |
+| Blind, curtain, awning | Blinds, Curtain (M) | Button. A motor that opens a window is a Button first |
 | Thermostat | Thermostat (M) | Setpoint (S) |
 | Fan, fan with a light, purifier | Toggle, Light and fan, Air purifier | |
 | Player, camera, vacuum, lawn mower, weather, person, calendar, to-do list, timer, scene, script | Their own pane | Button, Status |
-| Car, washer, dryer, dishwasher, printer | Vehicle, Laundry, Appliance (M) with every sensor of the device in place | Status |
-| Router, NAS, server | Network, NAS, Server | Number |
+| Car, washer, dryer, dishwasher, 3D printer, wallbox | Vehicle, Appliance (M) with every sensor of the device in place | Status, Laundry when the other machine stands in the same room |
+| Router, NAS, server | Internet or Gateway, NAS, Server | Number |
+| An access point, a switch of the network | Status (S) | its load as numbers |
+| A device with several readings: a boiler, a fridge, a thermometer that has the humidity as well, the ink of a printer | Readings, the up to four somebody looks at, under short names | Number for each |
+| A power strip, an aquarium: several switches | Table, a switch per row | Toggle for each |
 
 - **A dropped device** gives the one best pane over all its entities. The inspector then lists what is left ("Also on this device") with a plus on each.
-- **Switching looks** carries everything over by role: the main entity, the slots both have, name, icon, limits, precision, minimum and maximum. What the new look has no place for is kept until the pane is deselected, so switching back brings it back.
-- **Limits** come along for kinds everybody agrees on: a battery warns at 20 and alarms at 10, a freezer above 15 °F. For everything else there are none. An invented limit is a false alarm.
+- **Switching looks** (`carry`) takes everything over by role: the main entity, the slots both have, name, icon, limits, precision, minimum and maximum. A name or an icon that came with the look goes with it. What the new look has no place for is in the `kept` that comes back; the editor holds on to it until the pane is deselected and hands it in again, so switching back brings everything back, to the letter when nothing was changed in between.
+- **Limits** come along for kinds everybody agrees on: a battery warns at 20 and alarms at 10, a freezer above 15 °F (-9 °C). A battery is one that somebody has to change: a phone, a car and the battery of the house are empty now and then, and that is no news. A tank of something that has to be bought keeps the marks of its pane (25 and 10), a rain barrel has none. For everything else there are none. An invented limit is a false alarm.
+- **None has to be said** in a Ring and a Tank: left out, they draw the marks of a tank. `warnBelow: null` is no mark.
 - The look a pane has now is found from its type. A type with no look (a removed one) shows its fields as before.
 
 ## 5. Sections
 
-A section is what stands between two headers. There is no section in the document, only `HeaderTile`s, and `sectionsOf(items)` reads them.
+A section is what stands between two headers. There is no section in the document, only `HeaderTile`s, and `sectionsOf(items)` (`src/layout/sections.ts`) reads them. Building new ones is `src/edit/sections/`.
 
-- `buildSection(area, house)` makes a header and panes for an area. It picks **what somebody looks at**, not everything: alarms first, then climate, lights, covers and locks, doors and windows, media and machines, readings. At most eight panes are checked, the rest is in the list, unchecked.
-- **Many of a kind become one pane:** from three doors and windows a Status list, from five lights a list with switches, from four readings of one kind a Multi metric.
-- **No holes.** `packSection(panes)` places them in full-width bands. It may give a pane another size out of `sizes` to close a band. It never invents a size, and never leaves a gap: a section of three small panes becomes one band of three wider ones.
+- `buildSection(area, house)` makes a header and panes for an area. It picks **what somebody looks at**, not everything: alarms first, then climate, lights, covers and locks, doors and windows, media and machines, readings. At most eight panes are checked, the rest is in the list, unchecked. A thing is said once: where a thermostat shows how warm it is, the readings are about the rest.
+- **Many of a kind become one pane:** from two doors and windows a Status list, from three lights a Table with a switch each, from two readings of one kind Readings, from three servers a Homelab, from three circuits their power side by side.
+- **A machine is one pane.** The doors of a car are not doors of the garage, and what a radiator thinks of the window is not a window.
+- **No holes.** `packSection(panes)` places them in full-width bands, in the grammar of the templates. It may give a pane another size out of `sizes` to close a band, and takes the page that costs the least of that. It never invents a size, and never leaves a gap: of three small panes one gets half the page, and a lone one all of it. (Three panes of a third each would be against R22: they do not survive a tablet.)
+- A pane that would only fill (somebody moved, a second speaker) is taken in when it closes a band, and left out when it would open one.
 - A section goes in after the one it is dropped on. What is below moves down, as one undo step.
 - A header moves its whole section: up, down, to another tab, duplicate, delete. All of it one undo step.
 
@@ -128,7 +151,7 @@ A section is what stands between two headers. There is no section in the documen
 
 | Start | What happens |
 | --- | --- |
-| **Build from my home** | Choose floors and areas (all are checked). A first tab with what concerns the whole house: alarms, doors and locks, who is home, weather, energy, notifications. Then a tab per floor, a section per area. Everything can be looked at before it is made, and unchecked. |
+| **Build from my home** | Choose floors and areas (all are checked). A first tab with what concerns the whole house: House status (alarms, doors and locks, who is home, notifications), Today (weather, calendar, to-do list, trash), Energy, and Systems (the line and the computers that stand in no room). Then a tab per floor, a section per area, and one for the areas without a floor. What is in no room is a last tab that is offered and not checked; in a house where nobody has made any areas it is the second one, by kind, and is. Everything can be looked at before it is made, and unchecked (`buildHome`, `layOutHome`, the store's `addTabs`). |
 | **From a template** | The template with the devices of this house in it (6.1). |
 | **Empty** | A tab with one line that says what to do. |
 
@@ -136,7 +159,7 @@ They are the three cards of the first tab of a new installation, and stand in th
 
 ### 6.1 Templates in a real house
 
-A template is full of sample devices. On a real installation that made a page of placeholders. `fitTemplate(items, house)` finds a real one for every pane: same domain and device class, then the likeness of the name, then what the look needs. Each is used once. A pane nothing fits is left out, and its band is packed again. The preview says how it went: "23 of 31 panes found a device". The Showcase tab of a new installation offers the same with one button.
+A template is full of sample devices. On a real installation that made a page of placeholders. `fitTemplate(items, house)` finds a real one for every pane: same domain and device class, then the likeness of the name, then what the look needs. The best pairs go first, not the first panes. Each device is used once. A pane nothing fits is left out, and its section is packed again (one band alone would stretch what is left of it over the page). A pane that needs no device stays; one that needs an address to be typed (radar, digest) goes. The preview says how it went: "23 of 31 panes found a device". The Showcase tab of a new installation offers the same with one button.
 
 ## 7. The panel
 
@@ -147,7 +170,7 @@ One panel at the right (visual-language.md 9.5 for its frame), with two faces:
 - A search field over names, areas, devices and ids. Typing "bed light" finds the light in the bedroom.
 - Chips: Everything, Not on this dashboard, Sensors, Controls.
 - The house as a tree: floor, area, device, entity. Areas start closed, except the only one. A row has a name, its value now, a mark when it is already on this tab, and a plus that shows on hover and always on touch.
-- Dragging a row: the panel steps aside so the whole canvas is free, the grid shows where it will land at its true size, and a chip under the pointer says what it becomes ("Sump pump, Tank, 3 sensors").
+- Dragging a row: the panel steps aside so the whole canvas is free, the grid shows where it will land at its true size, and a chip under the pointer says what it becomes ("Model Y, Vehicle, 7 sensors").
 - Dropping on a pane that can take it: "Use here". The pane keeps its look and size.
 - Second tab, **Gallery:** every look rendered live at its S or M size with sample data, by what it is for. Choosing one asks for the device last, with the ones that fit it already listed.
 
@@ -178,7 +201,7 @@ visual-language.md 9.1 to 9.4. In addition:
 
 ## 10. Proof
 
-- The looks table is tested with every entity of a real Home Assistant (the `demo` integration, `local_todo`, `local_calendar`) and of a made-up large house: each gets a look, no look is offered that shows nothing, and the first one is what a person would choose. That list is written to a file and read by a human once.
+- The looks table is tested with every entity of a real Home Assistant (the `demo` integration, `local_todo`, `local_calendar`) and of a made-up large house: each gets a look, no look is offered that shows nothing, and the first one is what a person would choose. That list is written to a file and read by a human once: `src/edit/looks/fixtures/first-looks-*.txt`, and the same for the sections in `src/edit/sections/fixtures/home-*.txt`. A change of the table fails there and shows what it changes for whom.
 - `buildSection` and `packSection` over a few thousand random areas: no overlap, no hole, no size a look does not have.
 - Every template in an empty house, a small one and a large one.
 - In a browser: a pane from drop to finished without the keyboard, in under ten seconds. The same without a mouse. The same on a tablet.
