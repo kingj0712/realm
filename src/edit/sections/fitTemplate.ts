@@ -1,0 +1,272 @@
+// A template in a real house: for every pane of samples the device that fits it, and the
+// page closed again where there is none (docs/design/editor.md 6.1). Pure.
+import { sampleHouse, type House, type Thing } from '../../house';
+import { deviceOf, interestOf, isBattery, isChangedBattery, isMeter, measureOf } from '../looks/about';
+import { fillList, fillLook, firstLook, listOfDevice, sizesOf } from '../looks/fill';
+import { mainOf, membersOf } from '../looks/pane';
+import { lookOfType } from '../looks/table';
+import { energyProps, hostsOf, powerFlowProps, roomsProps } from '../looks/whole';
+import type { Look, Props } from '../looks/types';
+import { findEntityIds } from '../entityRemap';
+import { isHeader, sectionsOf } from '../../layout/sections';
+import { SIZE, type LayoutItem, type SizeClass } from '../types';
+import { houseMeter } from './buildHome';
+import { isPartOfMachine } from './buildSection';
+import { packSection } from './pack';
+import { namesInHouse } from './plan';
+
+export interface Fitted {
+  items: LayoutItem[];
+  // Panes that found a device, of how many. The ones that need none (a clock, the
+  // notifications) count as found.
+  found: number;
+  total: number;
+}
+
+const words = (text: string): Set<string> =>
+  new Set(
+    text
+      .toLowerCase()
+      .replace(/^[a-z_]+\./, '')
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 2 && !NOISE.has(word)),
+  );
+// They are in half of the names and say nothing.
+const NOISE = new Set(
+  (
+    'sensor binary level state status the home main user battery temperature humidity power energy pressure ' +
+    'switch door'
+  ).split(' '),
+);
+
+// 0 to 1: how many of the words of the sample the other one has. "Front porch" and
+// "Porch camera" are half alike.
+function likeness(sample: Thing | undefined, thing: Thing): number {
+  if (!sample) return 0;
+  const wanted = new Set([...words(sample.name), ...words(sample.id)]);
+  const has = new Set([...words(thing.name), ...words(thing.id)]);
+  if (wanted.size === 0) return 0;
+  return [...wanted].filter((word) => has.has(word)).length / wanted.size;
+}
+
+const isNumberLook = (look: Look): boolean => look.purpose === 'readings';
+
+// How well a thing takes the place of the sample a pane is about. 0 when it does not.
+function likes(look: Look, sample: Thing | undefined, thing: Thing, house: House): number {
+  if (!thing.reported || thing.category === 'config' || look.main!(thing, house) <= 0) return 0;
+  const alike = likeness(sample, thing);
+  let kind = 0;
+  if (sample) {
+    if (sample.domain !== thing.domain && !look.slots.length) return 0;
+    const isSame = isNumberLook(look)
+      ? measureOf(sample) === measureOf(thing)
+      : sample.deviceClass === thing.deviceClass;
+    if (isNumberLook(look) && look.id !== 'tank') {
+      if (isMeter(sample) !== isMeter(thing)) return 0;
+      // A pane that draws any number is about this kind of number. Where the sample does
+      // not say what it measures, the name has to: the level in a sump pit.
+      const kindSays = measureOf(sample) !== '' && measureOf(sample) !== 'distance';
+      if (!isSame || (!kindSays && alike < 0.4)) return 0;
+      // Any of forty button cells would do, and none of them is worth a pane.
+      if (isBattery(thing) && isChangedBattery(thing, house) && alike === 0) return 0;
+    }
+    if (['status', 'alarm', 'button'].includes(look.id) && !isSame) return 0;
+    // Two that both say nothing about it are not of a kind.
+    kind = isSame && measureOf(sample) !== '' ? 2.5 : 0;
+  }
+  const guess = look.fits(thing, 0, false, house);
+  if (guess <= 0) return 0;
+  // The scene of a lamp of a bridge is not one of the house.
+  const own = deviceOf(thing, house)?.service ? 0 : 0.5;
+  // Of two cars the one the pane can say more about.
+  const parts = look.slots.length > 0 ? (fillLook(look, thing, house)?.parts.length ?? 0) : 0;
+  return (
+    1 +
+    kind +
+    own +
+    alike * 4 +
+    Math.min(guess, 100) / 100 +
+    interestOf(thing) / 10 +
+    look.main!(thing, house) * 0.3 +
+    parts * 0.2
+  );
+}
+
+// ---- panes that are about several things ------------------------------------------------
+
+type Compose = (props: Props, sample: House, house: House, used: ReadonlySet<string>) => Props | null;
+
+const kindOf = (thing: Thing | undefined) => `${thing?.domain} ${thing?.deviceClass ?? ''}`;
+
+// The rows of a list: as many of the same kinds as the house has, up to what the pane is
+// good for. A row can be in another pane too, it is only a line here.
+const rowsLike: (look: Look) => Compose = (look) => (props, sample, house) => {
+  const kinds = new Set(membersOf(look, props).map(({ entityId }) => kindOf(sample.things.get(entityId))));
+  const wanted = membersOf(look, props).flatMap(({ entityId }) => sample.things.get(entityId) ?? []);
+  const things = [...house.things.values()]
+    .filter(
+      (t) =>
+        t.reported &&
+        !t.category &&
+        look.members!.match(t, house) > 0 &&
+        kinds.has(kindOf(t)) &&
+        !isPartOfMachine(t, house),
+    )
+    .map((t) => ({ t, alike: Math.max(0, ...wanted.map((w) => likeness(w, t))) }))
+    .sort((a, b) => b.alike - a.alike)
+    .slice(0, look.members!.most)
+    .map(({ t }) => t);
+  if (things.length < 2) return null;
+  const title = typeof props.label === 'string' ? props.label : look.name;
+  const labels = namesInHouse(things, house);
+  return fillList(look, things, title, house, { icon: props.icon as string, labels }).props;
+};
+
+// The device whose readings are most like those of the sample.
+const devicesLike: (look: Look) => Compose = (look) => (props, sample, house) => {
+  const wanted = membersOf(look, props).flatMap(({ entityId }) => sample.things.get(entityId) ?? []);
+  const name = wanted[0] && deviceOf(wanted[0], sample)?.name;
+  const kinds = new Set(wanted.map(kindOf));
+  const best = house.devices
+    .flatMap((device) => {
+      const list = listOfDevice(look, device, house);
+      if (!list) return [];
+      const things = findEntityIds(list.props).flatMap((id) => house.things.get(id) ?? []);
+      const shared = new Set(things.map(kindOf).filter((kind) => kinds.has(kind))).size;
+      const alike = name && [...words(name)].some((word) => words(device.name).has(word)) ? 3 : 0;
+      return shared + alike >= 2 ? [{ list, points: shared + alike }] : [];
+    })
+    .sort((a, b) => b.points - a.points)[0];
+  return best?.list.props ?? null;
+};
+
+const composeFor = (look: Look): Compose | null => {
+  switch (look.id) {
+    case 'readings':
+    case 'irrigation':
+      return devicesLike(look);
+    case 'status-list':
+    case 'people':
+      return rowsLike(look);
+    case 'energy':
+      return (props, _, house) => merged(props, energyProps([...house.things.values()]));
+    case 'power-flow':
+      return (props, _, house) => merged(props, powerFlowProps(house));
+    case 'table':
+      return (props, _, house) => {
+        const rooms = roomsProps(house.areas, house);
+        return (
+          rooms && { label: 'Rooms', icon: 'mdiHome', rows: (rooms.rows as unknown[]).slice(0, 6) || props }
+        );
+      };
+    case 'homelab':
+      return (props, _, house) => {
+        const hosts = hostsOf(house).slice(0, 6);
+        return hosts.length >= 2 ? { ...props, hosts } : null;
+      };
+    default:
+      return null;
+  }
+};
+const merged = (props: Props, found: Props | null): Props | null => {
+  if (!found) return null;
+  const own = Object.entries(props).filter(([, value]) => findEntityIds(value).length === 0);
+  return { ...Object.fromEntries(own), ...found };
+};
+
+// ---- the template ---------------------------------------------------------------------------
+
+// The level of the propane tank is what that device is about, and its pane is called after
+// the device. "Propane tank Tank level" is what a list of entities would say.
+function withDeviceName(props: Props, main: Thing, house: House): Props {
+  const device = deviceOf(main, house);
+  if (!device || main.itself || props.label !== undefined) return props;
+  // "Mail and packages" is no name for a thing.
+  if (device.service) return { ...props, label: main.short };
+  return firstLook(device, house)?.main === main ? { ...props, label: device.name } : props;
+}
+
+// What a pane needs that no device can give: a page to embed, an address to ask.
+const isOwnSetup = ({ type, props }: LayoutItem): boolean =>
+  (type === 'WeatherRadarTile' && !props.iframeUrl) || (type === 'WeeklyDigestTile' && !props.url);
+
+// `sample` is the house the template is about.
+export function fitTemplate(
+  items: readonly LayoutItem[],
+  house: House,
+  sample: House = sampleHouse(),
+): Fitted {
+  const panes = items.filter((item) => !isHeader(item));
+  const fitted = new Map<string, Props>();
+  const used = new Set<string>();
+
+  // Every pane with every thing it could be about, and then the best pair first. In the
+  // order of the template the first pane would take the thermometer that another one is
+  // called after.
+  const meter = houseMeter(house);
+  const pairs = panes.flatMap((pane) => {
+    const look = lookOfType(pane.type);
+    if (!look || isOwnSetup(pane) || !look.main || (look.members && membersOf(look, pane.props).length > 0))
+      return [];
+    if (findEntityIds(pane.props).length === 0) return [];
+    const wanted = mainOf(pane, sample);
+    return [...house.things.values()].flatMap((thing) => {
+      // The days of the house, and not those of the television.
+      const points = likes(look, wanted, thing, house) * (thing === meter ? 2 : 1);
+      return points > 0 ? [{ pane, look, thing, points }] : [];
+    });
+  });
+  pairs.sort((a, b) => b.points - a.points);
+  for (const { pane, look, thing } of pairs) {
+    if (fitted.has(pane.id) || used.has(thing.id)) continue;
+    const filled = fillLook(look, thing, house);
+    if (!filled) continue;
+    used.add(thing.id);
+    fitted.set(pane.id, withDeviceName(filled.props, thing, house));
+  }
+  for (const pane of panes) {
+    const look = lookOfType(pane.type);
+    if (!look || isOwnSetup(pane) || fitted.has(pane.id)) continue;
+    // A clock, the notifications: at home in every house.
+    if (findEntityIds(pane.props).length === 0) fitted.set(pane.id, pane.props);
+    else {
+      const props = composeFor(look)?.(pane.props, sample, house, used);
+      if (props) fitted.set(pane.id, props);
+    }
+  }
+
+  let y = 0;
+  const out = sectionsOf(items).flatMap((section) => {
+    const own = section.items.filter((item) => !isHeader(item));
+    const left = own.filter((item) => fitted.has(item.id));
+    if (left.length === 0) return [];
+    const withProps = left.map((item) => ({ ...item, props: fitted.get(item.id)! }));
+    const header = section.items.filter(isHeader).slice(0, 1);
+    const top = header.reduce((h, item) => h + item.h, 0);
+    // A section that is still complete stays the way it was made.
+    const placed =
+      left.length === own.length
+        ? withProps.map((item) => ({ ...item, y: item.y - section.top }))
+        : repacked(withProps).map((item) => ({ ...item, y: item.y + top }));
+    const at = y;
+    const all = [...header.map((item) => ({ ...item, y: 0 })), ...placed];
+    y += Math.max(...all.map((item) => item.y + item.h));
+    return all.map((item) => ({ ...item, y: item.y + at }));
+  });
+  return { items: out, found: fitted.size, total: panes.length };
+}
+
+// The size the template gave it first, then what its look is good at.
+function repacked(items: readonly LayoutItem[]): LayoutItem[] {
+  const packed = packSection(
+    items.map(({ type, props, w, h }) => {
+      const own = (Object.keys(SIZE) as SizeClass[]).find((size) => SIZE[size].w === w && SIZE[size].h === h);
+      const sizes = sizesOf(lookOfType(type)!, props);
+      return { sizes: own ? [own, ...sizes.filter((size) => size !== own)] : sizes };
+    }),
+  );
+  return items.map((item, i) => {
+    const { x, y, w, h } = packed.panes[i];
+    return { ...item, x, y, w, h };
+  });
+}

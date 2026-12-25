@@ -1,0 +1,126 @@
+Home
+  House status
+    0,0 3x8     Alarms: Status list (Basement smoke, Basement Water Leak, Sump pump)
+    3,0 3x8     Doors: Status list (Front, Back, Patio)
+    6,0 3x4     Barn Lock: Button
+    6,4 3x4     Garage Door: Button
+    9,0 3x8     Who is home: Who is home
+    0,8 6x8     Notifications: Notifications
+    6,8 6x8     Front Porch: Camera
+    not checked: Driveway (Camera), Backyard (Camera), Rooms (Table)
+  Today
+    0,0 3x8     Home Weather: Weather
+    3,0 3x8     Home Calendar: Calendar
+    6,0 3x8     House Chores: To-do list
+    9,0 3x4     Trash Pickup: Trash pickup
+    9,4 3x4     sun: Sun and moon
+  Energy
+    0,0 6x8     Energy: Energy
+    6,0 6x8     Used: Daily bars
+  Systems
+    0,0 6x8     Internet: Internet
+    6,0 3x8     Speedtest: Speed test
+    9,0 3x8     Home Assistant: Server
+
+Basement
+  Basement
+    6,0 3x4     Alarms: Status list (Smoke, Water Leak, Sump pump)
+    9,0 3x4     Humidity: Number
+    0,0 6x4     Boiler: Readings (Delta-T, Return, Supply, Pressure)
+    0,4 6x8     Energy meter: Energy
+    6,4 3x8     Oil tank: Tank
+    9,4 3x4     Water softener: Tank
+    9,8 3x4     Water heater: Number
+    not checked: Sump Pit Level (Number), Climate sensor (Status)
+  Server closet
+    0,0 3x4     Docker host: Server
+    3,0 3x4     NAS: Server
+    6,0 3x4     UDM Pro: Gateway
+    9,0 3x4     UPS: Number
+    not checked: Media Box (Status)
+  Workshop
+    6,0 3x8     Light: Toggle
+    0,0 6x8     Purifier: Air purifier
+    9,0 3x8     Robot: Robot
+
+Ground floor
+  Den
+    0,0 12x8    Music: Player
+  Garage
+    6,0 3x8     Garage Door: Button
+    0,0 6x8     Family Van: Vehicle
+    9,0 3x8     Model 3: Vehicle
+  Hallway
+    0,0 6x4     Main Thermostat: Thermostat
+    6,0 6x4     Front Door: Status
+  Kitchen
+    0,0 3x4     Kitchen Main: Slider
+    3,0 3x4     Pantry: Slider
+    6,0 3x4     Back Door: Status
+    9,0 3x4     Dishwasher: Appliance
+    0,4 3x8     Microwave: Appliance
+    3,4 3x8     Oven: Appliance
+    6,4 3x8     Refrigerator: Appliance
+    9,4 3x8     Stovetop: Appliance
+    not checked: Speaker (Player), Circuit (Number)
+  Laundry
+    0,0 6x4     Laundry: Laundry
+    6,0 6x4     Circuit: Number
+  Living room
+    0,0 3x8     Thermostat: Thermostat
+    3,0 3x8     Lights: Table (Accent Light, Reading Lamp, Shelf Strip)
+    6,0 3x8     Curtains: Curtain
+    9,0 3x8     Patio Door: Status
+    0,8 3x8     Air Purifier: Air purifier
+    3,8 3x8     Ceiling Fan: Light and fan
+    6,8 3x8     Roomba: Robot
+    9,8 3x8     TV: Player
+  Office
+    0,0 6x8     Blinds: Blinds
+    6,0 6x8     Radio: Player
+
+Upstairs
+  Guest bedroom
+    6,0 3x4     Guest AC: Thermostat
+    0,0 6x4     Humidity: Number
+    9,0 3x4     Guest Light: Toggle
+    not checked: Guest Occupancy (Status)
+  Kids bedroom
+    0,0 6x4     Climate: Readings (Temperature, Humidity)
+    6,0 6x4     Kids Light: Toggle
+    not checked: Kids Occupancy (Status)
+  Main bedroom
+    0,0 3x8     Bedroom: Thermostat
+    3,0 3x4     Master Light: Slider
+    6,0 3x8     Bedroom Blinds: Blinds
+    9,0 3x8     Bedroom Curtains: Curtain
+    3,4 3x4     Upstairs Robot: Robot
+    not checked: Humidity (Number), Master Occupancy (Status)
+  Sunroom
+    0,0 12x4    Thermostat: Thermostat
+
+Outside
+  Barn
+    0,0 3x4     Lock: Button
+    3,0 3x4     Mailbox: Mail
+    6,0 3x4     Farm Truck: Vehicle
+    9,0 3x4     Hive 1: Beehive
+  Porch
+    0,0 3x4     Light: Toggle
+    3,0 3x4     Front Porch: Camera
+    6,0 3x4     Mailbox: Mail
+    9,0 3x4     Fan: Toggle
+  Yard
+    0,0 3x8     Backyard: Camera
+    3,0 3x8     Driveway: Camera
+    6,0 3x4     Generac: Generator
+    9,0 3x8     Irrigation controller: Irrigation (Beds, Garden, Lawn, Orchard)
+    6,4 3x4     Propane tank: Tank
+    0,8 6x4     Starlink: Starlink
+    6,8 6x4     Weather station: Readings (Temperature, Humidity, Wind speed, Wind direction)
+
+Not in a room (only offered)
+  Readings
+    0,0 6x4     Notifications: Notifications
+    6,0 3x4     Trash Pickup: Trash pickup
+    9,0 3x4     Vacation: Countdown

@@ -1,0 +1,311 @@
+// A whole dashboard from the house: a first tab with what concerns everybody, then a tab
+// per floor with a section per room (docs/design/editor.md section 6). Pure.
+import type { Area, House, Thing } from '../../house';
+import { all, classIs, has, interestOf, isA, isHazard, isMeter, isOpening, isWayIn } from '../looks/about';
+import { fillList, fillLook, firstLook } from '../looks/fill';
+import { lookById } from '../looks/table';
+import { energyProps, hostsOf, powerFlowProps, roomsProps } from '../looks/whole';
+import type { Look, Props } from '../looks/types';
+import type { LayoutItem, SizeClass } from '../types';
+import { buildSection, buildUnplaced, isPartOfMachine } from './buildSection';
+import {
+  MOST_CHECKED,
+  layOutSections,
+  namesInHouse,
+  plannedPane,
+  type PlannedPane,
+  type SectionPlan,
+} from './plan';
+
+export interface TabPlan {
+  id: string;
+  name: string;
+  sections: SectionPlan[];
+  // A tab that is only offered: what is in no room, in a house that has rooms.
+  checked: boolean;
+}
+
+export interface HomePlan {
+  tabs: TabPlan[];
+}
+
+const look = (id: string): Look => lookById(id)!;
+
+const wide = (pane: PlannedPane, ...sizes: SizeClass[]): PlannedPane => ({
+  ...pane,
+  sizes: [...sizes, ...pane.sizes.filter((size) => !sizes.includes(size))],
+});
+
+const single = (id: string, thing: Thing, house: House, label?: string): PlannedPane[] => {
+  const filled = fillLook(look(id), thing, house);
+  if (!filled) return [];
+  const props = label ? { ...filled.props, label } : filled.props;
+  return [plannedPane(look(id), props, label ?? thing.name)];
+};
+
+const whole = (id: string, props: Props | null, name: string): PlannedPane[] =>
+  props ? [plannedPane(look(id), { label: name, icon: look(id).icon, ...props }, name)] : [];
+
+// Eight are looked at, the rest is in the list.
+const sectionOf = (
+  id: string,
+  title: string,
+  panes: PlannedPane[],
+  more: PlannedPane[] = [],
+): SectionPlan => ({
+  id,
+  title,
+  panes: [
+    ...panes.slice(0, MOST_CHECKED),
+    ...[...panes.slice(MOST_CHECKED), ...more].map((pane) => ({ ...pane, checked: false })),
+  ],
+});
+
+// ---- the first tab ------------------------------------------------------------------
+
+function everything(house: House) {
+  const things = [...house.things.values()].filter((t) => t.reported);
+  const devices = new Map(house.devices.map((d) => [d.id, d]));
+  return {
+    things,
+    deviceOf: (t: Thing) => (t.deviceId ? devices.get(t.deviceId) : undefined),
+  };
+}
+
+// Of the whole house in one pane, however many there are: the pane counts them and shows
+// the ones that are open first. The name says where.
+const LIST_MOST = 40;
+function listOf(title: string, icon: string, things: readonly Thing[], house: House): PlannedPane[] {
+  if (things.length === 0) return [];
+  const rows = things.slice(0, LIST_MOST);
+  const labels = namesInHouse(rows, house);
+  const { props } = fillList(look('status-list'), rows, title, house, { icon, labels });
+  return [plannedPane(look('status-list'), props, title)];
+}
+
+const isOutside = (thing: Thing) =>
+  all(thing, /\b(front|entrance|door ?bell|porch|drive ?way|gate|haust(ü|u)r|eingang|entr(é|e)e)\b/);
+
+function status(house: House): SectionPlan {
+  const { things, deviceOf } = everything(house);
+  const hazards = things.filter((t) => isHazard(t) && !t.category);
+  const openings = things.filter((t) => isOpening(t) && !isPartOfMachine(t, house) && !isContactOfDoor(t));
+  function isContactOfDoor(t: Thing) {
+    return deviceOf(t)?.things.some(isWayIn) ?? false;
+  }
+  const locks = things.filter((t) => isA(t, 'lock') && !t.category && !isPartOfMachine(t, house));
+  const ways = things.filter((t) => isWayIn(t) && !t.category && !isPartOfMachine(t, house));
+  const guards = things.filter((t) => isA(t, 'alarm_control_panel'));
+  const people = things.filter((t) => isA(t, 'person'));
+  const cameras = things
+    .filter((t) => isA(t, 'camera') && (t.itself || !t.deviceId))
+    .sort((a, b) => Number(isOutside(b)) - Number(isOutside(a)));
+
+  const alarms =
+    hazards.length > 2
+      ? listOf('Alarms', 'mdiAlarmLight', hazards, house)
+      : hazards.flatMap((t) => single('alarm', t, house));
+  const buttons = (of: readonly Thing[], title: string, icon: string) =>
+    of.length > 2 ? listOf(title, icon, of, house) : of.flatMap((t) => single('button', t, house));
+  const windows = openings.filter((t) => classIs(t, 'window')).length;
+  const title = windows === openings.length ? 'Windows' : windows === 0 ? 'Doors' : 'Doors and windows';
+  const views = cameras.flatMap((t) => single('camera', t, house));
+
+  return sectionOf(
+    'status',
+    'House status',
+    [
+      ...alarms,
+      ...guards.slice(0, 1).flatMap((t) => single('button', t, house)),
+      ...(openings.length > 1
+        ? listOf(title, 'mdiDoor', openings, house)
+        : openings.flatMap((t) => single('status', t, house))),
+      ...buttons(locks, 'Locks', 'mdiLockOutline'),
+      ...buttons(ways, 'Garage and gates', 'mdiGarage'),
+      ...(people.length > 1
+        ? [listOfPeople(people, house)]
+        : people.flatMap((t) => single('person', t, house))),
+      plannedPane(look('notifications'), { icon: 'mdiBell' }, 'Notifications'),
+      ...views.slice(0, 1),
+    ],
+    [...views.slice(1), ...whole('table', roomsProps(house.areas, house), 'Rooms')],
+  );
+}
+
+function listOfPeople(people: readonly Thing[], house: House): PlannedPane {
+  const { props } = fillList(look('people'), people, 'Who is home', house);
+  return plannedPane(look('people'), props, 'Who is home');
+}
+
+function today(house: House): SectionPlan {
+  const { things, deviceOf } = everything(house);
+  const of = (domain: string) => things.filter((t) => isA(t, domain));
+  // The forecast somebody set up themselves before the one every installation comes with.
+  const weather = of('weather').sort((a, b) => Number(a.platform === 'met') - Number(b.platform === 'met'));
+  // The calendar of the family, not the holidays of the country.
+  const quiet = /\b(holidays?|birthdays?|feiertage|geburtstage|moon|week numbers?)\b/i;
+  const calendars = of('calendar').sort((a, b) => Number(quiet.test(a.name)) - Number(quiet.test(b.name)));
+  const todos = of('todo');
+  const trash = things
+    .filter((t) => look('trash').main!(t, house) > 0)
+    .sort((a, b) => String(a.seen.state).localeCompare(String(b.seen.state)));
+  const mail = things.filter((t) => look('mail').main!(t, house) > 0 && !deviceOf(t)?.areaId);
+  mail.sort(
+    (a, b) => Number(has(b, 'packages')) - Number(has(a, 'packages')) || interestOf(b) - interestOf(a),
+  );
+  const agenda = calendars.flatMap((t) => single('calendar', t, house));
+  const lists = todos.flatMap((t) => single('todo', t, house));
+  // Of a service, whose name is no name: "Waste collection", "Mail and packages".
+  const short = (t: Thing) => (deviceOf(t) && !t.itself ? t.short : undefined);
+  const small = [
+    ...trash.slice(0, 1).flatMap((t) => single('trash', t, house, short(t))),
+    ...mail.slice(0, 1).flatMap((t) => single('mail', t, house, short(t))),
+  ];
+  const sun = of('sun').flatMap((t) => single('sun', t, house));
+  const sky = weather.flatMap((t) => single('weather', t, house));
+  return sectionOf(
+    'today',
+    'Today',
+    [
+      ...sky.slice(0, 1),
+      ...agenda.slice(0, 1),
+      ...lists.slice(0, 1),
+      ...small,
+      ...(small.length < 2 ? sun : []),
+    ],
+    [
+      ...sky.slice(1),
+      ...agenda.slice(1),
+      ...lists.slice(1),
+      ...(small.length < 2 ? [] : sun),
+      ...trash.slice(1).flatMap((t) => single('trash', t, house, short(t))),
+    ],
+  );
+}
+
+// What the house used in a day, and what the roof made.
+const isUsed = (t: Thing) =>
+  !all(
+    t,
+    /\b(return\w*|production|produced|export\w*|deliver\w*|solar|lifetime|charger|session|month|week)\b/,
+  );
+function meterOf(things: readonly Thing[], fits: (t: Thing) => boolean): Thing | undefined {
+  const worth = (t: Thing) =>
+    (all(t, /\b(today|daily|day)\b/) ? 3 : 0) +
+    (all(t, /\b(house|home|main|grid|smart|energy) ?(meter|consumption|usage|energy|import)?\b/) ? 2 : 0) +
+    (all(t, /\b(consumption|import|used|usage)\b/) ? 1 : 0) -
+    // One of several that only add up together.
+    (all(t, /\b(tarif\w*|phase|l[123]|circuit)\b/) ? 4 : 0);
+  return things
+    .filter((t) => isMeter(t) && (classIs(t, 'energy') || /^[kM]?Wh$/.test(t.unit ?? '')) && fits(t))
+    .sort((a, b) => worth(b) - worth(a))[0];
+}
+
+// The one meter that counts for all of them, or undefined.
+export function houseMeter(house: House, fits: (t: Thing) => boolean = isUsed): Thing | undefined {
+  const { things, deviceOf } = everything(house);
+  // The plug of the coffee machine counts energy too.
+  const meters = things.filter((t) => {
+    const device = deviceOf(t);
+    const name = (device?.name ?? t.name).toLowerCase();
+    return (
+      !t.category &&
+      (!device || /\b(meter|envoy|inverter|energy|grid|solar|z(ä|a)hler|p1|dsmr|battery)\b/.test(name))
+    );
+  });
+  return meterOf(meters, fits);
+}
+
+function energy(house: House): SectionPlan {
+  const { things } = everything(house);
+  const flow = whole('energy', energyProps(things), 'Energy');
+  const power = whole('power-flow', powerFlowProps(house), 'Where power goes');
+  const used = houseMeter(house);
+  const made = houseMeter(
+    house,
+    (t) => all(t, /\b(solar|production|produced|pv)\b/) && !all(t, /\blifetime\b/),
+  );
+  const days = [
+    ...(used ? single('days', used, house, 'Used') : []),
+    ...(made && made !== used ? single('days', made, house, 'Produced') : []),
+  ];
+  // The two diagrams are a pair and want the height.
+  const drawn =
+    flow.length > 0 && power.length > 0 ? [...flow, ...power].map((p) => wide(p, 'XL')) : [...flow, ...power];
+  return sectionOf('energy', 'Energy', [...drawn, ...days]);
+}
+
+// The line and the machines everything runs on, when they are in no room. The ones that
+// are in one are in the section of it.
+function systems(house: House): SectionPlan {
+  const guesses = house.unplaced.flatMap((device) => {
+    const offer = firstLook(device, house);
+    return offer?.main?.reported ? [{ device, offer }] : [];
+  });
+  const of = (id: string) => guesses.filter((g) => g.offer.look.id === id);
+  const pane = ({ offer, device }: (typeof guesses)[number]) =>
+    plannedPane(offer.look, offer.props, String(offer.props.label ?? device.name));
+  const servers = of('server').filter(
+    (g) => g.offer.main!.platform !== 'hassio' && g.offer.main!.platform !== 'frigate',
+  );
+  const hosts = hostsOf(house).filter((h) => servers.some((g) => g.offer.main!.id === h.cpuEntityId));
+  const computers =
+    hosts.length > 2
+      ? whole('homelab', { hosts: hosts.slice(0, 6) }, 'Servers')
+      : servers.map(pane).map((p) => wide(p, 'M'));
+  return sectionOf('systems', 'Systems', [
+    ...['network', 'gateway', 'starlink', 'speedtest'].flatMap((id) => of(id).map(pane)),
+    ...computers,
+    ...of('nas').map(pane),
+  ]);
+}
+
+// ---- the tabs -------------------------------------------------------------------------------
+
+const OUTSIDE =
+  /\b(garden|yard|terrace|patio|porch|drive ?way|balcony|pool|shed|barn|garage|outside|outdoors?|deck|field|orchard|apiary|greenhouse|garten|terrasse|balkon|hof|jardin)\b/i;
+
+export function buildHome(house: House, areas: readonly Area[] = house.areas): HomePlan {
+  const first = [status(house), today(house), energy(house), systems(house)];
+  const rooms = (of: readonly Area[]) => of.map((area) => buildSection(area, house));
+  const nowhere = areas.filter((area) => !area.floorId);
+  const outside = nowhere.length > 0 && nowhere.every((area) => OUTSIDE.test(area.name));
+  const tabs: TabPlan[] = [
+    { id: 'home', name: 'Home', sections: first, checked: true },
+    ...house.floors.map((floor) => ({
+      id: floor.id,
+      name: floor.name,
+      sections: rooms(areas.filter((area) => area.floorId === floor.id)),
+      checked: true,
+    })),
+    {
+      id: 'no floor',
+      name: outside ? 'Outside' : house.floors.length > 0 ? 'Other rooms' : 'Rooms',
+      sections: rooms(nowhere),
+      checked: true,
+    },
+    // Nobody has made any rooms: then this is the house.
+    {
+      id: 'no room',
+      name: house.areas.length > 0 ? 'Not in a room' : 'Devices',
+      sections: buildUnplaced(house),
+      checked: house.areas.length === 0,
+    },
+  ];
+  return {
+    tabs: tabs
+      .map((tab) => ({ ...tab, sections: tab.sections.filter((section) => section.panes.length > 0) }))
+      .filter((tab) => tab.sections.length > 0),
+  };
+}
+
+// The tabs that are checked, with the panes that are. One where nothing is left is no tab.
+export function layOutHome(
+  { tabs }: HomePlan,
+  makeId: () => string,
+): Array<{ name: string; items: LayoutItem[] }> {
+  return tabs
+    .filter((tab) => tab.checked)
+    .map(({ name, sections }) => ({ name, items: layOutSections(sections, makeId) }))
+    .filter((tab) => tab.items.length > 0);
+}
