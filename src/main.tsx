@@ -9,6 +9,7 @@ import paneCss from './styles/pane.css?inline';
 import storageCss from './styles/storage.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
+import { noteSidebar } from './hass/haSidebar';
 import { dashboardSync } from './state';
 // react-grid-layout ships its own stylesheets — pull them as ?inline so they
 // land inside our Shadow DOM along with the rest of Realm's CSS.
@@ -52,12 +53,14 @@ class RealmPanel extends HTMLElement {
   // entities on top whenever HA pushes a `hass` property update.
   private store: HassStore = createMockStore();
   private _hass: HassLike | null = null;
+  private _narrow = false;
   private liveHandlerInstalled = false;
   private liveHistoryInstalled = false;
 
   set hass(value: HassLike | null | undefined) {
     this._hass = value ?? null;
     if (!value) return;
+    noteSidebar(this._narrow, value);
     dashboardSync.setHass(value);
     // Installed before the first state sync on purpose: entities that turn
     // live in that sync then fetch recorded history straight away instead
@@ -97,6 +100,16 @@ class RealmPanel extends HTMLElement {
   }
   get hass(): HassLike | null {
     return this._hass;
+  }
+
+  // Home Assistant has a phone's width to work with and has folded its sidebar
+  // away. Realm's own layout measures itself and does not use this.
+  set narrow(value: boolean) {
+    this._narrow = value;
+    noteSidebar(value, this._hass);
+  }
+  get narrow(): boolean {
+    return this._narrow;
   }
 
   connectedCallback() {

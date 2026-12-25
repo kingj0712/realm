@@ -136,6 +136,8 @@ export interface Hass {
 // - callWS and connection carry the dashboard to and from Home Assistant
 //   (src/state/sync). user and config only help there too: who may edit, and
 //   whether HA is still starting.
+// - dockedSidebar and kioskMode decide whether the top bar shows a menu button
+//   (src/hass/haSidebar.ts).
 export interface HassLike {
   states?: Record<string, HassEntity>;
   callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
@@ -147,6 +149,9 @@ export interface HassLike {
   connection?: HassConnection;
   user?: Pick<HassUser, 'is_admin'>;
   config?: Pick<HassConfig, 'state' | 'components'>;
+  // Home Assistant's own sidebar: 'docked' | 'always_hidden' | 'auto'.
+  dockedSidebar?: string;
+  kioskMode?: boolean;
 }
 
 export interface Route {

@@ -44,6 +44,29 @@
   background: var(--bg-page);
 }
 
+/* The way to Home Assistant's own menu, where its sidebar is folded away. The
+   glyph starts on the same x as REALM, the hit box reaches out to the left. */
+.shell__menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin-left: calc((20px - var(--touch-min)) / 2);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .shell__menu:hover {
+    color: var(--on-surface);
+  }
+}
+
 .shell__mark {
   font: var(--type-nav);
   letter-spacing: var(--track-wordmark);
@@ -121,6 +144,10 @@
 @media (max-width: 480px) {
   .shell__header {
     gap: var(--space-2);
+  }
+  /* No room for both. The way out matters more than the name. */
+  .shell__menu + .shell__mark {
+    display: none;
   }
   .shell__nav-link {
     padding-inline: var(--space-2);
