@@ -1,7 +1,7 @@
 import { useMemo, useState, type FC, type KeyboardEvent } from 'react';
 import { useHouse } from '../../house';
 import { uid } from '../../hass/uid';
-import { isHeader } from '../../layout/sections';
+import { HEADER_TYPE } from '../../layout/sections';
 import { useDashboardActions } from '../../state';
 import { madeWords } from './choice';
 import { templatesFor, type FittedTemplate } from './fitted';
@@ -23,7 +23,7 @@ export const Templates: FC<{ onClose: () => void }> = ({ onClose }) => {
   const [id, setId] = useState(templates[0].id);
   const [step, setStep] = useState<Step>('choose');
   const chosen = templates.find((t) => t.id === id) ?? templates[0];
-  const headers = chosen.items.filter(isHeader).length;
+  const headers = chosen.items.filter((item) => item.type === HEADER_TYPE).length;
 
   // One stop for Tab, and the arrows inside, as in any group of which one is chosen.
   const walk = (e: KeyboardEvent<HTMLElement>) => {

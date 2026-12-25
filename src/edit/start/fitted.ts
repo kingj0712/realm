@@ -1,7 +1,7 @@
 // The templates with the devices of this house in them, for the window that offers them and
 // for a tab that is still full of samples. Pure.
 import { isSampled, sampleHouse, type House } from '../../house';
-import { isHeader } from '../../layout/sections';
+import { HEADER_TYPE } from '../../layout/sections';
 import { findEntityIds } from '../entityRemap';
 import { mainOf } from '../looks';
 import { SAMPLE_LAYOUTS, type SampleLayout } from '../sampleLayouts';
@@ -26,7 +26,7 @@ function subjectOf(item: LayoutItem, sample: House): string {
 export function leftOut(before: readonly LayoutItem[], after: readonly LayoutItem[]): string[] {
   const stays = new Set(after.map((item) => item.id));
   const sample = sampleHouse();
-  const gone = before.filter((item) => !stays.has(item.id) && !isHeader(item));
+  const gone = before.filter((item) => !stays.has(item.id) && item.type !== HEADER_TYPE);
   return [...new Set(gone.map((item) => subjectOf(item, sample)))];
 }
 
