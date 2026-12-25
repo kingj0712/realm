@@ -51,6 +51,15 @@ describe('the temperature of a room', () => {
     expect(roomTemperature(plug.areas[0], plug)).toBeUndefined();
   });
 
+  it('is not that of the coop in the yard, unless the room is the coop', () => {
+    const coop = { 'Coop sensor': [temperature(3), humidity(70)] };
+    const yard = smallHouse({ Yard: coop });
+    expect(roomTemperature(yard.areas[0], yard)).toBeUndefined();
+    expect(roomHumidity(yard.areas[0], yard)).toBeUndefined();
+    const own = smallHouse({ Coop: coop });
+    expect(roomTemperature(own.areas[0], own)?.name).toBe('Coop sensor Temperature');
+  });
+
   it('is that of the device that was put up for it', () => {
     const house = smallHouse({
       'Boiler room': {

@@ -433,8 +433,9 @@
   }
 }
 /* Over the dock of edit mode where there is no room beside it, and beside the panel: at
-   the foot of that stands what was just added. */
-@media (max-width: 1400px) {
+   the foot of that stands what was just added. The width is that of the screen, and the
+   sidebar of Home Assistant takes 256 of it: 1400 without it. */
+@media (max-width: 1656px) {
   #realm-root:has(.edit-dock) ~ #realm-modal-root .toast-host {
     bottom: 80px;
   }
@@ -442,10 +443,6 @@
 @media (min-width: 900px) {
   #realm-root:has(.panel-place:not(.is-shut)) ~ #realm-modal-root .toast-host {
     right: calc(440px + var(--space-4));
-  }
-}
-@media (min-width: 900px) and (max-width: 1855px) {
-  #realm-root:has(.panel-place:not(.is-shut)) ~ #realm-modal-root .toast-host {
     bottom: 80px;
   }
 }
