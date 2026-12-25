@@ -600,6 +600,25 @@ test('a box can begin in the margin of the page, and a press there lets go', asy
   expect(await saved(page)).toEqual(HOUSE);
 });
 
+// The browser gives the click to whatever holds both ends of a press, and that is the page.
+test('a press that began in the settings lets go of nothing when it ends on the page', async ({ page }) => {
+  await open(page);
+  await edit(page);
+  await tile(page, 'one').click();
+  const panel = page.locator('[data-testid="pane-panel"]');
+  const name = panel.getByRole('textbox', { name: 'Name', exact: true });
+  await expect(name).toBeVisible();
+  // The page may still be stepping aside.
+  await page.waitForTimeout(300);
+  const field = (await name.boundingBox())!;
+  const edge = (await panel.boundingBox())!.x;
+  await hold(page, [field.x + field.width - 10, field.y + field.height / 2], [edge - 20, field.y + 4]);
+  await page.mouse.up();
+  await expect(page.locator('.grid-tile--selected')).toHaveCount(1);
+  await page.keyboard.type('Heating');
+  await expect(name).toHaveValue('Heating');
+});
+
 test.describe('everything a drag does, by a press', () => {
   const choose = async (page: Page, menu: 'move' | 'size' | 'more', ...names: string[]) => {
     await page.locator(`[data-testid="pane-${menu}"]`).click();

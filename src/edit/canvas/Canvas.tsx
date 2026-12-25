@@ -276,6 +276,11 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
   // A box around several panes can begin in the margin, and a press there lets go of what is
   // selected. On a page without holes, which is what Realm builds, there is hardly a free
   // place between the panes.
+  //
+  // Notes to self: what counts is where the press began. Somebody marks the text of a field and
+  // lets go outside of the panel, and the browser gives that click to whatever holds both ends,
+  // which is the page. It closed the settings under their hands.
+  const beganFree = useRef(false);
   useEffect(() => {
     const shell = root.current?.closest<HTMLElement>('.shell');
     if (!isEditing || !shell) return;
@@ -286,10 +291,12 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
     let isDrawing = false;
     const onDown = (e: globalThis.PointerEvent) => {
       isDrawing = e.button === 0 && isMargin(e);
+      // This runs before the handler of the canvas below, which has a say about its own places.
+      beganFree.current = isDrawing;
       if (isDrawing) startMark(e);
     };
     const onClick = (e: Event) => {
-      if (isMargin(e)) letGoOfPanes();
+      if (beganFree.current && isMargin(e)) letGoOfPanes();
     };
     // Or the browser marks the words of the page on the way.
     const onSelect = (e: Event) => isDrawing && e.preventDefault();
@@ -319,10 +326,11 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
       onPointerDown={(e) => {
         if (!isEditing || e.button !== 0) return;
         if ((e.target as HTMLElement).closest('[data-tile-id], .pane-bar, .canvas-list')) return;
+        beganFree.current = true;
         startMark(e.nativeEvent);
       }}
       onClick={(e) => {
-        if (!isEditing) return;
+        if (!isEditing || !beganFree.current) return;
         if ((e.target as HTMLElement).closest('[data-tile-id], .pane-bar, .canvas-list')) return;
         letGoOfPanes();
       }}
