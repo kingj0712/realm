@@ -142,6 +142,7 @@
 .ed-note {
   margin: 0 0 var(--space-4);
   max-width: 68ch;
+  text-wrap: pretty;
   font: var(--type-body);
   color: var(--on-surface-variant);
 }

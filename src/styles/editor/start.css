@@ -296,6 +296,7 @@
 }
 .start-card__about {
   margin: var(--space-1) 0 0;
+  text-wrap: balance;
   font: var(--type-meta);
   color: var(--on-surface-variant);
 }
@@ -375,6 +376,8 @@
   flex: 1;
   max-width: 56ch;
   margin: var(--space-1) 0 var(--space-4);
+  /* No line with a single "it." on it. */
+  text-wrap: balance;
   font: var(--type-body);
   color: var(--on-surface-variant);
 }
