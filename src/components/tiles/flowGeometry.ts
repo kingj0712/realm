@@ -44,7 +44,8 @@ export function flowGeometry({ w, h }: FlowBox, count: number): FlowGeometry {
   const tall = h >= 240;
   const minGap = h < 80 ? 2 : h < 120 ? 8 : 12;
   const boxH = Math.min(tall ? 80 : 56, Math.max(MIN_BOX, Math.floor((h - (n - 1) * minGap) / n)));
-  const boxW = narrow ? 96 : Math.min(tall && w >= 400 ? 208 : 176, Math.round(w * 0.46));
+  // A tall box holds its day beside the value, which wants a little more of the width.
+  const boxW = narrow ? 96 : Math.min(tall && w >= 400 ? 208 : 176, Math.round(w * (tall ? 0.52 : 0.46)));
   const homeW = narrow ? 24 : h < 80 ? 32 : 40;
   const boxX = w - boxW;
   // Two boxes at the far ends of a tall pane read as two panes, so the gap stops

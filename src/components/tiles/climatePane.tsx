@@ -4,7 +4,7 @@ import { BaseTile } from './BaseTile';
 import { SensorPlots } from '../SensorPlots';
 import { MissingTile } from './MissingTile';
 import { Named } from './Named';
-import { ClimateDial, DIAL_LEAST, dialSize } from './ClimateDial';
+import { ClimateDial, DIAL_LEAST, LEAD_L, dialSize } from './ClimateDial';
 import { ClimateScale } from './ClimateScale';
 import {
   actionWord,
@@ -30,6 +30,8 @@ import {
 } from '../../hass';
 import { stateText } from '../../format/stateText';
 import { formatNumber } from '../../format/value';
+import { paneSizeFor, type PaneBox } from '../../layout/paneSize';
+import { cellOf } from '../pane/fit';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
 import {
@@ -82,6 +84,13 @@ function decimalsOf(key: string, ...values: Array<number | null>): number {
 
 // What `n` rows of controls take from the slot over them. The same sum as footPx.
 const rowsPx = (n: number, touch: number) => (n === 0 ? 0 : 16 + n * touch + (touch > 32 ? 0 : (n - 1) * 8));
+
+// The width the controls get: at L they stand beside the picture, at XL in the left
+// one of two cells.
+function controlsPx(box: PaneBox): number {
+  const { cls } = paneSizeFor(box.w, box.h);
+  return cls === 'L' ? LEAD_L : cls === 'XL' ? cellOf(box) : box.w - 24;
+}
 
 const GLYPHS = { heat: mdiFire, cool: mdiSnowflake } as const;
 // The one place a mode has a color (spec 6.1): amber for heat, sky for cool.
@@ -161,7 +170,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   const targetText = degrees('target', single.value, c.step);
   const heroText = roomText ?? targetText;
   // MODE HEAT and FAN CIRCULATE side by side; two steppers of a range too.
-  const halves = usePaneValue((box) => box.w >= 296);
+  const halves = usePaneValue((box) => controlsPx(box) >= 272);
   // Where there is no room for the two steppers of a range the line has the numbers,
   // and the details the steppers. One of the two alone would not say which it is.
   const roomForBoth = useRoomFor(0, 2);

@@ -109,11 +109,11 @@ interface BaseTileProps {
 
 // Shared and frozen, so handing one down does not re-render the hero.
 const PLACES = new Map<string, LeadPlace>();
-function placeOf(graphic: boolean, micro: boolean, split: boolean): LeadPlace {
-  const key = `${graphic}|${micro}|${split}`;
+function placeOf(graphic: boolean, micro: boolean, split: boolean, half: boolean): LeadPlace {
+  const key = `${graphic}|${micro}|${split}|${half}`;
   let place = PLACES.get(key);
   if (!place) {
-    place = Object.freeze({ graphic, micro, split });
+    place = Object.freeze({ graphic, micro, split, half });
     PLACES.set(key, place);
   }
   return place;
@@ -200,7 +200,8 @@ const Slots: FC<SlotProps> = ({
   if (rows.length > 0) classes.push('has-foot');
   if (rows.length > 0 && short && !under) classes.push('has-side');
   if (under) classes.push('has-under');
-  if (cls === 'XL' && flexAtXL === 'side' && show.flex) classes.push('flex-beside');
+  const half = cls === 'XL' && flexAtXL === 'side' && show.flex;
+  if (half) classes.push('flex-beside');
   return (
     <FootContext.Provider value={foot}>
       <div className={classes.join(' ')}>
@@ -210,7 +211,7 @@ const Slots: FC<SlotProps> = ({
         ) : (
           show.lead && (
             <div className="tile__lead">
-              <LeadContext.Provider value={placeOf(show.graphic, show.micro, show.flex)}>
+              <LeadContext.Provider value={placeOf(show.graphic, show.micro, show.flex, half)}>
                 {primary != null && <div className="tile__primary">{primary}</div>}
                 {line != null && <div className="tile__context">{line}</div>}
               </LeadContext.Provider>

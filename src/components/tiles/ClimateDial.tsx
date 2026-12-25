@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from 'react';
 import { Digits, dialGeometry, dialPoint, fractionOf } from '../pane';
 import type { PaneBox } from '../../layout/paneSize';
+import { cellOf } from '../pane/fit';
 import { marksOf, workOf, type Climate } from './climate';
 
 interface ClimateDialProps {
@@ -17,6 +18,8 @@ interface ClimateDialProps {
   size: number;
 }
 
+// What the hero and the controls take from an L pane: four modes, or two buttons.
+export const LEAD_L = 312;
 const BIGGEST = 232;
 // Under this the buttons run into the number they change.
 export const DIAL_LEAST = 150;
@@ -31,7 +34,7 @@ const ENDS_FROM = 208;
 export function dialSize(box: PaneBox, foot: number): number {
   const wide = box.w >= 480;
   const height = box.h - 48 - (wide ? 0 : 76 + 16 + foot);
-  const width = wide ? (box.w - 56) / 2 : box.w - 24;
+  const width = !wide ? box.w - 24 : box.h < 280 ? box.w - 24 - LEAD_L - 16 : cellOf(box);
   return Math.floor(Math.min(BIGGEST, width, height / 0.87) / 8) * 8;
 }
 

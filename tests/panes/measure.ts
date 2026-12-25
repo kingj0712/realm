@@ -40,13 +40,32 @@ export function findCutOrOverprinted(): string[] {
       // that wraps after a word, covers things it never touches. A line outside the
       // pane is clipped and nobody sees it.
       const pane = tile.getBoundingClientRect();
+      // Whatever cuts it off at the right, short of an ellipsis: a list too narrow for
+      // its rows showed the first half of the last word and said nothing.
+      let edge = pane.right;
+      for (let up: HTMLElement | null = parent; up && up !== tile; up = up.parentElement)
+        if (/hidden|clip/.test(getComputedStyle(up).overflowX))
+          edge = Math.min(edge, up.getBoundingClientRect().right);
       for (const box of range.getClientRects()) {
         if (box.left >= pane.right || box.top >= pane.bottom) continue;
+        if (Math.min(box.right, clip.right) - edge > 1.5 && box.left < edge - 1)
+          out.push(`${tile.dataset.tileId}: "${text}" runs off the edge`);
         const middle = (box.top + box.bottom) / 2;
         const half = parseFloat(style.fontSize) * 0.36;
         const l = Math.max(box.left, clip.left);
         const r = Math.min(box.right, clip.right);
         if (r > l && middle < floor) ink.push({ node, text, l, r, t: middle - half, b: middle + half });
+      }
+    }
+    // A line drawn over the letters is as unreadable as other letters. Its own scale
+    // stands in the same .trend and may be on it.
+    for (const plot of tile.querySelectorAll('.trend__plot')) {
+      const box = plot.getBoundingClientRect();
+      for (const a of ink) {
+        if (plot.closest('.trend')!.contains(a.node)) continue;
+        const x = Math.min(a.r, box.right) - Math.max(a.l, box.left);
+        const y = Math.min(a.b, box.bottom) - Math.max(a.t, box.top);
+        if (x > 0.5 && y > 0.5) out.push(`${tile.dataset.tileId}: a trend on "${a.text}"`);
       }
     }
     ink.forEach((a, i) => {

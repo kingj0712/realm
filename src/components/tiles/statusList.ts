@@ -4,7 +4,7 @@ import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
 import type { GlyphKind } from '../pane';
 import { fitLine } from '../pane/fitLine';
-import { FRAME, FRAME_SHORT, GROUP_GAP, NUMERAL_PX, roomUnderLead } from '../pane/fit';
+import { FRAME, FRAME_SHORT, GROUP_GAP, NUMERAL_PX, roomUnderLead, columnsAtL, stripsFit } from '../pane/fit';
 
 export interface ListItem {
   id: string;
@@ -103,7 +103,8 @@ const AXIS = 16;
 // Notes to self: the whole list beats a big word over half of it. The hero goes
 // when that is what it takes to show every row, and the strips go before the
 // hero does.
-export function planList(box: PaneBox, count: number, history: boolean): string {
+export function planList(box: PaneBox, count: number, known: boolean): string {
+  const history = known && stripsFit(box);
   const { cls, h } = paneSizeFor(box.w, box.h);
   const plan = (head: 'full' | 'hero' | 'none', rowPx: number, strip: ListPlan['strip'] = 'none') =>
     `${head}|${rowPx}|${strip}`;
@@ -115,8 +116,7 @@ export function planList(box: PaneBox, count: number, history: boolean): string 
     // The hero has a column of its own.
     if (history && count * 32 + AXIS <= body) return plan('full', 32, 'middle');
     if (history && count * 24 + AXIS <= body) return plan('full', 24, 'middle');
-    // Then two columns.
-    return plan('full', Math.ceil(count / 2) * 32 <= body ? 32 : 24);
+    return plan('full', Math.ceil(count / columnsAtL(box)) * 32 <= body ? 32 : 24);
   }
   const bare = body - NUMERAL_PX[h] - GROUP_GAP;
   if (cls === 'M') {

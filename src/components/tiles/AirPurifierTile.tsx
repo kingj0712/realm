@@ -82,7 +82,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
   const reading = air.missing ? null : readingOf(air.entity, env, 0);
   const points = useHistoryPoints(reading ? pm25EntityId : '', BUCKETS, DAY_MS);
   const unit = reading?.unit ?? '';
-  const roomForWord = useRoomAfter({ value: reading?.text ?? '', unit }, lead, GRADE_WORDS);
+  const roomForWord = useRoomAfter({ value: reading?.text ?? '', unit }, lead, GRADE_WORDS, hasTrend(points));
 
   const fan = machine.missing ? null : machine.entity;
   const grade = reading && gradeOf(reading.value);

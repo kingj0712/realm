@@ -32,13 +32,17 @@ interface SunMoonTileProps {
 // The feet of the arc: a gap, then a name and a time under each.
 const FEET = 44;
 const SPLIT = 32;
+// What the moon and its name, or "Day length 14 h 30 min", need beside the arc.
+const SIDE_LEAST = 184;
 
 // How wide and high the arc is, for the body of a pane this size. Half an
 // ellipse, but never higher than half a circle.
 function archBox(cls: PaneClass, w: number, h: number): string {
   const body = { w: Math.floor(w) - 24, h: Math.floor(h) - 48 };
   const wide = cls === 'L' || cls === 'XL';
-  const width = wide ? Math.round((body.w - SPLIT) * (cls === 'XL' ? 0.7 : 0.55)) : body.w;
+  const width = wide
+    ? Math.min(Math.round((body.w - SPLIT) * (cls === 'XL' ? 0.7 : 0.55)), body.w - SPLIT - SIDE_LEAST)
+    : body.w;
   // At T three rows of figures stand under it.
   const height = body.h - FEET - (cls === 'T' ? 76 : 0);
   return `${width}|${Math.min(height, Math.floor(width / 2))}`;

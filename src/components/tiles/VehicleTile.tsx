@@ -16,6 +16,8 @@ import { stateText } from '../../format/stateText';
 import { formatNumber } from '../../format/value';
 import { ConfirmModal } from '../ConfirmModal';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { paneSizeFor } from '../../layout/paneSize';
+import { cellOf } from '../pane/fit';
 import {
   Button,
   ContextLine,
@@ -75,6 +77,11 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   // A small pane has no width for the car beside the number, nor for an icon in front
   // of each of three words. There the level is a bar.
   const slim = usePaneValue((box) => box.w < 290);
+  // Three keys with their icons want 260px, which the left cell of an XL pane on a small
+  // laptop does not have.
+  const plainKeys = usePaneValue(
+    (box) => box.w < 290 || (paneSizeFor(box.w, box.h).cls === 'XL' && cellOf(box) < 260),
+  );
   // Two rows over the buttons, in the column of an L pane as well.
   const touch = useTouchPx();
   const roomForBoth = usePaneValue((box) => box.h >= 280 || box.h - 48 - 64 - 16 - (16 + touch) >= 40);
@@ -125,7 +132,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
       key={on ? 'lock' : 'unlock'}
       label={on ? 'Lock' : 'Unlock'}
       name={`${on ? 'Lock' : 'Unlock'} ${friendly}`}
-      icon={slim ? undefined : on ? mdiLock : mdiLockOpenVariant}
+      icon={plainKeys ? undefined : on ? mdiLock : mdiLockOpenVariant}
       pending={locking.phase === 'pending'}
       onPress={() => (on ? lockIt(true) : setAsking('unlock'))}
     />
@@ -135,7 +142,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
       key="climate"
       label="Climate"
       name={`Turn the climate ${climateOn ? 'off' : 'on'}, ${friendly}`}
-      icon={slim ? undefined : mdiAirConditioner}
+      icon={plainKeys ? undefined : mdiAirConditioner}
       pending={cooling.phase === 'pending'}
       onPress={() => cooling.send(climateCommand(!climateOn))}
     />
@@ -145,7 +152,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
       key="start"
       label="Start"
       name={`Start ${friendly}`}
-      icon={slim ? undefined : mdiCarKey}
+      icon={plainKeys ? undefined : mdiCarKey}
       pending={starting.phase === 'pending'}
       onPress={() => setAsking('start')}
     />

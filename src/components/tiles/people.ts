@@ -27,7 +27,7 @@ import {
   type Stat,
   type StripTone,
 } from '../pane';
-import { FRAME, GROUP_GAP, INSET_X, NUMERAL_PX, roomUnderLead } from '../pane/fit';
+import { FRAME, GROUP_GAP, INSET_X, NUMERAL_PX, roomUnderLead, columnsAtL, stripsFit } from '../pane/fit';
 import { columnsThatFit } from '../pane/rows';
 import type { ListItem } from './statusList';
 
@@ -126,7 +126,8 @@ export const CARD_PX = 140;
 
 // The same order as a status list: everybody first, then the summary, then the
 // strips. A row of 40 has the time under the name, one of 32 beside it.
-export function planPeople(box: PaneBox, count: number, history: boolean): string {
+export function planPeople(box: PaneBox, count: number, known: boolean): string {
+  const history = known && stripsFit(box);
   const { cls, h, w } = paneSizeFor(box.w, box.h);
   const plan = (
     look: PeoplePlan['look'],
@@ -142,7 +143,7 @@ export function planPeople(box: PaneBox, count: number, history: boolean): strin
   if (cls === 'L') {
     if (history && count * 40 + AXIS <= body) return plan('rows', 'full', 40, 'middle');
     if (history && count * 32 + AXIS <= body) return plan('rows', 'full', 32, 'middle');
-    return plan('rows', 'full', Math.ceil(count / 2) * 40 <= body ? 40 : 32);
+    return plan('rows', 'full', Math.ceil(count / columnsAtL(box)) * 40 <= body ? 40 : 32);
   }
   const under = roomUnderLead(box);
   const bare = body - NUMERAL_PX[h] - GROUP_GAP;

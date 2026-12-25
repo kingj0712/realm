@@ -225,7 +225,6 @@ The context line has its own role because it is live derived data (H 61 L 42, ab
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;   /* macOS only: stops light-on-dark text bloating */
   -moz-osx-font-smoothing: grayscale;
-  font-variant-numeric: tabular-nums lining-nums;
   letter-spacing: 0;                     /* was 0.01em on everything, lowercase included */
 
   /* Sizes: nine values. Multiply each by --canvas-scale as pane-evaluation 5.6 does. */
@@ -286,10 +285,19 @@ The context line has its own role because it is live derived data (H 61 L 42, ab
   --type-stamp:    var(--weight-value) var(--fs-caption)/var(--lh-16) var(--font-mono);
 }
 
-/* Mono role. Ligatures off: IBM Plex Mono has none to lose, and the runner-up
-   (JetBrains Mono) would merge strings such as -- and <= that a dashboard prints
-   literally. */
-.mono, .hero__num { font-family: var(--font-mono); font-variant-ligatures: none; }
+/* Digits of one width everywhere, and no contextual ligatures: IBM Plex Mono has none
+   to lose, and the runner-up (JetBrains Mono) would merge strings such as -- and <=
+   that a dashboard prints literally.
+   As built: on every element and !important, not on :host. The font: shorthand resets
+   every font-variant-* property, and nearly every rule uses font: var(--type-*), so a
+   value that is only inherited never reaches the text. */
+* {
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-variant-ligatures: no-contextual !important;
+}
+
+/* Mono role. */
+.mono, .hero__num { font-family: var(--font-mono); }
 /* Only if JetBrains Mono is the face: clock and timestamps hold only digits and
    colons, so they may turn contextual alternates back on to get its vertically
    centered colon:  .clock, .stamp { font-feature-settings: 'calt' 1; }  */

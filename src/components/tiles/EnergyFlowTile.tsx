@@ -30,7 +30,7 @@ import {
   usePaneSize,
   usePaneValue,
 } from '../pane';
-import { lineWidth, roomUnderLead } from '../pane/fit';
+import { lineWidth, numeralWidth, roomUnderLead } from '../pane/fit';
 
 interface EnergyFlowTileProps {
   label?: string;
@@ -219,6 +219,9 @@ const wordOf = (f: Flow) => (f.idle ? 'Idle' : WORDS[f.role][f.into ? 0 : 1]);
 const fits = (f: Flow, boxW: number) =>
   lineWidth(NAMES[f.role].toUpperCase()) * 1.15 + lineWidth(wordOf(f)) + 48 <= boxW;
 
+// The width of .flow__day in charts.css.
+const DAY_PX = 92;
+
 const NodeDay: FC<{ entityId: string; format: PowerFormat }> = ({ entityId, format }) => {
   const points = useHistoryPoints(entityId, 48, DAY_MS);
   return hasTrend(points) ? (
@@ -234,6 +237,9 @@ const FlowDiagram: FC<{ flows: readonly Flow[]; format: PowerFormat }> = ({ flow
   // Name and number, and nothing else, in a box of a small pane. The hero says the
   // unit.
   const compact = g.boxW < 130;
+  // Its day, where every box is high enough for one and has the width beside its value.
+  const valueW = (f: Flow) => numeralWidth(format.num(f.value).length, format.unit, 'min', 'short');
+  const withDay = !compact && g.boxH >= 72 && flows.every((f) => valueW(f) + DAY_PX + 24 <= g.boxW);
   const moving = flows.reduce((sum, f) => sum + f.value, 0);
   const share = (f: Flow) => (moving > 0 ? f.value / moving : 0);
   return (
@@ -281,8 +287,7 @@ const FlowDiagram: FC<{ flows: readonly Flow[]; format: PowerFormat }> = ({ flow
             {format.num(f.value)}
             {!compact && <span className="unit">{format.unit}</span>}
           </span>
-          {/* Its day, where a box is high enough to hold one. */}
-          {g.boxH >= 72 && !compact && <NodeDay entityId={f.entityId} format={format} />}
+          {withDay && <NodeDay entityId={f.entityId} format={format} />}
           <span className={g.twoLine && fits(f, g.boxW) ? 'flow__word' : 'sr-only'}>{wordOf(f)}</span>
         </div>
       ))}

@@ -999,7 +999,9 @@
 /* A week, a row per day. The rows share the slot's height up to one list row
    each, so seven of them and the hours fill a tall pane exactly. */
 .state-days {
+  container: days / inline-size;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -1027,8 +1029,11 @@
   font: var(--type-micro);
   color: var(--on-surface-variant);
 }
-.pane[data-pane-w='narrow'] .state-days__foot > :nth-child(even) {
-  visibility: hidden;
+/* Four hours want 150px. */
+@container days (max-width: 186px) {
+  .state-days__foot > :nth-child(even) {
+    visibility: hidden;
+  }
 }
 /* The week and the list side by side (XL): one cell each, a hairline on the
    center line of the gap, like two panes would sit. */
@@ -1462,6 +1467,11 @@
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color var(--motion-fast) var(--ease-standard);
+}
+/* In a pane of one cell a row of buttons is as wide as the pane, whatever that is. The
+   limit is for the wide ones. */
+.pane:not([data-pane-w='wide']) .btn {
+  max-width: none;
 }
 .btn::after,
 .segmented__option::after {

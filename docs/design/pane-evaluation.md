@@ -2966,9 +2966,9 @@ Direction: neutral (label case changes globally in C24 and C29, not per pane).
 
 ### 7.10 Registry spec table
 
-One row per registry type, in section 7 order. This is the input for C18 (`PaneSizeSpec`), C4 (`phone`), C5 (interim defaults) and C19 (look families). Sizes come from the section 7 Sizes lines; a class marked "(after Cn)" or "(compact, C17)" joins `sizes` when that change ships, and until then the editor offers only classes that pass the fill harness with no overflow (5.14). `grows` is the FlexKind of the default look (5.7). Phone values are the device review's class table (`edsrc/dev-spec.md` section 6: chip-half and square-half are `half`, the rest `full`); rows marked "editor-derived" are types that table does not list. The interim default is what C5 ships before C9, C16, C17 and C19; every interim default fits its measured content today. Six rows were corrected after S0 was measured in the browser (Network, Starlink, HistoryBars, Heatmap, StatusList, Irrigation: the reason is in each row); do not revert them from the Default column without re-measuring.
+One row per registry type, in section 7 order. This is the input for C18 (`PaneSizeSpec`), C4 (`phone`), C5 (the last column, what `tileRegistry.tsx` has now) and C19 (look families). Sizes come from the section 7 Sizes lines; a class marked "(after Cn)" or "(compact, C17)" joins `sizes` when that change ships, and until then the editor offers only classes that pass the fill harness with no overflow (5.14). `grows` is the FlexKind of the default look (5.7). Phone values are the device review's class table (`edsrc/dev-spec.md` section 6: chip-half and square-half are `half`, the rest `full`); rows marked "editor-derived" are types that table does not list. As built: all 60 types are on slots and draw something finished at every class, so the "(after Cn)" and "(compact, C17)" notes are history. They still say which classes are worth offering first.
 
-| Type | Sizes | Default | grows | phone | Look family (C19) | Interim default (C5) |
+| Type | Sizes | Default | grows | phone | Look family (C19) | Default today |
 |---|---|---|---|---|---|---|
 | Value | S; M, W, L as the trend look (after C16) | S | hero; trend look: trend | half (chip-half) | Measurement (number, host) | S |
 | Status | S; M, W (after C16) | S | hero; trend after C16 | half (chip-half) | State | S |
@@ -2981,7 +2981,7 @@ One row per registry type, in section 7 order. This is the input for C18 (`PaneS
 | Setpoint | S, M, W, L | S | attrs | full (control-chip) | Climate (compact) | S |
 | Slider | S, M, W | S | attrs | full (control-chip) | Light (dimmer) | S |
 | ColorPicker | S (compact, C17), M, W, L, XL | M | attrs | full (editor-derived) | Light (color) | M |
-| LightFan | S (after C9), M, W | S | attrs | full (chip-full) | none (device composite) | M until C9, then S |
+| LightFan | S (after C9), M, W | S | attrs | full (chip-full) | none (device composite) | M |
 | Curtain | S (compact, C17), M, W, L | M | visual | full (control-full) | Cover | M |
 | Blinds | S (compact, C17), M, W, L, XL | M | visual | full (control-full) | Cover | M |
 | Vacuum | S, M, W | S | attrs | full (control-full) | none | S |
@@ -2991,44 +2991,44 @@ One row per registry type, in section 7 order. This is the input for C18 (`PaneS
 | Donut | S, M; W, L, XL only with secondary content | M | visual | half (square-half) | Measurement (ring) | M |
 | Bar | S, W; M, L with the trend block (after C16) | S | trend | full (chip-full) | Measurement (bar) | S |
 | Sparkline | S, M, W, L (until merged) | S | trend | full (chip-full) | History (line, S) | S |
-| HistoryBars | S, M, W, L, XL, BANNER | L | visual (grows after C17) | full (chart-full) | History (bars) | M until C17 (S clips the base of the bars by 15px) |
-| Heatmap | S (compact, C17), M, W, L, XL, BANNER | M | visual | full (chart-full) | History (calendar) | T until C17 (the square cells make the grid 18px too tall for M at 336px wide; T fits at every width) |
+| HistoryBars | S, M, W, L, XL, BANNER | L | visual (grows after C17) | full (chart-full) | History (bars) | M |
+| Heatmap | S (compact, C17), M, W, L, XL, BANNER | M | visual | full (chart-full) | History (calendar) | M |
 | Plot | S (compact, C17), M, W, L, XL, BANNER | L | visual | full (chart-full) | History (line) | L |
 | Clock | S, M, W, L, XL (W and L need the sun block; `sizesWhen`, sun slot defaults to `sun.sun`) | S | hero | half (chip-half) | none (Sky look host later) | S |
 | Weather | S (compact, C17), M, W, L, XL | L (M where space is short) | forecast | full (media-full) | none (hosts the Wind look) | L |
 | WindCompass | S (compact, C17), M, W, L, XL | M | visual | half (square-half) | none (Wind look of Weather later) | M |
 | SunMoon | S (compact, C17), M, W, L, XL | M | visual | half (square-half) | none (Sky look of Clock later) | M |
-| WeatherRadar | M, L, XL | XL | visual | full (media-full) | none (Embed preset later) | M until C17 removes the frame aspect-ratio |
+| WeatherRadar | M, L, XL | XL | visual | full (media-full) | none (Embed preset later) | XL |
 | Timer | S (compact, C17), M, W, L, XL | M | visual | half (editor-derived, as Countdown) | Countdown | M |
 | Camera | S, M, W, L, XL | XL (M for secondary feeds) | visual | full (media-full) | none (media frame) | XL |
 | AreaList | S, M, W, L, XL | L | list | full (list-full) | Group (table) | L |
 | MultiMetric | S, M, W, L, XL, BAND | W | trend | full (list-full) | Group (grid) | W |
-| StatusList | S, M, T, W, L, XL | M | list | full (list-full) | Group (list) | S (the default is 1 entry; S holds 3 rows, 4 or more need M) |
-| PresenceList | S, M, W, L, XL | S for 2 people; M for 3 or more until C17 | list | full (list-full) | Group (people) | S (2 people), M (3 or more) |
+| StatusList | S, M, T, W, L, XL | M | list | full (list-full) | Group (list) | M |
+| PresenceList | S, M, W, L, XL | S for 2 people; M for 3 or more until C17 | list | full (list-full) | Group (people) | S |
 | Calendar | S (compact, C17), M, T, W, L, XL | M | list | full (list-full) | none | M |
 | TodoList | S (compact, C17), M, T, W, L, XL | M | list | full (list-full) | none | M |
 | NotificationFeed | S (compact, C17), M, T, W, L, XL | M | list | full (list-full) | none | M |
-| WeeklyDigest | S (teaser), M (excerpt), L, XL; all need the excerpt mode (C1) | L | list | full (text-full) | none | excluded until the excerpt ships |
-| Network | S, M, W, L, XL | S | trend | full (chip-full) | Connection (base) | M until the Connection restructure (S clips 8px) |
+| WeeklyDigest | S (teaser), M (excerpt), L, XL; all need the excerpt mode (C1) | L | list | full (text-full) | none | L |
+| Network | S, M, W, L, XL | S | trend | full (chip-full) | Connection (base) | M |
 | ServerStats | S, M, W, L, XL | S | trend | full (editor-derived, as Network) | Host | S |
 | NAS | S (compact, C17), M, W, L, XL | M | visual | full (list-full) | Host (storage preset) | M |
 | SpeedTest | S (after the Connection restructure, C19), M, W, L, XL | S | trend | full (chip-full) | Connection (preset) | M |
-| Starlink | S, M, W, L, XL | S | trend | full (editor-derived, as Network) | Connection (preset) | M until the Connection restructure (S clips 7px) |
+| Starlink | S, M, W, L, XL | S | trend | full (editor-derived, as Network) | Connection (preset) | M |
 | UDM | S, M, W, L, XL | S | trend | full (editor-derived, as Network) | Connection (preset) | S |
 | Homelab | S (compact, C17), M, T, W, L, XL | M | list | full (list-full) | Host (multi-host) | M |
 | EnergyFlow | S, M, W, L, XL | L (XL where the template has room) | visual | full (chart-full) | Energy (flow, host) | L |
 | Sankey | L, XL as the ribbon look (W possible); S, M through the list and summary looks (C19) | L | visual | full (chart-full) | Energy (sankey) | L |
-| ClimateThermostat | S (compact, C17), M, W, L, XL | M | attrs | full (control-full) | Climate (full) | M (shows whole button groups only: all three from 299px wide, Mode and Fan at 242 to 282px, Mode alone at 175px) |
+| ClimateThermostat | S (compact, C17), M, W, L, XL | M | attrs | full (control-full) | Climate (full) | M |
 | AirPurifier | S (compact, C17), M, W, L, XL | M | trend | full (control-full) | none (fan plus air-quality composite) | M |
 | HVACSchedule | S (compact, C17), M, W, L, XL, BANNER | L (M in a comfort row) | visual | full (chart-full) | Climate (schedule) | L |
 | Appliance | S, M, W, L; XL with a power slot (`sizesWhen`) | S | visual | full (editor-derived) | Appliance (host) | S |
 | Laundry | S (compact, C17), M, W, L, XL | M | list | full (list-full) | Appliance (group) | M |
-| Irrigation | S, M, T, W, L | M (4 zones; S for 2) | list | full (list-full) | Group (switch list) | S (the default is 2 zones; 3 or more need M) |
-| Beehive | S, M, W, L, XL | M (S where a band is short) | trend | full (chip-full) | none (standalone for PR4) | S until C16 |
+| Irrigation | S, M, T, W, L | M (4 zones; S for 2) | list | full (list-full) | Group (switch list) | M |
+| Beehive | S, M, W, L, XL | M (S where a band is short) | trend | full (chip-full) | none (standalone for PR4) | M |
 | TrashSchedule | S, W; M with the full schedule (`sizesWhen`) | S | list | half (chip-half) | Countdown (days) | S |
 | Generator | S, W; M as the tank look (`looks`) | S | attrs | full (chip-full) | equipment | S |
 | Mailbox | S; W with carrier data (`sizesWhen`) | S | none | half (chip-half) | Group (counts) | S |
-| Vehicle | S, M, W, L | M (S where a band is short) | attrs | full (chip-full) | equipment | S until C17 |
+| Vehicle | S, M, W, L | M (S where a band is short) | attrs | full (chip-full) | equipment | M |
 | Header | HEADER | HEADER | none | full (editor-derived) | none (section primitive) | HEADER |
 
 Type counts: 60 rows (59 measured types plus HeaderTile). Families: Measurement 5, History 4, State 2, Action 3, Light 2, Cover 2, Climate 3, Connection 4, Host 3, Group 7, Countdown 3, Energy 2, Appliance 2, equipment 2 (44 types); 16 types stay outside a family for PR4 (marked none).
@@ -3049,22 +3049,23 @@ Top five by impact on the complaint: C1 (Showcase re-cut), C3 (anchor legacy bod
 - Why: G-COMP-1, G-COMP-2, G-COMP-3, G-COMP-10, G-COMP-11, G-COMP-13, G-DATA-12; P-Header-1, P-Value-6, P-Alarm-5, P-Weather-3, P-Camera-5, P-Generator-3, P-AirPurifier-1, P-ClimateThermostat-1, P-Clock-2, P-WeeklyDigest-1.
 - Files: `src/edit/sampleLayouts.ts`, `src/hass/MockHass.ts`, `src/components/tiles/WeeklyDigestTile.tsx`, `src/styles/components.css:3080-3089`.
 
-Showcase band table (x in grid columns; "A over B" is an S + S stack in one 3-wide column, R17):
+Showcase band table, as re-cut after all panes moved to slots (x in grid columns; "A over B" is an S + S stack in one 3-wide column, R17). `showcaseLayout()` and `sampleLayouts.test.ts` follow it pane for pane:
 
 | Section | Band | Panes left to right (class, x) |
 |---|---|---|
-| House status | h8 | Water Leak S over Sump High S, x0; Entry points (StatusList) M, x3; Smoke (Alarm) S over Garage door (Button) S, x6; Bedroom blinds M, x9 |
-| House status | h12 | Front Porch Camera XL, x0; Backyard Camera XL, x6 (matched 6/6 pair, R19) |
-| Environment | h8 | Weather L, x0; Presence M, x6 (3 people measure 91px against S capacity 86); Notifications M, x9 |
-| Environment | h8 | SunMoon M, x0; Wind M, x3; Outdoor Temp S over Humidity S, x6; 24h outdoor-temp Plot M (new), x9 |
-| Household | h8 | Calendar M, x0; Laundry M, x3; Vehicle S over Clock S, x6; Mailbox S over Trash S, x9 |
-| Comfort | h8 | HVACSchedule L, x0 (the band's hero goes at x0, R19); Thermostat M, x6; AirPurifier M, x9 |
+| House status | h8 | Water leak S over Sump pit S, x0; Entry points M, x3; Front porch camera M, x6; Backyard camera M, x9 (at M the picture is exactly 16:9) |
+| House status | h8 | Smoke S over Garage door S, x0; Presence M, x3; Notifications M, x6; Clock S over Bedtime scene S, x9 |
+| Environment | h8 | Weather L, x0; SunMoon M, x6; Wind M, x9 |
+| Household | h8 | Calendar M, x0; Chores M, x3; Vehicle M, x6; Mailbox S over Trash S, x9 |
+| Household | h8 | Laundry M, x0; Dishwasher M, x3; Media player M, x6; Vacuum M, x9 |
+| Comfort | h8 | HVACSchedule L, x0; Thermostat M, x6; AirPurifier M, x9 |
+| Comfort | h8 | Bedrooms (AreaList) L, x0; Light and fan M, x6; Bedroom blinds M, x9 |
 | Energy | h12 | EnergyFlow XL, x0; Sankey XL, x6 (matched pair) |
 | Energy | h8 | Fuel oil Tank M, x0; Propane Tank M, x3; Boiler Gauge M, x6; UPS Donut M, x9 |
 | Homestead | h8 | WeeklyDigest L (excerpt), x0; Irrigation M (4 zones), x6; Beehive S over Generator S, x9 |
 | Systems | h8 | Network M, x0; SpeedTest M, x3; NAS M, x6; Homelab M, x9 |
 
-Rows: 7 headers x 2 + bands (8 + 12 + 8 + 8 + 8 + 8 + 12 + 8 + 8 + 8) = 14 + 88 = 102. Every class above fits its measured content at 1368 (5.2 fit table); no band has a hole, and no band uses thirds (R22).
+Rows: 7 headers x 2 + bands (10 x 8 + 12) = 14 + 92 = 106, 43 panes. The outdoor temperature, humidity and temperature trend panes left: the weather pane beside them says all three. The rest of this entry is the record of the first re-cut (102 rows, 39 panes).
 
 **As built (S0, measured 2026-12-24).** "Fits at 1368" did not hold at narrower widths, so three things landed with the re-cut:
 - The Thermostat at M only holds its three chip rows from 299px wide. Below that the Mode row wraps and Preset, then Fan, were pushed out of the pane (40px over at a 1152 or 992 grid, 106px at 175px). The tile now shows whole button groups only, in the order Mode, Fan, Preset, and drops the rest out of view (`.thermo-tile__modes` in `components.css`); the detail modal always has all three. Measured: three groups at 1368 and 1220 grids (pane 336 and 299px), Mode and Fan at 1152 and 992 (282 and 242px), Mode alone on a 175px phone half.

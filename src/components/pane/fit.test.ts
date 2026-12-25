@@ -184,6 +184,11 @@ describe('heroRoom', () => {
     expect(heroRoom({ w: 336, h: 104 }, { ...PLAIN, micro: true })).toBe(164);
   });
 
+  it('has one cell of an XL pane with its picture beside it, and all of it without', () => {
+    expect(heroRoom({ w: 680, h: 328 }, { ...PLAIN, split: true })).toBe(656);
+    expect(heroRoom({ w: 680, h: 328 }, { ...PLAIN, split: true, half: true })).toBe(312);
+  });
+
   it('gives up the graphic column, by size', () => {
     const tank = { ...PLAIN, graphic: true };
     expect(heroRoom({ w: 336, h: 216 }, tank)).toBe(200);

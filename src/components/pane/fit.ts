@@ -134,7 +134,19 @@ export interface LeadPlace {
   micro: boolean;
   // There is a flex column to its right in a W or L pane.
   split: boolean;
+  // XL with the picture beside it (flexAtXL="side"): it has the left cell only.
+  half?: boolean;
 }
+
+// Px of one of the two cells of an XL pane: --col-gap-split stands between them.
+export const cellOf = (box: PaneBox): number => (box.w - 2 * INSET_X - 2 * COL_GAP) / 2;
+
+// The list of an L pane stands beside the hero. Is there room in its rows for a strip
+// between the name and the age? On a small laptop (490px) the strip came out as three
+// pixels and pushed the words off the edge.
+export const stripsFit = (box: PaneBox): boolean => paneSizeFor(box.w, box.h).cls !== 'L' || box.w >= 550;
+// And how many columns of 180px rows it has.
+export const columnsAtL = (box: PaneBox): number => (box.w >= 632 ? 2 : 1);
 
 // The width the hero has to itself, in px.
 export function heroRoom(box: PaneBox, place: LeadPlace): number {
@@ -144,6 +156,7 @@ export function heroRoom(box: PaneBox, place: LeadPlace): number {
   if (place.graphic) {
     room -= w === 'narrow' ? GRAPHIC_W_NARROW + 8 : (h === 'tall' ? GRAPHIC_W_TALL : GRAPHIC_W) + COL_GAP;
   }
+  if (cls === 'XL' && place.half) return cellOf(box);
   if ((cls === 'W' || cls === 'L') && place.split) return Math.max(LEAD_MIN, room * LEAD_SHARE);
   return room;
 }

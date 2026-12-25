@@ -8,7 +8,7 @@ import { formatAge, formatElapsed, formatSince } from '../../format/time';
 import { parseNumber } from '../../format/value';
 import type { HassEntity } from '../../types';
 import { amountStat, isKnownState, tallyStates, type Stat } from '../pane';
-import { FRAME, GROUP_GAP, NUMERAL_PX, TOUCH_FINE, roomUnderLead } from '../pane/fit';
+import { FRAME, GROUP_GAP, NUMERAL_PX, TOUCH_FINE, roomUnderLead, columnsAtL, stripsFit } from '../pane/fit';
 import { roundSpan } from './people';
 import { rollUp, type ListItem, type RollUp } from './statusList';
 
@@ -142,7 +142,8 @@ const TALL_ROW = 56;
 
 // Every row is a switch, so none is lower than a finger or a mouse needs. The
 // zones come first, then the word for all of them, then their week.
-export function planZones(box: PaneBox, count: number, history: boolean, touch: number): string {
+export function planZones(box: PaneBox, count: number, known: boolean, touch: number): string {
+  const history = known && stripsFit(box);
   const { cls, h } = paneSizeFor(box.w, box.h);
   const plan = (
     head: 'full' | 'hero' | 'none',
@@ -158,7 +159,7 @@ export function planZones(box: PaneBox, count: number, history: boolean, touch: 
   if (cls === 'L') {
     if (history && count * high + AXIS <= body) return plan('full', high, 'middle', true);
     if (history && count * low + AXIS <= body) return plan('full', low, 'middle', true);
-    return plan('full', Math.ceil(count / 2) * high <= body ? high : low, 'columns', history);
+    return plan('full', Math.ceil(count / columnsAtL(box)) * high <= body ? high : low, 'columns', known);
   }
   const under = roomUnderLead(box);
   if (cls === 'XL') {

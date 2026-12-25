@@ -21,6 +21,12 @@ export const SIZES: Array<[name: string, w: number, h: number, screen: number, c
   ['wide, 11 rows', 6, 11, 1440, 'XL'],
   // Just wide enough for a trend beside the hero (264px and up).
   ['laptop S', 3, 4, 1160, 'S'],
+  // Half a page on a laptop is 560px and on a small one 490: wide, and only just.
+  ['laptop W', 6, 4, 1160, 'W'],
+  ['laptop L', 6, 8, 1160, 'L'],
+  ['laptop XL', 6, 12, 1160, 'XL'],
+  ['small laptop L', 6, 8, 1024, 'L'],
+  ['small laptop XL', 6, 12, 1024, 'XL'],
   ['small laptop S', 3, 4, 1024, 'S'],
   ['small laptop M', 3, 8, 1024, 'M'],
   ['phone S', 3, 4, 390, 'S'],

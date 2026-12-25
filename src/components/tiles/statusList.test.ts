@@ -80,6 +80,15 @@ describe('planList', () => {
     expect(plan(680, 216, 12).strip).toBe('none');
   });
 
+  it('leaves the strips out where the list is too narrow for them', () => {
+    // Half a page on a 1024 screen, and on a 1160 one.
+    expect(plan(492, 216, 4)).toMatchObject({ hero: true, rowPx: 32, strip: 'none' });
+    expect(plan(560, 216, 4).strip).toBe('middle');
+    // One column there, so the rows get lower before any of them is dropped.
+    expect(plan(492, 216, 7).rowPx).toBe(24);
+    expect(plan(680, 216, 7, false).rowPx).toBe(32);
+  });
+
   it('draws none without history', () => {
     expect(plan(336, 328, 4, false).strip).toBe('none');
     expect(plan(680, 216, 4, false).strip).toBe('none');

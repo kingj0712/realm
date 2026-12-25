@@ -79,11 +79,13 @@ export function useRoomAfter(
   hero: { value: string; unit?: string },
   lead: number,
   words: readonly string[],
+  // The pane puts its picture beside the hero at XL too.
+  half: boolean = false,
 ): boolean {
   const widest = Math.max(0, ...words.map((word) => wordWidth(word, 'min')));
   return usePaneValue((box) => {
     const { h } = paneSizeFor(box.w, box.h);
-    const room = heroRoom(box, { graphic: false, micro: false, split: true });
+    const room = heroRoom(box, { graphic: false, micro: false, split: true, half });
     return lead + numeralWidth(hero.value.length, hero.unit ?? '', h, h) + COL_GAP + widest <= room;
   });
 }

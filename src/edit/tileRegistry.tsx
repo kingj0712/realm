@@ -107,25 +107,13 @@ export interface TileRegistryEntry extends TileMeta {
 //   - Every type's defaultColSpan / defaultRowSpan is a size class from SIZE in
 //     types.ts (S 3x4, M 3x8, T 3x12, W 6x4, L 6x8, XL 6x12, HEADER 12x2).
 //     Always set both from the SAME class.
-//   - The classes are the "interim default" column of the registry spec table
-//     in docs/design/pane-evaluation.md 7.10: the smallest class the type's
-//     default content fills without clipping today. Several are planned to
-//     change when the tile itself does (LightFan, Vehicle, Beehive,
-//     SpeedTest: see the table), so re-check that table before
-//     "fixing" one that looks too big or too small.
-//   - These were corrected after measuring in the browser (the table now lists
-//     the same values, with the reason):
-//       Starlink: M, not S. Its content is 7px taller than an S body (66px),
-//         so the last line is cut off. M until it gets a compact layout.
-//         (Network and HistoryBars have one now. They stay M because the
-//         chart is the point of them.)
-//       Irrigation: M, though its default is only 2 zones. At S it says what is
-//         running and stops it, but the switches that start a zone need rows,
-//         and the count with two rows fills an M.
-//       PresenceList: S, two people as two faces. A list starts at the class its
-//         default rows fill and the user grows it when adding rows. StatusList
-//         starts with four doors, so it is M; at S it has room for the count and
-//         the names only.
+//   - The class is the smallest one the type's default content fills, and the
+//     chart or the drawing counts as content where it is the point of the pane
+//     (Network, SpeedTest, HistoryBars are M though they work at S). The list is
+//     the last column of the table in docs/design/pane-evaluation.md 7.10.
+//   - A list starts at the class its default rows fill, and the user grows it when
+//     adding rows: PresenceList is S (two faces), StatusList M (four doors),
+//     Irrigation M (two zones and their switches).
 //   - Only new panes use these. Saved layouts and the templates in
 //     sampleLayouts.ts carry their own sizes.
 export const TILE_REGISTRY: TileRegistryEntry[] = [
