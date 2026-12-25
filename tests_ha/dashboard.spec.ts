@@ -1,0 +1,219 @@
+// The dashboard, kept by a real Home Assistant for real browsers. The same story
+// as tests/storage.spec.ts, which plays it against a pretend one. The races are
+// not repeated here, only whether the two halves mean the same thing.
+
+import { readFile } from 'node:fs/promises';
+import { dashboard } from '../tests/realmScreen';
+import { STORAGE_FILE } from './config';
+import { expect, test, type Device } from './device';
+import { Socket, forgetDashboard, shared, sharedTabs, storageFile, store } from './homeAssistant';
+
+const LOCAL_KEY = 'realm:layout:overview';
+
+test('the first save, and what is on disk after it', async ({ open }) => {
+  await forgetDashboard();
+  const desk = await open();
+  await desk.expectTabs(['Welcome', 'Showcase']);
+  await expect(desk.bar).toHaveCount(0);
+  await desk.edit();
+  await desk.renameOpenTab('Kitchen');
+  await expect(desk.status).toHaveText('Saved');
+  await desk.shot('01-first-save');
+  await desk.done();
+
+  // docs/design/dashboard-storage.md, "The integration".
+  const file = await storageFile();
+  expect({ ...file, data: Object.keys(file.data as object).sort() }).toEqual({
+    version: 1,
+    minor_version: 1,
+    key: 'realm',
+    data: ['dashboard', 'revision', 'snapshots'],
+  });
+  const data = file.data as { revision: number; dashboard: Record<string, unknown>; snapshots: unknown[] };
+  expect(Object.keys(data.dashboard).sort()).toEqual(['tabs', 'version']);
+  expect((data.dashboard.tabs as Array<{ name: string }>).map((tab) => tab.name)).toEqual([
+    'Kitchen',
+    'Showcase',
+  ]);
+  expect(data.revision).toBeGreaterThanOrEqual(1);
+  expect(data.snapshots).toEqual([]);
+  // The open tab belongs to the device.
+  expect(await readFile(STORAGE_FILE, 'utf8')).not.toContain('activeTabId');
+  expect(await desk.stored(LOCAL_KEY)).toBeNull();
+
+  const wall = await open();
+  await wall.expectTabs(['Kitchen', 'Showcase']);
+});
+
+test('two devices show one dashboard, and each keeps its own tab', async ({ open }) => {
+  await store(dashboard(['Home', 'Garage']));
+  const desk = await open();
+  const wall = await open({ width: 1280, height: 800 });
+  await wall.tab('Garage').click();
+  await expect(wall.page.getByText('Garage title')).toBeVisible();
+  // Gone after a reload, so it tells whether there was one.
+  await wall.page.evaluate(() => (document.title = 'the same page'));
+
+  await desk.edit();
+  await desk.renameOpenTab('House');
+  await wall.expectTabs(['House', 'Garage']);
+  await expect(wall.openTab).toHaveText('Garage');
+  await expect(desk.openTab).toHaveText('House');
+  expect(await wall.page.title()).toBe('the same page');
+  await wall.shot('02-second-device');
+
+  await wall.page.reload();
+  await wall.expectTabs(['House', 'Garage']);
+  await expect(wall.openTab).toHaveText('Garage');
+});
+
+test.describe('two devices change it at once', () => {
+  async function clash(desk: Device, wall: Device) {
+    await desk.expectTabs(['Home']);
+    await desk.edit();
+    await desk.disconnect();
+    await desk.renameOpenTab('Mine');
+    await expect(desk.status).toHaveText('Not saved yet, no connection to Home Assistant');
+    await expect(desk.page.locator('.shell__status')).toHaveText('offline');
+    await desk.shot('03-offline-while-editing');
+    await wall.edit();
+    await wall.renameOpenTab('Theirs');
+    await expect(wall.status).toHaveText('Saved');
+    await wall.done();
+    await desk.reconnect();
+    await expect(desk.bar).toContainText('Your changes are not saved yet', { timeout: 20_000 });
+    await desk.shot('04-conflict-while-editing');
+    await desk.done();
+    await expect(desk.dialog).toBeVisible();
+    await desk.shot('05-conflict');
+  }
+
+  test('use the other one', async ({ open }) => {
+    await store(dashboard(['Home']));
+    const [desk, wall] = [await open(), await open()];
+    await clash(desk, wall);
+    await desk.dialog.getByRole('button', { name: /^Use the other version/ }).click();
+    await desk.expectTabs(['Theirs']);
+    const { dashboard: stored, snapshots } = await shared();
+    expect(JSON.stringify(stored)).toContain('"name":"Theirs"');
+    expect(JSON.stringify(snapshots[0])).toContain('"name":"Mine"');
+  });
+
+  test('keep mine', async ({ open }) => {
+    await store(dashboard(['Home']));
+    const [desk, wall] = [await open(), await open()];
+    await clash(desk, wall);
+    await desk.dialog.getByRole('button', { name: /^Keep mine/ }).click();
+    await wall.expectTabs(['Mine']);
+    await expect(desk.dialog).toHaveCount(0);
+    expect(JSON.stringify((await shared()).snapshots[0])).toContain('"name":"Theirs"');
+  });
+});
+
+test('snapshots are kept, renamed and deleted for everyone', async ({ open }) => {
+  await store(dashboard(['Home']));
+  const desk = await open();
+  await desk.edit();
+  await desk.page.locator('[data-testid="edit-snapshots"]').click();
+  const count = (await shared()).snapshots.length;
+  const names = async () => (await shared()).snapshots.map(({ name }) => name);
+  await desk.page.getByPlaceholder(/snapshot/i).fill('Before the party');
+  await desk.page.getByPlaceholder(/snapshot/i).press('Enter');
+  await expect.poll(async () => (await names())[0]).toBe('Before the party');
+  await desk.shot('06-snapshots');
+
+  const row = desk.page.locator('.snap-row').first();
+  await row.getByRole('button', { name: /rename/i }).click();
+  await row.getByRole('textbox').fill('After the party');
+  await row.getByRole('textbox').press('Enter');
+  await expect.poll(async () => (await names())[0]).toBe('After the party');
+  await row.getByRole('button', { name: /delete/i }).click();
+  await row.getByRole('button', { name: /^yes/i }).click();
+  await expect.poll(async () => (await shared()).snapshots.length).toBe(count);
+});
+
+test('somebody who is not an administrator can look and not touch', async ({ open }) => {
+  await store(dashboard(['Home', 'Garage']));
+  const desk = await open();
+  const guest = await open({ as: 'viewer' });
+  await guest.expectTabs(['Home', 'Garage']);
+  await expect(guest.page.locator('.shell__edit-toggle')).toHaveCount(0);
+  // Home Assistant has a use for E, it searches for an entity. So here E is its.
+  await guest.page.keyboard.press('e');
+  const search = guest.page.locator('ha-quick-bar input');
+  await expect(search).toBeVisible();
+  await guest.page.keyboard.press('Escape');
+  await expect(search).toBeHidden();
+  await guest.page.keyboard.press('/');
+  await expect(guest.page.locator('[data-testid="edit-banner"], .palette')).toHaveCount(0);
+  await guest.shot('07-not-an-administrator');
+  await desk.edit();
+  await desk.renameOpenTab('House');
+  await guest.expectTabs(['House', 'Garage']);
+  await guest.page.reload();
+  await guest.expectTabs(['House', 'Garage']);
+  expect((await guest.frames()).some((frame) => frame.canEdit)).toBe(false);
+  await expect(desk.status).toHaveText('Saved');
+
+  // Not a matter of hiding a button: around the panel it is refused as well.
+  const before = await readFile(STORAGE_FILE, 'utf8');
+  const { revision } = await shared();
+  const socket = await Socket.open('viewer');
+  await socket.call('realm/subscribe');
+  await expect.poll(() => socket.events.length).toBe(2);
+  expect(socket.events[0]).toMatchObject({ type: 'dashboard', revision, can_edit: false, origin: null });
+  const snapshot = { id: 's', name: 'Mine', createdAt: '2026-12-24T10:00:00Z', state: dashboard(['Mine']) };
+  for (const [command, data] of [
+    ['dashboard/save', { dashboard: dashboard(['Mine']), base_revision: revision, client_id: 'x' }],
+    ['snapshots/save', { snapshot }],
+    ['snapshots/rename', { snapshot_id: 's', name: 'Mine' }],
+    ['snapshots/delete', { snapshot_id: 's' }],
+  ] as const) {
+    await expect(socket.call(`realm/${command}`, data), command).rejects.toMatchObject({
+      code: 'unauthorized',
+    });
+  }
+  socket.close();
+  expect(await readFile(STORAGE_FILE, 'utf8')).toBe(before);
+});
+
+test('no other dashboard for a moment, not on a first visit and not on a reload', async ({ open }) => {
+  await store(dashboard(['Home', 'Garage']));
+  const old = { ...dashboard(['Old local dashboard']), activeTabId: 'old-local-dashboard' };
+  const desk = await open({ storage: { [LOCAL_KEY]: old } });
+  const wrong = async () =>
+    (await desk.frames()).filter((frame) => /Welcome|Showcase|Old local/i.test(frame.tabs + frame.text));
+  await desk.expectTabs(['Home', 'Garage']);
+  expect(await wrong()).toEqual([]);
+
+  for (let i = 0; i < 3; i++) {
+    await desk.page.reload();
+    await desk.expectTabs(['Home', 'Garage']);
+    await desk.page.waitForTimeout(500);
+    const frames = await desk.frames();
+    // On a reload it is there from the first frame.
+    expect(frames[0].tabs).toEqual(['Home', 'Garage']);
+    expect(await wrong()).toEqual([]);
+  }
+});
+
+test.describe('an edit made just before leaving still gets there', () => {
+  test('to another page of Home Assistant', async ({ open }) => {
+    await store(dashboard(['Home']));
+    const desk = await open();
+    await desk.edit();
+    await desk.renameOpenTab('Left in a hurry');
+    await desk.sidebar('history').click();
+    await expect(desk.page.locator('realm-panel')).toHaveCount(0);
+    await expect.poll(sharedTabs).toEqual(['Left in a hurry']);
+  });
+
+  test('by closing the page', async ({ open }) => {
+    await store(dashboard(['Home']));
+    const desk = await open();
+    await desk.edit();
+    await desk.renameOpenTab('Closed in a hurry');
+    await desk.page.goto('about:blank');
+    await expect.poll(sharedTabs).toEqual(['Closed in a hurry']);
+  });
+});

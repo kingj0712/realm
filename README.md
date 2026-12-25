@@ -26,7 +26,8 @@ The four pillars guiding every change:
 - **Live history for live entities** in detail charts, with generated demo history still available for demo-only entities.
 - **Service-call feedback** — every command emits a success/error toast via the central `ToastHost`. Tiles don't have to do anything; flows like ButtonTile, VehicleTile remote start, etc. confirm consequential actions in a SCADA-styled modal.
 - **Entity remapping helper** — REMAP button bulk-swaps demo entity IDs on the active tab to real HA entities, filtering the picker by domain.
-- **Named local snapshots** + **file export/import** — both ship. Snapshots live in localStorage for quick "save before I experiment" rollbacks; file export is for sharing across devices.
+- **One dashboard on every device**: with the integration it is stored in Home Assistant. Edits appear on the other screens by themselves, wait on the device while there is no connection, and when two people change it at once Realm asks which version to keep.
+- **Named snapshots** and **file export/import**: snapshots are for a quick "save before I experiment" and are kept where the dashboard is kept. A file is for another Home Assistant.
 - **Per-tile error boundaries** — a misconfigured tile shows an inline "Render error" placeholder instead of blanking the dashboard.
 - **Deep-dive routes** at `/entity/:entityId` and `/room/:roomId` (scaffold; full per-entity history and controls land in a future round).
 - **Shadow DOM isolation** — Realm fully owns its styling and doesn't leak into HA's chrome.
@@ -40,7 +41,7 @@ The four pillars guiding every change:
 | Layout        | react-grid-layout v2 (iOS-style fixed positioning, `compactor: noCompactor`)                           |
 | Charts        | ECharts (PlotTile only — sparkline/heatmap/etc. are hand-rolled SVG)                                   |
 | Subscriptions | `useSyncExternalStore` selector hooks per entity, so only components watching a state change re-render |
-| Persistence   | localStorage; layout schema is JSON-serializable, versioned, and exportable                            |
+| Persistence   | Home Assistant's own storage, shared by every device; localStorage without the integration             |
 | Hosting       | Built as a single ES module bundle, served by the Realm integration (or by HA from `/config/www`)      |
 
 Read [`CLAUDE.md`](./CLAUDE.md) for the architectural quickstart and [`WIKI.md`](./WIKI.md) for the tile catalog, change log, and open questions.
@@ -98,7 +99,8 @@ npm install
 npm run dev                 # local Vite server with mock data (no HA needed)
 npm run build               # type-check + library build → dist/realm.js
 npm run build:integration   # the same, then into custom_components/realm/frontend
-npm run test:e2e            # Playwright smoke tests against the dev server
+npm run test:e2e            # Playwright tests against the dev server
+npm run test:ha             # the panel and the integration in a real Home Assistant, in Docker
 npm run deploy              # build + copy to \\homeassistant.local\config\www\realm\
 npm run deploy:integration  # build + copy to \\homeassistant.local\config\custom_components\realm\
 ```
@@ -116,6 +118,8 @@ $env:REALM_DEPLOY_INTEGRATION_TARGET = '\\your-ha-host\config\custom_components\
 export REALM_DEPLOY_TARGET='/path/to/ha/config/www/realm'
 export REALM_DEPLOY_INTEGRATION_TARGET='/path/to/ha/config/custom_components/realm'
 ```
+
+`npm run test:ha` starts the official Home Assistant image with its demo house, on `127.0.0.1:8124`, and removes the container afterwards. It takes about three minutes, plus the first download of the image (3.7 GB). It needs Docker and Node 22 or newer, and is not part of the other test commands or of CI. `REALM_HA_KEEP=1` leaves the container running to click around in, and the next run carries on with it; `REALM_HA_SHOTS=<folder>` saves screenshots. The accounts and the other settings are in `tests_ha/config.ts`.
 
 Restart Home Assistant after a change to the Python side. After a change to the panel alone, reload Realm on the integrations page and refresh the browser.
 

@@ -33,7 +33,13 @@ Stores the dashboard for every device and serves the panel, instead of `www/` pl
 - `strings.json` and `translations/en.json` must be the same text, and the version in `manifest.json` the one in `package.json`. A test checks both.
 - A GitHub release builds and attaches `realm.zip` (`.github/workflows/release.yml`), which is what HACS installs. The tag has to be the version.
 
-The tests (`tests_integration/`) need Linux, so on Windows run them in Docker. From PowerShell, in the repo:
+Three kinds of tests, and what each is for:
+
+- `tests_integration/` (pytest): the Python side alone. See below.
+- `tests/` (`npm run test:e2e`): the panel, with a pretend Home Assistant where it needs one (`tests/fakeHa.ts`). Runs everywhere, in CI too.
+- `tests_ha/` (`npm run test:ha`): both halves in a real Home Assistant in Docker, with a real frontend around the panel. Run it after touching `src/state/sync/`, `src/main.tsx`, the top bar, `custom_components/` or anything that depends on how Home Assistant behaves. The first run found five bugs that everything else was green on: they were all about being a guest in Home Assistant's page (`E`, the menu on a phone, the notch, the address, a reload that sent every screen away). Raise `IMAGE` in `tests_ha/config.ts` when there is a new Home Assistant. Both suites use the same page object, `tests/realmScreen.ts`. When something is only wrong in the real one, repeat it in `tests/inside-ha.spec.ts`.
+
+The Python tests need Linux, so on Windows run them in Docker. From PowerShell, in the repo:
 
 ```powershell
 docker run --rm --name realm-pytest -v "${PWD}:/repo:ro" -v realm-pip-cache:/root/.cache/pip -w /repo python:3.14-slim sh -c "pip install -q --root-user-action=ignore -r tests_integration/requirements.txt && ruff check --no-cache custom_components tests_integration && ruff format --no-cache --check custom_components tests_integration && python -B -m pytest -p no:cacheprovider"
@@ -61,7 +67,8 @@ The same with `requirements-oldest.txt` (and without the two `ruff` commands) ru
 - **Missing states:** a pane with nothing to show renders `<MissingTile>` (or `<MissingState>` for just the body). Seven kinds, worded in `src/format/missing.ts`: no-entity, not-found, offline, no-data, empty-collection, needs-setup, demo. `useEntityDisplay(entityId)` returns the first four as `missing`; check it before any on/off or threshold mapping.
 - **Subscription model:** `useEntity(id)` is a `useSyncExternalStore` selector hook. Per-entity subscription means only the components watching THIS entity re-render when its state changes. Never read `hass.states` directly in render.
 - **Detail modals:** Most info tiles (Tank/Gauge/Donut/Bar/Value/Sparkline/HistoryBars/Weather/Camera) now open `<EntityDetailModal>` on click outside edit mode. Default body is a 60-pt history plot + attributes table; Weather and Camera pass `children` for a custom extended view (forecast / full image). Pattern at `src/components/EntityDetailModal.tsx` — to add a modal to a new tile, copy the 3-line pattern from one of the wired tiles.
-- **Keyboard shortcuts** (`src/edit/useEditorShortcuts.ts`): `E` toggle edit mode, `/` open palette (autofocuses its search), `Esc` deselect. In edit mode: `Ctrl/Cmd+Z` undo, `Ctrl/Cmd+Shift+Z` or `Ctrl+Y` redo, `Delete`/`Backspace` delete the selected tile (toast offers Undo), `Ctrl/Cmd+D` duplicate, arrows move the selected tile one cell, `Shift`+arrows resize it (both refuse to push into a neighbor). Skipped whenever the user is typing in any input/textarea/contenteditable, with shadow-DOM traversal so it works under `panel_custom` too.
+- **Inside Home Assistant's page:** HA folds its sidebar away on a phone and leaves the menu button to the panel, so the top bar has one then (`src/hass/haSidebar.ts`, fed by the `narrow` property in `main.tsx`). HA changes the address without telling the router (`useFollowAddress` in `Shell.tsx`). HA pads the panel around a notch, which `.shell` takes back (`--notch-*` in components.css). During a restart, and on some updates, HA throws the `<realm-panel>` element away and makes a new one: everything that has to survive belongs to the page (the store, `dashboardSync`), not to the element.
+- **Keyboard shortcuts** (`src/edit/useEditorShortcuts.ts`): on `document`, not `window`, because HA has an `E` of its own there. `E` toggle edit mode, `/` open palette (autofocuses its search), `Esc` deselect. In edit mode: `Ctrl/Cmd+Z` undo, `Ctrl/Cmd+Shift+Z` or `Ctrl+Y` redo, `Delete`/`Backspace` delete the selected tile (toast offers Undo), `Ctrl/Cmd+D` duplicate, arrows move the selected tile one cell, `Shift`+arrows resize it (both refuse to push into a neighbor). Skipped whenever the user is typing in any input/textarea/contenteditable, with shadow-DOM traversal so it works under `panel_custom` too.
 
 ## Where things live
 
