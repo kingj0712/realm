@@ -1,8 +1,9 @@
 // A whole dashboard from the house: a first tab with what concerns everybody, then a tab
 // per floor with a section per room (docs/design/editor.md section 6). Pure.
-import type { Area, House, Thing } from '../../house';
+import type { Area, Floor, House, Thing } from '../../house';
 import { all, classIs, has, interestOf, isA, isHazard, isMeter, isOpening, isWayIn } from '../looks/about';
 import { fillList, fillLook, firstLook } from '../looks/fill';
+import { mainOf } from '../looks/pane';
 import { lookById } from '../looks/table';
 import { energyProps, hostsOf, powerFlowProps, roomsProps } from '../looks/whole';
 import type { Look, Props } from '../looks/types';
@@ -21,8 +22,6 @@ export interface TabPlan {
   id: string;
   name: string;
   sections: SectionPlan[];
-  // A tab that is only offered: what is in no room, in a house that has rooms.
-  checked: boolean;
 }
 
 export interface HomePlan {
@@ -53,8 +52,11 @@ const sectionOf = (
   panes: PlannedPane[],
   more: PlannedPane[] = [],
 ): SectionPlan => ({
-  id,
+  // With a space in it, which no id of an area in Home Assistant has: somebody may well
+  // have an area called Energy.
+  id: `house ${id}`,
   title,
+  checked: true,
   panes: [
     ...panes.slice(0, MOST_CHECKED),
     ...[...panes.slice(MOST_CHECKED), ...more].map((pane) => ({ ...pane, checked: false })),
@@ -265,31 +267,79 @@ function systems(house: House): SectionPlan {
 const OUTSIDE =
   /\b(garden|yard|terrace|patio|porch|drive ?way|balcony|pool|shed|barn|garage|outside|outdoors?|deck|field|orchard|apiary|greenhouse|garten|terrasse|balkon|hof|jardin)\b/i;
 
+// From the ground up, then down. By number a dashboard would open on the cellar.
+const byUse = (a: Floor, b: Floor): number => {
+  const place = ({ level }: Floor) => (level === null ? Infinity : level < 0 ? 1000 - level : level);
+  return place(a) - place(b) || 0;
+};
+
+const wanted = (section: SectionPlan): PlannedPane[] => section.panes.filter((pane) => pane.checked);
+
+// Rooms with a single thing to show stand together at the end of their floor. A header and
+// a pane across the whole page for the one lamp of the hallway, and the same again for the
+// one of the landing, is a page of headers.
+function rooms(areas: readonly Area[], house: House, id: string): SectionPlan[] {
+  const all = areas
+    .map((area) => ({ area, section: buildSection(area, house) }))
+    .filter(({ section }) => section.panes.length > 0);
+  const small = all.filter(({ section }) => wanted(section).length === 1);
+  if (small.length < 2) return all.map(({ section }) => section);
+  const panes = small.flatMap(({ area, section }) =>
+    section.panes.map((pane) => withRoom(pane, area, house)),
+  );
+  const names = small.map(({ area }) => area.name);
+  return [
+    ...all.filter((room) => !small.includes(room)).map(({ section }) => section),
+    {
+      id: `small ${id}`,
+      title: names.length === 2 ? names.join(' and ') : 'More rooms',
+      checked: true,
+      panes: [...panes.filter((pane) => pane.checked), ...panes.filter((pane) => !pane.checked)],
+    },
+  ];
+}
+
+// Away from the section of its room a pane has to say where it is. When that is what the
+// thing is called anyway, nothing is written down and the name follows Home Assistant.
+function withRoom(pane: PlannedPane, area: Area, house: House): PlannedPane {
+  if (pane.name.toLowerCase().includes(area.name.toLowerCase())) return pane;
+  const main = mainOf({ type: pane.look.type, props: pane.props }, house);
+  const isAbout = main && !pane.look.members && main.name.toLowerCase().includes(area.name.toLowerCase());
+  if (isAbout) {
+    const { label: _label, ...props } = pane.props;
+    return { ...pane, props, name: main.name };
+  }
+  // "Hallway light", but "Hallway TV".
+  const isShort = /^[A-Z][^a-z]/.test(pane.name);
+  const name = `${area.name} ${isShort ? pane.name : pane.name[0].toLowerCase() + pane.name.slice(1)}`;
+  return { ...pane, props: { ...pane.props, label: name }, name };
+}
+
 export function buildHome(house: House, areas: readonly Area[] = house.areas): HomePlan {
   const first = [status(house), today(house), energy(house), systems(house)];
-  const rooms = (of: readonly Area[]) => of.map((area) => buildSection(area, house));
   const nowhere = areas.filter((area) => !area.floorId);
   const outside = nowhere.length > 0 && nowhere.every((area) => OUTSIDE.test(area.name));
   const tabs: TabPlan[] = [
-    { id: 'home', name: 'Home', sections: first, checked: true },
-    ...house.floors.map((floor) => ({
+    { id: 'the house', name: 'Home', sections: first },
+    ...[...house.floors].sort(byUse).map((floor) => ({
       id: floor.id,
       name: floor.name,
-      sections: rooms(areas.filter((area) => area.floorId === floor.id)),
-      checked: true,
+      sections: rooms(
+        areas.filter((area) => area.floorId === floor.id),
+        house,
+        floor.id,
+      ),
     })),
     {
       id: 'no floor',
       name: outside ? 'Outside' : house.floors.length > 0 ? 'Other rooms' : 'Rooms',
-      sections: rooms(nowhere),
-      checked: true,
+      sections: rooms(nowhere, house, 'no floor'),
     },
     // Nobody has made any rooms: then this is the house.
     {
       id: 'no room',
       name: house.areas.length > 0 ? 'Not in a room' : 'Devices',
       sections: buildUnplaced(house),
-      checked: house.areas.length === 0,
     },
   ];
   return {
@@ -299,13 +349,13 @@ export function buildHome(house: House, areas: readonly Area[] = house.areas): H
   };
 }
 
-// The tabs that are checked, with the panes that are. One where nothing is left is no tab.
+// The sections that are checked, with the panes that are. A tab where nothing is left is
+// no tab.
 export function layOutHome(
   { tabs }: HomePlan,
   makeId: () => string,
 ): Array<{ name: string; items: LayoutItem[] }> {
   return tabs
-    .filter((tab) => tab.checked)
     .map(({ name, sections }) => ({ name, items: layOutSections(sections, makeId) }))
     .filter((tab) => tab.items.length > 0);
 }

@@ -12,11 +12,11 @@ const rowsIn = (props: Record<string, unknown>): string => {
 };
 
 function linesOf(plan: SectionPlan): string[] {
-  const items = layOutSection(plan, () => '');
+  const items = layOutSection({ ...plan, checked: true }, () => '');
   const checked = plan.panes.filter((pane) => pane.checked);
   const rest = plan.panes.filter((pane) => !pane.checked).map((pane) => `${pane.name} (${pane.look.name})`);
   return [
-    `  ${plan.title}`,
+    `  ${plan.title}${plan.checked ? '' : ' (only offered)'}`,
     ...checked.map(({ name, look, props }, i) => {
       const { x, y, w, h } = items[i + 1];
       return `    ${`${x},${y - 2} ${w}x${h}`.padEnd(11)} ${name}: ${look.name}${rowsIn(props)}`;
@@ -29,7 +29,5 @@ function linesOf(plan: SectionPlan): string[] {
 
 export const reportHome = (house: House): string =>
   `${buildHome(house)
-    .tabs.map((tab) =>
-      [`${tab.name}${tab.checked ? '' : ' (only offered)'}`, ...tab.sections.flatMap(linesOf)].join('\n'),
-    )
+    .tabs.map((tab) => [tab.name, ...tab.sections.flatMap(linesOf)].join('\n'))
     .join('\n\n')}\n`;

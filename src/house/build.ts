@@ -177,7 +177,9 @@ function readAreas({ areas = {} }: HassRegistries, floors: readonly Floor[]): Ar
       devices: [],
       things: [],
     }))
-    .sort((a, b) => at(a) - at(b) || byName(a, b));
+    // Within a floor as they come: that is the order somebody dragged them into on the
+    // areas page of Home Assistant (since 2025.11), and the living room is seldom the last.
+    .sort((a, b) => at(a) - at(b));
 }
 
 function readDevices(

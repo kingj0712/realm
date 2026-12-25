@@ -157,15 +157,15 @@ describe('a section of a room', () => {
 });
 
 describe('a dashboard from the house', () => {
-  const tabsOf = (plan: HomePlan) => plan.tabs.map((t) => [t.name, t.checked]);
+  const tabsOf = (plan: HomePlan) => plan.tabs.map((t) => [t.name, t.sections.some((s) => s.checked)]);
 
   it('has a tab for everybody and one per floor', () => {
     expect(tabsOf(buildHome(large))).toEqual([
       ['Home', true],
-      ['Cellar', true],
       ['Ground floor', true],
       ['First floor', true],
       ['Attic floor', true],
+      ['Cellar', true],
       ['Outside', true],
       ['Not in a room', false],
     ]);
@@ -175,6 +175,46 @@ describe('a dashboard from the house', () => {
       'Ground floor',
       'Not in a room',
     ]);
+  });
+
+  it('puts rooms with a single thing together, and says which room it is', () => {
+    const lamp = (id: string, name: string, area_id: string) => ({
+      states: { [`light.${id}`]: { state: 'on', attributes: { friendly_name: name } } },
+      entry: { entity_id: `light.${id}`, area_id, platform: 'demo' },
+    });
+    const lamps = [
+      lamp('one', 'Hallway light', 'hallway'),
+      lamp('two', 'Ceiling', 'landing'),
+      lamp('three', 'TV light', 'den'),
+    ];
+    const made = (count: number, floor: string | null) =>
+      buildHome(
+        buildHouse({
+          states: Object.assign({}, ...lamps.slice(0, count).map((l) => l.states)) as typeof pool.states,
+          registries: {
+            floors: { up: { floor_id: 'up', name: 'Upstairs', level: 1 } },
+            areas: Object.fromEntries(
+              ['Hallway', 'Landing', 'Den'].map((name) => [
+                name.toLowerCase(),
+                { area_id: name.toLowerCase(), name, floor_id: floor },
+              ]),
+            ),
+            devices: {},
+            entities: Object.fromEntries(lamps.map(({ entry }) => [entry.entity_id, entry])),
+          },
+          isLive: () => true,
+        }),
+      ).tabs.at(-1)!.sections;
+    expect(made(1, 'up').map((s) => [s.title, names(s)])).toEqual([['Hallway', ['Light: toggle']]]);
+    expect(made(2, 'up').map((s) => s.title)).toEqual(['Hallway and Landing']);
+    const [more, ...others] = made(3, null);
+    expect(others).toEqual([]);
+    expect([more.title, names(more)]).toEqual([
+      'More rooms',
+      ['Hallway light: toggle', 'Landing ceiling: toggle', 'Den TV light: toggle'],
+    ]);
+    // What Home Assistant calls it says the room already, so nothing is written down.
+    expect(more.panes.map((p) => p.props.label)).toEqual([undefined, 'Landing ceiling', 'Den TV light']);
   });
 
   it('starts with what concerns everybody', () => {

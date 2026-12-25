@@ -537,7 +537,7 @@ const strongest = (thing: Thing, house: House): Thing => {
 
 // A section of these kinds of things, in the order of the page.
 function sectionOf(
-  { id, title }: Pick<SectionPlan, 'id' | 'title'>,
+  { id, title, checked: isWanted = true }: Pick<SectionPlan, 'id' | 'title'> & { checked?: boolean },
   found: readonly Found[],
   area: Area,
   house: House,
@@ -562,7 +562,12 @@ function sectionOf(
   const panes = order
     .filter((pane) => !seen.has(pane.id) && seen.add(pane.id))
     .map((pane) => ({ ...pane, checked: checked.has(pane) }));
-  return { id, title, panes: [...panes.filter((p) => p.checked), ...panes.filter((p) => !p.checked)] };
+  return {
+    id,
+    title,
+    checked: isWanted,
+    panes: [...panes.filter((p) => p.checked), ...panes.filter((p) => !p.checked)],
+  };
 }
 
 export function buildSection(area: Area, house: House): SectionPlan {
@@ -597,7 +602,8 @@ export function buildUnplaced(house: House): SectionPlan[] {
   const found = lookAround(nowhere, house);
   return GROUPS.map(([title, kinds]) =>
     sectionOf(
-      { id: `unplaced ${title}`, title },
+      // Offered only, in a house that has rooms: there it is what nobody has put anywhere.
+      { id: `unplaced ${title}`, title, checked: house.areas.length === 0 },
       found.filter((f) => kinds.includes(f.kind)),
       nowhere,
       house,
