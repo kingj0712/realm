@@ -191,6 +191,13 @@ test.describe('the other two ways', () => {
     await expect(window.getByRole('radio')).toHaveText(['Smart Home Starter', 'Homestead Ops', 'Showcase']);
     await window.getByRole('radio', { name: 'Homestead Ops' }).click();
     await expect(window.getByRole('radio', { name: 'Homestead Ops' })).toBeChecked();
+    // The arrows go through them, and Tab goes on to the page.
+    await page.keyboard.press('ArrowDown');
+    await expect(window.getByRole('radio', { name: 'Showcase' })).toBeFocused();
+    await expect(window.getByRole('radio', { name: 'Showcase' })).toBeChecked();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Tab');
+    await expect(window.getByRole('region', { name: 'The page Homestead Ops' })).toBeFocused();
     // Samples, so nothing was looked for.
     await expect(window).not.toContainText('found a device');
     const [, headers, count] = await numbers(makes(page));

@@ -39,15 +39,24 @@ const NOISE = new Set(
   ).split(' '),
 );
 
+type Named = Pick<Thing, 'id' | 'name'>;
+// By the thing itself: every sample is compared with every thing there is, and taking a
+// name apart is what that would spend its time on.
+const taken = new WeakMap<Named, Set<string>>();
+function namesOf(thing: Named): Set<string> {
+  const known = taken.get(thing);
+  if (known) return known;
+  const all = new Set([...wordsOf(thing.name), ...wordsOf(thing.id)]);
+  taken.set(thing, all);
+  return all;
+}
+
 // 0 to 1: how many of the words of the sample the other one has. "Front porch" and
 // "Porch camera" are half alike.
-export function likeness(
-  sample: Pick<Thing, 'id' | 'name'> | undefined,
-  thing: Pick<Thing, 'id' | 'name'>,
-): number {
+export function likeness(sample: Named | undefined, thing: Named): number {
   if (!sample) return 0;
-  const wanted = new Set([...wordsOf(sample.name), ...wordsOf(sample.id)]);
-  const has = new Set([...wordsOf(thing.name), ...wordsOf(thing.id)]);
+  const wanted = namesOf(sample);
+  const has = namesOf(thing);
   if (wanted.size === 0) return 0;
   return [...wanted].filter((word) => has.has(word)).length / wanted.size;
 }

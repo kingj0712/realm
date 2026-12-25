@@ -1,4 +1,4 @@
-import { useMemo, useState, type FC } from 'react';
+import { useMemo, useState, type FC, type KeyboardEvent } from 'react';
 import { useHouse } from '../../house';
 import { uid } from '../../hass/uid';
 import { isHeader } from '../../layout/sections';
@@ -25,6 +25,16 @@ export const Templates: FC<{ onClose: () => void }> = ({ onClose }) => {
   const chosen = templates.find((t) => t.id === id) ?? templates[0];
   const headers = chosen.items.filter(isHeader).length;
 
+  // One stop for Tab, and the arrows inside, as in any group of which one is chosen.
+  const walk = (e: KeyboardEvent<HTMLElement>) => {
+    const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const at = (templates.indexOf(chosen) + by + templates.length) % templates.length;
+    setId(templates[at].id);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[at].focus();
+  };
+
   const create = () => {
     // Ids of its own, so the same one can be made twice.
     addTabs([{ name: chosen.name, items: chosen.items.map((item) => ({ ...item, id: uid() })) }]);
@@ -36,7 +46,7 @@ export const Templates: FC<{ onClose: () => void }> = ({ onClose }) => {
     <StartWindow
       title="From a template"
       choose={
-        <div className="start-cards" role="radiogroup" aria-label="Templates">
+        <div className="start-cards" role="radiogroup" aria-label="Templates" onKeyDown={walk}>
           {templates.map((template) => (
             <TemplateCard
               key={template.id}
@@ -82,6 +92,7 @@ const TemplateCard: FC<CardProps> = ({ template, isChosen, onChoose }) => {
           type="button"
           role="radio"
           aria-checked={isChosen}
+          tabIndex={isChosen ? 0 : -1}
           className="start-card__name"
           onClick={onChoose}
         >
@@ -99,7 +110,8 @@ const TemplatePage: FC<{ template: FittedTemplate }> = ({ template }) => {
   const { width, scale } = fitPage(box, useSteps() ? Math.max(box, 360) : undefined);
   const { items, left } = template;
   return (
-    <div ref={ref} className="start-page">
+    // There is nothing in it to go to with Tab, and it is longer than the window.
+    <div ref={ref} className="start-page" tabIndex={0} role="region" aria-label={`The page ${template.name}`}>
       {left.length > 0 && (
         <p className="start-left">
           <span className="start-left__word">Left out</span> {left.join(', ')}

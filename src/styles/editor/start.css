@@ -248,6 +248,9 @@
   scrollbar-gutter: stable;
   padding: var(--space-4) var(--space-5) var(--space-6);
 }
+.start-page:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
 .start-nothing {
   margin: 0;
   padding: var(--space-5);

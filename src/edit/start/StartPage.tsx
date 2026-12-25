@@ -111,7 +111,7 @@ const Way: FC<WayProps> = ({ title, about, action, isFirst, picture, onChoose })
       <button
         type="button"
         className={`btn start-way__btn${isFirst ? ' btn--primary' : ''}`}
-        aria-label={title}
+        aria-label={`${title}: ${action}`}
         onClick={(e) => onChoose(e.currentTarget)}
       >
         {action}
