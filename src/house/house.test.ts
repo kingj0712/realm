@@ -17,6 +17,8 @@ import { LOOSE } from './sampleHouse';
 import { searchHouse } from './search';
 import { houseOf } from './useHouse';
 
+// The machine CI runs on is a few times slower than anything somebody edits a dashboard on.
+const PATIENCE = process.env.CI ? 4 : 1;
 const median = (times: number[]) => times.sort((a, b) => a - b)[Math.floor(times.length / 2)];
 
 describe('a real Home Assistant, recorded', () => {
@@ -175,7 +177,7 @@ describe('a large house', () => {
       buildHouse({ ...made, isLive: () => true });
       return performance.now() - start;
     });
-    expect(median(times)).toBeLessThan(20);
+    expect(median(times)).toBeLessThan(20 * PATIENCE);
   });
 
   const house = bigHouse();
@@ -189,7 +191,7 @@ describe('a large house', () => {
       searchHouse(house, query.slice(0, i + 1));
       return performance.now() - start;
     });
-    expect(median(times)).toBeLessThan(5);
+    expect(median(times)).toBeLessThan(5 * PATIENCE);
   });
 
   it('finds a thing by its room and what it is', () => {
@@ -232,6 +234,11 @@ describe('the sample house', () => {
       return thing && !thing.deviceId && !LOOSE.has(id);
     });
     expect(lost, 'Give it a device in sampleHouse.ts, or add it to LOOSE').toEqual([]);
+  });
+
+  it('calls a device what Home Assistant would call its entity', () => {
+    const wrong = house.devices.filter((d) => d.things.some((t) => t.itself && t.name !== d.name));
+    expect(wrong.map((d) => d.name)).toEqual([]);
   });
 
   it('only has entities the demo has', () => {

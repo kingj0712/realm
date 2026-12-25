@@ -53,15 +53,20 @@ export function ownName(entry: HassEntityRegistryEntry, device: string | undefin
 export function withoutArea(name: string, area: string | undefined): string {
   if (!area) return name;
   const front = withoutPrefix(name, area);
-  if (front && isEnough(front)) return front;
+  if (front && isEnough(front) && !SIDES.test(front)) return front;
   const tail = name.toLowerCase().lastIndexOf(area.toLowerCase());
   if (tail > 0 && /^[\s)\]]*$/.test(name.slice(tail + area.length))) {
     const before = name.slice(0, tail);
     const rest = before.replace(/(\s+(in|of|im|in der|in the|de la|du))?[\s:,([-]+$/i, '');
-    if (rest.length < before.length && isEnough(rest)) return rest;
+    if (rest.length < before.length && isEnough(rest) && !SIDES.test(rest)) return rest;
   }
   return name;
 }
+
+// The front porch is a porch, and not something that is called Front. The main light of
+// the kitchen is not called Main.
+const SIDES =
+  /^(the )?(front|back|side|left|right|upper|lower|main|small|big|old|new|north|south|east|west|guest|master)$/i;
 
 // More than a number or a letter: "2", "A", "1 (left)".
 const isEnough = (rest: string): boolean => rest.length > 1 && !/^\d/.test(rest);

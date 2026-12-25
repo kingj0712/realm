@@ -1,8 +1,6 @@
 // The houses the tests of the editor run in.
 import type { HassEntity, HassRegistries } from '../../types';
-import { createMockStore } from '../../hass/MockHass';
 import { buildHouse } from '../build';
-import { houseOf } from '../useHouse';
 import type { House } from '../types';
 import recorded from './demo-house.json';
 import { largeHouse } from './largeHouse';
@@ -34,4 +32,4 @@ const real = () => true;
 export const demoHouse = (): House =>
   buildHouse({ states: recordedStates, registries: recordedRegistries, isLive: real });
 export const bigHouse = (): House => buildHouse({ ...largeHouse(), isLive: real });
-export const sampleHouse = (): House => houseOf(createMockStore());
+export { sampleHouse } from '../sample';

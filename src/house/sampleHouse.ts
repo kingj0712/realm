@@ -46,8 +46,8 @@ const ROOMS: readonly Room[] = [
     icon: 'mdi:home-floor-b',
     humidity: 'sensor.basement_humidity',
     devices: [
-      one('Smoke detector', 'binary_sensor.smoke_basement'),
-      one('Leak sensor', 'binary_sensor.water_leak_basement'),
+      one('Basement Smoke', 'binary_sensor.smoke_basement'),
+      one('Basement Water Leak', 'binary_sensor.water_leak_basement'),
       device('Climate sensor', {
         'sensor.basement_humidity': 'Humidity',
         'binary_sensor.basement_motion': 'Motion',
@@ -81,12 +81,12 @@ const ROOMS: readonly Room[] = [
     floor: 'basement',
     icon: 'mdi:toolbox',
     devices: [
-      one('Workshop light', 'light.basement_workshop'),
-      device('Workshop robot', {
+      one('Workshop', 'light.basement_workshop'),
+      device('Workshop Robot', {
         'vacuum.workshop': '',
         'sensor.workshop_vacuum_battery': '?Battery',
       }),
-      device('Workshop purifier', {
+      device('Workshop Purifier', {
         'fan.workshop_purifier': '',
         'sensor.workshop_pm25': 'PM2.5',
         'sensor.workshop_filter_life': 'Filter life',
@@ -135,8 +135,8 @@ const ROOMS: readonly Room[] = [
     icon: 'mdi:door',
     temperature: 'sensor.main_floor_temperature',
     devices: [
-      one('Front door', 'binary_sensor.front_door'),
-      device('Main thermostat', {
+      one('Front Door', 'binary_sensor.front_door'),
+      device('Main Thermostat', {
         'climate.thermostat_main': '',
         'sensor.main_floor_temperature': 'Temperature',
       }),
@@ -147,16 +147,16 @@ const ROOMS: readonly Room[] = [
     floor: 'ground',
     icon: 'mdi:sofa',
     devices: [
-      one('Patio door', 'binary_sensor.patio_door'),
-      one('Living room thermostat', 'climate.living_room'),
-      device('Ceiling fan', { 'fan.ceiling_fan': '', 'light.living_room_dimmer': 'Light' }),
-      one('Accent light', 'light.living_room_accent'),
-      one('Reading lamp', 'light.reading_lamp'),
-      one('Shelf strip', 'light.shelf_strip'),
+      one('Patio Door', 'binary_sensor.patio_door'),
+      one('Living Room', 'climate.living_room'),
+      device('Ceiling Fan', { 'fan.ceiling_fan': '', 'light.living_room_dimmer': 'Light' }),
+      one('Accent Light', 'light.living_room_accent'),
+      one('Reading Lamp', 'light.reading_lamp'),
+      one('Shelf Strip', 'light.shelf_strip'),
       one('Curtains', 'cover.living_room_curtains'),
-      one('Living room speaker', 'media_player.living_room'),
-      one('Living room TV', 'media_player.tv'),
-      device('Air purifier', {
+      one('Living Room', 'media_player.living_room'),
+      one('Living Room TV', 'media_player.tv'),
+      device('Air Purifier', {
         'fan.living_room_purifier': '',
         'sensor.air_pm1': 'PM1',
         'sensor.air_pm25': 'PM2.5',
@@ -175,10 +175,10 @@ const ROOMS: readonly Room[] = [
     floor: 'ground',
     icon: 'mdi:silverware-fork-knife',
     devices: [
-      one('Back door', 'binary_sensor.back_door'),
-      one('Kitchen light', 'light.kitchen_main'),
-      one('Pantry light', 'light.pantry'),
-      one('Kitchen speaker', 'media_player.kitchen'),
+      one('Back Door', 'binary_sensor.back_door'),
+      one('Kitchen Main', 'light.kitchen_main'),
+      one('Pantry', 'light.pantry'),
+      one('Kitchen Speaker', 'media_player.kitchen'),
       one('Dishwasher', 'sensor.dishwasher'),
       one('Oven', 'sensor.oven'),
       one('Stovetop', 'sensor.stovetop'),
@@ -201,19 +201,19 @@ const ROOMS: readonly Room[] = [
     name: 'Office',
     floor: 'ground',
     icon: 'mdi:desk',
-    devices: [one('Office blinds', 'cover.office_blinds'), one('Office radio', 'media_player.office')],
+    devices: [one('Office Blinds', 'cover.office_blinds'), one('Office Radio', 'media_player.office')],
   },
   {
     name: 'Den',
     floor: 'ground',
-    devices: [one('Den speaker', 'media_player.den')],
+    devices: [one('Den', 'media_player.den')],
   },
   {
     name: 'Garage',
     floor: 'ground',
     icon: 'mdi:garage',
     devices: [
-      device('Garage door', { 'cover.garage_door': '', 'binary_sensor.garage_door': 'Contact' }),
+      device('Garage Door', { 'cover.garage_door': '', 'binary_sensor.garage_door': 'Contact' }),
       device(
         'Model 3',
         {
@@ -224,7 +224,7 @@ const ROOMS: readonly Room[] = [
         },
         { maker: 'Tesla' },
       ),
-      one('Family van', 'sensor.family_van'),
+      one('Family Van', 'sensor.family_van'),
     ],
   },
   {
@@ -237,11 +237,11 @@ const ROOMS: readonly Room[] = [
         'sensor.master_bedroom_humidity': 'Humidity',
         'binary_sensor.master_bedroom_occupancy': 'Occupancy',
       }),
-      one('Bedroom light', 'light.master_bedroom'),
-      one('Bedroom thermostat', 'climate.bedroom'),
-      one('Bedroom blinds', 'cover.bedroom_blinds'),
-      one('Bedroom curtains', 'cover.bedroom_curtains'),
-      device('Upstairs robot', {
+      one('Master Light', 'light.master_bedroom'),
+      one('Bedroom', 'climate.bedroom'),
+      one('Bedroom Blinds', 'cover.bedroom_blinds'),
+      one('Bedroom Curtains', 'cover.bedroom_curtains'),
+      device('Upstairs Robot', {
         'vacuum.upstairs': '',
         'sensor.upstairs_vacuum_battery': '?Battery',
       }),
@@ -257,7 +257,7 @@ const ROOMS: readonly Room[] = [
         'sensor.kids_bedroom_humidity': 'Humidity',
         'binary_sensor.kids_bedroom_occupancy': 'Occupancy',
       }),
-      one('Kids light', 'light.kids_bedroom'),
+      one('Kids Light', 'light.kids_bedroom'),
     ],
   },
   {
@@ -270,22 +270,22 @@ const ROOMS: readonly Room[] = [
         'sensor.guest_bedroom_humidity': 'Humidity',
         'binary_sensor.guest_bedroom_occupancy': 'Occupancy',
       }),
-      one('Guest light', 'light.guest_bedroom'),
+      one('Guest Light', 'light.guest_bedroom'),
       one('Guest AC', 'climate.guest_ac'),
     ],
   },
   {
     name: 'Sunroom',
     floor: 'upstairs',
-    devices: [one('Sunroom thermostat', 'climate.sunroom')],
+    devices: [one('Sunroom', 'climate.sunroom')],
   },
   {
     name: 'Porch',
     icon: 'mdi:coach-lamp',
     devices: [
-      one('Porch light', 'switch.porch_light'),
-      one('Porch fan', 'fan.porch_fan'),
-      one('Porch camera', 'camera.front_porch'),
+      one('Porch Light', 'switch.porch_light'),
+      one('Porch Fan', 'fan.porch_fan'),
+      one('Front Porch', 'camera.front_porch'),
       one('Mailbox', 'sensor.mailbox'),
     ],
   },
@@ -302,8 +302,8 @@ const ROOMS: readonly Room[] = [
         'sensor.wind_gust': 'Wind gust',
         'sensor.wind_direction': 'Wind direction',
       }),
-      one('Backyard camera', 'camera.backyard'),
-      one('Driveway camera', 'camera.driveway'),
+      one('Backyard', 'camera.backyard'),
+      one('Driveway', 'camera.driveway'),
       device('Irrigation controller', {
         'switch.irrigation_zone_1': 'Lawn',
         'switch.irrigation_zone_2': 'Garden',
@@ -312,7 +312,7 @@ const ROOMS: readonly Room[] = [
         'timer.irrigation': 'Time left',
       }),
       device('Propane tank', { 'sensor.propane_level': 'Level' }),
-      one('Generator', 'sensor.generator'),
+      one('Generac', 'sensor.generator'),
       device('Starlink', {
         'sensor.starlink': '',
         'sensor.starlink_downlink': 'Downlink',
@@ -325,8 +325,8 @@ const ROOMS: readonly Room[] = [
     name: 'Barn',
     icon: 'mdi:barn',
     devices: [
-      one('Barn lock', 'lock.barn'),
-      one('Farm truck', 'sensor.farm_truck'),
+      one('Barn Lock', 'lock.barn'),
+      one('Farm Truck', 'sensor.farm_truck'),
       one('Barn mailbox', 'sensor.mailbox_barn'),
       device('Hive 1', {
         'sensor.beehive_weight': 'Weight',
