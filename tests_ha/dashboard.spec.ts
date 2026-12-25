@@ -36,7 +36,8 @@ test('the first save, and what is on disk after it', async ({ open }) => {
     'Showcase',
   ]);
   expect(data.revision).toBeGreaterThanOrEqual(1);
-  expect(data.snapshots).toEqual([]);
+  // The dashboard as it was before that edit. Nobody asked for it, so it has to be there.
+  expect(data.snapshots.map(({ name }: { name: string }) => name)).toEqual(['Before edit']);
   // The open tab belongs to the device.
   expect(await readFile(STORAGE_FILE, 'utf8')).not.toContain('activeTabId');
   expect(await desk.stored(LOCAL_KEY)).toBeNull();
