@@ -4,7 +4,7 @@ AC (demo)
 
 Back Garden (demo)
   => Button S | Status
-    valve "Back"                                                   Button S | Status
+    valve ""                                                       Button S | Status
 
 Backup (backup)
   => Status S of Backup Manager state | Number, Trend, Dial, Chart, Bar, Countdown
@@ -102,7 +102,7 @@ Entrance Color + White Lights (demo)
 
 Front Garden (demo)
   => Button S | Status
-    valve "Front"                                                  Button S | Status
+    valve ""                                                       Button S | Status
 
 Front Gate (demo)
   => Button S | Status
@@ -217,7 +217,7 @@ Speed (demo)
     select ""                                                      Status S
 
 Statistics issues (kitchen_sink)
-  => Readings W ([Issue 1, Issue 2, Issue 3]) | Number, Trend, Dial, Chart, Bar
+  => Readings W ([Issue 1, Issue 3, Issue 2]) | Number, Trend, Dial, Chart, Bar
     sensor "Issue 1" W                                             Number S | Trend, Dial, Chart, Bar
     sensor "Issue 2" dogs                                          Number S | Trend, Dial, Chart, Bar
     sensor "Issue 3" W                                             Number S | Trend, Dial, Chart, Bar

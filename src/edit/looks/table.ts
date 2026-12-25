@@ -1094,7 +1094,7 @@ export const LOOKS: readonly Look[] = [
     // roomsProps in whole.ts.
     members: {
       prop: 'rows',
-      most: 6,
+      most: 8,
       match: (t) =>
         yes(isA(t, 'light', 'switch', 'fan', 'input_boolean', 'siren', 'humidifier', 'valve') && !t.category),
       entry: ({ id }, label) => ({ label, cells: [{ type: 'toggle', entityId: id }] }),
@@ -1103,8 +1103,10 @@ export const LOOKS: readonly Look[] = [
     sizes: ['M', 'L', 'BANNER', 'S', 'W', 'BAND', 'XL'],
     sizesFor: (props) => {
       const rows = numbers(props, 'rows');
-      if (rows <= 3) return ['M', 'S', 'W', 'BAND', 'L'];
-      return rows <= 4 ? ['M', 'L', 'BAND', 'BANNER', 'XL'] : ['L', 'M', 'XL', 'BANNER', 'BAND'];
+      // In a strip the switch is far from its name, so that comes last.
+      if (rows <= 3) return ['M', 'S', 'L', 'BAND', 'W'];
+      // A switch is a high row: five of them do not fit a regular pane.
+      return rows <= 4 ? ['M', 'L', 'BAND', 'BANNER'] : ['L', 'BANNER', 'BAND', 'M', 'XL'];
     },
     fits: (_, filled) => (filled < 2 ? 0 : 60 + 4 * Math.min(filled, 6)),
   },

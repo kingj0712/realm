@@ -1,8 +1,8 @@
-Accent light (demo)
+Accent Light (demo)
   => Color M | Slider, Toggle, Status
     light ""                                                       Color M | Slider, Toggle, Status
 
-Air purifier (demo)
+Air Purifier (demo)
   => Air purifier M (pm25: PM2.5, pm1: PM1, pm10: PM10, filter: Filter life) | Toggle, Readings, Number, Trend, Bar, Ring, Dial, Chart, Status
     fan ""                                                         Air purifier M (pm25: PM2.5, pm1: PM1, pm10: PM10, filter: Filter life) | Toggle, Status
     sensor "Filter life" %                                         Number S | Air purifier, Trend, Bar, Ring, Dial, Chart
@@ -10,15 +10,15 @@ Air purifier (demo)
     sensor "PM2.5" µg/m³                                           Number S | Air purifier, Trend, Dial, Chart, Bar
     sensor "PM10" µg/m³                                            Number S | Air purifier, Trend, Dial, Chart, Bar
 
-Back door (demo)
+Back Door (demo)
   => Status S
     binary_sensor "" door                                          Status S
 
-Backyard camera (demo)
+Backyard (demo)
   => Camera M
     camera ""                                                      Camera M
 
-Barn lock (demo)
+Barn Lock (demo)
   => Button S | Status
     lock "Lock"                                                    Button S | Status
 
@@ -26,30 +26,34 @@ Barn mailbox (demo)
   => Mail S | Number, Trend, Dial, Chart, Bar
     sensor "Mailbox"                                               Mail S | Number, Trend, Dial, Chart, Bar
 
-Bedroom blinds (demo)
-  => Blinds M | Curtain, Button, Status
-    cover "" blind                                                 Blinds M | Curtain, Button, Status
+Basement Smoke (demo)
+  => Alarm S | Status
+    binary_sensor "Smoke" smoke                                    Alarm S | Status
 
-Bedroom curtains (demo)
-  => Curtain M | Blinds, Button, Status
-    cover "" curtain                                               Curtain M | Blinds, Button, Status
+Basement Water Leak (demo)
+  => Alarm S | Status
+    binary_sensor "Water Leak" moisture                            Alarm S | Status
 
-Bedroom light (demo)
-  => Slider S | Toggle, Status
-    light ""                                                       Slider S | Toggle, Status
-
-Bedroom thermostat (demo)
+Bedroom (demo)
   => Thermostat M (temperature: Temperature) | Setpoint, Status
     climate "" °F                                                  Thermostat M (temperature: Temperature) | Setpoint, Status
 
+Bedroom Blinds (demo)
+  => Blinds M | Curtain, Button, Status
+    cover "" blind                                                 Blinds M | Curtain, Button, Status
+
+Bedroom Curtains (demo)
+  => Curtain M | Blinds, Button, Status
+    cover "" curtain                                               Curtain M | Blinds, Button, Status
+
 Boiler (demo)
-  => Readings W ([Return, Supply, Delta-T, Pressure]) | Number, Trend, Dial, Chart, Bar
+  => Readings W ([Delta-T, Return, Supply, Pressure]) | Number, Trend, Dial, Chart, Bar
     sensor "Delta-T" °F                                            Number S | Trend, Dial, Chart, Bar
     sensor "Pressure" psi                                          Number S | Trend, Dial, Chart, Bar
     sensor "Return temperature" temperature °F                     Number S | Trend, Dial, Chart, Bar
     sensor "Supply temperature" temperature °F                     Number S | Trend, Dial, Chart, Bar
 
-Ceiling fan (demo)
+Ceiling Fan (demo)
   => Light and fan M (light: Light) | Toggle, Slider, Table, Status list, Status
     fan ""                                                         Light and fan M (light: Light) | Toggle, Status
     light "Light"                                                  Slider S | Toggle, Light and fan, Status
@@ -63,9 +67,9 @@ Curtains (demo)
   => Curtain M | Blinds, Button, Status
     cover "" curtain                                               Curtain M | Blinds, Button, Status
 
-Den speaker (demo)
+Den (demo)
   => Player M | Status
-    media_player "Speaker"                                         Player M | Status
+    media_player ""                                                Player M | Status
 
 Dishwasher (demo)
   => Appliance M | Status
@@ -78,7 +82,7 @@ Docker host (demo)
     sensor "Memory" %                                              Number S | Server, Trend, Bar, Ring, Dial, Chart
     sensor "Last boot" timestamp diagnostic                        Number S | Countdown
 
-Driveway camera (demo)
+Driveway (demo)
   => Camera M
     camera ""                                                      Camera M
 
@@ -87,7 +91,7 @@ Dryer (demo)
     sensor ""                                                      Appliance M | Status
 
 Energy meter (demo)
-  => Energy L | Readings, Number, Daily bars, Calendar map, Trend, Dial, Chart, Bar
+  => Energy L | Readings, Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar
     sensor "Battery" power kW                                      Number S | Trend, Dial, Chart, Bar
     sensor "Circuits" power kW                                     Number S | Trend, Dial, Chart, Bar
     sensor "Energy today" kWh                                      Daily bars M | Number, Calendar map
@@ -96,24 +100,28 @@ Energy meter (demo)
     sensor "Lights" power kW                                       Number S | Trend, Dial, Chart, Bar
     sensor "Solar" power kW                                        Number S | Trend, Dial, Chart, Bar
 
-Family van (demo)
+Family Van (demo)
   => Vehicle M | Status
     sensor ""                                                      Vehicle M | Status
 
-Farm truck (demo)
+Farm Truck (demo)
   => Vehicle M | Status
     sensor ""                                                      Vehicle M | Status
 
-Front door (demo)
+Front Door (demo)
   => Status S
     binary_sensor "" door                                          Status S
 
-Garage door (demo)
+Front Porch (demo)
+  => Camera M
+    camera ""                                                      Camera M
+
+Garage Door (demo)
   => Button S | Status list, Status
     cover "Door" garage                                            Button S | Status
     binary_sensor "Contact" garage_door                            Status S
 
-Generator (demo)
+Generac (demo)
   => Generator S | Status
     sensor ""                                                      Generator S | Status
 
@@ -127,12 +135,12 @@ Guest bedroom sensor (demo)
     binary_sensor "Occupancy" occupancy                            Status S
     sensor "Temperature" temperature °F                            Number S | Trend, Dial, Chart, Bar
 
-Guest light (demo)
+Guest Light (demo)
   => Toggle S | Status
     light ""                                                       Toggle S | Status
 
 Hive 1 (demo)
-  => Beehive M of Weight (temperature: Brood temperature, humidity: Humidity) | Readings, Number, Trend, Bar, Ring, Dial, Chart
+  => Beehive M of Weight (temperature: Brood temperature, humidity: Humidity) | Readings, Number, Trend, Ring, Dial, Chart, Bar
     sensor "Brood temperature" °F                                  Number S | Beehive, Trend, Dial, Chart, Bar
     sensor "Humidity" %                                            Number S | Beehive, Trend, Bar, Ring, Dial, Chart
     sensor "Weight" lb                                             Beehive M (temperature: Brood temperature, humidity: Humidity) | Number, Trend, Dial, Chart, Bar
@@ -165,7 +173,7 @@ Kids bedroom sensor (demo)
     binary_sensor "Occupancy" occupancy                            Status S
     sensor "Temperature" temperature °F                            Number S | Trend, Dial, Chart, Bar
 
-Kids light (demo)
+Kids Light (demo)
   => Toggle S | Status
     light ""                                                       Toggle S | Status
 
@@ -173,11 +181,11 @@ Kitchen circuit (demo)
   => Number S of Power | Trend, Dial, Chart, Bar
     sensor "Power" power kW                                        Number S | Trend, Dial, Chart, Bar
 
-Kitchen light (demo)
+Kitchen Main (demo)
   => Slider S | Toggle, Status
-    light "Light"                                                  Slider S | Toggle, Status
+    light ""                                                       Slider S | Toggle, Status
 
-Kitchen speaker (demo)
+Kitchen Speaker (demo)
   => Player M | Status
     media_player "Speaker"                                         Player M | Status
 
@@ -185,19 +193,12 @@ Laundry circuit (demo)
   => Number S of Power | Trend, Dial, Chart, Bar
     sensor "Power" power kW                                        Number S | Trend, Dial, Chart, Bar
 
-Leak sensor (demo)
-  => Alarm S | Status
-    binary_sensor "" moisture                                      Alarm S | Status
+Living Room (demo)
+  => Thermostat M | Player, Setpoint, Status
+    climate "" °F                                                  Thermostat M | Setpoint, Status
+    media_player ""                                                Player M | Status
 
-Living room speaker (demo)
-  => Player M | Status
-    media_player "Speaker"                                         Player M | Status
-
-Living room thermostat (demo)
-  => Thermostat M | Setpoint, Status
-    climate "Thermostat" °F                                        Thermostat M | Setpoint, Status
-
-Living room TV (demo)
+Living Room TV (demo)
   => Player M | Status
     media_player "TV"                                              Player M | Status
 
@@ -211,10 +212,14 @@ Main bedroom sensor (demo)
     binary_sensor "Occupancy" occupancy                            Status S
     sensor "Temperature" temperature °F                            Number S | Trend, Dial, Chart, Bar
 
-Main thermostat (demo)
+Main Thermostat (demo)
   => Thermostat M (temperature: Temperature) | Setpoint, Number, Trend, Dial, Chart, Bar, Status
     climate "" °F                                                  Thermostat M (temperature: Temperature) | Setpoint, Status
     sensor "Temperature" temperature °F                            Number S | Trend, Dial, Chart, Bar
+
+Master Light (demo)
+  => Slider S | Toggle, Status
+    light ""                                                       Slider S | Toggle, Status
 
 Media box (demo)
   => Server S of CPU (memory: Memory) | Status, Number, Trend, Bar, Ring, Dial, Chart
@@ -240,11 +245,11 @@ NAS (demo)
     sensor "Storage used" %                                        NAS M | Number, Server, Trend, Bar, Ring, Dial, Chart
     sensor "Last boot" timestamp diagnostic                        Number S | Countdown
 
-Office blinds (demo)
+Office Blinds (demo)
   => Blinds M | Curtain, Button, Status
     cover "Blinds" blind                                           Blinds M | Curtain, Button, Status
 
-Office radio (demo)
+Office Radio (demo)
   => Player M | Status
     media_player "Radio"                                           Player M | Status
 
@@ -256,23 +261,19 @@ Oven (demo)
   => Appliance M | Status
     sensor ""                                                      Appliance M | Status
 
-Pantry light (demo)
+Pantry (demo)
   => Slider S | Toggle, Color, Status
     light ""                                                       Slider S | Toggle, Color, Status
 
-Patio door (demo)
+Patio Door (demo)
   => Status S
     binary_sensor "" door                                          Status S
 
-Porch camera (demo)
-  => Camera M
-    camera "Camera"                                                Camera M
-
-Porch fan (demo)
+Porch Fan (demo)
   => Toggle S | Status
     fan "Fan"                                                      Toggle S | Status
 
-Porch light (demo)
+Porch Light (demo)
   => Toggle S | Button, Status
     switch "Light"                                                 Toggle S | Button, Status
 
@@ -280,7 +281,7 @@ Propane tank (demo)
   => Tank M of Level | Number, Trend, Bar, Ring, Dial, Chart
     sensor "Level" %                                               Tank M | Number, Trend, Bar, Ring, Dial, Chart
 
-Reading lamp (demo)
+Reading Lamp (demo)
   => Color M | Slider, Toggle, Status
     light ""                                                       Color M | Slider, Toggle, Status
 
@@ -293,13 +294,9 @@ Roomba (demo)
     vacuum ""                                                      Robot M (battery: Battery) | Status, Button
     sensor "Battery" battery % diagnostic                          Number S | Ring, Robot, Trend, Bar, Dial, Chart
 
-Shelf strip (demo)
+Shelf Strip (demo)
   => Color M | Slider, Toggle, Status
     light ""                                                       Color M | Slider, Toggle, Status
-
-Smoke detector (demo)
-  => Alarm S | Status
-    binary_sensor "" smoke                                         Alarm S | Status
 
 Speedtest (demo)
   => Speed test M (download: Download, upload: Upload, ping: Ping) | Internet, Readings, Number, Status, Trend, Dial, Chart, Bar
@@ -324,9 +321,9 @@ Sump pump (demo)
     binary_sensor "High water" moisture                            Alarm S | Status
     sensor "Pit level" in                                          Number S | Trend, Dial, Chart, Bar
 
-Sunroom thermostat (demo)
+Sunroom (demo)
   => Thermostat M | Setpoint, Status
-    climate "Thermostat" °F                                        Thermostat M | Setpoint, Status
+    climate "" °F                                                  Thermostat M | Setpoint, Status
 
 UDM Pro (demo)
   => Gateway M of State (download: WAN download, upload: WAN upload, cpu: CPU, memory: Memory) | Internet, Server, Readings, Number, Status, Trend, Bar, Ring, Dial, Chart
@@ -340,7 +337,7 @@ UPS (demo)
   => Number S of Battery | Ring, Trend, Bar, Dial, Chart
     sensor "Battery" battery %                                     Number S | Ring, Trend, Bar, Dial, Chart
 
-Upstairs robot (demo)
+Upstairs Robot (demo)
   => Robot M (battery: Battery) | Status, Button
     vacuum ""                                                      Robot M (battery: Battery) | Status, Button
     sensor "Battery" battery % diagnostic                          Number S | Ring, Robot, Trend, Bar, Dial, Chart
@@ -358,24 +355,24 @@ Water softener (demo)
     sensor "Salt" %                                                Tank M | Number, Trend, Bar, Ring, Dial, Chart
 
 Weather station (demo)
-  => Readings W ([Temperature, Humidity, Wind direction, Wind speed]) | Wind, Number, Trend, Ring, Dial, Chart, Bar
+  => Readings W ([Temperature, Humidity, Wind speed, Wind direction]) | Wind, Number, Trend, Ring, Dial, Chart, Bar
     sensor "Humidity" humidity %                                   Number S | Trend, Bar, Ring, Dial, Chart
     sensor "Temperature" temperature °F                            Number S | Trend, Dial, Chart, Bar
     sensor "Wind direction" °                                      Number S | Wind, Trend, Dial, Chart, Bar
     sensor "Wind gust" mph                                         Number S | Wind, Trend, Dial, Chart, Bar
     sensor "Wind speed" mph                                        Wind M (direction: Wind direction, gust: Wind gust) | Number, Trend, Dial, Chart, Bar
 
-Workshop light (demo)
+Workshop (demo)
   => Toggle S | Status
-    light "Light"                                                  Toggle S | Status
+    light ""                                                       Toggle S | Status
 
-Workshop purifier (demo)
+Workshop Purifier (demo)
   => Air purifier M (pm25: PM2.5, filter: Filter life) | Toggle, Readings, Number, Trend, Bar, Ring, Dial, Chart, Status
     fan "Purifier"                                                 Air purifier M (pm25: PM2.5, filter: Filter life) | Toggle, Status
     sensor "Filter life" %                                         Number S | Air purifier, Trend, Bar, Ring, Dial, Chart
     sensor "PM2.5" µg/m³                                           Number S | Air purifier, Trend, Dial, Chart, Bar
 
-Workshop robot (demo)
+Workshop Robot (demo)
   => Robot M (battery: Battery) | Status, Button
     vacuum "Robot"                                                 Robot M (battery: Battery) | Status, Button
     sensor "Battery" battery % diagnostic                          Number S | Ring, Robot, Trend, Bar, Dial, Chart

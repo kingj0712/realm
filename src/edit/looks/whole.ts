@@ -108,7 +108,9 @@ export interface HostProps {
 const NO_HOST = /^(hassio|unifi|omada|tplink_omada|mikrotik|frigate)$/;
 
 export function hostsOf(house: House): HostProps[] {
-  return house.devices
+  // The machines before what runs on them: a container stands in no room.
+  return [...house.devices]
+    .sort((a, b) => Number(!a.areaId) - Number(!b.areaId))
     .filter(({ things }) => !NO_HOST.test(things[0].platform ?? ''))
     .flatMap((device) => {
       const cpu = device.things.find(isCpu);

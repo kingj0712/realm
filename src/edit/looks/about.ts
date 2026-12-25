@@ -28,6 +28,9 @@ function sayingsOf(thing: Thing): Said {
 export const own = (thing: Thing, pattern: RegExp): boolean => pattern.test(sayingsOf(thing).own);
 export const all = (thing: Thing, pattern: RegExp): boolean => pattern.test(sayingsOf(thing).all);
 
+// Only its name, without the integration's word for it.
+const called = (thing: Thing, pattern: RegExp): boolean => pattern.test(spoken(thing.short));
+
 export const isA = (thing: Thing, ...domains: string[]): boolean => domains.includes(thing.domain);
 export const has = (thing: Thing, attribute: string): boolean => thing.seen.attributes[attribute] != null;
 export const classIs = (thing: Thing, ...classes: string[]): boolean =>
@@ -292,13 +295,28 @@ const INTEREST: Record<string, number> = {
   signal_strength: 0.1,
 };
 
+// What it measures, also when its integration does not say so: many template sensors have
+// a unit and no class.
+const BY_UNIT: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^°[CF]$/, 'temperature'],
+  [/^[kM]?W$/, 'power'],
+  [/^[kM]?Wh$/, 'energy'],
+  [/^(psi|bar|kPa)$/, 'pressure'],
+  [/^(lb|kg)$/, 'weight'],
+  [/^(ppm)$/, 'carbon_dioxide'],
+  [/^(mph|km\/h|m\/s|kn)$/, 'wind_speed'],
+  [/^(in|ft|mm|cm|m)$/, 'distance'],
+];
+export const measureOf = ({ deviceClass, unit = '' }: Thing): string =>
+  deviceClass ?? BY_UNIT.find(([pattern]) => pattern.test(unit))?.[1] ?? '';
+
 // 0 to about 4: which of the readings of a device is the one to look at. Settings and
 // diagnostics are only looked at when there is nothing else.
 export function interestOf(thing: Thing): number {
-  let interest = INTEREST[thing.deviceClass ?? ''] ?? (isPercent(thing) ? 2 : 1.4);
+  let interest = INTEREST[measureOf(thing)] ?? (isPercent(thing) ? 2 : 1.4);
   if (thing.itself) interest += 1;
   // Bought and paid for the day, or a month: less than what it does right now.
-  if (own(thing, /\b(lifetime|total|month|week|seven days|returned|min|max|average|avg|quality|count)\b/))
+  if (called(thing, /\b(lifetime|total|month|week|seven days|returned|min|max|average|avg|quality|count)\b/))
     interest *= 0.5;
   if (
     own(thing, /\b(dew ?point|feels|apparent|gust|setpoint|target|usable|calibration|drop rate|days left)\b/)
