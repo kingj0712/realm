@@ -279,6 +279,17 @@ describe('the hours in place of the days', () => {
     const every = Array.from({ length: 8 }, (_, i) => ({ ...hours[0], t: at(17) + i * 3 * HOUR }));
     expect(hoursAhead(every, at(16), null, EN)).toHaveLength(8);
     expect(hoursAhead([], at(16), null, EN)).toEqual([]);
+    // A dry hour says nothing about rain.
+    const [dry, wet] = hoursAhead(
+      [
+        { ...every[0], rain: 0 },
+        { ...every[1], rain: 40 },
+      ],
+      at(16),
+      null,
+      EN,
+    );
+    expect([dry.rain, wet.rain]).toEqual([null, 40]);
   });
 });
 

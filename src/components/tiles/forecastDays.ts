@@ -35,6 +35,7 @@ export function hoursAhead(
     .filter((h) => Math.round((h.t - first) / HOUR_MS) % EVERY_HOURS === 0)
     .map((h) => ({
       ...{ key: String(h.t), name: hourText(h.t, locale), condition: h.condition, night: isNight(h.t) },
-      ...{ hi: h.temp, lo: null, rain: h.rain, daysAhead: 0 },
+      // A dry hour needs no 0%, as a dry day.
+      ...{ hi: h.temp, lo: null, rain: h.rain || null, daysAhead: 0 },
     }));
 }
