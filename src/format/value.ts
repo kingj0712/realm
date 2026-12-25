@@ -6,8 +6,10 @@
 // - Units are rendered exactly as HA sends them. kW is not KW, and the micro
 //   sign must never become a Greek capital Mu. No function here changes case.
 // - Order of precedence for decimals: the pane's own `precision` prop (the
-//   caller checks that, it is not in here), then HA's display_precision, then
-//   the device class and unit table, then the magnitude rule.
+//   caller checks that, it is not in here), then the device class and unit
+//   table, then the magnitude rule. HA's display_precision is a limit on them
+//   and not a wish: Home Assistant sends two for nearly everything by itself, and
+//   nothing says whether somebody meant it.
 // - The magnitude rule is decided ONCE per key and remembered. If it followed
 //   the live value, a reading that wanders across 100 would flip between
 //   "99.8" and "100" and the digits would jitter.
@@ -116,7 +118,7 @@ export interface DecimalsInput {
   key: string;
   unit?: string | null;
   deviceClass?: string | null;
-  // hass.entities[id].display_precision. Wins over everything in here.
+  // hass.entities[id].display_precision. Never more than this.
   displayPrecision?: number | null;
   // What the magnitude rule measures. Leave it out and the first reading the
   // caller passes is used. For values shown side by side, pass the same
@@ -128,7 +130,8 @@ export function resolveDecimals(input: DecimalsInput): number {
   const { displayPrecision, unit, deviceClass, reference } = input;
   // Not remembered: the registry can change while the page is open, and the
   // new setting should show at once.
-  if (displayPrecision != null && Number.isFinite(displayPrecision)) return clampDecimals(displayPrecision);
+  if (displayPrecision != null && Number.isFinite(displayPrecision))
+    return Math.min(clampDecimals(displayPrecision), mostDecimals(input));
 
   const byClass = deviceClass ? DEVICE_CLASS_DECIMALS.get(deviceClass) : undefined;
   if (byClass != null) return byClass;
@@ -147,6 +150,31 @@ export function resolveDecimals(input: DecimalsInput): number {
   const d = magnitudeDecimals(Math.abs(reference));
   decided.set(cacheKey, d);
   return d;
+}
+
+// What a reading has to say, for "34.00 min" and "46.20 psi": no decimal that was never
+// measured, and three figures at most. Both are remembered, or the digits would jitter: the
+// first reading says how large it is, and the longest one so far how fine.
+const measured = new Map<string, { reference: number; digits: number }>();
+const digitsOf = (n: number): number => (String(n).split('.')[1] ?? '').length;
+
+function mostDecimals({ key, unit, deviceClass, reference }: DecimalsInput): number {
+  // Prices have cents, also 12.50.
+  if (deviceClass === 'monetary' || reference == null || !Number.isFinite(reference)) return MAX_DECIMALS;
+  const cacheKey = `${key}|${unit ?? ''}`;
+  const known = measured.get(cacheKey);
+  const now = {
+    reference: known?.reference || Math.abs(reference),
+    digits: Math.max(known?.digits ?? 0, digitsOf(reference)),
+  };
+  measured.set(cacheKey, now);
+  const figures = now.reference >= 100 ? 0 : now.reference >= 10 ? 1 : now.reference >= 1 ? 2 : 3;
+  // What everything of a kind has, it has as well: 46.0 psi beside 46.2.
+  const usual =
+    (deviceClass ? DEVICE_CLASS_DECIMALS.get(deviceClass) : undefined) ??
+    (unit ? UNIT_DECIMALS.get(unit) : undefined) ??
+    0;
+  return Math.max(usual, Math.min(figures, now.digits));
 }
 
 export interface EntityDecimalsOptions {
@@ -185,6 +213,7 @@ export function decimalsFor(entity: HassEntity, opts: EntityDecimalsOptions = {}
 // For tests only: forget every magnitude decision.
 export function resetDecimalsCache(): void {
   decided.clear();
+  measured.clear();
 }
 
 // Which separators to use, following the Number format setting in the HA

@@ -120,11 +120,37 @@ describe('parseNumber', () => {
 
 describe('resolveDecimals, order of precedence', () => {
   it('uses the HA display precision before anything else', () => {
-    // % says 0 and the device class says 0, but the owner asked HA for 2.
+    // % says 0 and the device class says 0, and this one measures finer.
     expect(
-      resolveDecimals({ key: 's', unit: '%', deviceClass: 'humidity', displayPrecision: 2, reference: 40 }),
-    ).toBe(2);
+      resolveDecimals({ key: 's', unit: '%', deviceClass: 'humidity', displayPrecision: 2, reference: 40.4 }),
+    ).toBe(1);
     expect(resolveDecimals({ key: 's', unit: 'kW', displayPrecision: 0 })).toBe(0);
+  });
+
+  // What Home Assistant sends when nobody has said anything.
+  it.each<[text: string, state: string, unit: string, deviceClass: string | null, decimals: number]>([
+    ['34 min', '34', 'min', 'duration', 0],
+    ['46.2 psi', '46.2', 'psi', 'pressure', 1],
+    ['46.0 psi', '46', 'psi', 'pressure', 1],
+    ['87.4 lb', '87.4', 'lb', 'weight', 1],
+    ['4 gal/min', '4', 'gal/min', 'volume_flow_rate', 0],
+    ['4.25 gal/min', '4.25', 'gal/min', 'volume_flow_rate', 2],
+    ['1204 L', '1204.38', 'L', 'volume', 0],
+    ['3.12 kWh', '3.12', 'kWh', 'energy', 2],
+    ['0.04 in', '0.04', 'in', 'precipitation', 2],
+    ['21.4 °C', '21.37', '°C', 'temperature', 1],
+    ['12.50 €', '12.5', '€', 'monetary', 2],
+  ])('takes two decimals of Home Assistant for a limit: %s', (_, state, unit, deviceClass, decimals) => {
+    const entity = sensor('sensor.x', state, { unit_of_measurement: unit, device_class: deviceClass });
+    expect(decimalsFor(entity, { displayPrecision: 2 })).toBe(decimals);
+    // Fewer are fewer.
+    expect(decimalsFor(entity, { displayPrecision: 0 })).toBe(0);
+  });
+
+  it('does not jitter, neither with the size nor with a zero at the end', () => {
+    const at = (state: string) =>
+      decimalsFor(sensor('sensor.y', state, { unit_of_measurement: 'L' }), { displayPrecision: 2 });
+    expect(['34', '34.5', '34', '120.5', '0'].map(at)).toEqual([0, 1, 1, 1, 1]);
   });
 
   it('ignores a display precision that is null or not a number', () => {
