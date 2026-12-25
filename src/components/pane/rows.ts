@@ -1,12 +1,37 @@
-// How many of `count` rows to show in a slot with room for `room` rows, and
-// how many the "+N more" line stands for. The line takes a row itself.
-// `room` null = not measured (or nothing to fit into): show everything.
-export function rowsThatFit(count: number, room: number | null): { shown: number; more: number } {
-  if (room == null || count <= room) return { shown: count, more: 0 };
-  // One row of space and more than one row of data: the first row beats a
-  // line that only counts.
-  if (room <= 1) return { shown: Math.min(count, Math.max(0, room)), more: 0 };
-  return { shown: room - 1, more: count - (room - 1) };
+// The line under the rows that says how many are left out: --row-h-compact.
+const MORE_PX = 20;
+
+// How many rows a slot holds: when they all fit, and when not all of them do, which can
+// take the line that counts.
+export interface Room {
+  all: number;
+  some: number;
+  counted: boolean;
+}
+
+// One column, `px` high.
+// Notes to self: the line costs its own 20px and not a whole row. Under rows of 40 that
+// was one event less over a hole of 28px. And where a pane has room for two rows, or for
+// one and the line, the second row says more: the header counts then (ListSlot).
+export function roomDown(px: number, rowPx: number): Room {
+  const holds = (h: number) => Math.max(0, Math.floor((h + 0.5) / rowPx));
+  const all = holds(px);
+  const over = holds(px - MORE_PX);
+  const counted = over >= 2 || (over === 1 && all === 1);
+  return { all, some: counted ? over : all, counted };
+}
+
+// Several columns, filled down and then across. The line stands in the place of the last
+// row. With one row of space the row beats a line that only counts.
+export function roomAcross(down: number, across: number): Room {
+  const all = down * across;
+  return { all, some: all > 1 ? all - 1 : all, counted: all > 1 };
+}
+
+// How many of `count` rows to show. `room` null = not measured (or nothing to fit into):
+// show everything.
+export function rowsThatFit(count: number, room: Room | null): number {
+  return room == null || count <= room.all ? count : room.some;
 }
 
 // How much a row matters: yes or no, or a number where there is more to tell apart.
@@ -26,7 +51,7 @@ export function pickRows<T>(rows: readonly T[], shown: number, first?: Matters<T
 // screen and never as a row left out, and one with nothing under it goes.
 export function pickWithHeadings<T>(
   rows: readonly T[],
-  room: number,
+  room: Room,
   heading: (row: T) => boolean,
   first?: Matters<T>,
 ): { shown: readonly T[]; more: number } {
@@ -40,8 +65,7 @@ export function pickWithHeadings<T>(
       return false;
     });
     const more = real.length - n;
-    // A single row in a slot of one says more than a line that counts.
-    if (lines.length + (more > 0 && room > 1 ? 1 : 0) <= room) return { shown: lines, more };
+    if (lines.length <= (more > 0 ? room.some : room.all)) return { shown: lines, more };
   }
   return { shown: [], more: real.length };
 }

@@ -1101,10 +1101,12 @@
   --hero-step: var(--hero-regular);
 }
 /* Two lines of 16px are as high as the hero row of a short pane. */
+/* The box is cut at its padding, and with 0.2em of it the tops of a third line stood under
+   the dots of the second. The tail of a g needs no more than this. */
 .pane[data-pane-h='short'] .headline.is-long {
   line-height: 1;
-  padding-bottom: 0.2em;
-  margin-bottom: -0.2em;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
 }
 .headline__glyph {
   flex: none;
@@ -1234,6 +1236,10 @@
 }
 .list-slot > .list-slot__foot {
   height: var(--lh-16);
+}
+/* Mirrored in rows.ts. */
+.list-slot:not(.list-slot--columns) > .list-slot__more {
+  height: var(--row-h-compact);
 }
 .list-slot__more {
   display: flex;
