@@ -154,11 +154,25 @@ export interface EntityDecimalsOptions {
   reference?: number | null;
 }
 
+// A number that somebody sets moves in steps, and the step says how fine it is. Home
+// Assistant writes "42.0" for one that goes up by one, and shows 42.
+function stepDecimals({ entity_id: id, attributes, state }: HassEntity): number | null {
+  // And these count: people in a zone, turns of a counter.
+  if (/^(zone|counter)\./.test(id)) return 0;
+  const { step } = attributes;
+  if (!/^(input_)?number\./.test(id) || typeof step !== 'number' || !(step > 0)) return null;
+  const digits = (n: number) => (String(n).split('.')[1] ?? '').length;
+  // It can stand between two steps, when it was set by something else.
+  return clampDecimals(Math.max(digits(step), digits(parseNumber(state) ?? 0)));
+}
+
 // Decimals for an entity's state. The usual call from a tile:
 //   precision ?? decimalsFor(entity, { displayPrecision: env.entities?.[id]?.display_precision })
 export function decimalsFor(entity: HassEntity, opts: EntityDecimalsOptions = {}): number {
   const unit = entity.attributes.unit_of_measurement;
   const deviceClass = entity.attributes.device_class;
+  const byStep = opts.displayPrecision == null ? stepDecimals(entity) : null;
+  if (byStep != null) return byStep;
   return resolveDecimals({
     key: entity.entity_id,
     unit: typeof unit === 'string' ? unit : undefined,

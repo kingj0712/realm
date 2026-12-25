@@ -148,6 +148,11 @@ const ALARM_PANEL: Record<string, StateText> = {
 // or what somebody has to go and look at.
 const STUCK: Record<string, StateText> = { error: word('Error', 'warn') };
 
+// Home Assistant says "Returning to dock". The word of a pane is sized for the longest it
+// can show, so with that one every robot was DOCKED in small type and its pane had no
+// room for the Clean button. Seen on a real one only, the demo has the short word.
+const VACUUM: Record<string, StateText> = { ...STUCK, returning: word('Returning', 'idle') };
+
 const UPDATE: Record<string, StateText> = {
   on: word('Update available', 'idle'),
   off: word('Up to date', 'idle'),
@@ -159,8 +164,10 @@ const BY_DOMAIN: Record<string, Record<string, StateText>> = {
   lock: LOCK,
   person: WHEREABOUTS,
   device_tracker: WHEREABOUTS,
+  // Of people. The other groups say on and off.
+  group: WHEREABOUTS,
   alarm_control_panel: ALARM_PANEL,
-  vacuum: STUCK,
+  vacuum: VACUUM,
   lawn_mower: STUCK,
   update: UPDATE,
 };
@@ -297,6 +304,10 @@ export interface StateTextOptions {
   language?: string;
 }
 
+// Somebody typed it into a box that shows dots. It does not go on a wall in 32px.
+export const isSecret = ({ entity_id: id, attributes }: HassEntity): boolean =>
+  /^(input_)?text\./.test(id) && attributes.mode === 'password';
+
 function isEnglishLanguage(language: string | undefined): boolean {
   return language == null || /^en(-|$)/i.test(language);
 }
@@ -324,6 +335,12 @@ function entityStateText(entity: HassEntity, opts: StateTextOptions): StateText 
     return word(translated ?? 'Offline', isSafetyEntity(entity) ? 'warn' : 'stale');
   }
   if (state === 'unknown') return word(translated ?? 'No data', isSilentGuard(entity) ? 'warn' : 'stale');
+
+  // Its state stays on, Update available, until it is over.
+  if (domain === 'update' && state === 'on' && entity.attributes.in_progress === true) {
+    return word(translated ?? 'Installing', ACTIVE);
+  }
+  if (isSecret(entity)) return word(state === '' ? 'Empty' : 'Hidden', 'idle');
 
   const known = lookup(domain, state, deviceClassOf(entity));
   if (known) return translated ? word(translated, known.status) : known;

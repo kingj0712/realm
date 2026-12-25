@@ -1,5 +1,6 @@
 import { meterKind, type MeterKind } from '../../hass/historySeries';
 import type { HassEnv } from '../../hass';
+import { isSecret } from '../../format/stateText';
 import { decimalsFor, formatCompact, formatNumber, parseNumber } from '../../format/value';
 import type { HassEntity } from '../../types';
 
@@ -25,7 +26,7 @@ export interface Reading {
 
 // Null when the state is a word. `precision` is the pane's own setting.
 export function readingOf(entity: HassEntity, env: HassEnv, precision?: number): Reading | null {
-  const value = parseNumber(entity.state);
+  const value = isSecret(entity) ? null : parseNumber(entity.state);
   if (value == null) return null;
   const decimals =
     precision ??
