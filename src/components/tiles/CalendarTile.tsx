@@ -116,7 +116,8 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   const when = next ? whenLine(next, now, locale) : '';
   const line = usePaneValue((box) =>
     fitLine(
-      where && !(listed && whereFits) ? [when, where] : [when],
+      // Alone in the pane it goes among the facts, and that is not known at first.
+      where && !(listed && whereFits) && agenda.phase !== 'waiting' ? [when, where] : [when],
       heroRoom(box, { graphic: false, micro: false, split }),
     ),
   );

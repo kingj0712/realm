@@ -63,7 +63,7 @@ function usual(hour: number, ahead: number): number {
 }
 
 // Two days of hours, from the one `at` is in. The demo has 54 degrees whatever the clock
-// says, so the line begins there and finds its way to the usual course in some hours.
+// says, so the line begins there and is on the usual course some hours later, in time for the high the pane has.
 export function demoHours(at: number, temperature: number) {
   const first = new Date(at);
   first.setMinutes(0, 0, 0);
@@ -79,7 +79,7 @@ export function demoHours(at: number, temperature: number) {
     return {
       datetime: time.toISOString(),
       condition,
-      temperature: Math.round(usual(hour, ahead) + off * Math.exp(-i / 3)),
+      temperature: Math.round(usual(hour, ahead) + off * Math.exp(-i / 1.5)),
       precipitation_probability: Math.round(rain * share),
     };
   });

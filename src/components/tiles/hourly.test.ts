@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ForecastHour } from '../../hass/live/forecast';
-import { demoHours } from '../../hass/demoForecast';
+import { demoDays, demoHours } from '../../hass/demoForecast';
 import { hourAt, hourlyPlot, rainWord } from './hourly';
 
 const HOUR = 3_600_000;
@@ -95,17 +95,19 @@ describe('rainWord', () => {
 });
 
 describe('the hours of the demo', () => {
-  it('begin at the temperature the pane has and stay near the day they are in', () => {
-    for (const hour of [0, 5, 11, 15, 22]) {
-      const list = demoHours(new Date(2026, 11, 24, hour, 40).getTime(), 54);
+  it('begin at the temperature the pane has, and keep to the high and the low of the day', () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      const at = new Date(2026, 11, 24, hour, 40).getTime();
+      const list = demoHours(at, 54);
       expect(list).toHaveLength(48);
       expect(list[0]).toMatchObject({
         temperature: 54,
         datetime: new Date(2026, 11, 24, hour).toISOString(),
       });
-      const temps = list.map((h) => h.temperature);
-      expect(Math.min(...temps)).toBeGreaterThanOrEqual(39);
-      expect(Math.max(...temps)).toBeLessThanOrEqual(60);
+      const [today, tomorrow] = demoDays(at);
+      const temps = list.slice(0, 24).map((h) => h.temperature);
+      expect(Math.max(...temps)).toBeLessThanOrEqual(Math.max(today.temperature, tomorrow.temperature));
+      expect(Math.min(...temps)).toBeGreaterThanOrEqual(Math.min(today.templow, tomorrow.templow));
     }
   });
 });
