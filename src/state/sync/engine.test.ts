@@ -485,6 +485,22 @@ describe('saving', () => {
     expect(page.shown).toEqual([]);
   });
 
+  it('recognizes its own save when it reads back a little different', async () => {
+    const page = await openSaved();
+    // What reading repairs: two tiles in one place, a tab without a list of
+    // alarms. The screen has them as they are, the echo comes back repaired.
+    const odd = doc('two');
+    odd.tabs[0].items.push(tile('b'));
+    delete odd.tabs[1].alarmEntities;
+    page.engine.edit(odd);
+    page.engine.flush();
+    await page.link.stored(2, odd, { origin: page.pageId });
+    await page.link.saves[0].ok(2);
+    expect(page.phase()).toBe('saved');
+    await page.clock.pass(60_000);
+    expect(page.link.saves).toHaveLength(1);
+  });
+
   it('is not misled by an echo that comes very late', async () => {
     const page = await openSaved();
     page.engine.edit(doc('two'));
@@ -1349,6 +1365,17 @@ describe('storage that is blocked or full', () => {
       await later.link.stored(revision, doc('other'));
       expect(later.phase()).toBe('conflict');
     }
+  });
+
+  it('leaves no old dashboard behind when the new one does not fit', async () => {
+    const area = memoryArea({ maxLength: 700 });
+    const page = await openSaved({ area });
+    expect(area.data.has('realm:ha:dashboard')).toBe(true);
+    const big = doc('two');
+    big.tabs[0].items[0].props = { text: 'x'.repeat(700) };
+    await page.link.stored(2, big, { origin: 'other' });
+    // The next reload waits for a moment instead of painting "one" again.
+    expect([...area.data.keys()]).toEqual([]);
   });
 
   it('ignores storage full of nonsense', async () => {

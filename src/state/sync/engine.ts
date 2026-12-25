@@ -581,7 +581,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     } else {
       const doc = readDocument(message.dashboard);
       unreadable = doc === null;
-      if (doc) onStored({ revision, doc }, message.origin === clientId);
+      // The print is of the message as it came. Reading repairs, and a repaired
+      // document is no longer the one that was sent: it would count as somebody
+      // else's, what is on screen as unsaved, and be sent again, forever.
+      if (doc) {
+        const print = fingerprint(message.dashboard as DashboardContent);
+        onStored({ revision, doc }, print, message.origin === clientId);
+      }
     }
     settle();
   }
@@ -602,7 +608,11 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     known = { revision: 0, doc };
   }
 
-  function onStored(seen: { revision: number; doc: DashboardState }, announcedAsMine: boolean): void {
+  function onStored(
+    seen: { revision: number; doc: DashboardState },
+    print: string,
+    announcedAsMine: boolean,
+  ): void {
     nothingStored = false;
     if (place !== 'shared') {
       // The browser's own dashboard is safe in its own key, so nothing here
@@ -610,8 +620,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       theirs = seen;
       return;
     }
-    const print = sent.length > 0 ? fingerprint(seen.doc) : null;
-    if (announcedAsMine || (print !== null && sent.includes(print))) {
+    if (announcedAsMine || sent.includes(print)) {
       // Our own save coming back. A late echo of an older one says nothing new.
       if (seen.revision <= known.revision && announcedAsMine) return;
       const landed = flight !== null && flight.print === print;

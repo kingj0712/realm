@@ -249,6 +249,19 @@ class World {
     this.pages.splice(this.pages.indexOf(page), 1);
     return this.open(page.area, page.admin);
   }
+  closeAll() {
+    this.pages.splice(0).forEach((page) => page.close());
+  }
+  // For what may never be quiet: pass() waits for the last message.
+  async passAtMost(ms: number, steps = 400) {
+    for (let left = ms; left > 0; left -= 250) {
+      await this.clock.pass(250);
+      for (; steps > 0 && this.pages.some((p) => p.wire.busy); steps--) {
+        this.pages.forEach((p) => p.wire.step());
+        await settled();
+      }
+    }
+  }
   // Deliver everything that is on its way.
   async deliver() {
     await settled();
@@ -370,13 +383,60 @@ describe('two devices', () => {
     stacked.tabs[0].items.forEach((it) => (it.x = 0));
     world.server.storeFromElsewhere(stacked);
     const pages = [world.open(), world.open()];
+    await world.deliver();
+    // On screen from here on. A store made after the wait would have nothing to
+    // save during it, whatever the engine does.
+    expect(pages.map((page) => page.doc.tabs[0].items[1].x)).not.toContain(0);
     await world.pass(5000);
     expect(world.server.revision).toBe(1);
-    expect(pages[0].doc.tabs[0].items[1].x).not.toBe(0);
     pages[0].actions.renameTab('home', 'House');
     await world.pass(1500);
     expect(world.server.revision).toBe(2);
     expect(pages[1].state.phase).toBe('saved');
+  });
+
+  it('settles after a snapshot with overlapping tiles is restored', async () => {
+    const { world, desk, wall } = await two();
+    const stacked = doc(['Home'], ['a', 'b']);
+    stacked.tabs[0].items.forEach((it) => (it.x = 0));
+    desk.actions.restoreVersion(stacked);
+    // Not on top of each other, as after a reload.
+    expect(desk.doc.tabs[0].items[1].x).not.toBe(0);
+    await world.passAtMost(5000);
+    expect(world.server.revision).toBe(2);
+    expect([desk.state.phase, wall.state.phase]).toEqual(['saved', 'saved']);
+  });
+});
+
+// Two windows of one browser share its localStorage, and nothing else.
+describe('two windows on one device', () => {
+  const extra = { type: 'value', w: 1, h: 2, props: {} };
+  async function windows() {
+    const world = new World();
+    world.server.storeFromElsewhere(doc(['Home'], ['a']));
+    const area = memoryArea();
+    const first = world.open(area);
+    const second = world.open(area);
+    await world.deliver();
+    return { world, area, first, second };
+  }
+
+  it('asks when the other window saved after the edits that were left behind', async () => {
+    const { world, area, first, second } = await windows();
+    first.wire.drop();
+    const mine = first.actions.addTile(extra);
+    const theirs = second.actions.addTile(extra);
+    await world.pass(3000);
+    expect(world.server.revision).toBe(2);
+    world.closeAll();
+
+    // The cached dashboard is revision 2 now, the edits were made on 1.
+    const again = world.open(area);
+    await world.pass(5000);
+    expect(again.state.phase).toBe('conflict');
+    expect(world.server.revision).toBe(2);
+    expect(JSON.stringify(world.server.dashboard)).toContain(theirs);
+    expect(JSON.stringify(again.doc)).toContain(mine);
   });
 });
 

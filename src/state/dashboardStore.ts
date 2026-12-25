@@ -373,8 +373,11 @@ export function createDashboardStore({
       },
 
       restoreVersion: (version) => {
-        const state = migrate(structuredClone(version));
-        if (!state) throw new Error('This snapshot is damaged and cannot be restored.');
+        const read = migrate(structuredClone(version));
+        if (!read) throw new Error('This snapshot is damaged and cannot be restored.');
+        // The snapshot Realm made before an overlap repair is a likely one to
+        // restore. On screen it is repaired again, as after a reload.
+        const state = repairState(read)?.state ?? read;
         // Snapshots shared between devices do not say which tab was open.
         const saysTab = typeof (version as Partial<DashboardState>).activeTabId === 'string';
         // A restore is one undo step, so restoring the wrong snapshot is
