@@ -2,14 +2,22 @@ import type { FC, ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { mdiPencil, mdiPencilOff } from '@mdi/js';
 import { Icon } from './Icon';
-import { useDashboardActions, useIsEditing } from '../state';
+import { useDashboard, useDashboardActions, useSyncState } from '../state';
 
 interface ShellProps {
   children: ReactNode;
 }
 
 const EditToggle: FC = () => {
-  const isEditing = useIsEditing();
+  // Not offered to someone who may not change the dashboard, and not before
+  // there is one. The button below creates the dashboard store, and the store
+  // has to wait until it is known where to load from.
+  const offered = useSyncState((s) => s.ready && s.canEdit);
+  return offered ? <EditButton /> : null;
+};
+
+const EditButton: FC = () => {
+  const isEditing = useDashboard((s) => s.isEditing);
   const { setEditing } = useDashboardActions();
   const location = useLocation();
   // Only show the edit toggle on the overview route (the only config-driven page right now).
@@ -24,6 +32,18 @@ const EditToggle: FC = () => {
     >
       <Icon path={isEditing ? mdiPencilOff : mdiPencil} size={14} />
     </button>
+  );
+};
+
+// Only a shared dashboard knows about the connection. Everything else says
+// online, as it always has.
+const ConnectionStatus: FC = () => {
+  const offline = useSyncState((s) => s.shared && s.problem === 'offline');
+  return (
+    <span className="shell__status">
+      <span className={`shell__dot${offline ? ' shell__dot--offline' : ''}`} aria-hidden />
+      {offline ? 'offline' : 'online'}
+    </span>
   );
 };
 
@@ -47,10 +67,7 @@ export const Shell: FC<ShellProps> = ({ children }) => (
         </NavLink>
       </nav>
       <EditToggle />
-      <span className="shell__status">
-        <span className="shell__dot" aria-hidden />
-        online
-      </span>
+      <ConnectionStatus />
     </header>
     <main className="shell__main">{children}</main>
   </div>

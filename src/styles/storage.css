@@ -1,0 +1,224 @@
+/* Where the dashboard is saved: the status in the edit toolbar, the slim bar,
+   the question when two devices changed the dashboard, and the frame that is
+   held before the first dashboard is known. Notes to self:
+   - Chrome, so neutral surfaces and the accent. No amber or red anywhere: an
+     edit that waits for the network is not a process alarm (visual-language.md
+     6.1).
+   - Everything to press here is --touch-always tall, on any pointer. */
+
+.storage-btn {
+  flex: none;
+  min-height: var(--touch-always);
+  padding: 0 var(--space-4);
+  background: var(--bg-overlay-control);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+  font: var(--type-control);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.storage-btn--quiet {
+  background: transparent;
+}
+@media (hover: hover) {
+  .storage-btn:hover {
+    background: var(--accent-bg);
+  }
+}
+
+/* The dot in the top bar without a connection: hollow, so it differs by shape
+   too. On a phone the dot is all there is. */
+.shell__dot--offline {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--on-surface-variant);
+}
+
+/* ---- status in the edit toolbar ---- */
+
+/* With a status the lead is two lines: the hint, then the status under it.
+   Together they are as tall as a button with its group label, so the toolbar
+   keeps the height it has without one. */
+.edit-banner__lead:has(.save-status) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  row-gap: 0;
+}
+.save-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  /* Takes the whole second line but adds nothing to the width the lead asks
+     for: a longer reason is cut off, it does not push the buttons around. */
+  grid-column: 1 / -1;
+  width: 0;
+  min-width: 100%;
+  height: var(--lh-20);
+  color: var(--on-surface-variant);
+}
+/* View only: there is nothing else in the lead then, so it takes the room it
+   needs. */
+.save-status:only-child {
+  width: auto;
+  min-width: 0;
+}
+.save-status__text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--type-meta);
+}
+.save-status--problem .save-status__label,
+.save-status--view-only .save-status__label {
+  color: var(--on-surface);
+}
+
+/* ---- the slim bar ---- */
+.storage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--pane-inset-x);
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+}
+.storage-bar__text {
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+.storage-bar--page {
+  margin-bottom: var(--grid-gutter);
+}
+/* Out of the flow, so the panes stay under the pointer. */
+.storage-bar--toolbar {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  /* From the padding box out to the toolbar's own edges. */
+  left: -1px;
+  right: -1px;
+  box-shadow: var(--shadow-overlay);
+}
+
+/* ---- two versions ---- */
+.conflict-dialog {
+  width: 560px;
+  padding: var(--space-5);
+  gap: var(--space-4);
+  overflow-y: auto;
+}
+/* Focus lands here only to get it into the dialog. The ring belongs on the
+   choices. */
+.conflict-dialog:focus-visible {
+  outline: none;
+}
+.conflict-dialog__title {
+  margin: 0;
+  font: var(--type-display);
+  color: var(--on-surface);
+}
+.conflict-dialog__text {
+  margin: 0;
+  max-width: 68ch;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.conflict-dialog__choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.conflict-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: var(--touch-always);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-overlay-control);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-md);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+@media (hover: hover) {
+  .conflict-choice:hover:not(:disabled) {
+    background: var(--accent-bg);
+  }
+}
+.conflict-choice:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.conflict-choice__title {
+  font: var(--type-title);
+  color: var(--on-surface);
+}
+.conflict-choice__size {
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+.conflict-choice__text {
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.conflict-dialog .storage-btn {
+  align-self: flex-end;
+}
+
+/* ---- before the first dashboard ---- */
+.dashboard-hold {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  /* On the pane content edge, where the tabs are about to start. */
+  padding: var(--space-3) var(--pane-inset-x);
+}
+.dashboard-hold__title,
+.dashboard-hold__text {
+  margin: 0;
+}
+.dashboard-hold__title {
+  font: var(--type-title);
+  color: var(--on-surface);
+}
+.dashboard-hold__text {
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.dashboard-hold .storage-btn {
+  margin-top: var(--space-3);
+}
+
+/* ---- Snapshots window ---- */
+.snap-modal--shared .snap-modal__btn,
+.snap-modal--shared .snap-modal__input {
+  min-height: var(--touch-always);
+}
+/* The window scrolls. A second scrolling list under the first would hide how
+   much is in it. */
+.snap-modal__list--copies {
+  max-height: none;
+}
+.snap-modal__group {
+  margin: var(--space-2) 0;
+  font: var(--type-title);
+  color: var(--on-surface);
+}
+
+@media (max-width: 600px) {
+  .storage-bar {
+    gap: var(--space-2);
+  }
+  .conflict-dialog {
+    padding: var(--space-4);
+  }
+  .conflict-dialog__choices {
+    grid-template-columns: 1fr;
+  }
+}

@@ -12,10 +12,11 @@
 //   Shift+Arrows      resize selected tile one cell
 //
 // Everything is skipped while the user is typing in a field, so native text
-// undo and arrow keys keep working there.
+// undo and arrow keys keep working there, and for someone who may not change
+// the dashboard.
 
 import { useEffect, useRef } from 'react';
-import { getDashboardStore } from '../state';
+import { dashboardSync, getDashboardStore } from '../state';
 import { removeTileWithUndo } from './tileCommands';
 
 // True when the focused element takes text. Walks down through shadow roots
@@ -48,6 +49,7 @@ export function useEditorShortcuts({ onOpenPalette }: { onOpenPalette: () => voi
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isTypingTarget()) return;
+      if (!dashboardSync.engine.getState().canEdit) return;
       const store = getDashboardStore();
       const { isEditing, selectedTileId, actions } = store.getState();
       const k = e.key.toLowerCase();

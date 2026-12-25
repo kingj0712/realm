@@ -15,13 +15,15 @@ import {
   useEditorShortcuts,
   type LayoutItem,
 } from '../edit';
-import { useActiveTab, useDashboard, useDashboardActions } from '../state';
+import { useActiveTab, useDashboard, useDashboardActions, useIsEditing } from '../state';
+import { StorageBar } from '../edit/StorageBar';
+import { ConflictDialog, useConflictDialog } from '../edit/ConflictDialog';
 import { TileErrorBoundary } from '../components/TileErrorBoundary';
 import { DashboardGrid, type GridTile } from '../layout/DashboardGrid';
 
 export const Overview: FC = () => {
   const activeTab = useActiveTab();
-  const isEditing = useDashboard((s) => s.isEditing);
+  const isEditing = useIsEditing();
   const selectedTileId = useDashboard((s) => s.selectedTileId);
   const focusTileId = useDashboard((s) => s.focusTileId);
   const { selectTile, duplicateTile, commitLayout } = useDashboardActions();
@@ -31,6 +33,7 @@ export const Overview: FC = () => {
   const [remapOpen, setRemapOpen] = useState(false);
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   const [starterOpen, setStarterOpen] = useState(false);
+  const conflict = useConflictDialog();
 
   useEditorShortcuts({ onOpenPalette: useCallback(() => setPaletteOpen(true), []) });
 
@@ -68,6 +71,7 @@ export const Overview: FC = () => {
         .filter(Boolean)
         .join(' ')}
     >
+      <StorageBar place="page" onChoose={conflict.open} />
       <TabBar />
       <AlarmChips entityIds={activeTab.alarmEntities ?? []} />
       <EditModeBanner
@@ -77,7 +81,9 @@ export const Overview: FC = () => {
         onOpenRemap={() => setRemapOpen(true)}
         onOpenSnapshots={() => setSnapshotsOpen(true)}
         onBuildFromHA={() => setStarterOpen(true)}
+        onChooseVersion={conflict.open}
       />
+      {conflict.isOpen && <ConflictDialog onLater={conflict.later} />}
       <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <AlarmsConfig open={alarmsConfigOpen} onClose={() => setAlarmsConfigOpen(false)} />
       <SampleBrowser open={templatesOpen} onClose={() => setTemplatesOpen(false)} />

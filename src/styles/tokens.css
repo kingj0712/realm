@@ -332,6 +332,10 @@
   /* Controls. --touch-min is the hit box and the row pitch; --control-h is what is drawn. */
   --touch-min: calc(32px * var(--canvas-scale));
   --control-h: calc(32px * var(--canvas-scale));
+  /* For the few controls that ask a question on whatever screen is at hand
+     (where the dashboard is saved, which version to use). 44px even where the
+     pointer query says fine: it lies on kiosks, see the note at the end. */
+  --touch-always: max(calc(44px * var(--canvas-scale)), var(--touch-min));
 
   /* Page */
   --grid-gutter: 8px; /* mirrors GRID_MARGIN in src/layout/grid.ts; change both */

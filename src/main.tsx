@@ -6,8 +6,10 @@ import type { HassLike } from './types';
 import tokensCss from './styles/tokens.css?inline';
 import componentsCss from './styles/components.css?inline';
 import paneCss from './styles/pane.css?inline';
+import storageCss from './styles/storage.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
+import { dashboardSync } from './state';
 // react-grid-layout ships its own stylesheets — pull them as ?inline so they
 // land inside our Shadow DOM along with the rest of Realm's CSS.
 import rglCss from 'react-grid-layout/css/styles.css?inline';
@@ -30,6 +32,13 @@ function ensureFonts(): void {
   document.head.appendChild(link);
 }
 
+// Is this page Home Assistant's own? Then a hass object is coming, even if it
+// was not set yet when the element was attached, and the dashboard waits for it
+// instead of flashing the browser's copy. False on `npm run dev`.
+function insideHomeAssistant(): boolean {
+  return document.querySelector('home-assistant') !== null;
+}
+
 // Custom element HA mounts when the user opens the Realm panel.
 // HA assigns hass/narrow/route/panel as properties on the element. When `hass`
 // is set we sync its states into our store (live wins over mock for collisions)
@@ -38,6 +47,7 @@ function ensureFonts(): void {
 class RealmPanel extends HTMLElement {
   private root: Root | null = null;
   private mountNode: HTMLElement | null = null;
+  private modalRoot: HTMLElement | null = null;
   // Mock store provides the demo baseline. syncFromLive overlays real HA
   // entities on top whenever HA pushes a `hass` property update.
   private store: HassStore = createMockStore();
@@ -48,6 +58,7 @@ class RealmPanel extends HTMLElement {
   set hass(value: HassLike | null | undefined) {
     this._hass = value ?? null;
     if (!value) return;
+    dashboardSync.setHass(value);
     // Installed before the first state sync on purpose: entities that turn
     // live in that sync then fetch recorded history straight away instead
     // of briefly getting generated demo history.
@@ -89,14 +100,31 @@ class RealmPanel extends HTMLElement {
   }
 
   connectedCallback() {
-    if (this.shadowRoot) return;
+    // Before the first render, which needs to know whether there is a
+    // dashboard to paint yet.
+    dashboardSync.mount(this, this._hass !== null || insideHomeAssistant());
+    if (!this.shadowRoot) this.buildShadow();
+    // Every time, not only on the first: another element may have claimed it.
+    setModalPortalRoot(this.modalRoot!);
 
+    this.root = createRoot(this.mountNode!);
+    this.root.render(
+      <StrictMode>
+        <App store={this.store} />
+      </StrictMode>,
+    );
+  }
+
+  // Once per element. HA can take the panel off the page and put the same
+  // element back (it does that after the browser tab was hidden for a while),
+  // and a shadow root cannot be attached twice.
+  private buildShadow() {
     ensureFonts();
 
     const shadow = this.attachShadow({ mode: 'open' });
 
     const style = document.createElement('style');
-    style.textContent = `${tokensCss}\n${componentsCss}\n${paneCss}\n${rglCss}\n${resizableCss}`;
+    style.textContent = `${tokensCss}\n${componentsCss}\n${paneCss}\n${storageCss}\n${rglCss}\n${resizableCss}`;
     shadow.appendChild(style);
 
     this.mountNode = document.createElement('div');
@@ -106,20 +134,14 @@ class RealmPanel extends HTMLElement {
     const modalRoot = document.createElement('div');
     modalRoot.id = 'realm-modal-root';
     shadow.appendChild(modalRoot);
-    setModalPortalRoot(modalRoot);
-
-    this.root = createRoot(this.mountNode);
-    this.root.render(
-      <StrictMode>
-        <App store={this.store} />
-      </StrictMode>,
-    );
+    this.modalRoot = modalRoot;
   }
 
   disconnectedCallback() {
     this.root?.unmount();
     this.root = null;
-    this.mountNode = null;
+    // Sends what is still waiting, then stops listening.
+    dashboardSync.unmount(this);
   }
 }
 
