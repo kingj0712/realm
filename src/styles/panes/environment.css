@@ -192,6 +192,8 @@
   position: absolute;
   top: 0;
   bottom: 0;
+  /* A day as cold as its night is a dot and not nothing. */
+  min-width: var(--space-1);
 }
 
 /* The full forecast, in the sheet the pane opens. */

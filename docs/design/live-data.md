@@ -123,7 +123,7 @@ export const useTodoItems = (entityId: string) => useLive(useMemo(() => todoQuer
 - The key says everything about the question. A window of days is in it, and `family` (the key without the window) lets a new day show the answer of the day before until it has its own.
 - Without an `entityId` it is about the house: live on a real install, a sample in the demo and in the catalog.
 - The store has them all in `HassStore.liveData`, and the link is private to the store. The command layer can use `liveData.watch` and `read` without React.
-- The pure part is tested with messages recorded from a real Home Assistant, kept as fixtures.
+- The pure part is tested with messages recorded from a real Home Assistant, kept as fixtures in `src/hass/live/fixtures/`.
 - `HistoryCache` stays the only owner of series over time. Statistics are a second provider inside it, not a second cache.
 
 ## 5. Proof

@@ -29,6 +29,7 @@ import type { ForecastDay } from '../../hass/live/forecast';
 import { useForecast, useHourlyForecast } from '../../hass/live/useForecast';
 import { fitLine } from '../pane/fitLine';
 import { HeroNote, useNoteFits } from './HeroNote';
+import { MARK_GAP, NOTE_ICON } from './heroNoteFit';
 import { WeatherGlyph } from './WeatherGlyph';
 
 interface WeatherTileProps {
@@ -65,7 +66,7 @@ function weatherStats(entity: HassEntity, format: (id: string, v: number, unit?:
 export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => {
   const display = useEntityDisplay(entityId);
   const { locale } = useHassEnv();
-  const { cls } = usePaneSize();
+  const { cls, h } = usePaneSize();
   // Only to know whether a partly cloudy sky has the sun or the moon in it.
   const night = useEntity('sun.sun')?.state === 'below_horizon';
   const [open, setOpen] = useState(false);
@@ -145,7 +146,8 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
             <StateWord text={condition} active />
           ) : (
             <>
-              <Hero value={text} unit={tempUnit} />
+              {/* A step smaller for -24 on a phone, where the sky beside it cut the 4 in half. */}
+              <Hero value={text} unit={tempUnit} lead={MARK_GAP + NOTE_ICON[h]} />
               <HeroNote
                 icon={(size) => <WeatherGlyph condition={entity.state} night={night} size={size} />}
                 text={named ? condition : undefined}
