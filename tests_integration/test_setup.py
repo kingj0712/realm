@@ -3,11 +3,13 @@
 from collections.abc import Callable
 import json
 from pathlib import Path
+import re
 from typing import Any
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
+from custom_components.realm import panel as panel_module
 from custom_components.realm.const import DOMAIN, ISSUE_PANEL
 from homeassistant.components import frontend, panel_custom
 from homeassistant.config_entries import (
@@ -124,6 +126,44 @@ async def test_reload_after_a_new_bundle(
     assert await (await client.get(module_url(hass))).text() == "// newer"
 
 
+async def test_an_address_never_keeps_another_bundle(
+    hass: HomeAssistant,
+    realm: MockConfigEntry,
+    bundle: Path,
+    hass_client_no_auth: ClientSessionGenerator,
+) -> None:
+    """HACS puts a new file in place long before the restart, and it can go back."""
+    client = await hass_client_no_auth()
+
+    async def get(url: str) -> tuple[str, bool]:
+        """Return what is at an address, and whether a browser keeps it."""
+        response = await client.get(url)
+        assert response.status == 200
+        cache = response.headers["Cache-Control"]
+        assert cache in ("public, max-age=2678400", "no-store")
+        return await response.text(), cache != "no-store"
+
+    old, first = bundle.read_text(), module_url(hass)
+    bundle.write_text("// newer")
+    # The old Realm is still running, so the old panel goes with it.
+    assert await get(first) == (old, True)
+    bundle.unlink()
+    assert await get(first) == (old, True)
+
+    bundle.write_text("// newer")
+    assert await hass.config_entries.async_reload(realm.entry_id)
+    assert await get(module_url(hass)) == ("// newer", True)
+    # A page from before the reload. It gets something that works, for this once.
+    assert await get(first) == ("// newer", False)
+    assert await get("/realm_static/realm.js") == ("// newer", False)
+
+    # Back to the old version, and so to the old address.
+    bundle.write_text(old)
+    assert await hass.config_entries.async_reload(realm.entry_id)
+    assert module_url(hass) == first
+    assert await get(first) == (old, True)
+
+
 async def test_a_reload_leaves_the_panel_where_it_is(
     hass: HomeAssistant, realm: MockConfigEntry, bundle: Path
 ) -> None:
@@ -181,6 +221,7 @@ async def test_panel_in_yaml(
     assert raised is not None
     assert raised.translation_key == "panel_in_yaml"
     assert raised.severity is ir.IssueSeverity.WARNING
+    assert raised.learn_more_url == panel_module.MOVE_DOCS
     # A restart forgets it, and only raises it again if the lines are still there.
     assert not raised.is_persistent
 
@@ -293,6 +334,28 @@ async def test_remove_and_add_again(
     assert await hass.config_entries.async_setup(again.entry_id)
     state, _ = await device.subscribe()
     assert state["dashboard"] == dashboard("Kept")
+
+
+def test_brand_images() -> None:
+    """What Home Assistant shows next to the name. It only looks for these files."""
+    for name, size in (("icon.png", 256), ("icon@2x.png", 512)):
+        data = (REPO / "custom_components/realm/brand" / name).read_bytes()
+        assert data.startswith(b"\x89PNG\r\n\x1a\n")
+        # Width and height are the first two numbers in the header.
+        assert [int.from_bytes(data[i : i + 4]) for i in (16, 20)] == [size, size]
+
+
+def test_links_into_the_readme() -> None:
+    """A heading that is reworded leaves a link that goes nowhere."""
+    lines = (REPO / "README.md").read_text(encoding="utf-8").splitlines()
+    # What GitHub makes of a heading.
+    anchors = {
+        re.sub(r"[^\w -]", "", line.lstrip("# ").lower()).replace(" ", "-")
+        for line in lines
+        if line.startswith("#")
+    }
+    for url in (panel_module.INSTALL_DOCS, panel_module.MOVE_DOCS):
+        assert url.partition("#")[2] in anchors
 
 
 def test_files_that_have_to_agree() -> None:

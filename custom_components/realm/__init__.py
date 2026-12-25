@@ -13,11 +13,12 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN
 from .panel import (
     BUNDLE,
+    DATA_BUNDLE,
     async_hide_panel,
     async_register_bundle,
     async_show_panel,
     async_withdraw_issue,
-    bundle_url,
+    read_bundle,
 )
 from .storage import HomeAssistantDisk, RealmStorage
 from .websocket_api import DATA_STORAGE, async_register_commands
@@ -29,26 +30,26 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up what can only be set up once per run, so not in async_setup_entry."""
     hass.data[DATA_STORAGE] = RealmStorage(HomeAssistantDisk(hass))
     async_register_commands(hass)
-    await async_register_bundle(hass)
+    async_register_bundle(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Open the stored dashboard and show the panel."""
     try:
-        module_url = await _async_open(hass)
+        await _async_open(hass)
     except ConfigEntryError:
         # After a reload the panel is still there. It has nothing behind it now.
         async_hide_panel(hass)
         raise
-    await async_show_panel(hass, module_url)
+    await async_show_panel(hass, hass.data[DATA_BUNDLE].url)
     return True
 
 
-async def _async_open(hass: HomeAssistant) -> str:
-    """Get everything ready that can go wrong. Returns the address of the bundle."""
+async def _async_open(hass: HomeAssistant) -> None:
+    """Get everything ready that can go wrong."""
     try:
-        module_url = await hass.async_add_executor_job(bundle_url)
+        bundle = await hass.async_add_executor_job(read_bundle)
     except OSError as err:
         raise ConfigEntryError(
             f"The panel is missing: {BUNDLE}. In a copy of the repository, run "
@@ -60,7 +61,7 @@ async def _async_open(hass: HomeAssistant) -> str:
         # A file from a newer Realm, or a disk that cannot be read. Stop here: with
         # an empty dashboard the next save would write over the one that is there.
         raise ConfigEntryError(f"Cannot read the stored dashboard: {err}") from err
-    return module_url
+    hass.data[DATA_BUNDLE] = bundle
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

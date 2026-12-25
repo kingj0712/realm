@@ -71,6 +71,7 @@ Install the integration next to it. Nothing you see changes yet: the panel from 
 
 1. Delete the Realm lines under `panel_custom:` and restart Home Assistant. The panel keeps its address, `/realm`.
 2. Delete `/config/www/realm`. The integration brings its own copy of the panel, and an update reaches every browser without clearing a cache.
+3. Open Realm on the device whose dashboard you want to keep and press _Save in Home Assistant_ in the bar at the top. Every device then shows that one. Do this once. The dashboard of any other browser stays in that browser: _Edit_, _Snapshots_, _Only in this browser_.
 
 From then on `npm run deploy` no longer changes what you see. Use `npm run deploy:integration`.
 
