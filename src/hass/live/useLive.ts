@@ -1,6 +1,26 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useHass, useHidesSamples } from '../HassProvider';
 import type { LiveQuery, LiveView } from './shared';
+
+// One answer outside a render: what is known now, and a call when that changes. For a
+// command that is done when a task or a notification has changed (`follows` in
+// components/pane/command.ts).
+export interface LiveSource<T> {
+  read: () => LiveView<T>;
+  watch: (listener: () => void) => () => void;
+}
+
+export function useLiveSource<T>(query: LiveQuery<T>): LiveSource<T> {
+  const store = useHass();
+  const hides = useHidesSamples();
+  return useMemo(
+    () => ({
+      read: () => store.liveData.read(query, hides),
+      watch: (listener) => store.liveData.watch(query, hides, listener),
+    }),
+    [store, query, hides],
+  );
+}
 
 // The answer to one question about live data, for the hooks beside this file. Each of
 // them makes a query and nothing more, and tiles use those, never this:
@@ -13,11 +33,6 @@ import type { LiveQuery, LiveView } from './shared';
 // still works, because the key decides what is shared, but every render of the pane
 // leaves and joins again.
 export function useLive<T>(query: LiveQuery<T>): LiveView<T> {
-  const store = useHass();
-  const hides = useHidesSamples();
-  const watch = useCallback(
-    (onChange: () => void) => store.liveData.watch(query, hides, onChange),
-    [store, query, hides],
-  );
-  return useSyncExternalStore(watch, () => store.liveData.read(query, hides));
+  const { watch, read } = useLiveSource(query);
+  return useSyncExternalStore(watch, read);
 }

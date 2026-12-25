@@ -11,7 +11,7 @@ Five panes look finished in the demo and are thin on a real install, because Hom
 | Weather                      | No forecast                             | `weather/subscribe_forecast`                         |
 | Calendar                     | The current or next event only          | `calendar/event/subscribe`, REST on older versions   |
 | To-do                        | A count, nothing to tick off            | `todo/item/subscribe`                                |
-| Notifications                | Nothing, unless a template sensor feeds it | `persistent_notification/subscribe` and the logbook |
+| Notifications                | Nothing, unless a template sensor feeds it | `persistent_notification/subscribe` and `history/stream` |
 | Bars, calendar map, long trends | At most ten days                     | `recorder/statistics_during_period`                  |
 
 The last row is the least visible and the most wrong. The recorder deletes raw history after **ten days** (`purge_keep_days`, default 10). Fourteen bars, a 28 day map and a 30 day tank trend cannot be filled from it, whatever we ask for. Statistics are kept for good, and a day of them is one row instead of thousands.
@@ -61,18 +61,38 @@ Subscriptions go through `hass.connection.subscribeMessage(callback, message, { 
 - `{ type: 'todo/item/subscribe', entity_id }`, events `{ items: [{ uid, summary, status: 'needs_action' | 'completed', due, description, ... }] }`.
 - Ticking off is `todo.update_item` with `{ item: uid, status }`, only with `supported_features & 4`. Without it the rows have no box.
 - A tick is a command like any other (`useCommand`, one topic per item): it is done when the subscription reports the new status, not when the call returns. The command layer watches an entity today, so it needs a way to be told that an item changed.
+- **Done has three forms.** Most lists report the new status. Todoist shows only what is open: the task is gone, or, when it repeats, back as an open one with its next date. All three are the answer to a tick (`hasStatus`).
 - An item without a `uid` cannot be ticked.
-- An empty state (unknown) is not an empty list.
+- An empty state (unknown) is not an empty list. A list that is starting up is sent as `{ items: [] }`, and its state can arrive a moment before or after its items: an empty answer beside a count of 3 is one that is not there yet.
 
 ### 3.4 Events of the house
 
 The pane becomes useful without a template sensor. Its feed is made of two things:
 
-- **Notifications of Home Assistant:** `{ type: 'persistent_notification/subscribe' }`, events `{ type: 'current' | 'added' | 'updated' | 'removed', notifications: { id: { notification_id, title, message, created_at } } }`. Each can be dismissed in the details window (`persistent_notification.dismiss`, `{ notification_id }`). Level: warning when the text of the title says failed, error, invalid or problem, otherwise info. The message is Markdown: show it as plain text, never as HTML.
-- **What happened:** `{ type: 'logbook/event_stream', start_time, entity_ids }`, events `{ events: [{ when, entity_id, state, ... }], partial? }`, `when` in seconds. The first message is the past and has `partial`, the second is the rest of it, often empty, and can take some seconds when the recorder is busy. Changes to and from `unavailable` and `unknown` are left out. A row only says what it became, so that takes a look at the row before it of the same entity. A lock also reports `locking` and `unlocking`. The words and the level come from `stateText`, so the feed says "Front door opened" the way the pane beside it does.
-- `entityIds` (new, optional) picks what is watched. Left out, it is everything that can matter: safety detectors, doors, garage and entry covers, locks, alarm panels, at most 40, in that order. Someone who chose entities gets only those.
+- **Notifications of Home Assistant:** `{ type: 'persistent_notification/subscribe' }`, events `{ type: 'current' | 'added' | 'updated' | 'removed', notifications: { id: { notification_id, title, message, created_at } } }`. They stay until somebody dismisses them, also after a day. Each can be dismissed in the details window (`persistent_notification.dismiss`, `{ notification_id }`, no target). Level: warning when the text of the title says failed, error, invalid or problem (of the message, when there is no title), otherwise info. The message is Markdown: show it as plain text, never as HTML.
+- **What happened:** `{ type: 'history/stream', start_time, entity_ids, no_attributes: true }`, events `{ states: { id: [{ s, lu, lc? }] }, start_time?, end_time? }`, times in seconds. The first message is the past and begins with the state each entity had at `start_time`. A second one has what was not in the database yet, and can come some seconds later. Then every change. Only the messages of the past have a `start_time`.
+
+**An event is a known state that differs from the known state before it.** Unavailable, unknown and what is on its way (opening, locking, arming, pending) are skipped, not compared with.
+
+**Not the logbook**, which this page asked for at first (`logbook/event_stream`). Tried on 2026.12.3:
+
+- After every restart it has an "off" for each contact that was offline while its radio came up, and not the `unavailable` before it, because that one had no state before it. Every door in the house was closed at 5:45, and nothing in the message says that it was not.
+- What changed during the restart is missing, for the same reason: a lock that was unlocked before it and locked after it.
+- It does not ask whether the user may read an entity. The history does.
+- An empty list of entities means all of them.
+
+**The words** come from `stateText`, through `changeText` beside it, so the feed says "Front door opened" the way the pane says Open. The level comes from there as well, with one exception: open and unlocked are a warning while they last, and the pane of the door says so. That a door was opened this morning is not a warning.
+
+**What repeats is folded.** Changes of one entity less than ten minutes apart are one line:
+
+- A door that opens and closes thirty times in an hour is "Garage door opened 30 times", with the time of the last one. Its window says since when. Above 99 it is "99+ times".
+- The way back is no line of its own when it follows within those ten minutes. After that it is news ("Garage door closed": it was open all afternoon).
+- The cover and the contact of one garage door, with the same words in the same minute, are one line.
+
+- `entityIds` (new, optional) picks what is watched. Left out, it is everything that can matter: safety detectors, doors, garage and entry covers, locks, alarm panels, at most 40, in that order, without what is hidden or a diagnostic. Someone who chose entities gets only those, and the notifications. Numbers and dates never are events.
 - The window is 24 hours, as the pane says.
-- `entityId` stays: a sensor with an `items` list works as before and then nothing else is asked.
+- Both parts are waited for, or the headline would be one thing and then another. When one of them is refused the other is shown.
+- `entityId` stays: a sensor with an `items` list works as before and then nothing else is asked. The sensor of the demo in a saved dashboard is nobody's choice: on a real install that pane has the events of the house.
 
 ### 3.5 Long history
 
@@ -101,7 +121,7 @@ src/hass/live/
   forecast.ts        Pure: messages in, ForecastDay[] and hours out
   calendar.ts        Pure: both shapes of an event in, AgendaEvent[] out
   todo.ts            Pure
-  events.ts          Pure: notifications and logbook rows in, FeedEvent[] out
+  events.ts          Pure: notifications and states in, FeedEvent[] out
   statistics.ts      Rows in, hours out, and how they are asked for. For HistoryCache only.
   batched.ts         What is asked for in one go, as one question
   use*.ts            One hook each: useForecast, useAgenda, useTodoItems, useHouseEvents
@@ -128,7 +148,8 @@ export const useTodoItems = (entityId: string) => useLive(useMemo(() => todoQuer
 - `read` answers `{ data }`, `'none'` or `'failed'` (a `null` that means trouble at the other end: what was there stays). A source that sends changes gets what it has so far as the second argument, and says `more: true` for a part that is not to be shown yet.
 - The key says everything about the question. A window of days is in it, and `family` (the key without the window) lets a new day show the answer of the day before until it has its own.
 - Without an `entityId` it is about the house: live on a real install, a sample in the demo and in the catalog.
-- The store has them all in `HassStore.liveData`, and the link is private to the store. The command layer can use `liveData.watch` and `read` without React.
+- The store has them all in `HassStore.liveData`, and the link is private to the store.
+- A command that is about something in there says so with `follows: { watch, done }` in its `CommandSpec`, in place of `done`. `watch` is that of `useLiveSource(query)`, and `done` looks at its `read()`. A command about the house itself (dismissing a notification) is `useCommand('')`: it goes out without a target.
 - The pure part is tested with messages recorded from a real Home Assistant, kept as fixtures in `src/hass/live/fixtures/`.
 - `HistoryCache` stays the only owner of series over time. Statistics are a second provider inside it, not a second cache. So the hook for days is with the other history hooks: `useHistoryDays` in `useHistory.ts`, `{ data, phase }` like the rest. The arithmetic (`resample`, `summarize`, `daysOf`) is in `historySeries.ts`.
 

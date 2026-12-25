@@ -1078,19 +1078,27 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'NotificationFeedTile',
     name: 'Notifications',
     category: 'Info',
-    description: 'What happened in the house, newest first, the serious ones marked.',
+    description: 'What happened in the house, and what Home Assistant has to say. The serious ones marked.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
-    defaultProps: { entityId: 'sensor.notifications', icon: 'mdiBell' },
+    // No entity: the pane finds the doors, locks and detectors of the house by itself.
+    defaultProps: { icon: 'mdiBell' },
     schema: {
-      entityId: { kind: 'entity', label: 'Entity' },
+      entityIds: {
+        kind: 'rows',
+        label: 'Watch only these (none: doors, locks, alarms and detectors)',
+        rowKind: 'simple-entities',
+        optional: true,
+      },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
       max: { kind: 'number', label: 'Max items', optional: true },
+      entityId: { kind: 'entity', label: 'Or a sensor with a list of its own', optional: true },
     },
     render: (p) => (
       <NotificationFeedTile
-        entityId={p.entityId as string}
+        entityId={p.entityId as string | undefined}
+        entityIds={p.entityIds as string[] | undefined}
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
         max={p.max as number | undefined}

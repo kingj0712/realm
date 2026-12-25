@@ -2,41 +2,12 @@
 // one day ends and the one before it begins. Pure; the tile draws it.
 import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
-import { DAY_MS } from '../../hass';
+import { DAY_MS, type FeedEvent } from '../../hass';
 import type { FormatLocale } from '../../format/locale';
 import { formatAge, formatClock, formatWhen } from '../../format/time';
 import { isoDay } from '../../format/zone';
-import type { HassEntity } from '../../types';
 import { FRAME, INSET_X, roomUnderLead } from '../pane/fit';
-
-export interface FeedEvent {
-  key: string;
-  // Epoch ms, null when the entry has no time that can be read.
-  at: number | null;
-  level: 'info' | 'warn' | 'alarm';
-  text: string;
-}
-
-// Newest first, whatever order they come in.
-export function readFeed(entity: HassEntity | null): FeedEvent[] {
-  const items = entity?.attributes.items;
-  if (!Array.isArray(items)) return [];
-  return items
-    .flatMap((raw, i): FeedEvent[] => {
-      const { time, level, text } = (raw ?? {}) as Record<string, unknown>;
-      if (typeof text !== 'string' || !text) return [];
-      const at = Date.parse(String(time ?? ''));
-      return [
-        {
-          key: `${String(time)}|${i}`,
-          at: Number.isFinite(at) ? at : null,
-          level: level === 'alarm' || level === 'warn' ? level : 'info',
-          text,
-        },
-      ];
-    })
-    .sort((a, b) => (b.at ?? -Infinity) - (a.at ?? -Infinity));
-}
+import { columnsThatFit } from '../pane/rows';
 
 // "12 min ago" for a day, then the day it was.
 export function whenText(event: FeedEvent, now: number, locale?: FormatLocale): string {
@@ -121,6 +92,9 @@ export interface FeedPlan {
 // Px a time and a sentence need beside each other (spec 4.8).
 const ONE_LINE = 280;
 export const STRIP_PX = 28 + 16;
+// The narrowest column of lines, and what stands between two (--col-gap-split).
+export const FEED_COLUMN_PX = 260;
+const COL_GAP_SPLIT = 32;
 
 export function planFeed(box: PaneBox, lines: number, recent: number): string {
   const { cls } = paneSizeFor(box.w, box.h);
@@ -131,7 +105,9 @@ export function planFeed(box: PaneBox, lines: number, recent: number): string {
   if (cls === 'W') return plan(20, 'beside', box.w > 1000 ? 3 : 1, false);
   if (cls === 'L') return plan(lines * 32 <= box.h - FRAME ? 32 : 24, 'beside', 1, true);
   const under = roomUnderLead(box);
-  const columns = cls === 'XL' ? 2 : 1;
+  // Beside the sidebar of Home Assistant an XL pane has room for one.
+  const columns =
+    cls === 'XL' ? Math.min(2, columnsThatFit(box.w - 2 * INSET_X, FEED_COLUMN_PX, COL_GAP_SPLIT)) : 1;
   const down = Math.ceil(lines / columns);
   const low = slim ? 40 : 24;
   const strip = down * low <= under - STRIP_PX;

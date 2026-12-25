@@ -1,0 +1,220 @@
+{
+  "about": "todo/item/subscribe on a local list, with the services Realm uses.",
+  "homeAssistant": "2026.12.3",
+  "recordedAt": "2026-12-25T05:11:30.456Z",
+  "takes": [
+    {
+      "about": "an empty list",
+      "sent": {
+        "type": "todo/item/subscribe",
+        "entity_id": "todo.groceries"
+      },
+      "events": [
+        {
+          "items": []
+        }
+      ]
+    },
+    {
+      "about": "three items. Bread is done (by its uid), Eggs are added, Milk is renamed, Bread is not done after all, Eggs are removed",
+      "sent": {
+        "type": "todo/item/subscribe",
+        "entity_id": "todo.groceries"
+      },
+      "events": [
+        {
+          "items": [
+            {
+              "summary": "Milk",
+              "uid": "a2047e5c-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Bread",
+              "uid": "a2062e64-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26",
+              "description": "The dark one",
+              "completed": null
+            },
+            {
+              "summary": "Call the bakery",
+              "uid": "a207c350-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26T09:30:00-05:00",
+              "description": null,
+              "completed": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "summary": "Milk",
+              "uid": "a2047e5c-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Bread",
+              "uid": "a2062e64-0021-11f2-8c56-a249024ceff8",
+              "status": "completed",
+              "due": "2026-12-26",
+              "description": "The dark one",
+              "completed": "2026-12-25T05:11:26.867827+00:00"
+            },
+            {
+              "summary": "Call the bakery",
+              "uid": "a207c350-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26T09:30:00-05:00",
+              "description": null,
+              "completed": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "summary": "Milk",
+              "uid": "a2047e5c-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Bread",
+              "uid": "a2062e64-0021-11f2-8c56-a249024ceff8",
+              "status": "completed",
+              "due": "2026-12-26",
+              "description": "The dark one",
+              "completed": "2026-12-25T05:11:26.867827+00:00"
+            },
+            {
+              "summary": "Call the bakery",
+              "uid": "a207c350-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26T09:30:00-05:00",
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Eggs",
+              "uid": "a3512e40-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "summary": "Oat milk",
+              "uid": "a2047e5c-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Bread",
+              "uid": "a2062e64-0021-11f2-8c56-a249024ceff8",
+              "status": "completed",
+              "due": "2026-12-26",
+              "description": "The dark one",
+              "completed": "2026-12-25T05:11:26.867827+00:00"
+            },
+            {
+              "summary": "Call the bakery",
+              "uid": "a207c350-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26T09:30:00-05:00",
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Eggs",
+              "uid": "a3512e40-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "summary": "Oat milk",
+              "uid": "a2047e5c-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Bread",
+              "uid": "a2062e64-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26",
+              "description": "The dark one",
+              "completed": null
+            },
+            {
+              "summary": "Call the bakery",
+              "uid": "a207c350-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26T09:30:00-05:00",
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Eggs",
+              "uid": "a3512e40-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "summary": "Oat milk",
+              "uid": "a2047e5c-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": null,
+              "description": null,
+              "completed": null
+            },
+            {
+              "summary": "Bread",
+              "uid": "a2062e64-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26",
+              "description": "The dark one",
+              "completed": null
+            },
+            {
+              "summary": "Call the bakery",
+              "uid": "a207c350-0021-11f2-8c56-a249024ceff8",
+              "status": "needs_action",
+              "due": "2026-12-26T09:30:00-05:00",
+              "description": null,
+              "completed": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

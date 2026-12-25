@@ -56,6 +56,10 @@ interface CommandCall {
   // Leave it out for something that has no state to report (a scene, a script, a
   // button): the pane then says Sent.
   done?: (entity: HassEntity, before?: HassEntity | null) => boolean;
+  // In place of `done`, for what is not in the state of the entity: one task of a list,
+  // a notification. `watch` says when something may have changed, and `done` is asked
+  // again. A hook for live data has the first ready made (LiveSource in hass/live).
+  follows?: { watch: (look: () => void) => () => void; done: () => boolean };
   // For a value the device may round, or hold to limits of its own: what it
   // reports about this topic. When the time is up and that has moved, it did
   // answer, and its answer stands.
@@ -142,7 +146,7 @@ interface Flight {
   // comes later (radio stacks give up after we do) is not told a second time.
   over: boolean;
   timers: ReturnType<typeof setTimeout>[];
-  offEntity: (() => void) | null;
+  offReport: (() => void) | null;
   offToast: (() => void) | null;
 }
 
@@ -152,6 +156,8 @@ export class CommandTracker {
   private readonly listeners = new Set<() => void>();
   private count = 0;
 
+  // An empty id for a command that is about the house and not about one device, such as
+  // dismissing a notification. It goes out without a target.
   constructor(
     private readonly store: HassStore,
     private readonly entityId: string,
@@ -183,7 +189,7 @@ export class CommandTracker {
       this.forget(flight);
     }
 
-    const target = { entity_id: this.entityId };
+    const target = this.entityId ? { entity_id: this.entityId } : {};
     sentByPane.add(target);
     const flight: Flight = {
       spec,
@@ -193,7 +199,7 @@ export class CommandTracker {
       news: this.next(),
       over: false,
       timers: [],
-      offEntity: null,
+      offReport: null,
       offToast: null,
     };
     this.flights.set(topic, flight);
@@ -203,7 +209,9 @@ export class CommandTracker {
       offEvents();
       this.answered(event, flight);
     });
-    if (spec.done) flight.offEntity = this.store.subscribe(this.entityId, () => this.look(flight));
+    const look = () => this.look(flight);
+    if (spec.follows) flight.offReport = spec.follows.watch(look);
+    else if (spec.done) flight.offReport = this.store.subscribe(this.entityId, look);
     this.later(flight, PENDING_AFTER_MS, () => {
       flight.phase = 'pending';
       this.show();
@@ -224,16 +232,19 @@ export class CommandTracker {
     }
     // The pane went away, or the device reported while the call was still going.
     if (!this.isOut(flight) || flight.phase === 'confirmed') return;
-    if (flight.spec.done) this.look(flight);
+    if (flight.spec.done || flight.spec.follows) this.look(flight);
     // Also after "No response": a script that took the call late did take it.
     else this.succeed(flight, 'delivered', DELIVERED_MS);
   }
 
   // Does the device say so by now?
   private look(flight: Flight): void {
+    const { done, follows } = flight.spec;
     const entity = this.store.getEntity(this.entityId);
-    // Dropping off the network is not turning on.
-    if (!entity || !isKnownState(entity.state) || !flight.spec.done?.(entity, flight.before)) return;
+    // Dropping off the network is not turning on, and a list that is gone has no task
+    // ticked off.
+    if (this.entityId && (!entity || !isKnownState(entity.state))) return;
+    if (follows ? !follows.done() : !entity || !done?.(entity, flight.before)) return;
     this.succeed(flight, 'confirmed', CONFIRMED_MS);
   }
 
@@ -274,7 +285,7 @@ export class CommandTracker {
     const name = this.store.getEntity(this.entityId)?.attributes.friendly_name;
     flight.offToast = pushToast({
       kind: 'error',
-      title: typeof name === 'string' ? name : this.entityId,
+      title: typeof name === 'string' ? name : this.entityId || 'Home Assistant',
       detail: `${spec.says ?? spec.what}: ${reason}`,
       action: spec.retry === false ? undefined : { label: 'Retry', run: () => this.send(spec) },
       durationMs: TOAST_MS,
@@ -312,8 +323,8 @@ export class CommandTracker {
 
   private forget(flight: Flight): void {
     this.clearTimers(flight);
-    flight.offEntity?.();
-    flight.offEntity = null;
+    flight.offReport?.();
+    flight.offReport = null;
     if (this.isOut(flight)) this.flights.delete(flight.topic);
   }
 

@@ -219,6 +219,9 @@
 .task.is-asked .task__box {
   color: var(--accent);
 }
+.task__box.is-empty {
+  visibility: hidden;
+}
 .task {
   display: flex;
   min-width: 0;
@@ -250,6 +253,9 @@
   font: var(--type-body);
   color: var(--on-surface-muted);
   margin: 0 0 var(--space-2) var(--space-5);
+  /* Written by somebody, with lines of their own and sometimes a link. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .list-window__head {
   font: var(--type-label);
@@ -257,7 +263,13 @@
   text-transform: uppercase;
   color: var(--on-surface-muted);
 }
-.list-window__head:not(:first-child) {
+.list-window__note {
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+/* Alone among the rows, or on top of the first row it is about. */
+.list-window__head:not(:first-child),
+.list-window > :not(:first-child) > .list-window__head {
   margin-top: var(--space-4);
 }
 
@@ -333,11 +345,29 @@
   display: flex;
   flex-direction: column;
 }
-.feed-window .feed__row {
-  min-height: var(--row-h);
+.feed-window:focus {
+  outline: none;
 }
+/* On the first line of the text, which can have many. */
+.feed-window .feed__row {
+  grid-template-columns: var(--feed-time-w) 14px minmax(0, 1fr) auto;
+  align-items: start;
+  padding-block: 2px;
+}
+.feed-window .feed__mark {
+  height: var(--lh-20);
+}
+.feed-window .feed__time {
+  line-height: var(--lh-20);
+}
+/* What somebody wrote, with its own line breaks and addresses as long as they are. */
 .feed-window .feed__text {
-  white-space: normal;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.feed__more {
+  display: block;
+  color: var(--on-surface-variant);
 }
 
 /* The last day, a tick for everything that happened. */

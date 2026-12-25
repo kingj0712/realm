@@ -12,11 +12,12 @@ import {
   type Zone,
 } from './irrigation';
 import { fitTable, tableOf, type TableCell } from './areaTable';
-import { byDay, isDay, lastDay, type FeedEvent } from './feed';
+import { byDay, isDay, lastDay, planFeed, readFeedPlan } from './feed';
 import { homeStats, lastMove, planPeople, readPeoplePlan, stayedPut, type Person } from './people';
 import { planMetrics, readMetricPlan } from './metrics';
 import { fitLine } from '../pane/fitLine';
-import { dueText, isLate, planTodo, readTasks, readTodoPlan, type TodoItem } from './todo';
+import type { FeedEvent, TodoItem } from '../../hass';
+import { dueText, isLate, planTodo, readTodoPlan } from './todo';
 
 // The arithmetic of the list panes. What the panes themselves say is in
 // listTiles.test.tsx.
@@ -223,13 +224,6 @@ describe('to do', () => {
     expect(dueText(task('2026-12-20', 'completed'), NOW, en)).toBe('');
   });
 
-  it('knows a list that keeps its items to itself', () => {
-    const list = (attributes: Record<string, unknown>) => ({ attributes }) as HassEntity;
-    expect(readTasks(list({}))).toBeNull();
-    expect(readTasks(null)).toBeNull();
-    expect(readTasks(list({ items: [] }))).toEqual([]);
-  });
-
   it('never drops an open task for one that is done', () => {
     const plan = (box: { w: number; h: number }, open: number, done: number) =>
       readTodoPlan(planTodo(box, open, done, 32));
@@ -269,6 +263,14 @@ describe('notifications', () => {
     ]);
     // Under a headline of yesterday, yesterday goes without saying.
     expect(byDay([event('c', 22)], NOW, en, event('b', 20)).some(isDay)).toBe(false);
+  });
+
+  it('makes two columns only where two fit', () => {
+    const plan = (w: number) => readFeedPlan(planFeed({ w, h: 328 }, 8, 8));
+    expect(plan(680)).toMatchObject({ columns: 2, rowPx: 32 });
+    // 1440 with the sidebar of Home Assistant: eight lines under each other, or most of
+    // them are left out over an empty half.
+    expect(plan(572)).toMatchObject({ columns: 1, rowPx: 24 });
   });
 
   it('counts the serious ones of the last day, worst first', () => {

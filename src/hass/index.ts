@@ -29,3 +29,8 @@ export type { LiveView } from './live/shared';
 export { siblingId } from './sibling';
 export { getEntityDisplayState, type EntityDisplayState } from './entityDisplayState';
 export { useClassifier, useEntityDisplay } from './useEntityDisplay';
+export { useTodoItems, useTodoSource } from './live/useTodoItems';
+export { hasStatus, type TodoItem } from './live/todo';
+export type { LiveSource } from './live/useLive';
+export { useHouseEvents, useNotificationSource } from './live/useHouseEvents';
+export { readItems, type FeedEvent } from './live/events';

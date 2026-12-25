@@ -4,28 +4,11 @@ import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
 import type { FormatLocale } from '../../format/locale';
 import { calendarDaysBetween, formatWhen, isDateOnly, parseHaDate } from '../../format/time';
-import type { HassEntity } from '../../types';
+import type { TodoItem } from '../../hass';
 import { FRAME, FRAME_SHORT, GROUP_GAP, INSET_X, NUMERAL_PX, TOUCH_FINE, roomUnderLead } from '../pane/fit';
 import { columnsThatFit } from '../pane/rows';
 
-export interface TodoItem {
-  uid: string;
-  summary: string;
-  status: 'needs_action' | 'completed';
-  // A date, or a date and a time. Home Assistant's own names for both.
-  due?: string;
-  description?: string;
-}
-
 export const isDone = (item: TodoItem) => item.status === 'completed';
-
-// Null when the entity does not carry its items. Home Assistant's own to-do lists
-// do not: their state is the number of open ones, and that is all a pane can say.
-export function readTasks(entity: HassEntity | null): TodoItem[] | null {
-  const items = entity?.attributes.items;
-  if (!Array.isArray(items)) return null;
-  return items.filter((i): i is TodoItem => i != null && typeof i.summary === 'string');
-}
 
 export function isLate(item: TodoItem, now: number, locale?: FormatLocale): boolean {
   if (!item.due || isDone(item)) return false;

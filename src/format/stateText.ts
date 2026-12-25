@@ -74,6 +74,20 @@ const BINARY_SENSOR: Record<string, OnOff> = {
   window: OPENING,
 };
 
+// Plain words for what is wrong, long form and short, for an alarm pane. The short one is
+// for a pane where the long one would have to be printed smaller (see StateWord).
+export const DETECTED: Record<string, readonly [long: string, short: string]> = {
+  smoke: ['Smoke detected', 'Smoke'],
+  moisture: ['Leak detected', 'Leak'],
+  carbon_monoxide: ['CO detected', 'CO'],
+  gas: ['Gas detected', 'Gas'],
+  glass_break: ['Glass broken', 'Glass'],
+  safety: ['Unsafe', 'Unsafe'],
+  tamper: ['Tampered', 'Tamper'],
+  cold: ['Too cold', 'Cold'],
+  heat: ['Too hot', 'Hot'],
+};
+
 // Words follow Home Assistant's own frontend where it has them. clear-night is
 // "Clear" because the moon icon already says it is night.
 const WEATHER: Record<string, StateText> = {
@@ -336,4 +350,75 @@ export function stateText(
     return lookup(subject, state, deviceClass)?.text ?? fallbackText(subject, state);
   }
   return entityStateText(subject, typeof second === 'object' ? second : {});
+}
+
+// ---- what happened -------------------------------------------------------
+
+// The word of a state as the verb of a change. A word that is not in here goes behind a
+// colon, as it stands on the pane: "Washer: Rinse", "Ann: Work".
+const VERBS: Record<string, string> = {
+  Open: 'opened',
+  Closed: 'closed',
+  Locked: 'locked',
+  Unlocked: 'unlocked',
+  Jammed: 'jammed',
+  On: 'turned on',
+  Off: 'turned off',
+  Disarmed: 'disarmed',
+  Triggered: 'triggered',
+  Connected: 'connected',
+  Disconnected: 'disconnected',
+  'Plugged in': 'plugged in',
+  Unplugged: 'unplugged',
+};
+
+// These have no state of their own. What they report is the moment it happened.
+const MOMENTS: Record<string, string> = {
+  scene: 'activated',
+  button: 'pressed',
+  input_button: 'pressed',
+  event: 'reported',
+};
+export const isMoment = (entityId: string): boolean => own(MOMENTS, domainOf(entityId)) != null;
+
+// "Hallway: Detected" does not say what.
+const WHAT: Record<string, string> = {
+  motion: 'Motion detected',
+  occupancy: 'Occupancy detected',
+  sound: 'Sound detected',
+  vibration: 'Vibration detected',
+};
+function whatText(text: string, deviceClass: string | undefined): string {
+  if (text !== 'Detected' && text !== 'Leak') return text;
+  return own(DETECTED, deviceClass)?.[0] ?? own(WHAT, deviceClass) ?? text;
+}
+
+const OPENINGS = new Set(['door', 'garage_door', 'window', 'opening', 'lock']);
+// A way into the house, for which open or unlocked is a warning while it lasts.
+const isWayIn = (entity: HassEntity): boolean => {
+  const domain = domainOf(entity.entity_id);
+  return domain === 'lock' || domain === 'cover' || OPENINGS.has(deviceClassOf(entity) ?? '');
+};
+
+// The entity as it became `entity.state`, for a log: "Front door opened", "Basement water
+// leak detected", "Kitchen: Smoke detected". In the words of its pane.
+//
+// Notes to self: an open door is a warning for as long as it is open, and its pane says
+// so. That it was opened this morning is not one. With a warning for every time somebody
+// went out, the log was a column of triangles and the one that mattered was lost in it.
+export function changeText(entity: HassEntity, name: string, opts: StateTextOptions = {}): StateText {
+  const moment = own(MOMENTS, domainOf(entity.entity_id));
+  if (moment) return word(`${name} ${moment}`, 'idle');
+  const { text, status } = stateText(entity, opts);
+  const level = status === 'warn' && isWayIn(entity) ? ACTIVE : status;
+  // The verbs are English. Another language has Home Assistant's own word.
+  if (!isEnglishLanguage(opts.language)) return word(`${name}: ${text}`, level);
+  const verb = own(VERBS, text) ?? (/^Armed\b/.test(text) ? text.toLowerCase() : undefined);
+  if (verb) return word(`${name} ${verb}`, level);
+  const what = whatText(text, deviceClassOf(entity));
+  // A detector is often named after what it looks for: "Basement water leak".
+  const [noun, ...rest] = what.split(' ');
+  return what !== text && name.toLowerCase().endsWith(noun.toLowerCase())
+    ? word(`${name} ${rest.join(' ')}`, level)
+    : word(`${name}: ${what}`, level);
 }
