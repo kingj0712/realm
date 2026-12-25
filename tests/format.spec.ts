@@ -295,7 +295,7 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await openSeeded(page);
     const gone = tile(page, 'value-gone');
     const action = gone.locator('.missing-state__action');
-    await expect(action).toHaveText('Remap');
+    await expect(action).toHaveText('Replace');
     await expect(action).toBeHidden();
     await expect(tile(page, 'value-empty').locator('.missing-state__action')).toBeHidden();
 

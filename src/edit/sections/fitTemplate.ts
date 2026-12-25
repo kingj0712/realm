@@ -23,7 +23,7 @@ export interface Fitted {
   total: number;
 }
 
-const words = (text: string): Set<string> =>
+export const wordsOf = (text: string): Set<string> =>
   new Set(
     text
       .toLowerCase()
@@ -41,10 +41,13 @@ const NOISE = new Set(
 
 // 0 to 1: how many of the words of the sample the other one has. "Front porch" and
 // "Porch camera" are half alike.
-function likeness(sample: Thing | undefined, thing: Thing): number {
+export function likeness(
+  sample: Pick<Thing, 'id' | 'name'> | undefined,
+  thing: Pick<Thing, 'id' | 'name'>,
+): number {
   if (!sample) return 0;
-  const wanted = new Set([...words(sample.name), ...words(sample.id)]);
-  const has = new Set([...words(thing.name), ...words(thing.id)]);
+  const wanted = new Set([...wordsOf(sample.name), ...wordsOf(sample.id)]);
+  const has = new Set([...wordsOf(thing.name), ...wordsOf(thing.id)]);
   if (wanted.size === 0) return 0;
   return [...wanted].filter((word) => has.has(word)).length / wanted.size;
 }
@@ -52,7 +55,7 @@ function likeness(sample: Thing | undefined, thing: Thing): number {
 const isNumberLook = (look: Look): boolean => look.purpose === 'readings';
 
 // How well a thing takes the place of the sample a pane is about. 0 when it does not.
-function likes(look: Look, sample: Thing | undefined, thing: Thing, house: House): number {
+export function likes(look: Look, sample: Thing | undefined, thing: Thing, house: House): number {
   if (!thing.reported || thing.category === 'config' || look.main!(thing, house) <= 0) return 0;
   const alike = likeness(sample, thing);
   let kind = 0;
@@ -133,7 +136,7 @@ const devicesLike: (look: Look) => Compose = (look) => (props, sample, house) =>
       if (!list) return [];
       const things = findEntityIds(list.props).flatMap((id) => house.things.get(id) ?? []);
       const shared = new Set(things.map(kindOf).filter((kind) => kinds.has(kind))).size;
-      const alike = name && [...words(name)].some((word) => words(device.name).has(word)) ? 3 : 0;
+      const alike = name && [...wordsOf(name)].some((word) => wordsOf(device.name).has(word)) ? 3 : 0;
       return shared + alike >= 2 ? [{ list, points: shared + alike }] : [];
     })
     .sort((a, b) => b.points - a.points)[0];

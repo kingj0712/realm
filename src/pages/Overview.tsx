@@ -7,7 +7,7 @@ import {
   EditDock,
   Inspector,
   Palette,
-  RemapEntitiesModal,
+  ReplaceDevices,
   SampleOffer,
   ShortcutSheet,
   SnapshotsModal,
@@ -28,7 +28,7 @@ import { TileErrorBoundary } from '../components/TileErrorBoundary';
 import type { GridTile } from '../layout/DashboardGrid';
 
 // The windows of edit mode. One at a time.
-type Window = 'palette' | 'alarms' | 'templates' | 'remap' | 'snapshots' | 'home' | 'help';
+type Window = 'palette' | 'alarms' | 'templates' | 'replace' | 'snapshots' | 'home' | 'help';
 
 export const Overview: FC = () => {
   const activeTab = useActiveTab();
@@ -81,7 +81,7 @@ export const Overview: FC = () => {
         onAddPane={() => setOpen('palette')}
         onOpenAlarms={() => setOpen('alarms')}
         onOpenTemplates={() => setOpen('templates')}
-        onReplaceDevices={() => setOpen('remap')}
+        onReplaceDevices={() => setOpen('replace')}
         onOpenSnapshots={() => setOpen('snapshots')}
         onBuildFromHome={() => setOpen('home')}
         onOpenHelp={() => setOpen('help')}
@@ -98,7 +98,7 @@ export const Overview: FC = () => {
       <Palette open={open === 'palette'} onClose={close} />
       <AlarmsConfig open={open === 'alarms'} onClose={close} />
       {open === 'templates' && <Templates onClose={close} />}
-      <RemapEntitiesModal open={open === 'remap'} onClose={close} />
+      {open === 'replace' && <ReplaceDevices onClose={close} />}
       <SnapshotsModal open={open === 'snapshots'} onClose={close} />
       {open === 'home' && <BuildHome onClose={close} />}
       {open === 'help' && <ShortcutSheet onClose={close} />}
