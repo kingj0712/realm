@@ -300,6 +300,17 @@ function presence(): PaneSpec {
   });
 }
 
+// The number behind the high water alarm on top of the same column, with the mark it has
+// passed. Without limits it said 12.4 on a calm blue bar under a red pane.
+const sumpLevel = () =>
+  pane('BarTile', 'S', {
+    entityId: 'sensor.sump_pit_level',
+    icon: 'mdiWater',
+    min: 0,
+    max: 20,
+    thresholds: { warn: { gt: 10 }, alarm: { gt: 12 } },
+  });
+
 // A bar with the marks of the tanks: warn under a quarter, act under a tenth.
 const softenerSalt = () =>
   pane('BarTile', 'S', {
@@ -460,8 +471,8 @@ export function homesteadOpsLayout(): LayoutItem[] {
         propaneTank(),
         pane('GeneratorTile', 'M'),
       ],
-      // BarTile defaults to the sump pit level, DonutTile to the UPS battery.
-      [pane('BarTile', 'S'), softenerSalt(), pane('DonutTile', 'S'), boilerGauge('S')],
+      // DonutTile defaults to the UPS battery.
+      [sumpLevel(), softenerSalt(), pane('DonutTile', 'S'), boilerGauge('S')],
     ),
 
     // The brief is the wide pane, so it takes the left edge. It shows an

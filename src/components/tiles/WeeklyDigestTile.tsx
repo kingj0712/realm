@@ -67,6 +67,16 @@ const FOOT = 24;
 // The columns of .digest__columns: --digest-col-min and --col-gap-split.
 const COLUMN_MIN = 272;
 const COLUMN_GAP = 32;
+// Px of nothing under the text that are more than the gap after a paragraph.
+const HOLE = 60;
+
+// Px between the last thing that is in the frame and the bottom of its column.
+function blankUnder(el: HTMLElement): number {
+  const box = el.getBoundingClientRect();
+  const seen = [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.left < box.right - 1);
+  const last = seen[seen.length - 1];
+  return last ? box.bottom - last.bottom : 0;
+}
 
 // The pane's view of a digest: from the first line down, in as many columns as
 // have room, as far as the pane is tall. A pane never scrolls; the rest is in the
@@ -79,9 +89,10 @@ const COLUMN_GAP = 32;
 // whether anything went over the edge.
 const DigestExcerpt: FC<{
   blocks: readonly DigestBlock[];
-  short: boolean;
+  // The header says that there is more, and the text has all of the height.
+  inHeader: boolean;
   onCut: (cut: boolean) => void;
-}> = ({ blocks, short, onCut }) => {
+}> = ({ blocks, inHeader, onCut }) => {
   const frame = useRef<HTMLDivElement | null>(null);
   const text = useRef<HTMLDivElement | null>(null);
   const [cut, setCut] = useState(false);
@@ -93,28 +104,37 @@ const DigestExcerpt: FC<{
     const measure = () => {
       const room = outer.clientHeight;
       if (room === 0) return;
+      const n = Math.max(1, Math.floor((el.clientWidth + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP)));
+      // A section stays in one column where there is more than one: its last line on top
+      // of the next column reads like an item without a name. Not when that leaves a hole
+      // under the last one, or a single column half empty.
+      el.classList.toggle('is-whole', n > 1);
+      el.classList.remove('is-split');
       // First with all of the height. Only when that is not enough does the text
       // give up the height of the foot, so the answer does not depend on whether
       // the foot is there already.
       el.style.height = `${room}px`;
       const over = el.scrollWidth > el.clientWidth + 1;
-      if (over && !short) el.style.height = `${room - FOOT}px`;
+      if (over && !inHeader) el.style.height = `${room - FOOT}px`;
+      if (over && n > 1 && blankUnder(el) > HOLE) {
+        el.classList.remove('is-whole');
+        el.classList.add('is-split');
+      }
       // How wide the last column is, for the fade at its end.
-      const n = Math.max(1, Math.floor((el.clientWidth + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP)));
       el.style.setProperty('--digest-last', `${(el.clientWidth - (n - 1) * COLUMN_GAP) / n}px`);
       setCut(over);
       onCut(over);
     };
     measure();
     return observeSize(outer, measure);
-  }, [blocks, short, onCut]);
+  }, [blocks, inHeader, onCut]);
 
   return (
     <div ref={frame} className={`digest${cut ? ' is-cut' : ''}`}>
       <div ref={text} className="digest__columns">
         <DigestBlocks blocks={blocks} />
       </div>
-      {cut && !short && <div className="digest__more">Read more</div>}
+      {cut && !inHeader && <div className="digest__more">Read more</div>}
     </div>
   );
 };
@@ -135,6 +155,8 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
   const { h } = usePaneSize();
   // Under this the words would cost the pane its name.
   const roomForMore = usePaneValue((box) => box.w >= 300);
+  // Two columns: a foot under them would cost each a line, for two words under the first.
+  const columns = usePaneValue((box) => box.w - 24 >= 2 * COLUMN_MIN + COLUMN_GAP);
 
   const [data, setData] = useState<DigestPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -185,9 +207,9 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
     return <MissingTile label={title} icon={icon} state={state} ghost="none" />;
   }
 
-  const short = h === 'short';
+  const inHeader = h === 'short' || columns;
   const date = sampleMode ? undefined : data?.date;
-  const more = short && cut && roomForMore ? 'Read more' : undefined;
+  const more = inHeader && cut && roomForMore ? 'Read more' : undefined;
   return (
     <>
       {/* The modal is a sibling, not a child, so clicks inside it do not bubble
@@ -202,7 +224,7 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
         meta={[date, more].filter(Boolean).join(', ') || undefined}
         onClick={() => setOpen(true)}
       >
-        <DigestExcerpt blocks={blocks} short={short} onCut={setCut} />
+        <DigestExcerpt blocks={blocks} inHeader={inHeader} onCut={setCut} />
       </BaseTile>
       {open && (
         <TileModal title={title} pill={sampleMode ? 'Sample' : date} onClose={() => setOpen(false)}>

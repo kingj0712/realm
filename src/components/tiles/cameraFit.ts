@@ -16,6 +16,7 @@ export interface CameraFit {
 }
 
 const HEAD = 28; // inset and header
+const LINE = 28; // 8 over a line of 16, and 4 under it
 // The least a column of words is worth: a short word and its line, or in a higher
 // pane a word at full size.
 const WORDS_W = 130;
@@ -29,9 +30,11 @@ export function cameraFit(box: PaneBox, aspect: number): CameraFit {
     return { mode: 'beside', w: Math.round(h * aspect), h, left: 0 };
   const below = h - HEAD - Math.round(w / aspect);
   if (below >= -4) {
-    // Too little left for a line of text: the picture's well takes it.
-    const left = below >= 36 ? below : 0;
-    return { mode: 'under', w, h: h - HEAD - left, left };
+    // The picture stands against the header, always, and what is left under it is pane.
+    // In the middle of a black box it floated between two bars, beside panes that are
+    // filled to the edge. A line of text wants 28px, and with less there is none.
+    const left = Math.max(0, below);
+    return { mode: 'under', w, h: h - HEAD - left, left: left >= LINE ? left : 0 };
   }
   return { mode: 'whole', w, h, left: 0 };
 }

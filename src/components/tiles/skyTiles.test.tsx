@@ -99,8 +99,24 @@ describe('WeatherTile', () => {
     const { text, all } = mount(tile, [weather({ forecast })]);
     expect(text('.hero__num')).toBe('54');
     expect(text('.hero-note__text')).toBe('Partly cloudy');
-    expect(text('.context-line')).toBe('H 58 L 42, wind 8 mph WSW, humidity 62%');
+    // Two facts about the number under it, and the other two up in the header.
+    expect(text('.context-line')).toBe('H 58 L 42');
+    expect(text('.tile__meta')).toBe('Wind 8 mph WSW, humidity 62%');
     expect(all('.forecast__day')).toEqual(['Fri', 'Sat', 'Sun']);
+  });
+
+  it('keeps the wind and the humidity out of a short pane, and out of a narrow header', () => {
+    const at = (size: Size, label = 'Home') => {
+      const { text } = mount(<WeatherTile entityId="weather.home" label={label} />, [weather({ forecast })], {
+        size,
+      });
+      const found = text('.tile__meta');
+      cleanup();
+      return found;
+    };
+    expect(at(S)).toBe('');
+    expect(at([242, 216], 'Weather at home')).toBe('Wind 8 mph WSW');
+    expect(at(PHONE, 'Weather at home')).toBe('');
   });
 
   it('says each figure once, also where the pane lists them', () => {
@@ -172,14 +188,23 @@ describe('WindCompassTile', () => {
     expect(gusts('Bft')).toContain('Bft');
   });
 
-  it('draws no marker without a direction, or without a wind', () => {
-    for (const parts of [[speed('8.4')], [speed('8.4'), from('unavailable')], [speed('0'), from('90')]]) {
-      const { q, text } = mount(tile, parts);
-      expect(q('.wind-dial')).not.toBeNull();
-      expect(q('.wind-dial__marker')).toBeNull();
-      expect(text('.tile')).not.toContain('From');
-      cleanup();
-    }
+  it('draws no marker while the direction is silent, and says so', () => {
+    const silent = mount(tile, [speed('8.4'), from('unavailable')]);
+    expect(silent.q('.wind-dial')).not.toBeNull();
+    expect(silent.q('.wind-dial__marker')).toBeNull();
+    expect(silent.text('.stat-cell')).toBe('FromUnknown');
+    cleanup();
+    // No wind has no direction, and nobody is missing one.
+    const calm = mount(tile, [speed('0'), from('90')]);
+    expect(calm.q('.wind-dial__marker')).toBeNull();
+    expect(calm.text('.tile')).not.toContain('From');
+  });
+
+  it('is a number and its breeze without a sensor for the direction', () => {
+    const { q, text } = mount(tile, [speed('8.4')]);
+    expect(q('.wind-dial')).toBeNull();
+    expect(text('.hero__num')).toBe('8.4');
+    expect(text('.context-line')).toBe('Gentle breeze');
   });
 
   it('prints no high from an hour of history', () => {

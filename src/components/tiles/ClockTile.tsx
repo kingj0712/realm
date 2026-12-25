@@ -81,9 +81,11 @@ export const ClockTile: FC<ClockTileProps> = ({ label = 'Time', icon, showSecond
     );
   }
   const today = calendarDate(now.getTime(), locale);
+  const sheet = monthWeeks(today, firstWeekday(locale));
   const month = (
     <WeekGrid
-      weeks={monthWeeks(today, firstWeekday(locale))}
+      weeks={sheet}
+      low={cls === 'T' && sheet.length > 5}
       now={now.getTime()}
       month={today}
       locale={locale}

@@ -7,7 +7,7 @@ import { EntityDetailModal } from '../EntityDetailModal';
 import { formatClock, formatDate, formatSince, formatWhen } from '../../format/time';
 import { stateText } from '../../format/stateText';
 import { parseNumber } from '../../format/value';
-import { isoDay } from '../../format/zone';
+import { calendarDate, isoDay } from '../../format/zone';
 import {
   ContextLine,
   Hero,
@@ -22,6 +22,8 @@ import {
   useRoomFor,
 } from '../pane';
 import { deliveries, type Delivery } from './deliveries';
+import { WeekGrid } from './WeekGrid';
+import { firstWeekday, weeksAround } from './weeks';
 
 interface MailboxTileProps {
   entityId: string;
@@ -134,6 +136,7 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
       />
     );
 
+  const weekAgo = calendarDate(now - WEEK_MS, locale);
   // The line under the hero is the latest one already.
   const all = deliveries(segments);
   const earlier = all.filter((d) => !when || (both && narrow) || Math.abs(d.at - came) > 30 * MINUTE_MS);
@@ -150,6 +153,18 @@ export const MailboxTile: FC<MailboxTileProps> = ({ entityId, label, icon }) => 
         context={<ContextLine>{line || since}</ContextLine>}
         flex={
           listed && roomForLog && earlier.length > 0 ? <DeliveryLog rows={earlier} now={now} /> : undefined
+        }
+        attrs={
+          cls === 'XL' && earlier.length > 0 ? (
+            <div className="agenda-side">
+              <WeekGrid
+                weeks={weeksAround(weekAgo, weekAgo, 3, firstWeekday(locale))}
+                now={now}
+                mark={all.map((d) => new Date(d.at))}
+                locale={locale}
+              />
+            </div>
+          ) : undefined
         }
       />
       {open && (

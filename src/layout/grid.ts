@@ -123,6 +123,15 @@ function inStacks<T extends Rect>(items: readonly T[]): T[] {
   return out;
 }
 
+// A pane with nothing beside it gets the whole width: the last one of a section with an
+// odd number of them. Half a page of nothing next to it, in a page that is closed
+// everywhere else, looked like a pane that had not loaded.
+const fillLoneRows = <T extends Rect>(items: readonly T[], cols: number): T[] =>
+  items.map((it) => {
+    const beside = items.some((o) => o !== it && o.y < it.y + it.h && it.y < o.y + o.h);
+    return beside ? it : { ...it, x: 0, w: cols };
+  });
+
 // Derive a narrower layout from the canonical one. Tiles keep their reading
 // order and height; widths are scaled with scaleWidth and each tile is
 // placed at the first free slot at or below the previous tile's row, so the
@@ -144,7 +153,7 @@ export function reflow<T extends GridItem>(
     placed.push({ ...it, x: slot.x, y: slot.y, w });
     cursorY = slot.y;
   }
-  return placed;
+  return toCols > 6 ? placed : fillLoneRows(placed, toCols);
 }
 
 // Make a layout valid for `cols`: clamp sizes/positions into bounds, then

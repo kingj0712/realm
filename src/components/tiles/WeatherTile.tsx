@@ -5,7 +5,7 @@ import { MINUTE_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { stateText } from '../../format/stateText';
 import { formatDate, formatWeekday } from '../../format/time';
-import { formatNumber, joinUnitText, parseNumber, resolveDecimals } from '../../format/value';
+import { NNBSP, formatNumber, joinUnitText, parseNumber, resolveDecimals } from '../../format/value';
 import type { HassEntity } from '../../types';
 import {
   ContextLine,
@@ -20,7 +20,7 @@ import {
   useRoomFor,
   type Stat,
 } from '../pane';
-import { heroRoom, numeralWidth } from '../pane/fit';
+import { capsWidth, heroRoom, lineWidth, numeralWidth } from '../pane/fit';
 import { compassPoint } from './windMath';
 import { FORECAST_MIN, Forecast } from './Forecast';
 import { readForecast, type ForecastDay } from './forecastDays';
@@ -93,28 +93,39 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
     );
   const stats = entity ? weatherStats(entity, decimals) : [];
   const figures = listed || (cls === 'M' && !(split && roomForDays));
-  const inWords = (name: string) => {
-    const stat = stats.find((s) => s.label === name);
-    return stat && !figures ? `${name.toLowerCase()} ${joinUnitText(String(stat.value), stat.unit)}` : null;
+  const inWords = (what: string) => {
+    const stat = stats.find((s) => s.label === what);
+    // A whole space before the unit, as in the line under a number.
+    return (
+      stat && `${what.toLowerCase()} ${joinUnitText(String(stat.value), stat.unit).replace(NNBSP, '\u00a0')}`
+    );
   };
+  // Under the number is what belongs to the number. Four readings in one 12px line were
+  // a paragraph, so the wind and the humidity went up into the header, where a climate
+  // pane has them too, and a short pane leaves them to its details.
   const pieces = [
     named ? null : condition,
     today && `H ${Math.round(today.hi)}${today.lo == null ? '' : ` L ${Math.round(today.lo)}`}`,
-    inWords('Wind'),
-    inWords('Humidity'),
   ].filter((p): p is string => Boolean(p));
+  const name = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const extra = [inWords('Wind'), inWords('Humidity')].filter((p): p is string => Boolean(p));
+  // Behind the icon and the name of the pane.
+  const more = usePaneValue((box) => {
+    const room = box.w - 24 - 22 - capsWidth(name) - 12;
+    const said = cls === 'S' || figures ? '' : fitLine(extra, room);
+    return lineWidth(said) <= room ? said : '';
+  });
   const line = usePaneValue((box) => fitLine(pieces, heroRoom(box, { graphic: false, micro: false, split })));
 
-  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (display.missing || !entity)
-    return <MissingTile label={friendly} icon={icon} state={display.missing!} />;
+  if (display.missing || !entity) return <MissingTile label={name} icon={icon} state={display.missing!} />;
 
   return (
     <>
       <BaseTile
         entityId={entityId}
-        label={friendly}
+        label={name}
         icon={icon}
+        meta={more ? upper(more) : undefined}
         onClick={() => setOpen(true)}
         primary={
           temp == null ? (
@@ -129,7 +140,7 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
             </>
           )
         }
-        context={line ? <ContextLine>{line.charAt(0).toUpperCase() + line.slice(1)}</ContextLine> : undefined}
+        context={line ? <ContextLine>{upper(line)}</ContextLine> : undefined}
         flex={split && roomForDays ? <Forecast days={ahead} /> : undefined}
         // Three at T: a second row of figures would cost two days of forecast.
         attrs={
@@ -142,12 +153,7 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
         }
       />
       {open && (
-        <EntityDetailModal
-          entityId={entityId}
-          title={friendly}
-          pill={condition}
-          onClose={() => setOpen(false)}
-        >
+        <EntityDetailModal entityId={entityId} title={name} pill={condition} onClose={() => setOpen(false)}>
           <WeatherDetail
             entity={entity}
             text={text}
@@ -161,6 +167,8 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
     </>
   );
 };
+
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 interface WeatherDetailProps {
   entity: HassEntity;

@@ -20,6 +20,12 @@ import { dayOf, isOn, readAgenda, timeOf, whenLine, type AgendaEvent } from './a
 import { fitLine } from '../pane/fitLine';
 import { SpanText } from './SpanHero';
 import { useSlotSize } from './useSlotSize';
+import { WeekGrid } from './WeekGrid';
+import { firstWeekday, weeksAround } from './weeks';
+import { calendarDate } from '../../format/zone';
+
+// What stands under the three facts of a tall wide pane: the days the events are on.
+const SHEET_WEEKS = 4;
 
 interface CalendarTileProps {
   entityId: string;
@@ -108,6 +114,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
     return <MissingTile label={friendly} icon={icon} state={state} ghost="none" />;
   }
 
+  const today = calendarDate(now, locale);
   const lasts = next.end && !next.allDay ? next.end.getTime() - next.start.getTime() : 0;
   const facts: Stat[] = [
     !isOn(next, now) && !next.allDay
@@ -132,7 +139,24 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
         primary={<Headline split={split}>{next.title}</Headline>}
         context={<ContextLine>{line}</ContextLine>}
         flex={split ? <Agenda events={rest} now={now} /> : undefined}
-        attrs={listed && facts.length > 0 ? <Stats items={facts} as="rows" /> : undefined}
+        attrs={
+          listed && facts.length > 0 ? (
+            cls === 'XL' && split ? (
+              <div className="agenda-side">
+                <Stats items={facts} as="rows" />
+                <WeekGrid
+                  low
+                  weeks={weeksAround(today, today, SHEET_WEEKS, firstWeekday(locale))}
+                  now={now}
+                  mark={events.map((e) => e.start)}
+                  locale={locale}
+                />
+              </div>
+            ) : (
+              <Stats items={facts} as="rows" />
+            )
+          ) : undefined
+        }
       />
       {open && (
         <EntityDetailModal

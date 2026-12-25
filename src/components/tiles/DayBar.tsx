@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { CSSProperties, FC } from 'react';
 import type { FormatLocale } from '../../format/locale';
 import { formatClock } from '../../format/time';
 import { dayShare, type SunDay } from './sunArc';
@@ -54,7 +54,10 @@ export const DayBar: FC<DayBarProps> = ({ day, now, locale, full = false }) => {
         {at > from && (
           <span className="day-bar__done" style={{ left: pct(from), right: pct(1 - Math.min(at, to)) }} />
         )}
-        <span className={`day-bar__now${at >= from && at <= to ? ' is-up' : ''}`} style={{ left: pct(at) }} />
+        <span
+          className={`day-bar__now${at >= from && at <= to ? ' is-up' : ''}`}
+          style={{ '--at': pct(at) } as CSSProperties}
+        />
       </div>
       <div className="day-bar__times">
         {marks.map((m) => (

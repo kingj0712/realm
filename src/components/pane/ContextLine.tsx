@@ -5,8 +5,13 @@ import type { FC } from 'react';
 const NUMBER = /([~+\u2212-]?\d(?:[\d.,:]*\d)?)/;
 
 // Text with its numbers set brighter than its words.
+// joinUnitText puts a narrow space before a unit. Between a bold number and a light word
+// it closes up ("8mph"), beside "24 h" with a whole one, so here they are all whole.
 export const NumberText: FC<{ children: string }> = ({ children }) =>
-  children.split(NUMBER).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part));
+  children
+    .replace(/\u202f/g, '\u00a0')
+    .split(NUMBER)
+    .map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part));
 
 // The one live line under a hero (spec 7.1), as plain text: "H 61 L 42 in 24 h",
 // "~38 days left", "For 12 min". The numbers in it are set brighter than the

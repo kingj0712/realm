@@ -126,8 +126,8 @@ export const CountdownTile: FC<CountdownTileProps> = ({
       primary={<LeftHero left={left} text={text} />}
       context={<Line pieces={pieces} />}
       flex={
-        // A date that has gone by has no place in the weeks ahead.
-        weeks > 0 && left.kind !== 'past' ? (
+        // Of a date that has gone by, the weeks it was in.
+        weeks > 0 ? (
           <WeekGrid
             weeks={weeksAround(
               calendarDate(now, locale),

@@ -244,6 +244,17 @@ describe('cameraFit', () => {
     expect(cameraFit({ w: 336, h: 216 }, HD)).toMatchObject({ mode: 'under', left: 0 });
   });
 
+  it('hangs on the header where the pane is a little higher than the picture', () => {
+    // 282 wide on a laptop: 28px left, one line of words.
+    const f = cameraFit({ w: 282, h: 216 }, HD);
+    expect(f).toMatchObject({ mode: 'under', w: 280, left: 28 });
+    expect(f.w / f.h).toBeCloseTo(HD, 1);
+    // Too little for a line: the pane shows there, and never a black bar.
+    const g = cameraFit({ w: 310, h: 216 }, HD);
+    expect(g.left).toBe(0);
+    expect(g.w / g.h).toBeCloseTo(HD, 1);
+  });
+
   it('stands beside its words in a wide pane and above them in a tall one', () => {
     for (const box of [
       { w: 336, h: 104 },

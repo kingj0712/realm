@@ -143,6 +143,8 @@ export const CameraTile: FC<CameraTileProps> = ({
     const f = cameraFit(box, aspect);
     return `${f.mode}|${f.w}|${f.h}|${f.left}`;
   });
+  // Down to the bottom edge of the pane, so its corners are the pane's.
+  const flush = usePaneValue((box) => cameraFit(box, aspect).h + 28 >= Math.floor(box.h) - 3);
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (display.missing) {
@@ -200,7 +202,7 @@ export const CameraTile: FC<CameraTileProps> = ({
         tag={demo && !(mode === 'beside' && cls === 'S') ? 'Demo' : undefined}
         onClick={() => setOpen(true)}
       >
-        <div className={`camera camera--${mode}${live ? ' is-live' : ''}`}>
+        <div className={`camera camera--${mode}${live ? ' is-live' : ''}${flush ? ' is-flush' : ''}`}>
           <Picture
             frame={frame}
             name={friendly}

@@ -21,6 +21,7 @@ import {
   dayStats,
   hasTrend,
   minSpanFor,
+  rangeOf,
   readingOf,
   useMicroFits,
   usePaneSize,
@@ -64,8 +65,11 @@ export const WindCompassTile: FC<WindCompassTileProps> = ({
   // How many figures of 40px and their gaps stand beside the dial.
   const cells = usePaneValue((box) => Math.floor((Math.min(168, box.h - 48) + 8) / 48));
 
-  // No direction sensor, one that is offline, or no wind to have a direction: no
-  // marker. It used to fall back to 0, a confident arrow from the north.
+  // Without a direction sensor there is no compass: the rose without a marker looked
+  // like one that had not loaded. With one that is silent it stays, and says so.
+  const compass = direction != null;
+  // Offline, or no wind to have a direction: no marker. It used to fall back to 0, a
+  // confident arrow from the north.
   const bearing = parseNumber(direction?.state);
   const from = bearing != null && reading && reading.value > 0 ? bearing : null;
   const name = reading && windName(reading.value, reading.unit);
@@ -90,7 +94,7 @@ export const WindCompassTile: FC<WindCompassTileProps> = ({
   // is a column for them. When there is not, the line that a short pane has under
   // its hero goes under the dial.
   const side = beside && (cls === 'M' || cls === 'T');
-  const foot = !beside && line !== '';
+  const foot = compass && !beside && line !== '';
   const size = useWindDialSize(foot ? 20 : 0);
   // The width of a line is worked out by letter, and a W is as wide as two of the
   // others: WSW alone was enough to be cut off.
@@ -117,24 +121,42 @@ export const WindCompassTile: FC<WindCompassTileProps> = ({
   }
 
   const { unit } = reading;
+  const drawn = hasTrend(points) && (cls !== 'M' || !compass);
   const [high, , average] = dayStats(day, reading, env.locale, false);
   const stats: Stat[] = [
-    from == null ? null : { label: 'From', value: compassPoint(from), unit: `${Math.round(from)}\u00b0` },
+    from != null
+      ? { label: 'From', value: compassPoint(from), unit: `${Math.round(from)}\u00b0` }
+      : compass && bearing == null
+        ? { label: 'From', value: 'Unknown' }
+        : null,
     gustText == null ? null : { label: 'Gusts', value: gustText, unit: gustUnit },
-    high ? { ...high, label: 'High, 24 h', unit } : null,
+    // The trend prints the high, and the low with it.
+    high && !drawn ? { ...high, label: 'High, 24 h', unit } : null,
     average && (cls === 'L' || cls === 'XL') ? { ...average, label: 'Average', unit } : null,
   ].filter((s) => s != null);
 
   const dial = <WindDial size={size} from={from} text={reading.text} shorter={reading.shorter} unit={unit} />;
-  const trend = hasTrend(points) && cls !== 'M' && (
+  const trend = drawn && (
     <TrendSlot
       points={points}
       buckets={BUCKETS}
       windowMs={DAY_MS}
       format={reading.format}
       minSpan={minSpanFor(unit, reading.value)}
+      range={rangeOf(day, reading)}
     />
   );
+
+  const small = hasTrend(points) ? (
+    <TrendSlot
+      points={points}
+      buckets={BUCKETS}
+      windowMs={DAY_MS}
+      format={reading.format}
+      minSpan={minSpanFor(unit, reading.value)}
+      micro
+    />
+  ) : undefined;
 
   return (
     <>
@@ -143,7 +165,7 @@ export const WindCompassTile: FC<WindCompassTileProps> = ({
         // In a phone pane the word would cost the label half its room.
         word={name && w !== 'narrow' && line !== name ? name : undefined}
         visual={
-          side && stats.length > 0 ? (
+          !compass ? undefined : side && stats.length > 0 ? (
             <div className="wind-pane">
               {dial}
               <div className="wind-pane__stats">
@@ -161,11 +183,11 @@ export const WindCompassTile: FC<WindCompassTileProps> = ({
         }
         primary={<Hero value={reading.text} shorter={reading.shorter} unit={unit} />}
         context={line ? <ContextLine>{line}</ContextLine> : undefined}
-        micro={roomBeside ? <WindDial size={56} from={from} /> : undefined}
+        micro={!roomBeside ? undefined : compass ? <WindDial size={56} from={from} /> : small}
         flex={trend || undefined}
         attrs={
-          beside && !side && stats.length > 0 ? (
-            <Stats items={stats} as={cls === 'XL' ? 'rows' : 'cells'} />
+          beside && !(side && compass) && stats.length > 0 ? (
+            <Stats items={stats} as={cls === 'XL' && compass ? 'rows' : 'cells'} />
           ) : undefined
         }
       />
