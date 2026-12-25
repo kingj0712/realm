@@ -2,14 +2,23 @@ import { useId, useRef, useState, type FC } from 'react';
 import { ModalPortal } from '../components/ModalPortal';
 import { useDialog } from '../components/useDialog';
 import { dashboardSync, useDashboard, useSyncState, type DashboardState } from '../state';
+import { differences, shortList } from './compareDashboards';
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-function sizeOf(doc: DashboardState | null): string {
-  if (!doc) return '';
-  const tiles = doc.tabs.reduce((sum, tab) => sum + tab.items.length, 0);
-  return `${plural(doc.tabs.length, 'tab')}, ${plural(tiles, 'tile')}`;
+// What picking a version means: what was done to it since the two parted, or,
+// when that is not known any more, what it has that the other one has not.
+function describe(version: DashboardState | null, other: DashboardState | null): string[] {
+  const base = dashboardSync.engine.base();
+  if (!version) return [];
+  if (base) return shortList(differences(base, version, 'since'));
+  return other ? shortList(differences(other, version, 'against')) : [];
 }
+
+const Differences: FC<{ lines: string[] }> = ({ lines }) =>
+  lines.map((line) => (
+    <span key={line} className="conflict-choice__difference">
+      {line}
+    </span>
+  ));
 
 // When the question is asked. By itself as soon as nobody is editing: after
 // Done, or right after a reload with old unsent edits. While someone is
@@ -38,7 +47,12 @@ export const ConflictDialog: FC<{ onLater: () => void }> = ({ onLater }) => {
   const titleId = useId();
   const textId = useId();
   const ref = useRef<HTMLDivElement>(null);
-  const onKeyDown = useDialog(ref, onLater);
+  // It opens by itself after Done, and then what had the focus is gone. The bar's
+  // button is the way back to this question, and once it is answered there is
+  // only the edit button.
+  const onKeyDown = useDialog(ref, onLater, ['.storage-bar button', '.shell__edit-toggle']);
+  const mine = engine.document();
+  const theirs = engine.waiting();
 
   return (
     <ModalPortal>
@@ -68,7 +82,7 @@ export const ConflictDialog: FC<{ onLater: () => void }> = ({ onLater }) => {
               onClick={() => void engine.resolveConflict('theirs')}
             >
               <span className="conflict-choice__title">Use the other version</span>
-              <span className="conflict-choice__size">{sizeOf(engine.waiting())}</span>
+              <Differences lines={describe(theirs, mine)} />
               <span className="conflict-choice__text">Yours is kept in Snapshots.</span>
             </button>
             <button
@@ -78,7 +92,7 @@ export const ConflictDialog: FC<{ onLater: () => void }> = ({ onLater }) => {
               onClick={() => void engine.resolveConflict('mine')}
             >
               <span className="conflict-choice__title">Keep mine</span>
-              <span className="conflict-choice__size">{sizeOf(engine.document())}</span>
+              <Differences lines={describe(mine, theirs)} />
               <span className="conflict-choice__text">The other one is kept in Snapshots.</span>
             </button>
           </div>

@@ -1,11 +1,13 @@
-import { useEffect, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 
 const FOCUSABLE = 'button:not(:disabled), a[href], input, select, textarea, [tabindex="0"]';
 
 // What a real dialog does with the keyboard (visual-language.md 5.6): focus
 // moves in, Tab stays inside, Esc closes, focus goes back where it came from,
 // and the page behind cannot be reached. Takes the dialog element, which needs
-// tabIndex -1, and returns its onKeyDown.
+// tabIndex -1, and returns its onKeyDown. `instead` is where the focus goes when
+// what had it is gone, the first selector that finds something: without that a
+// keyboard starts over at the top of the page.
 //
 // Notes to self:
 // - Focus goes to the dialog itself, not to a button. This one can open by
@@ -15,7 +17,15 @@ const FOCUSABLE = 'button:not(:disabled), a[href], input, select, textarea, [tab
 export function useDialog(
   ref: RefObject<HTMLElement | null>,
   onClose: () => void,
+  instead: string[] = [],
 ): (e: KeyboardEvent) => void {
+  // Looked at only when the dialog goes. A new array on every render must not
+  // close and open it.
+  const fallback = useRef(instead);
+  useEffect(() => {
+    fallback.current = instead;
+  });
+
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;
@@ -28,7 +38,17 @@ export function useDialog(
     dialog.focus();
     return () => {
       page?.removeAttribute('inert');
-      if (opener?.isConnected) opener.focus();
+      if (opener?.isConnected) {
+        opener.focus();
+        return;
+      }
+      for (const selector of fallback.current) {
+        const next = root.querySelector<HTMLElement>(selector);
+        if (next) {
+          next.focus();
+          return;
+        }
+      }
     };
   }, [ref]);
 

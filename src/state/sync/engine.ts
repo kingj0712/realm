@@ -164,6 +164,8 @@ export interface SyncEngine {
   document(): DashboardState | null;
   snapshots(): LayoutSnapshot[];
   waiting(): DashboardState | null;
+  // The version the edits here build on. Null when that is not known any more.
+  base(): DashboardState | null;
 
   // link: null and expected: false means there is no Home Assistant at all.
   connect(link: SyncLink | null, options?: { expected?: boolean; mayEdit?: boolean }): void;
@@ -849,6 +851,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     document: () => current,
     snapshots: () => shownSnapshots,
     waiting: () => theirs?.doc ?? null,
+    base: () => known.doc,
 
     connect: (next, { expected = false, mayEdit: allowed } = {}) => {
       stopWatching?.();

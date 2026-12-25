@@ -158,9 +158,9 @@
   font: var(--type-title);
   color: var(--on-surface);
 }
-.conflict-choice__size {
-  font: var(--type-meta);
-  color: var(--on-surface-variant);
+.conflict-choice__difference {
+  font: var(--type-body);
+  color: var(--on-surface);
 }
 .conflict-choice__text {
   font: var(--type-body);

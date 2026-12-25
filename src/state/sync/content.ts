@@ -47,7 +47,7 @@ export function readDocument(raw: unknown): DashboardState | null {
 
 // Equal the way JSON sees it: key order does not matter, and a key set to
 // undefined is the same as a missing one (it does not survive the trip).
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
   if (Array.isArray(a) || Array.isArray(b)) {
