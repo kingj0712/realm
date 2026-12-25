@@ -72,11 +72,11 @@ const MoreMenu: FC<MoreProps> = ({
           <MenuLine />
         </>
       )}
-      <MenuItem icon={mdiViewDashboardOutline} testId="edit-templates" onSelect={onOpenTemplates}>
-        Templates
-      </MenuItem>
       <MenuItem icon={mdiHomeAssistant} testId="edit-build-from-ha" onSelect={onBuildFromHome}>
         Build from my home
+      </MenuItem>
+      <MenuItem icon={mdiViewDashboardOutline} testId="edit-templates" onSelect={onOpenTemplates}>
+        From a template
       </MenuItem>
       <MenuItem icon={mdiSwapHorizontal} testId="edit-remap" onSelect={onReplaceDevices}>
         Replace devices

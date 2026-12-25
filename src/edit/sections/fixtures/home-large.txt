@@ -19,96 +19,13 @@ Home
   Energy
     0,0 6x12    Energy: Energy
     6,0 6x12    Where power goes: Where power goes
-    0,12 6x8    Used: Daily bars
+    0,12 6x8    House meter Energy: Daily bars
     6,12 6x8    Produced: Daily bars
   Systems
     0,0 6x8     SpeedTest: Speed test
     6,0 6x8     Servers: Homelab (adguard, gitea, grafana, immich, jellyfin, mosquitto)
 
-Cellar
-  Boiler room
-    0,0 12x4    Alarms: Status list (Boiler leak, Carbon monoxide, Smoke, Gas)
-    0,4 6x4     Boiler: Readings (Flow, Hot water, Return, System pressure)
-    6,4 6x4     Circuits: Readings (Sockets first floor, Fridge, Server, Office)
-    0,8 6x8     Home battery: Energy
-    6,8 3x8     House meter: Readings (Power, Energy, Energy returned)
-    9,8 3x8     Oil tank: Tank
-    0,16 6x4    Smart meter: Readings (Power consumption, Power production, Energy consumption (tarif 1), Gas consumption)
-    6,16 6x4    Water meter: Readings (Water usage, Total water usage)
-    not checked: Water softener (Tank), House meter (Readings), Heat pump boiler Energy (Daily bars), Heat pump boiler Average showers (Number), Heat pump boiler (Button)
-  Gym
-    0,0 6x8     Radiator: Thermostat
-    6,0 3x4     Humidity: Number
-    9,0 3x8     Music: Player
-    6,4 3x4     Treadmill: Toggle
-    not checked: Treadmill Power (Number), Radiator PI heating demand (Number), Treadmill Energy (Daily bars), Climate Pressure (Number), Treadmill Current (Number), Treadmill Voltage (Number)
-  Laundry room
-    0,0 3x4     Sump pump: Alarm
-    0,4 3x4     Washer leak: Alarm
-    3,0 3x4     Humidity: Number
-    3,4 3x4     Laundry window: Status
-    6,0 3x8     Laundry: Laundry
-    9,0 3x4     Cellar dehumidifier: Toggle
-    9,4 3x4     Motion: Status
-    not checked: Sump pump Cycles today (Daily bars), Sump pump Water level (Number), Motion Illuminance (Number), Cellar dehumidifier Tank full (Status), Sump pump Pump (Status)
-  Network closet
-    0,0 3x8     Servers: Homelab (DiskStation, pve1, pve2, pve3)
-    3,0 3x8     DiskStation (Volume 1): NAS
-    6,0 3x8     Dream Machine: Gateway
-    9,0 3x8     UPS: Readings (Load, Battery charge, Battery runtime)
-  Wine cellar
-    0,0 6x4     Climate: Readings (Temperature, Humidity)
-    6,0 6x4     Door: Status
-    not checked: Wine climate Pressure (Number)
-  Workshop
-    0,0 3x4     Light: Toggle
-    3,0 3x4     3D printer: Appliance
-    6,0 3x4     Compressor: Toggle
-    9,0 3x4     Table saw: Toggle
-    not checked: Compressor Power (Number), Table saw Power (Number), Light Power (Number), Compressor Energy (Daily bars), Table saw Energy (Daily bars), Light Energy (Daily bars), Compressor Current (Number), Compressor Voltage (Number), Table saw Current (Number), Table saw Voltage (Number)
-
 Ground floor
-  Dining room
-    0,0 3x8     Radiator: Thermostat
-    3,0 3x4     Dining pendant: Slider
-    3,4 3x4     Sideboard: Slider
-    6,0 3x8     Shutter: Blinds
-    9,0 3x4     Dining window: Status
-    9,4 3x4     Music: Player
-    not checked: Humidity (Number), Shutter Power (Number), Radiator PI heating demand (Number), Shutter Energy (Daily bars), Climate Pressure (Number)
-  Entrance hall
-    0,0 3x4     Carbon monoxide: Alarm
-    0,4 3x4     Smoke: Alarm
-    3,0 3x4     Alarm: Button
-    3,4 3x4     Hall thermostat: Thermostat
-    6,0 3x4     Coat rack: Slider
-    6,4 3x4     Hall ceiling: Color
-    9,0 3x4     Front door lock: Button
-    9,4 3x4     Front door: Status
-    not checked: Humidity (Number), Doorbell (Camera), Wall tablet (Number), Hall motion Illuminance (Number), Wall tablet Storage (Number), Climate Pressure (Number), Doorbell All count (Number), Doorbell Car count (Number), Doorbell Person count (Number), Wall tablet Floors ascended (Number), Wall tablet Steps (Number), Wall tablet Distance (Number), ...
-  Garage
-    0,0 3x4     Light: Toggle
-    0,4 3x4     Garage door: Button
-    3,0 3x4     Side door lock: Button
-    3,4 3x4     Side door: Status
-    6,0 3x8     Wallbox: Appliance
-    9,0 3x8     Motion: Status
-    not checked: Door Light (Toggle), Light Power (Number), Light Energy (Daily bars), Motion Illuminance (Number), Door Motion (Status), Door Obstruction (Status)
-  Guest toilet
-    0,0 6x4     Toilet window: Status
-    6,0 3x4     Toilet fan: Toggle
-    9,0 3x4     Motion: Status
-    not checked: Toilet fan Power (Number), Toilet fan Energy (Daily bars), Motion Illuminance (Number)
-  Kitchen
-    0,0 6x4     Sink leak: Alarm
-    6,0 3x4     Climate: Readings (Temperature, Humidity)
-    9,0 3x4     Lights: Table (Ceiling, Counter, Island)
-    0,4 3x8     Shutter: Blinds
-    3,4 3x4     Door lock: Button
-    3,8 3x4     Doors and windows: Status list (Door, Window)
-    6,4 3x8     Dishwasher: Appliance
-    9,4 3x8     Oven: Appliance
-    not checked: Refrigerator (Readings), Music (Player), Coffee machine (Toggle), Coffee machine Power (Number), Shutter Power (Number), Coffee machine Energy (Daily bars), Shutter Energy (Daily bars), Climate Pressure (Number), Coffee machine Current (Number), Coffee machine Voltage (Number)
   Living room
     0,0 3x8     Radiator: Thermostat
     3,0 3x8     Air: Readings (Humidity, CO2, PM2.5)
@@ -119,6 +36,39 @@ Ground floor
     6,8 3x8     Purifier: Air purifier
     9,8 3x8     Robot: Robot
     not checked: Apple TV (Player), Music (Player), TV (Player), Christmas tree (Toggle), TV plug (Toggle), Christmas tree Power (Number), Shutter Power (Number), TV plug Power (Number), Christmas tree Energy (Daily bars), Radiator PI heating demand (Number), Shutter Energy (Daily bars), TV plug Energy (Daily bars), ...
+  Dining room
+    0,0 3x8     Radiator: Thermostat
+    3,0 3x4     Dining pendant: Slider
+    3,4 3x4     Sideboard: Slider
+    6,0 3x8     Shutter: Blinds
+    9,0 3x4     Dining window: Status
+    9,4 3x4     Music: Player
+    not checked: Humidity (Number), Shutter Power (Number), Radiator PI heating demand (Number), Shutter Energy (Daily bars), Climate Pressure (Number)
+  Kitchen
+    0,0 6x4     Sink leak: Alarm
+    6,0 3x4     Climate: Readings (Temperature, Humidity)
+    9,0 3x4     Lights: Table (Ceiling, Counter, Island)
+    0,4 3x8     Shutter: Blinds
+    3,4 3x4     Door lock: Button
+    3,8 3x4     Doors and windows: Status list (Door, Window)
+    6,4 3x8     Dishwasher: Appliance
+    9,4 3x8     Oven: Appliance
+    not checked: Refrigerator (Readings), Music (Player), Coffee machine (Toggle), Coffee machine Power (Number), Shutter Power (Number), Coffee machine Energy (Daily bars), Shutter Energy (Daily bars), Climate Pressure (Number), Coffee machine Current (Number), Coffee machine Voltage (Number)
+  Entrance hall
+    0,0 3x4     Carbon monoxide: Alarm
+    0,4 3x4     Smoke: Alarm
+    3,0 3x4     Alarm: Button
+    3,4 3x4     Hall thermostat: Thermostat
+    6,0 3x4     Coat rack: Slider
+    6,4 3x4     Hall ceiling: Color
+    9,0 3x4     Front door lock: Button
+    9,4 3x4     Front door: Status
+    not checked: Humidity (Number), Doorbell (Camera), Wall tablet (Number), Hall motion Illuminance (Number), Wall tablet Storage (Number), Climate Pressure (Number), Doorbell All count (Number), Doorbell Car count (Number), Doorbell Person count (Number), Wall tablet Floors ascended (Number), Wall tablet Steps (Number), Wall tablet Distance (Number), ...
+  Guest toilet
+    0,0 6x4     Toilet window: Status
+    6,0 3x4     Toilet fan: Toggle
+    9,0 3x4     Motion: Status
+    not checked: Toilet fan Power (Number), Toilet fan Energy (Daily bars), Motion Illuminance (Number)
   Study
     6,0 3x4     Radiator: Thermostat
     0,0 6x4     Air: Readings (Humidity, CO2, PM2.5)
@@ -129,17 +79,22 @@ Ground floor
     6,4 3x8     FRITZ!Box 7590: Internet
     9,4 3x8     Music: Player
     not checked: PC plug (Toggle), PC plug Power (Number), Shutter Power (Number), PC plug Energy (Daily bars), Radiator PI heating demand (Number), Shutter Energy (Daily bars), Air VOC index (Number), Air PM10 (Number), Motion Illuminance (Number), Air PM1 (Number), Climate Pressure (Number), PC plug Current (Number), ...
+  Garage
+    0,0 3x4     Light: Toggle
+    0,4 3x4     Garage door: Button
+    3,0 3x4     Side door lock: Button
+    3,4 3x4     Side door: Status
+    6,0 3x8     Wallbox: Appliance
+    9,0 3x8     Motion: Status
+    not checked: Door Light (Toggle), Light Power (Number), Light Energy (Daily bars), Motion Illuminance (Number), Door Motion (Status), Door Obstruction (Status)
 
 First floor
-  Bathroom
-    0,0 3x4     Bath leak: Alarm
-    3,0 3x8     Radiator: Thermostat
-    0,4 3x4     Ceiling: Color
-    6,0 3x4     Mirror: Slider
-    6,4 3x4     Window: Status
-    9,0 3x4     Music: Player
-    9,4 3x4     Towel warmer: Toggle
-    not checked: Humidity (Number), Towel warmer Power (Number), Radiator PI heating demand (Number), Towel warmer Energy (Daily bars), Motion Illuminance (Number), Climate Pressure (Number), Motion (Status)
+  Landing
+    0,0 3x4     Carbon monoxide: Alarm
+    3,0 3x4     Smoke: Alarm
+    6,0 3x4     Temperature: Number
+    9,0 3x4     Light: Slider
+    not checked: Motion Illuminance (Number), Motion (Status)
   Bedroom
     0,0 3x4     Carbon monoxide: Alarm
     0,4 3x4     Smoke: Alarm
@@ -155,6 +110,15 @@ First floor
     6,0 3x4     Wardrobe: Slider
     9,0 3x4     Motion: Status
     not checked: Radiator PI heating demand (Number), Motion Illuminance (Number)
+  Bathroom
+    0,0 3x4     Bath leak: Alarm
+    3,0 3x8     Radiator: Thermostat
+    0,4 3x4     Ceiling: Color
+    6,0 3x4     Mirror: Slider
+    6,4 3x4     Window: Status
+    9,0 3x4     Music: Player
+    9,4 3x4     Towel warmer: Toggle
+    not checked: Humidity (Number), Towel warmer Power (Number), Radiator PI heating demand (Number), Towel warmer Energy (Daily bars), Motion Illuminance (Number), Climate Pressure (Number), Motion (Status)
   Emma's room
     0,0 3x8     Radiator: Thermostat
     3,0 3x8     Air: Readings (Humidity, CO2, PM2.5)
@@ -163,20 +127,6 @@ First floor
     9,0 3x4     Shutter: Blinds
     9,4 3x4     Emma window: Status
     not checked: Shutter Power (Number), Radiator PI heating demand (Number), Shutter Energy (Daily bars), Air VOC index (Number), Air PM10 (Number), Air PM1 (Number), Climate Pressure (Number), Air Presence (Status), Emma cube (Status), Emma dimmer (Number), Emma dimmer Button 2 (Number), Emma dimmer Button 3 (Number), ...
-  Guest room
-    0,0 3x8     Radiator: Thermostat
-    3,0 3x4     Humidity: Number
-    3,4 3x4     Guest lamp: Slider
-    6,0 3x8     Shutter: Blinds
-    9,0 3x4     Guest window: Status
-    9,4 3x4     Guest heater: Toggle
-    not checked: Guest heater Power (Number), Shutter Power (Number), Guest heater Energy (Daily bars), Radiator PI heating demand (Number), Shutter Energy (Daily bars), Climate Pressure (Number), Guest heater Current (Number), Guest heater Voltage (Number)
-  Landing
-    0,0 3x4     Carbon monoxide: Alarm
-    3,0 3x4     Smoke: Alarm
-    6,0 3x4     Temperature: Number
-    9,0 3x4     Light: Slider
-    not checked: Motion Illuminance (Number), Motion (Status)
   Noah's room
     0,0 3x8     Radiator: Thermostat
     3,0 3x4     Humidity: Number
@@ -185,6 +135,14 @@ First floor
     9,0 3x8     Shutter: Blinds
     6,4 3x4     Noah window: Status
     not checked: Shutter Power (Number), Radiator PI heating demand (Number), Shutter Energy (Daily bars), Climate Pressure (Number)
+  Guest room
+    0,0 3x8     Radiator: Thermostat
+    3,0 3x4     Humidity: Number
+    3,4 3x4     Guest lamp: Slider
+    6,0 3x8     Shutter: Blinds
+    9,0 3x4     Guest window: Status
+    9,4 3x4     Guest heater: Toggle
+    not checked: Guest heater Power (Number), Shutter Power (Number), Guest heater Energy (Daily bars), Radiator PI heating demand (Number), Shutter Energy (Daily bars), Climate Pressure (Number), Guest heater Current (Number), Guest heater Voltage (Number)
 
 Attic floor
   Loft
@@ -202,18 +160,57 @@ Attic floor
     9,0 3x4     Chest freezer plug: Toggle
     not checked: Chest freezer plug Power (Number), Chest freezer plug Energy (Daily bars), Motion Illuminance (Number), Climate Pressure (Number), Chest freezer plug Current (Number), Chest freezer plug Voltage (Number), Motion (Status)
 
+Cellar
+  Laundry room
+    0,0 3x4     Sump pump: Alarm
+    0,4 3x4     Washer leak: Alarm
+    3,0 3x4     Humidity: Number
+    3,4 3x4     Laundry window: Status
+    6,0 3x8     Laundry: Laundry
+    9,0 3x4     Cellar dehumidifier: Toggle
+    9,4 3x4     Motion: Status
+    not checked: Sump pump Cycles today (Daily bars), Sump pump Water level (Number), Motion Illuminance (Number), Cellar dehumidifier Tank full (Status), Sump pump Pump (Status)
+  Boiler room
+    0,0 12x4    Alarms: Status list (Boiler leak, Carbon monoxide, Smoke, Gas)
+    0,4 6x4     Boiler: Readings (Flow, Hot water, Return, System pressure)
+    6,4 6x4     Circuits: Readings (Sockets first floor, Fridge, Server, Office)
+    0,8 6x8     Home battery: Energy
+    6,8 3x8     House meter: Readings (Power, Energy, Energy returned)
+    9,8 3x8     Oil tank: Tank
+    0,16 6x4    Smart meter: Readings (Power consumption, Power production, Energy consumption (tarif 1), Gas consumption)
+    6,16 6x4    Water meter: Readings (Water usage, Total water usage)
+    not checked: Water softener (Tank), House meter (Readings), Heat pump boiler Energy (Daily bars), Heat pump boiler Average showers (Number), Heat pump boiler (Button)
+  Workshop
+    0,0 3x4     Light: Toggle
+    3,0 3x4     3D printer: Appliance
+    6,0 3x4     Compressor: Toggle
+    9,0 3x4     Table saw: Toggle
+    not checked: Compressor Power (Number), Table saw Power (Number), Light Power (Number), Compressor Energy (Daily bars), Table saw Energy (Daily bars), Light Energy (Daily bars), Compressor Current (Number), Compressor Voltage (Number), Table saw Current (Number), Table saw Voltage (Number)
+  Network closet
+    0,0 3x8     Servers: Homelab (DiskStation, pve1, pve2, pve3)
+    3,0 3x8     DiskStation (Volume 1): NAS
+    6,0 3x8     Dream Machine: Gateway
+    9,0 3x8     UPS: Readings (Load, Battery charge, Battery runtime)
+  Gym
+    0,0 6x8     Radiator: Thermostat
+    6,0 3x4     Humidity: Number
+    9,0 3x8     Music: Player
+    6,4 3x4     Treadmill: Toggle
+    not checked: Treadmill Power (Number), Radiator PI heating demand (Number), Treadmill Energy (Daily bars), Climate Pressure (Number), Treadmill Current (Number), Treadmill Voltage (Number)
+  Wine cellar
+    0,0 6x4     Climate: Readings (Temperature, Humidity)
+    6,0 6x4     Door: Status
+    not checked: Wine climate Pressure (Number)
+
 Outside
-  Apiary
-    0,0 6x8     Hive 1: Beehive
-    6,0 3x8     Hive 2: Beehive
-    9,0 3x8     Hive 3: Beehive
-  Driveway
-    0,0 3x4     Driveway gate: Button
-    3,0 3x8     Camera: Camera
-    6,0 3x8     Model Y: Vehicle
-    9,0 3x8     X5: Vehicle
-    0,4 3x4     Heating: Toggle
-    not checked: Heating Power (Number), Heating Energy (Daily bars), Camera All count (Number), Camera Car count (Number), Camera Person count (Number), Camera Car occupancy (Status), Camera Motion (Status), Camera Person occupancy (Status), Camera Person (Camera)
+  Terrace
+    0,0 3x4     Wall left: Slider
+    0,4 3x4     Wall right: Slider
+    3,0 3x8     Awning: Blinds
+    6,0 3x8     Camera: Camera
+    9,0 3x4     Music: Player
+    9,4 3x4     Olive tree: Number
+    not checked: Camera All count (Number), Camera Car count (Number), Camera Person count (Number), Camera Car occupancy (Status), Camera Motion (Status), Camera Person occupancy (Status), Awning Wind alarm (Status), Camera Person (Camera)
   Garden
     6,0 3x8     Temperature: Number
     0,0 6x8     Lights: Table (All garden lights, Path light 1, Path light 2, Path light 3, Tree spot)
@@ -224,6 +221,17 @@ Outside
     9,8 3x8     Rainwater cistern: Tank
     3,12 3x4    Starlink: Starlink
     not checked: Weather station (Readings), Fountain (Toggle), Soil moisture (Readings), Fountain Power (Number), Fountain Energy (Daily bars), Motion Illuminance (Number), Camera All count (Number), Camera Car count (Number), Camera Person count (Number), Motion (Status), Camera Car occupancy (Status), Camera Motion (Status), ...
+  Driveway
+    0,0 3x4     Driveway gate: Button
+    3,0 3x8     Camera: Camera
+    6,0 3x8     Model Y: Vehicle
+    9,0 3x8     X5: Vehicle
+    0,4 3x4     Heating: Toggle
+    not checked: Heating Power (Number), Heating Energy (Daily bars), Camera All count (Number), Camera Car count (Number), Camera Person count (Number), Camera Car occupancy (Status), Camera Motion (Status), Camera Person occupancy (Status), Camera Person (Camera)
+  Apiary
+    0,0 6x8     Hive 1: Beehive
+    6,0 3x8     Hive 2: Beehive
+    9,0 3x8     Hive 3: Beehive
   Pool
     0,0 6x8     Heat pump: Thermostat
     6,0 3x4     Light: Toggle
@@ -236,21 +244,13 @@ Outside
     6,0 3x4     Camera: Camera
     9,0 3x4     Generator: Generator
     not checked: Light Power (Number), Light Energy (Daily bars), Camera All count (Number), Camera Car count (Number), Camera Person count (Number), Camera Car occupancy (Status), Camera Motion (Status), Camera Person occupancy (Status), Camera Person (Camera)
-  Terrace
-    0,0 3x4     Wall left: Slider
-    0,4 3x4     Wall right: Slider
-    3,0 3x8     Awning: Blinds
-    6,0 3x8     Camera: Camera
-    9,0 3x4     Music: Player
-    9,4 3x4     Olive tree: Number
-    not checked: Camera All count (Number), Camera Car count (Number), Camera Person count (Number), Camera Car occupancy (Status), Camera Motion (Status), Camera Person occupancy (Status), Awning Wind alarm (Status), Camera Person (Camera)
 
-Not in a room (only offered)
-  Climate
+Not in a room
+  Climate (only offered)
     0,0 12x4    Temperature: Number
-  Machines
+  Machines (only offered)
     0,0 12x8    Servers: Homelab (adguard, gitea, grafana, immich, jellyfin, mosquitto)
-  Readings
+  Readings (only offered)
     0,0 6x4     Power: Readings (Inverter 121, Inverter 122, Inverter 123, Inverter 124)
     6,0 3x4     Electricity price: Number
     9,0 3x4     Energy cost today: Number

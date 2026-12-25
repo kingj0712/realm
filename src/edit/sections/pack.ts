@@ -175,7 +175,38 @@ function place({ h, picks }: Band, y: number): Packed[] {
 const withWay = ({ sizes }: ToPack): ToPack =>
   sizes.some((size) => SIZE[size].w === 12 && size !== 'HEADER') ? { sizes } : { sizes: [...sizes, 'BAND'] };
 
+// Small panes in between the others make bands that do not close, and then a high one with
+// everything in steps. So the page is also tried with the small ones at its end, all but
+// the first few: what stands first is there for a reason (alarms).
+const MOVED = 1.5;
+function ordersOf(panes: readonly ToPack[]): number[][] {
+  const order = panes.map((_, i) => i);
+  const isSmall = (i: number) => SIZE[panes[i].sizes[0]].h === 4;
+  const small = order.filter(isSmall);
+  if (small.length < 3 || small.length === panes.length) return [order];
+  return [
+    order,
+    ...[2, 4].map((stay) => {
+      const moved = small.slice(stay);
+      return [...order.filter((i) => !moved.includes(i)), ...moved];
+    }),
+  ];
+}
+
 export function packSection(panes: readonly ToPack[]): Packing {
+  const [asTheyCome, ...others] = ordersOf(panes).map((order) => {
+    const packing = packInOrder(order.map((i) => panes[i]));
+    const back = new Array<Packed>(panes.length);
+    order.forEach((i, at) => (back[i] = packing.panes[at]));
+    return { ...packing, panes: back };
+  });
+  return others.reduce(
+    (best, other) => (other.cost + MOVED < best.cost ? { ...other, cost: other.cost + MOVED } : best),
+    asTheyCome,
+  );
+}
+
+function packInOrder(panes: readonly ToPack[]): Packing {
   const all = panes.map(withWay);
   // The cheapest way from pane i to the end.
   const best: Array<{ cost: number; count: number; band: Band | null }> = new Array(all.length + 1);

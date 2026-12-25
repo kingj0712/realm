@@ -16,17 +16,20 @@ Home
     9,0 3x8     Sun: Sun and moon
     not checked: Test Weather Daily + hourly weather (Weather), Test Weather Daily + bi-daily + hourly weather (Weather), Test Weather Hourly + bi-daily weather (Weather), Test Weather Daily + broken bi-daily weather (Weather), Demo Weather South (Weather), Demo Weather North (Weather), Calendar 1 (Calendar), Calendar 2 (Calendar)
   Energy
-    0,0 12x8    Used: Daily bars
-
-Basement
-  Cellar
-    0,0 3x4     Basement Floor Wet: Alarm
-    3,0 3x4     HeatPump: Thermostat
-    6,0 3x4     Humidity: Number
-    9,0 3x4     Power consumption: Number
-    not checked: Total energy 1 (Daily bars), Total gas 1 (Daily bars), Demo Water Heater Celsius (Button)
+    0,0 12x8    Total energy 1: Daily bars
 
 Ground floor
+  Living room
+    0,0 3x8     Ecobee: Thermostat
+    3,0 3x4     Ceiling Lights: Color
+    3,4 3x4     RGBWW Lights: Color
+    6,0 3x8     Window: Blinds
+    9,0 3x4     Dusty: Robot
+    9,4 3x4     Fan: Toggle
+  Kitchen
+    6,0 3x4     Lights: Color
+    0,0 6x4     Window: Blinds
+    9,0 3x4     Carbon monoxide: Number
   Entrance
     0,0 3x4     Security: Button
     3,0 3x4     Color + White Lights: Color
@@ -37,17 +40,6 @@ Ground floor
     0,0 6x4     Garage Door: Button
     6,0 3x4     AC: Toggle
     9,0 3x4     Hub switch: Toggle
-  Kitchen
-    6,0 3x4     Lights: Color
-    0,0 6x4     Window: Blinds
-    9,0 3x4     Carbon monoxide: Number
-  Living room
-    0,0 3x8     Ecobee: Thermostat
-    3,0 3x4     Ceiling Lights: Color
-    3,4 3x4     RGBWW Lights: Color
-    6,0 3x8     Window: Blinds
-    9,0 3x4     Dusty: Robot
-    9,4 3x4     Fan: Toggle
 
 First floor
   Bedroom
@@ -63,6 +55,14 @@ First floor
     6,0 3x8     Blind: Blinds
     9,0 3x8     Power strip with 2 sockets: Table (Outlet 1, Outlet 2)
 
+Basement
+  Cellar
+    0,0 3x4     Basement Floor Wet: Alarm
+    3,0 3x4     HeatPump: Thermostat
+    6,0 3x4     Humidity: Number
+    9,0 3x4     Power consumption: Number
+    not checked: Total energy 1 (Daily bars), Total gas 1 (Daily bars), Demo Water Heater Celsius (Button)
+
 Outside
   Garden
     0,0 3x8     Pergola Roof: Blinds
@@ -73,28 +73,36 @@ Outside
     9,4 3x4     Outside Temperature: Number
     not checked: Movement Backyard (Status)
 
-Not in a room (only offered)
-  Doors and blinds
+Not in a room
+  Doors and blinds (only offered)
     0,0 12x8    Doors and locks: Status list (Another basic lock, Another openable lock, Basic lock, Front Door, Kitchen Door, Openable lock, Openable Lock, Poorly Installed Door)
     not checked: Another basic lock (Button), Another openable lock (Button), Basic lock (Button), Front Door (Button), Kitchen Door (Button), Openable lock (Button), Openable Lock (Button), Poorly Installed Door (Button)
-  Cameras
+  Cameras (only offered)
     0,0 6x8     Demo camera: Camera
     6,0 3x8     Demo camera png: Camera
     9,0 3x8     Demo camera without stream: Camera
-  Machines
+  Machines (only offered)
     0,0 3x8     Demo vacuum 2 second floor: Robot
     3,0 3x8     Demo vacuum 3 third floor: Robot
     6,0 3x8     Demo vacuum 4 fourth floor: Robot
     9,0 3x8     Statistics issues: Readings (Issue 1, Issue 3, Issue 2)
-  Music and TV
+  Music and TV (only offered)
     0,0 3x8     Bedroom: Player
     3,0 3x8     Browse: Player
     6,0 3x8     Group: Player
     9,0 3x8     Kitchen: Player
     not checked: Living Room (Player), Search (Player), Walkman (Player), Lounge room (Player)
-  Switches
-    0,0 12x8    Switches: Table (Outlet 3, Outlet 4, Percentage Full Fan, Percentage Limited Fan, Preset Only Limited Fan, Siren, Siren with all features, Dehumidifier)
-  Readings
+  Switches (only offered)
+    0,0 3x4     Outlet 3: Toggle
+    0,4 3x4     Outlet 4: Toggle
+    3,0 3x4     Percentage Full Fan: Toggle
+    3,4 3x4     Percentage Limited Fan: Toggle
+    6,0 3x4     Preset Only Limited Fan: Toggle
+    6,4 3x4     Siren: Toggle
+    9,0 3x4     Siren with all features: Toggle
+    9,4 3x4     Dehumidifier: Toggle
+    not checked: Humidifier (Toggle), Hygrostat (Toggle)
+  Readings (only offered)
     0,0 3x4     Temperature setting: Number
     3,0 3x4     Large Range: Number
     6,0 3x4     PWM 1: Number

@@ -341,12 +341,12 @@ Without a device: Cellar
     Demo Water Heater Celsius                          water_heater                             Button S | Status
     Basement humidity                                  sensor humidity %                        Number S | Trend, Bar, Ring, Dial, Chart
 
+Without a device: Living room
+    Living Room Fan                                    fan                                      Toggle S | Status
+
 Without a device: Entrance
     Security                                           alarm_control_panel                      Button S | Status
     Front door                                         binary_sensor door                       Status S
-
-Without a device: Living room
-    Living Room Fan                                    fan                                      Toggle S | Status
 
 Without a device: Bedroom
     Ceiling Fan                                        fan                                      Toggle S | Status

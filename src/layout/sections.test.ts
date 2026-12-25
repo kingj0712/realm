@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { panes } from '../edit/canvas/testPanes';
-import { showcaseLayout, welcomeLayout } from '../edit/sampleLayouts';
+import { showcaseLayout } from '../edit/sampleLayouts';
 import { sectionOf, sectionsOf } from './sections';
 
 const HOUSE = panes('aabc', 'H', 'defg', 'hh..', 'H', 'ijkk');
@@ -26,9 +26,6 @@ it('does not take a narrow header for a section', () => {
   expect(sectionsOf(cards).map((s) => s.header)).toEqual([null]);
   // On a narrow screen everything across is wide.
   expect(sectionsOf(cards, 4).map((s) => s.header?.id)).toEqual(['n']);
-  // The cards of the old Welcome tab.
-  const welcome = sectionsOf(welcomeLayout()).flatMap((s) => s.header ?? []);
-  expect(welcome.every((h) => h.w === 12)).toBe(true);
 });
 
 it('knows which one a pane is in', () => {

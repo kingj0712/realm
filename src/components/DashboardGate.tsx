@@ -6,7 +6,7 @@ import { useSyncState } from '../state';
 const QUIET_MS = 1500;
 
 // Holds an empty frame until it is known which dashboard to show. Without it a
-// reload would flash the Welcome tab, or this browser's old dashboard, just
+// reload would flash the start page, or this browser's old dashboard, just
 // before Home Assistant's own arrives. The store is created by the first
 // component that asks for the dashboard, so nothing outside the gate may.
 export const DashboardGate: FC<{ children: ReactNode }> = ({ children }) => {

@@ -295,24 +295,6 @@ describe('a document from outside', () => {
   });
 });
 
-it('adds a whole dashboard of tabs as one step, and opens the first', () => {
-  const { store, actions } = setup();
-  const [before] = store.getState().history.present.tabs;
-  actions.selectTile('a');
-  actions.addTabs([
-    { name: 'Home', items: [tile('x', 0, 0, 12, 4)] },
-    { name: 'Upstairs', items: [] },
-  ]);
-  const { tabs, activeTabId } = store.getState().history.present;
-  expect(tabs.map((t) => t.name)).toEqual([before.name, 'Home', 'Upstairs']);
-  expect(activeTabId).toBe(tabs[1].id);
-  expect(store.getState().selectedIds).toEqual([]);
-  actions.undo();
-  expect(store.getState().history.present.tabs).toEqual([before]);
-  actions.addTabs([]);
-  expect(store.getState().history.past).toHaveLength(0);
-});
-
 describe('several panes selected', () => {
   it('names the one pane only when there is one', () => {
     const { store, actions } = setup();
@@ -413,5 +395,43 @@ describe('the snapshot before an edit', () => {
     actions.renameTab('t1', 'Other');
     await Promise.resolve();
     expect(names(mem)).toEqual([]);
+  });
+});
+
+describe('tabs that were made', () => {
+  const page = () => [tile('p', 0, 0, 12, 4)];
+  const other = { id: 't2', name: 'Other', items: [], alarmEntities: [] };
+
+  it('adds a whole dashboard of tabs as one step', () => {
+    const { actions, store } = setup(doc(page(), [other]));
+    actions.addTabs([
+      { name: 'Home', items: [tile('x', 0, 0, 12, 4)] },
+      { name: 'Upstairs', items: [] },
+    ]);
+    const { tabs, activeTabId } = store.getState().history.present;
+    expect(tabs.map((t) => t.name)).toEqual(['Home', 'Other', 'Home 2', 'Upstairs']);
+    expect(activeTabId).toBe(tabs[2].id);
+    actions.undo();
+    expect(store.getState().history.present.tabs).toHaveLength(2);
+    actions.addTabs([]);
+    expect(store.getState().history.present.tabs).toHaveLength(2);
+  });
+
+  it('puts them in the place of the open tab when that is empty', () => {
+    const { actions, store } = setup(doc([], [{ id: 't2', name: 'Showcase', items: page() }]));
+    const names = () => store.getState().history.present.tabs.map((t) => t.name);
+    const made = [
+      { name: 'Home', items: [tile('x', 0, 0, 12, 4)] },
+      { name: 'Upstairs', items: [tile('y', 0, 0, 12, 4)] },
+    ];
+    actions.addTabs(made);
+    expect(names()).toEqual(['Home', 'Upstairs', 'Showcase']);
+    expect(activeTabOf(store.getState().history.present).name).toBe('Home');
+    actions.undo();
+    expect(names()).toEqual(['Home', 'Showcase']);
+    // One that watches something has a use, also without a pane.
+    actions.setActiveTabAlarmEntities(['binary_sensor.leak']);
+    actions.addTabs(made);
+    expect(names()).toEqual(['Home', 'Showcase', 'Home 2', 'Upstairs']);
   });
 });

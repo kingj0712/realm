@@ -21,6 +21,7 @@ import windowsCss from './styles/editor/windows.css?inline';
 import panelCss from './styles/editor/panel.css?inline';
 import houseCss from './styles/editor/house.css?inline';
 import fieldsCss from './styles/editor/fields.css?inline';
+import startCss from './styles/editor/start.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
 import { noteSidebar } from './hass/haSidebar';
@@ -175,6 +176,7 @@ class RealmPanel extends HTMLElement {
       fieldsCss,
       houseCss,
       panelCss,
+      startCss,
     ].join('\n');
     shadow.appendChild(style);
 

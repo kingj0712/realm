@@ -25,7 +25,7 @@ describe('a real Home Assistant, recorded', () => {
   const house = demoHouse();
   const thing = (id: string) => house.things.get(id)!;
 
-  it('has the floors by level, and the rooms by floor and name', () => {
+  it('has the floors by level, and the rooms by floor in the order of Home Assistant', () => {
     expect(house.floors.map((f) => [f.name, f.level])).toEqual([
       ['Basement', -1],
       ['Ground floor', 0],
@@ -34,13 +34,13 @@ describe('a real Home Assistant, recorded', () => {
     // The garden has no floor and comes last.
     expect(house.areas.map((a) => a.name)).toEqual([
       'Cellar',
+      'Living room',
+      'Kitchen',
       'Entrance',
       'Garage',
-      'Kitchen',
-      'Living room',
-      'Attic',
       'Bedroom',
       'Office',
+      'Attic',
       'Garden',
     ]);
   });

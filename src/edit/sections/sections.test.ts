@@ -143,6 +143,32 @@ describe('a section of a room', () => {
     expect(names(room(large, 'Study')).at(-1)).toBe('Music: player');
   });
 
+  it('gives every lamp a pane where there is nothing but lamps', () => {
+    const hallway = (count: number) => {
+      const ids = Array.from({ length: count }, (_, i) => `light.lamp_${i}`);
+      const house = buildHouse({
+        states: Object.fromEntries(
+          ids.map((id) => [
+            id,
+            { ...pool.states['person.anna'], entity_id: id, state: 'on', attributes: {} },
+          ]),
+        ),
+        registries: {
+          floors: {},
+          areas: { hall: { area_id: 'hall', name: 'Hall' } },
+          devices: {},
+          entities: Object.fromEntries(ids.map((id) => [id, { entity_id: id, area_id: 'hall' }])),
+        },
+        isLive: () => true,
+      });
+      return names(room(house, 'Hall'));
+    };
+    expect(hallway(5)).toHaveLength(5);
+    expect(hallway(5).every((name) => name.endsWith(': toggle'))).toBe(true);
+    // More than somebody looks at are a list again.
+    expect(hallway(9)).toEqual(['Lights: table']);
+  });
+
   it('is nothing for a room with nothing in it', () => {
     expect(layOutSection(room(recorded, 'Attic'), ids())).toEqual([]);
   });
@@ -157,15 +183,15 @@ describe('a section of a room', () => {
 });
 
 describe('a dashboard from the house', () => {
-  const tabsOf = (plan: HomePlan) => plan.tabs.map((t) => [t.name, t.checked]);
+  const tabsOf = (plan: HomePlan) => plan.tabs.map((t) => [t.name, t.sections.some((s) => s.checked)]);
 
   it('has a tab for everybody and one per floor', () => {
     expect(tabsOf(buildHome(large))).toEqual([
       ['Home', true],
-      ['Cellar', true],
       ['Ground floor', true],
       ['First floor', true],
       ['Attic floor', true],
+      ['Cellar', true],
       ['Outside', true],
       ['Not in a room', false],
     ]);
@@ -175,6 +201,46 @@ describe('a dashboard from the house', () => {
       'Ground floor',
       'Not in a room',
     ]);
+  });
+
+  it('puts rooms with a single thing together, and says which room it is', () => {
+    const lamp = (id: string, name: string, area_id: string) => ({
+      states: { [`light.${id}`]: { state: 'on', attributes: { friendly_name: name } } },
+      entry: { entity_id: `light.${id}`, area_id, platform: 'demo' },
+    });
+    const lamps = [
+      lamp('one', 'Hallway light', 'hallway'),
+      lamp('two', 'Ceiling', 'landing'),
+      lamp('three', 'TV light', 'den'),
+    ];
+    const made = (count: number, floor: string | null) =>
+      buildHome(
+        buildHouse({
+          states: Object.assign({}, ...lamps.slice(0, count).map((l) => l.states)) as typeof pool.states,
+          registries: {
+            floors: { up: { floor_id: 'up', name: 'Upstairs', level: 1 } },
+            areas: Object.fromEntries(
+              ['Hallway', 'Landing', 'Den'].map((name) => [
+                name.toLowerCase(),
+                { area_id: name.toLowerCase(), name, floor_id: floor },
+              ]),
+            ),
+            devices: {},
+            entities: Object.fromEntries(lamps.map(({ entry }) => [entry.entity_id, entry])),
+          },
+          isLive: () => true,
+        }),
+      ).tabs.at(-1)!.sections;
+    expect(made(1, 'up').map((s) => [s.title, names(s)])).toEqual([['Hallway', ['Light: toggle']]]);
+    expect(made(2, 'up').map((s) => s.title)).toEqual(['Hallway and Landing']);
+    const [more, ...others] = made(3, null);
+    expect(others).toEqual([]);
+    expect([more.title, names(more)]).toEqual([
+      'More rooms',
+      ['Hallway light: toggle', 'Landing ceiling: toggle', 'Den TV light: toggle'],
+    ]);
+    // What Home Assistant calls it says the room already, so nothing is written down.
+    expect(more.panes.map((p) => p.props.label)).toEqual([undefined, 'Landing ceiling', 'Den TV light']);
   });
 
   it('starts with what concerns everybody', () => {
@@ -222,6 +288,25 @@ describe('a dashboard from the house', () => {
     for (const { items } of layOutHome(plan, ids())) expect(check(items, bare)).toEqual([]);
   });
 
+  it('takes what is in no room for the house when nearly everything is', () => {
+    // What Home Assistant makes by itself: three rooms, and nothing in them.
+    const areas = Object.fromEntries(
+      ['Living Room', 'Kitchen', 'Bedroom'].map((name) => [name, { area_id: name, name }]),
+    );
+    const fresh = buildHouse({
+      ...pool,
+      registries: { ...pool.registries, areas, floors: {} },
+      isLive: () => true,
+    });
+    const plan = buildHome(fresh);
+    expect(tabsOf(plan)).toEqual([
+      ['Home', true],
+      ['Devices', true],
+    ]);
+    expect(plan.empty.map((area) => area.name)).toEqual(['Living Room', 'Kitchen', 'Bedroom']);
+    expect(tabsOf(buildHome(large)).at(-1)).toEqual(['Not in a room', false]);
+  });
+
   it('has a page also for an installation without a device', () => {
     const [home, ...others] = layOutHome(buildHome(EMPTY_HOUSE), ids());
     expect(others).toEqual([]);
@@ -239,8 +324,7 @@ describe('a dashboard from the house', () => {
 });
 
 describe('a template in a real house', () => {
-  const templates = SAMPLE_LAYOUTS.filter((t) => t.id !== 'welcome');
-  const cases = templates.map((t) => [t.name, t.build] as const);
+  const cases = SAMPLE_LAYOUTS.map((t) => [t.name, t.build] as const);
 
   it.each(cases)('%s is closed in an empty house, a small one and a large one', (_, build) => {
     for (const house of [EMPTY_HOUSE, recorded, large, sampleHouse()]) {

@@ -35,7 +35,7 @@ The person never sees an entity id unless they want to, never writes JSON, and n
 ```ts
 interface House {
   floors: Floor[]; // by level, then name
-  areas: Area[]; // each with its floor, or none
+  areas: Area[]; // by floor, and in the order of Home Assistant. Each with its floor, or none
   devices: Device[]; // with something to show, by name
   things: Map<string, Thing>; // by entity id
   unplaced: Device[]; // not in a room: devices without one, and services
@@ -141,10 +141,11 @@ interface Slot {
 A section is what stands between two headers. There is no section in the document, only `HeaderTile`s, and `sectionsOf(items)` (`src/layout/sections.ts`) reads them. Only a header across the whole page is one: narrow ones beside each other are panes. Building new ones is `src/edit/sections/`, moving them `src/edit/canvas/`.
 
 - `buildSection(area, house)` makes a header and panes for an area. It picks **what somebody looks at**, not everything: alarms first, then climate, lights, covers and locks, doors and windows, media and machines, readings. At most eight panes are checked, the rest is in the list, unchecked. A thing is said once: where a thermostat shows how warm it is, the readings are about the rest.
-- **Many of a kind become one pane:** from two doors and windows a Status list, from three lights a Table with a switch each, from two readings of one kind Readings, from three servers a Homelab, from three circuits their power side by side.
+- **Many of a kind become one pane:** from two doors and windows a Status list, from three lights a Table with a switch each (up to eight that are alone in their section get a pane each: one list across the page would be a column of names and a lot of nothing), from two readings of one kind Readings, from three servers a Homelab, from three circuits their power side by side.
 - **A machine is one pane.** The doors of a car are not doors of the garage, and what a radiator thinks of the window is not a window.
-- **No holes.** `packSection(panes)` places them in full-width bands, in the grammar of the templates. It may give a pane another size out of `sizes` to close a band, and takes the page that costs the least of that. It never invents a size, and never leaves a gap: of three small panes one gets half the page, and a lone one all of it. (Three panes of a third each would be against R22: they do not survive a tablet.)
+- **No holes.** `packSection(panes)` places them in full-width bands, in the grammar of the templates. It may give a pane another size out of `sizes` to close a band, and takes the page that costs the least of that. Small panes between the others can make bands that do not close, so it also tries them at the end, all but the first few (alarms stay where they are). It never invents a size, and never leaves a gap: of three small panes one gets half the page, and a lone one all of it. (Three panes of a third each would be against R22: they do not survive a tablet.)
 - A pane that would only fill (somebody moved, a second speaker) is taken in when it closes a band, and left out when it would open one.
+Gone: `EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `RemapEntitiesModal` (now `ReplaceDevices`, 6.2), the Welcome tab of instructions, the width and height buttons, and every JSON field. One prop lost its field, because it has done nothing for a long time: the color of a scene. A saved one keeps it.
 - A section goes in at the nearest edge between two sections, where the line shows: in a long section that is often the one above. What is below moves down, as one undo step.
 - A header moves its whole section: up, down, to another tab, duplicate, delete. All of it one undo step.
 
@@ -152,15 +153,37 @@ A section is what stands between two headers. There is no section in the documen
 
 | Start | What happens |
 | --- | --- |
-| **Build from my home** | Choose floors and areas (all are checked). A first tab with what concerns the whole house: House status (alarms, doors and locks, who is home, notifications), Today (weather, calendar, to-do list, trash), Energy, and Systems (the line and the computers that stand in no room). Then a tab per floor, a section per area, and one for the areas without a floor. What is in no room is a last tab that is offered and not checked; in a house where nobody has made any areas it is the second one, by kind, and is. Everything can be looked at before it is made, and unchecked (`buildHome`, `layOutHome`, the store's `addTabs`). |
+| **Build from my home** | Choose floors and areas (all are checked). A first tab with what concerns the whole house: House status (alarms, doors and locks, who is home, notifications), Today (weather, calendar, to-do list, trash), Energy, and Systems (the line and the computers that stand in no room). Then a tab per floor, a section per area, and one for the areas without a floor. What is in no room is a last tab that is offered and not checked; where most of the house is in none (Home Assistant itself comes with three empty rooms) it is the second one, by kind, and is. Everything can be looked at before it is made, and unchecked (`buildHome`, `layOutHome`, the store's `addTabs`). |
 | **From a template** | The template with the devices of this house in it (6.1). |
-| **Empty** | A tab with one line that says what to do. |
+| **Empty** | Edit mode, with the keyboard on Add pane and one line that says what to do. |
 
-They are the three cards of the first tab of a new installation, and stand in the dock under More.
+They are the three cards on a tab with nothing on it (visual-language.md 9.7), which is what the first tab of a new installation is. The first two also stand in the dock under More. What is made takes the place of the open tab when that is empty, else it comes at the end, and a name that is taken gets a number.
+
+How it is made (`src/edit/start/`):
+
+- **One window for both** (`StartWindow.tsx`): what goes in at the left, the page it makes at the right, what will be made in words at the bottom, one button. Under 900px they are two steps.
+- **`PageView.tsx` is the picture of a page:** the real panes, live, laid out for a page and scaled as a whole. What can be pressed lies over it at its true size. Under 900px it is the page as this very screen shows it. A part of it is only drawn when somebody has scrolled near it, because a pane asks for its history when it appears.
+- **What is ticked is kept apart from the plan** (`choice.ts`, pure). The plan is made again when something in the house gets another name, and the ticks stay.
+- **A press on a pane leaves it out**, and the section closes again. "7 more" at the end of the line of a section has everything that could be in it, with a mark on what is. A tick at the left goes to its section at the right.
+- A section has its own `checked`, and a tab is what has a section left. `HomePlan.empty` has the rooms with nothing to show, and the window says which.
 
 ### 6.1 Templates in a real house
 
-A template is full of sample devices. On a real installation that made a page of placeholders. `fitTemplate(items, house)` finds a real one for every pane: same domain and device class, then the likeness of the name, then what the look needs. The best pairs go first, not the first panes. Each device is used once. A pane nothing fits is left out, and its section is packed again (one band alone would stretch what is left of it over the page). A pane that needs no device stays; one that needs an address to be typed (radar, digest) goes. The preview says how it went: "23 of 31 panes found a device". The Showcase tab of a new installation offers the same with one button.
+A template is full of sample devices. On a real installation that made a page of placeholders. `fitTemplate(items, house)` finds a real one for every pane: same domain and device class, then the likeness of the name, then what the look needs. The best pairs go first, not the first panes. Each device is used once. A pane nothing fits is left out, and its section is packed again (one band alone would stretch what is left of it over the page). A pane that needs no device stays; one that needs an address to be typed (radar, digest) goes. The preview says how it went: "23 of 31 panes found a device", and what was left out. Without Home Assistant the templates show their samples and say nothing.
+
+A tab that is still full of samples in a real house (half of its panes or more, `isStillSamples`) offers the same with one button, once and over its first section. The panes themselves only say that they show a sample.
+
+### 6.2 Replace devices
+
+For a tab that came from another house, or a template somebody has already changed. One list of what is not in this house, the best thing here beside each, one press, one undo step (`replace.ts`).
+
+- **A row is a device and not an entity.** A pane is about one thing and takes the rest from the same device, so choosing another car brings its lock and its charger along, exactly as dropping it on the pane would (`dropOn`). Only in a list every line has its own row, and a pane that finds everything by itself (energy, servers, the readings of a boiler) is one row as a whole: filled with what this house has for it, or not.
+- For a sample it is known what it was. Of a thing from another house there is only the id, so its words have to do: `sensor.wine_cellar_humidity` finds the humidity in the wine cellar. Where that would be a guess (any of twenty windows) nothing is suggested, and the row stands under "Nothing like it here" with everything that would fit behind it.
+- Each thing is suggested once, and not when it is on the tab already.
+
+### 6.3 What a new installation has
+
+An empty tab called Home and the Showcase (`src/state/defaults.ts`). An untouched default of any version counts as no dashboard: it is replaced without a question, by the shared one of Home Assistant or by the default of today, because the instructions on the old Welcome tab are not true any more.
 
 ## 7. The panel
 
@@ -236,7 +259,7 @@ onClick={() => placeNext(spec, true)} // the same without a pointer; true: the k
 
 ## 9. What goes
 
-`StarterFromLiveModal`, `SampleBrowser`, the Welcome tab of instructions. Gone already: `EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, the width and height buttons, and every JSON field. One prop lost its field, because it has done nothing for a long time: the color of a scene. A saved one keeps it. **Remap** stays under More as "Replace devices", for a dashboard that came from another house.
+Gone: `EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `RemapEntitiesModal` (now `ReplaceDevices`, 6.2), the Welcome tab of instructions, the width and height buttons, and every JSON field. One prop lost its field, because it has done nothing for a long time: the color of a scene. A saved one keeps it.
 
 ## 10. Proof
 
@@ -244,7 +267,7 @@ onClick={() => placeNext(spec, true)} // the same without a pointer; true: the k
 - `buildSection` and `packSection` over a few thousand random areas: no overlap, no hole, no size a look does not have.
 - Every template in an empty house, a small one and a large one.
 - In a browser: a pane from drop to finished without the keyboard, in under ten seconds. The same without a mouse. The same on a tablet.
-- In a real Home Assistant: a person with nothing gets a dashboard of their house in four presses.
+- In a real Home Assistant: a person with nothing gets a dashboard of their house in four presses. It takes two, three on a phone (`tests_ha/dashboard.spec.ts`).
 
 ## 11. In this order
 

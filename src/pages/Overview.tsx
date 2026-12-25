@@ -2,16 +2,18 @@ import { useCallback, useMemo, useState, type FC } from 'react';
 import {
   AlarmChips,
   AlarmsConfig,
+  BuildHome,
   Canvas,
   EditDock,
   Panel,
-  RemapEntitiesModal,
-  SampleBrowser,
+  ReplaceDevices,
+  SampleOffer,
   ShortcutSheet,
   SnapshotsModal,
-  StarterFromLiveModal,
+  StartPage,
   TILE_BY_TYPE,
   TabBar,
+  Templates,
   removeTileWithUndo,
   useEditorShortcuts,
   type LayoutItem,
@@ -25,7 +27,7 @@ import { TileErrorBoundary } from '../components/TileErrorBoundary';
 import type { GridTile } from '../layout/DashboardGrid';
 
 // The windows of edit mode. One at a time.
-type Window = 'alarms' | 'templates' | 'remap' | 'snapshots' | 'starter' | 'help';
+type Window = 'alarms' | 'templates' | 'replace' | 'snapshots' | 'home' | 'help';
 
 export const Overview: FC = () => {
   const activeTab = useActiveTab();
@@ -64,15 +66,17 @@ export const Overview: FC = () => {
       <StorageBar place="page" {...storageBar} />
       <TabBar />
       <AlarmChips entityIds={activeTab.alarmEntities ?? []} />
+      <SampleOffer />
+      <StartPage onBuild={() => setOpen('home')} onTemplates={() => setOpen('templates')} />
       <Canvas renderTile={renderTile} />
       <StorageBar place="screen" {...storageBar} />
       <EditDock
         onAddPane={() => setCanvas({ add: { from: 'house' }, panel: false })}
         onOpenAlarms={() => setOpen('alarms')}
         onOpenTemplates={() => setOpen('templates')}
-        onReplaceDevices={() => setOpen('remap')}
+        onReplaceDevices={() => setOpen('replace')}
         onOpenSnapshots={() => setOpen('snapshots')}
-        onBuildFromHome={() => setOpen('starter')}
+        onBuildFromHome={() => setOpen('home')}
         onOpenHelp={() => setOpen('help')}
         onChooseVersion={conflict.open}
       />
@@ -80,10 +84,10 @@ export const Overview: FC = () => {
 
       {conflict.isOpen && <ConflictDialog onLater={conflict.later} />}
       <AlarmsConfig open={open === 'alarms'} onClose={close} />
-      <SampleBrowser open={open === 'templates'} onClose={close} />
-      <RemapEntitiesModal open={open === 'remap'} onClose={close} />
+      {open === 'templates' && <Templates onClose={close} />}
+      {open === 'replace' && <ReplaceDevices onClose={close} />}
       <SnapshotsModal open={open === 'snapshots'} onClose={close} />
-      <StarterFromLiveModal open={open === 'starter'} onClose={close} />
+      {open === 'home' && <BuildHome onClose={close} />}
       {open === 'help' && <ShortcutSheet onClose={close} />}
       <AskHost />
     </div>

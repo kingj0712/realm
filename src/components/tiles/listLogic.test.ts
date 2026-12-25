@@ -336,6 +336,15 @@ describe('rooms', () => {
     expect(table.rows[2].cells.map((c) => c?.kind ?? null)).toEqual([null, null, 'light', 'light']);
   });
 
+  it('is a plain list where every row is one switch', () => {
+    const table = tableOf([
+      { name: 'ceiling', cells: [cell('light', 'toggle')] },
+      { name: 'floor lamp on a plug', cells: [cell('switch', 'toggle')] },
+    ]);
+    expect(table.columns.map((c) => c.head)).toEqual(['']);
+    expect(table.rows.map((r) => r.cells.map((c) => c?.kind))).toEqual([['light'], ['switch']]);
+  });
+
   it('puts a cell nobody knows anything about in the first free column of its type', () => {
     const table = tableOf([
       { name: 'attic', cells: [cell('', 'value', { unknown: true })] },

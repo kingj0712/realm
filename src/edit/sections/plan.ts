@@ -25,6 +25,9 @@ export interface PlannedPane {
 export interface SectionPlan {
   id: string;
   title: string;
+  // Not on the page as a whole: what is in no room, in a house that has rooms. What is
+  // checked in it stays, for when somebody wants it after all.
+  checked: boolean;
   // The checked ones in the order they get, then the rest.
   panes: PlannedPane[];
 }
@@ -71,8 +74,11 @@ export const headerItem = (title: string, y: number, id: string): LayoutItem => 
 });
 
 // The header and the panes that are checked, from row 0. Nothing at all when none is.
-export function layOutSection({ title, panes }: SectionPlan, makeId: () => string): LayoutItem[] {
-  const checked = panes.filter((pane) => pane.checked);
+export function layOutSection(
+  { title, panes, checked: isWanted }: SectionPlan,
+  makeId: () => string,
+): LayoutItem[] {
+  const checked = isWanted ? panes.filter((pane) => pane.checked) : [];
   if (checked.length === 0) return [];
   const packed = packSection(checked);
   return [

@@ -75,12 +75,13 @@ interface Defaults {
 
 const DEFAULTS: Record<MissingKind, Defaults> = {
   'no-entity': { status: 'idle', line: 'No device chosen', action: 'Choose device' },
-  'not-found': { pill: 'Not found', status: 'idle', line: 'Device is missing', action: 'Remap' },
+  'not-found': { pill: 'Not found', status: 'idle', line: 'Device is missing', action: 'Replace' },
   offline: { pill: 'Offline', status: 'stale', line: 'Offline' },
   'no-data': { pill: 'No data', status: 'stale', line: 'Waiting for first reading' },
   'empty-collection': { status: 'idle', line: 'Nothing to show' },
   'needs-setup': { pill: 'Setup', status: 'idle', line: 'Needs setup', action: 'Set up' },
-  demo: { pill: 'Demo', status: 'idle', line: 'Sample data. Choose a device.', action: 'Remap' },
+  // Only what it is. What can be done about it is said once for the page (edit/start/SampleOffer).
+  demo: { pill: 'Demo', status: 'idle', line: 'Sample data', action: 'Replace' },
 };
 
 // Something that is asked for by itself (a forecast, the tasks of a list, a month of

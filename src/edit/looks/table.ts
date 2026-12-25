@@ -512,7 +512,8 @@ export const LOOKS: readonly Look[] = [
     main: (t) => yes(isA(t, 'media_player')),
     mainProp: 'entityId',
     slots: [],
-    sizes: ['M', 'S', 'L', 'W', 'BANNER', 'BAND'],
+    // Across the page the low one: at twice the height it is a volume slider a meter wide.
+    sizes: ['M', 'S', 'L', 'W', 'BAND', 'BANNER'],
     fits: (t, _, whole) => (whole && !t.itself ? 40 : 92),
   },
   {

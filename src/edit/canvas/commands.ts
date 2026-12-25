@@ -48,11 +48,12 @@ const freshCopy = (items: readonly LayoutItem[]): LayoutItem[] =>
 
 // A toast that takes it back. Only as long as nothing else has changed: after that it
 // would undo whatever was done next.
-export function offerUndo(title: string): void {
+export function offerUndo(title: string, detail?: string): void {
   const done = store().history.present;
   pushToast({
     kind: 'info',
     title,
+    detail,
     durationMs: UNDO_TOAST_MS,
     action: {
       label: 'Undo',

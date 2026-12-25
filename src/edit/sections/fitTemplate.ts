@@ -1,7 +1,15 @@
 // A template in a real house: for every pane of samples the device that fits it, and the
 // page closed again where there is none (docs/design/editor.md 6.1). Pure.
 import { sampleHouse, type House, type Thing } from '../../house';
-import { deviceOf, interestOf, isBattery, isChangedBattery, isMeter, measureOf } from '../looks/about';
+import {
+  deviceOf,
+  interestOf,
+  isBattery,
+  isChangedBattery,
+  isMeter,
+  isOpening,
+  measureOf,
+} from '../looks/about';
 import { fillList, fillLook, firstLook, listOfDevice, sizesOf } from '../looks/fill';
 import { mainOf, membersOf } from '../looks/pane';
 import { lookOfType } from '../looks/table';
@@ -23,7 +31,7 @@ export interface Fitted {
   total: number;
 }
 
-const words = (text: string): Set<string> =>
+export const wordsOf = (text: string): Set<string> =>
   new Set(
     text
       .toLowerCase()
@@ -39,12 +47,24 @@ const NOISE = new Set(
   ).split(' '),
 );
 
+type Named = Pick<Thing, 'id' | 'name'>;
+// By the thing itself: every sample is compared with every thing there is, and taking a
+// name apart is what that would spend its time on.
+const taken = new WeakMap<Named, Set<string>>();
+function namesOf(thing: Named): Set<string> {
+  const known = taken.get(thing);
+  if (known) return known;
+  const all = new Set([...wordsOf(thing.name), ...wordsOf(thing.id)]);
+  taken.set(thing, all);
+  return all;
+}
+
 // 0 to 1: how many of the words of the sample the other one has. "Front porch" and
 // "Porch camera" are half alike.
-function likeness(sample: Thing | undefined, thing: Thing): number {
+export function likeness(sample: Named | undefined, thing: Named): number {
   if (!sample) return 0;
-  const wanted = new Set([...words(sample.name), ...words(sample.id)]);
-  const has = new Set([...words(thing.name), ...words(thing.id)]);
+  const wanted = namesOf(sample);
+  const has = namesOf(thing);
   if (wanted.size === 0) return 0;
   return [...wanted].filter((word) => has.has(word)).length / wanted.size;
 }
@@ -52,7 +72,7 @@ function likeness(sample: Thing | undefined, thing: Thing): number {
 const isNumberLook = (look: Look): boolean => look.purpose === 'readings';
 
 // How well a thing takes the place of the sample a pane is about. 0 when it does not.
-function likes(look: Look, sample: Thing | undefined, thing: Thing, house: House): number {
+export function likes(look: Look, sample: Thing | undefined, thing: Thing, house: House): number {
   if (!thing.reported || thing.category === 'config' || look.main!(thing, house) <= 0) return 0;
   const alike = likeness(sample, thing);
   let kind = 0;
@@ -103,15 +123,13 @@ const kindOf = (thing: Thing | undefined) => `${thing?.domain} ${thing?.deviceCl
 const rowsLike: (look: Look) => Compose = (look) => (props, sample, house) => {
   const kinds = new Set(membersOf(look, props).map(({ entityId }) => kindOf(sample.things.get(entityId))));
   const wanted = membersOf(look, props).flatMap(({ entityId }) => sample.things.get(entityId) ?? []);
-  const things = [...house.things.values()]
-    .filter(
-      (t) =>
-        t.reported &&
-        !t.category &&
-        look.members!.match(t, house) > 0 &&
-        kinds.has(kindOf(t)) &&
-        !isPartOfMachine(t, house),
-    )
+  const possible = [...house.things.values()].filter(
+    (t) => t.reported && !t.category && look.members!.match(t, house) > 0 && !isPartOfMachine(t, house),
+  );
+  const same = possible.filter((t) => kinds.has(kindOf(t)));
+  // A house that knows about one door only has its windows as ways in as well.
+  const isAboutOpenings = wanted.some(isOpening);
+  const things = (same.length < 2 && isAboutOpenings ? possible.filter((t) => isOpening(t)) : same)
     .map((t) => ({ t, alike: Math.max(0, ...wanted.map((w) => likeness(w, t))) }))
     .sort((a, b) => b.alike - a.alike)
     .slice(0, look.members!.most)
@@ -133,7 +151,7 @@ const devicesLike: (look: Look) => Compose = (look) => (props, sample, house) =>
       if (!list) return [];
       const things = findEntityIds(list.props).flatMap((id) => house.things.get(id) ?? []);
       const shared = new Set(things.map(kindOf).filter((kind) => kinds.has(kind))).size;
-      const alike = name && [...words(name)].some((word) => words(device.name).has(word)) ? 3 : 0;
+      const alike = name && [...wordsOf(name)].some((word) => wordsOf(device.name).has(word)) ? 3 : 0;
       return shared + alike >= 2 ? [{ list, points: shared + alike }] : [];
     })
     .sort((a, b) => b.points - a.points)[0];
@@ -173,6 +191,19 @@ const merged = (props: Props, found: Props | null): Props | null => {
   const own = Object.entries(props).filter(([, value]) => findEntityIds(value).length === 0);
   return { ...Object.fromEntries(own), ...found };
 };
+
+// A pane that finds everything by itself: the energy of the house, its servers, a device
+// with several readings. Null when this house has none, undefined for any other pane.
+export function fillWhole(
+  { type, props }: Pick<LayoutItem, 'type' | 'props'>,
+  house: House,
+  sample: House = sampleHouse(),
+): Props | null | undefined {
+  const look = lookOfType(type);
+  if (!look || look.mainProp || ['status-list', 'people'].includes(look.id)) return undefined;
+  const find = composeFor(look);
+  return find ? find(props, sample, house, new Set()) : undefined;
+}
 
 // ---- the template ---------------------------------------------------------------------------
 

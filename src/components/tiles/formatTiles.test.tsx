@@ -165,7 +165,7 @@ describe('ValueTile', () => {
     expect(q('.tile__label')?.textContent).toBe('Humidity');
     expect(q('.tile__word')?.textContent).toBe('Not found');
     expect(q('.missing-state__line')?.textContent).toBe('sensor.outdoor_humidity is missing');
-    expect(q('.missing-state__action')?.textContent).toBe('Remap');
+    expect(q('.missing-state__action')?.textContent).toBe('Replace');
     expect(q('.hero__num')).toBeNull();
     // Not clickable: there is no reading to open.
     expect(q('.tile')?.getAttribute('role')).toBeNull();

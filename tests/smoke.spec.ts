@@ -26,11 +26,11 @@ test.describe('Realm dashboard — smoke', () => {
     await expect(page.locator('.shell__nav-link', { hasText: 'Components' })).toBeVisible();
   });
 
-  test('fresh install shows Welcome and Showcase tabs', async ({ page }) => {
+  test('fresh install shows Home and Showcase tabs', async ({ page }) => {
     await gotoFresh(page);
     const tabs = page.locator('.tab-bar__tab');
     await expect(tabs).toHaveCount(2);
-    await expect(page.locator('.tab-bar__label', { hasText: 'Welcome' })).toBeVisible();
+    await expect(page.locator('.tab-bar__label', { hasText: 'Home' })).toBeVisible();
     await expect(page.locator('.tab-bar__label', { hasText: 'Showcase' })).toBeVisible();
   });
 
@@ -56,8 +56,8 @@ test.describe('Realm dashboard — smoke', () => {
     await dock.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog', { name: 'More' });
     await expect(more.getByRole('button')).toHaveText([
-      'Templates',
       'Build from my home',
+      'From a template',
       'Replace devices',
       'Alarms of this tab',
       'Snapshots',
@@ -115,10 +115,8 @@ test.describe('Realm dashboard — smoke', () => {
   });
 
   for (const [what, title] of [
-    ['templates', 'Templates'],
     ['snapshots', 'Snapshots'],
     ['remap', 'Replace devices'],
-    ['build-from-ha', 'Build from my HA'],
     ['alarms', 'Alarms of this tab'],
   ]) {
     test(`More opens ${title}, and it closes`, async ({ page }) => {
@@ -127,9 +125,6 @@ test.describe('Realm dashboard — smoke', () => {
       await page.locator('[data-testid="edit-more"]').click();
       await page.locator(`[data-testid="edit-${what}"]`).click();
       await expect(page.locator('.tile-modal__title')).toHaveText(title);
-      if (what === 'templates') {
-        await expect(page.locator('.sample-browser__name', { hasText: 'Showcase' })).toBeVisible();
-      }
       await page.locator('.tile-modal__close').click();
       await expect(page.locator('.tile-modal')).toHaveCount(0);
     });

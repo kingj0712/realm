@@ -150,20 +150,90 @@
 }
 
 /* ---- replace devices ---- */
-.swap-row {
-  align-items: flex-start;
+.swap-row > .ed-row__text {
+  flex: 1 1 0;
 }
-.swap-row__to {
-  flex: 1.4;
+.swap-row__arrow {
+  flex: none;
+  color: var(--on-surface-muted);
+}
+.swap-pick {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-2);
   min-width: 0;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-3);
+  background: var(--bg-control);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+  text-align: left;
+  cursor: pointer;
 }
-.swap-rows {
-  margin-bottom: var(--space-4);
+.swap-pick .ed-row__title,
+.swap-pick .ed-row__meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.swap-pick .swap-pick__none {
+  font-weight: var(--weight-body);
+  color: var(--on-surface-muted);
+}
+@media (hover: hover) {
+  .swap-pick:hover {
+    background: var(--bg-control-hover);
+  }
+}
+.swap-others {
+  margin-top: var(--space-5);
+}
+/* Always in reach: the list can be long, and mostly nothing in it has to be changed. */
+.swap-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-4));
+  margin: var(--space-4) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-pane);
+  border-top: 1px solid var(--line-divider);
+}
+.swap-actions .btn {
+  height: 40px;
+}
+.swap-whole {
+  flex: 1 1 0;
+  align-items: center;
+  min-height: 48px;
+  padding: 0;
+}
+.swap-whole input {
+  margin: 0;
+}
+.swap-nothing {
+  margin: 0;
+  padding: var(--space-3) 0;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.swap-search {
+  display: flex;
+  padding: var(--space-1) var(--space-1) var(--space-2);
+}
+.swap-search__none {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  font: var(--type-body);
+  color: var(--on-surface-muted);
 }
 @media (max-width: 600px) {
   .swap-row {
-    flex-direction: column;
-    align-items: stretch;
+    flex-wrap: wrap;
+  }
+  .swap-row > .ed-row__text {
+    flex-basis: 100%;
   }
 }
 

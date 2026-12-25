@@ -4,8 +4,6 @@
 // and avoids touching strings that happen to contain a "domain.object_id"
 // substring inside larger sentences.
 
-import type { LayoutItem } from './types';
-
 // HA entity IDs are `<domain>.<object_id>`. Domains are lower snake_case
 // letters/underscore (no digits at the start). object_ids allow letters,
 // digits, and underscores. We anchor the regex to the entire string — values
@@ -61,23 +59,4 @@ export function replaceEntityIds(value: unknown, mappings: Record<string, string
     return out;
   }
   return value;
-}
-
-export interface EntityUsage {
-  entityId: string;
-  count: number;
-}
-
-// Tally every entity-id-looking string used across a set of layout items
-// (typically the items of the active tab). Sorted by count desc, then id asc.
-export function tallyEntityUsage(items: LayoutItem[]): EntityUsage[] {
-  const counts = new Map<string, number>();
-  for (const item of items) {
-    for (const id of findEntityIds(item.props)) {
-      counts.set(id, (counts.get(id) ?? 0) + 1);
-    }
-  }
-  return Array.from(counts.entries())
-    .map(([entityId, count]) => ({ entityId, count }))
-    .sort((a, b) => b.count - a.count || a.entityId.localeCompare(b.entityId));
 }

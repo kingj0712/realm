@@ -55,8 +55,9 @@ export interface DashboardActions {
   toggleTile(id: string): void;
 
   addTab(name?: string): void;
-  addTabWithLayout(name: string, items: LayoutItem[]): void;
-  // Several at once, as one undo step: a dashboard made from the house. Opens the first.
+  // One or several with panes in them, as one undo step: a dashboard made from the house, a
+  // template. Opens the first. They take the place of the open tab when there is nothing on
+  // it: that is where somebody asked for them.
   addTabs(tabs: ReadonlyArray<Pick<Tab, 'name' | 'items'>>): void;
   renameTab(id: string, name: string): void;
   deleteTab(id: string): void;
@@ -167,6 +168,13 @@ function replaceTab(doc: DashboardState, tabId: string, fn: (tab: Tab) => Tab): 
   return changed ? { ...doc, tabs } : doc;
 }
 
+// "Home 2" when there is a Home already. Two tabs of one name cannot be told apart.
+function freeName(name: string, taken: readonly string[]): string {
+  let own = name;
+  for (let n = 2; taken.includes(own); n++) own = `${name} ${n}`;
+  return own;
+}
+
 // The tab someone is looking at stays open when the document around it is
 // swapped, as long as the new one still has it.
 function keepOpenTab(next: DashboardState, openTabId: string): DashboardState {
@@ -263,19 +271,24 @@ export function createDashboardStore({
         set(pick([]));
       },
 
-      addTabWithLayout: (name, items) => {
-        edit((doc) => {
-          const tab: Tab = { id: uid(), name, items, alarmEntities: [] };
-          return { ...doc, tabs: [...doc.tabs, tab], activeTabId: tab.id };
-        });
-        set(pick([]));
-      },
-
       addTabs: (tabs) => {
         if (tabs.length === 0) return;
         edit((doc) => {
-          const added = tabs.map(({ name, items }): Tab => ({ id: uid(), name, items, alarmEntities: [] }));
-          return { ...doc, tabs: [...doc.tabs, ...added], activeTabId: added[0].id };
+          const open = activeTabOf(doc);
+          const isBlank = open.items.length === 0 && !open.alarmEntities?.length;
+          const before = doc.tabs.filter((tab) => !isBlank || tab !== open);
+          const names = before.map((tab) => tab.name);
+          const added = tabs.map(({ name, items }): Tab => {
+            const own = freeName(name, names);
+            names.push(own);
+            return { id: uid(), name: own, items, alarmEntities: [] };
+          });
+          const at = isBlank ? doc.tabs.indexOf(open) : doc.tabs.length;
+          return {
+            ...doc,
+            tabs: [...before.slice(0, at), ...added, ...before.slice(at)],
+            activeTabId: added[0].id,
+          };
         });
         set(pick([]));
       },

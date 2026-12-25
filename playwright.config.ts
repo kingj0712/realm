@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Realm runs inside an open Shadow DOM under a <realm-panel> custom element.
 // Playwright's default CSS engine pierces open shadow roots, so locators like
-// page.locator('text=Welcome') still match content inside the panel.
+// page.locator('text=Showcase') still match content inside the panel.
 //
 // Tests target the local Vite dev server (npm run dev) which renders the
 // panel standalone with the mock data store. We intentionally do not hit
