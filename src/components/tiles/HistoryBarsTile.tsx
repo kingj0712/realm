@@ -132,7 +132,14 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
             </div>
           ) : undefined
         }
-        flex={drawn ? <DayBars {...chart} average={sum.average} plain={!roomForAxis} /> : undefined}
+        flex={
+          drawn ? (
+            <DayBars {...chart} average={sum.average} plain={!roomForAxis} />
+          ) : // The place of the bars, or a long number beside them gets smaller when they come.
+          phase === 'waiting' ? (
+            <div className="day-bars chart-first" />
+          ) : undefined
+        }
         attrs={stats.length > 0 ? <DayFigures items={stats} hero={{ text, unit }} /> : undefined}
       />
       {open && (

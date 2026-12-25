@@ -310,7 +310,7 @@ describe('HistoryBarsTile and HeatmapTile', () => {
         <HassProvider store={store}>
           {[<HistoryBarsTile entityId={meter.entity_id} />, <HeatmapTile entityId={meter.entity_id} />].map(
             (tile, i) => (
-              <Pane key={i} height={L[1]}>
+              <Pane key={i} initial={{ w: L[0], h: L[1] }}>
                 {tile}
               </Pane>
             ),
@@ -325,7 +325,9 @@ describe('HistoryBarsTile and HeatmapTile', () => {
       const { all, settle } = live(async () => counted);
       expect(all('.missing-state')).toEqual([]);
       expect(all('.hero__num')).toHaveLength(2);
-      expect(all('.context-line, .day-bars, .heat-grid, .stats')).toEqual([]);
+      expect(all('.context-line, .day-bars__plot, .heat-grid__cells, .stats')).toEqual([]);
+      // Their place is kept, or a long number beside them gets smaller when they come.
+      expect(all('.tile__body').map((body) => body.classList.contains('has-flex'))).toEqual([true, true]);
       await settle();
       expect(all('.day-bars__bar')).toHaveLength(3);
       expect(all('.heatmap-tile__cell')).toHaveLength(3);

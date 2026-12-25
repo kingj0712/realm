@@ -114,6 +114,8 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
         <BaseTile
           {...frame}
           context={phase === 'error' ? <ContextLine>{notAvailable('History')}</ContextLine> : undefined}
+          // Its place, or the number beside it gets smaller when it comes.
+          flex={phase === 'waiting' ? <div className="heat-grid chart-first" /> : undefined}
         />
         {modal}
       </>

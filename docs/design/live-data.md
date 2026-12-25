@@ -189,4 +189,6 @@ Found when the parts were put together on real data, and good to know for the ne
 - **XL is 572px beside the sidebar of Home Assistant** and 680 in the demo. A plan that assumes two columns there has to ask (`columnsThatFit`). Two lists had one column and left half of their rows out over an empty half.
 - **A lead column beside a list is never wider than 300px** (`heroRoom`, pane.css). In a pane of 12 columns the arithmetic said 507, and headlines were cut off.
 - **A pane of six rows** (160px) has 32px under its hero. One row of three figures is a leftover: put them in the header or in the line, or leave them out.
+- **Keep the place with an empty block**, `<div className="day-bars chart-first" />`. Without one a long number beside a chart is 44px until the answer comes and 32 from then on.
+- **Several screens at the same moment** wait for each other in the database of Home Assistant: one page of 26 live panes had everything 0.35 s after it asked, three pages opened together 4 to 6 s. What is shown meanwhile matters.
 - **The first hours of a day are no day.** They count in the total and can be the high, but not in the low or the average.
