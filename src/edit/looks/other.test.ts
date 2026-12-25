@@ -197,6 +197,14 @@ describe('another entity in the middle of the same pane', () => {
     });
   });
 
+  it('leaves a place empty that somebody has emptied', () => {
+    const { lockEntityId: _lock, ...props } = car.props;
+    const other = aboutOther({ ...car, props }, thing('sensor.hybrid_fuel_level'), garage);
+    expect(other).toMatchObject({ rangeEntityId: 'sensor.hybrid_range' });
+    expect(other).not.toHaveProperty('lockEntityId');
+    expect(other).not.toHaveProperty('odometerEntityId');
+  });
+
   it('takes those of the other one, on another', () => {
     const props = aboutOther(car, thing('sensor.other_battery'), garage);
     expect(props?.lockEntityId).toBe('lock.other_doors');

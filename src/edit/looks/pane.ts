@@ -128,13 +128,16 @@ export function aboutOther(pane: Pane, thing: Thing, house: House): Props | null
   if (!look || !filled) return null;
   const main = mainOf(pane, house);
   const isSameDevice = main?.deviceId !== undefined && main.deviceId === thing.deviceId;
-  const places = isSameDevice
-    ? look.slots.flatMap(({ prop, role }) => {
-        const id = idIn(pane.props, prop);
-        return id && (id !== thing.id || role === look.mainRole) ? [[prop, id]] : [];
-      })
-    : [];
-  return { ...filled.props, ...Object.fromEntries(places), ...withoutEntities(look, pane.props) };
+  if (!isSameDevice) return { ...filled.props, ...withoutEntities(look, pane.props) };
+  const props = { ...filled.props };
+  for (const { prop, role } of look.slots) {
+    const id = idIn(pane.props, prop);
+    if (id && (id !== thing.id || role === look.mainRole)) props[prop] = id;
+    // Also the ones somebody has emptied: the lock of a car that was taken out would come back
+    // with its Unlock button.
+    else if (!id && !look.needs?.includes(prop)) delete props[prop];
+  }
+  return { ...props, ...withoutEntities(look, pane.props) };
 }
 
 // How a pane draws, whatever it is about: how many decimals and days, what is shown.
