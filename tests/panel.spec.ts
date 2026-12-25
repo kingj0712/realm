@@ -192,7 +192,12 @@ test('without a mouse: search, open a room, add, and on to its settings', async 
   await page.keyboard.press('/');
   await expect(search(page)).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  const first = page.locator('.panel--add .hrow [data-row-main]').first();
+  await expect(first).toBeFocused();
+  // The cellar is the last floor.
   const room = row(page, 'Basement').locator('[data-row-main]');
+  const isThere = () => room.evaluate((el) => (el.getRootNode() as ShadowRoot).activeElement === el);
+  for (let i = 0; i < 20 && !(await isThere()); i++) await page.keyboard.press('ArrowDown');
   await expect(room).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(row(page, 'Oil tank')).toBeVisible();
@@ -208,10 +213,12 @@ test('without a mouse: search, open a room, add, and on to its settings', async 
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowUp');
   expect((await fresh(page))[0]).toEqual(before);
-  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowUp');
   await expect(room).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(row(page, 'Oil tank')).toHaveCount(0);
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(search(page)).toBeFocused();
 
