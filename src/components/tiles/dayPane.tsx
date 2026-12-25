@@ -169,8 +169,7 @@ export function useDayPane(props: DayPaneProps): DayPane {
     },
     unit: heroUnit,
     text: printed?.[0] ?? (entity && !reading ? stateText(entity).text : ''),
-    // A second row of them would take a tall pane half of its chart.
-    figures: cls === 'T' ? figures.slice(0, 3) : figures,
+    figures,
   };
 }
 

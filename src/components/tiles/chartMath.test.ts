@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DAY_MS, HOUR_MS } from '../../hass/historySeries';
-import { figuresAs } from './dayFigures';
+import { figuresAs, figuresIn } from './dayFigures';
 import { daysFromList, summarizeDays, usualByNow, type DayValue } from './dailyValues';
 import { flowFits, flowGeometry, flowSeconds, pipeWidth } from './flowGeometry';
 import { plotLine, plotSpread, timeTicks, valueTicks } from './plotAxis';
@@ -177,6 +177,17 @@ describe('figuresAs', () => {
     expect(figuresAs({ w: 572, h: 328 }, hero, month)).toBe('rows');
     expect(figuresAs({ w: 736, h: 328 }, hero, month)).toBeUndefined();
     expect(figuresAs({ w: 282, h: 328 }, hero, small)).toBeUndefined();
+  });
+
+  it('has as many as stand in one row, and three at least', () => {
+    const today = { text: '11.3', unit: 'kWh' };
+    expect(figuresIn({ w: 282, h: 328 }, today)).toBe(3);
+    // XL beside the sidebar of Home Assistant, and without it.
+    expect(figuresIn({ w: 572, h: 328 }, today)).toBe(3);
+    expect(figuresIn({ w: 736, h: 328 }, today)).toBeGreaterThanOrEqual(4);
+    // Rows under each other, and the strip.
+    expect(figuresIn({ w: 572, h: 216 }, today)).toBe(Infinity);
+    expect(figuresIn({ w: 1152, h: 104 }, today)).toBe(Infinity);
   });
 
   it('counts the last one of a row to the edge of the pane', () => {
