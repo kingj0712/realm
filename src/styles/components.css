@@ -19,9 +19,20 @@
 .shell {
   display: flex;
   flex-direction: column;
-  width: 100%;
   min-height: 100vh;
   background: var(--bg-page);
+  /* Notes to self: on a phone with a notch Home Assistant keeps the panel clear
+     of it with a padding in ITS page color, white in the light theme, and that
+     padding comes on top of the 100vh here. So the shell takes the space back
+     and keeps clear of the notch itself: one tone to the edge of the glass, and
+     a page that fits does not scroll. All zero anywhere else. */
+  --notch-top: var(--safe-area-inset-top, 0px);
+  --notch-right: var(--safe-area-content-inset-right, var(--safe-area-inset-right, 0px));
+  --notch-bottom: var(--safe-area-inset-bottom, 0px);
+  --notch-left: var(--safe-area-content-inset-left, var(--safe-area-inset-left, 0px));
+  margin: calc(-1 * var(--notch-top)) calc(-1 * var(--notch-right)) calc(-1 * var(--notch-bottom))
+    calc(-1 * var(--notch-left));
+  padding: var(--notch-top) var(--notch-right) var(--notch-bottom) var(--notch-left);
 }
 
 /* Top bar (spec 4.9). Notes to self:
@@ -3094,7 +3105,7 @@
      else is a neutral stroked button. */
 .edit-banner {
   position: sticky;
-  top: 0;
+  top: var(--notch-top);
   z-index: 50;
   display: flex;
   align-items: flex-end;

@@ -132,3 +132,36 @@ test('E reaches Home Assistant when this person cannot edit', async ({ browser }
   await expect(guest.page).toHaveTitle('e');
   await guest.close();
 });
+
+test('a notch costs no extra height, and shows no strip of another color', async ({ browser }) => {
+  const phone = await openDevice(browser, { width: 390, height: 844 });
+  const { page } = phone;
+  // Home Assistant's wrapper around the panel.
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--safe-area-inset-top', '47px');
+    root.style.setProperty('--safe-area-inset-bottom', '34px');
+    const wrapper = document.querySelector<HTMLElement>('home-assistant')!;
+    wrapper.style.cssText =
+      'box-sizing: border-box; padding-top: var(--safe-area-inset-top); padding-bottom: var(--safe-area-inset-bottom)';
+    document.querySelector<HTMLElement>('realm-panel')!.style.minHeight = '0';
+  });
+  const box = await page.locator('.shell').boundingBox();
+  expect(box).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+  expect((await page.locator('.shell__header').boundingBox())!.y).toBe(47);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(844);
+
+  // The toolbar stops under the notch, not behind it.
+  await phone.edit();
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('home-assistant')!.style.height = '3000px';
+    document
+      .querySelector('realm-panel')!
+      .shadowRoot!.querySelector<HTMLElement>('.overview')!.style.minHeight = '2000px';
+    window.scrollTo(0, 600);
+  });
+  await expect
+    .poll(async () => Math.round((await page.locator('[data-testid="edit-banner"]').boundingBox())!.y))
+    .toBe(47);
+  await phone.close();
+});
