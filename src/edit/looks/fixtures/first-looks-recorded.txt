@@ -1,0 +1,352 @@
+AC (demo)
+  => Toggle S | Button, Status
+    switch "" outlet                                               Toggle S | Button, Status
+
+Back Garden (demo)
+  => Button S | Status
+    valve "Back"                                                   Button S | Status
+
+Backup (backup)
+  => Status S of Backup Manager state | Number, Trend, Dial, Chart, Bar, Countdown
+    event "Automatic backup"                                       Number S
+    sensor "Backup Manager state" enum                             Status S
+    sensor "Last attempted automatic backup" timestamp             Number S | Countdown
+    sensor "Last successful automatic backup" timestamp            Number S | Countdown
+    sensor "Last successful automatic backup size" data_size MiB   Number S | Trend, Dial, Chart, Bar
+    sensor "Next scheduled automatic backup" timestamp             Countdown S | Number
+
+Basement Floor Wet (demo)
+  => Alarm S | Status
+    binary_sensor "" moisture                                      Alarm S | Status
+
+Bed Light (demo)
+  => Color M | Slider, Toggle, Status
+    light ""                                                       Color M | Slider, Toggle, Status
+
+Bedroom Curtains (demo)
+  => Curtain M | Blinds, Button, Status
+    cover "Curtains" curtain                                       Curtain M | Blinds, Button, Status
+
+Carbon dioxide (demo)
+  => Number S of Air | Trend, Dial, Chart, Bar
+    sensor "Air" carbon_dioxide ppm                                Number S | Trend, Dial, Chart, Bar
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+
+Carbon monoxide (demo)
+  => Number S | Trend, Dial, Chart, Bar
+    sensor "" carbon_monoxide ppm                                  Number S | Trend, Dial, Chart, Bar
+
+Ceiling Lights (demo)
+  => Color M | Slider, Toggle, Status
+    light ""                                                       Color M | Slider, Toggle, Status
+
+Date (demo)
+  => Number S | Countdown
+    date ""                                                        Number S | Countdown
+
+Date and Time (demo)
+  => Number S | Countdown
+    datetime ""                                                    Number S | Countdown
+
+Demo add-on (demo)
+  => Button S | Status
+    update "" config                                               Button S | Status
+
+Demo Living Room Bulb Update (demo)
+  => Button S | Status
+    update "" firmware config                                      Button S | Status
+
+Demo No Update (demo)
+  => Button S | Status
+    update "" config                                               Button S | Status
+
+Demo Update No Install (demo)
+  => Button S | Status
+    update "" diagnostic                                           Button S | Status
+
+Demo Update with Decimal Progress (demo)
+  => Button S | Status
+    update "" firmware config                                      Button S | Status
+
+Demo Update with Progress (demo)
+  => Button S | Status
+    update "" firmware config                                      Button S | Status
+
+Demo vacuum 1 first floor (demo)
+  => Robot M | Status, Button
+    vacuum ""                                                      Robot M | Status, Button
+
+Demo vacuum 2 second floor (demo)
+  => Robot M | Status, Button
+    vacuum ""                                                      Robot M | Status, Button
+
+Demo vacuum 3 third floor (demo)
+  => Robot M | Status, Button
+    vacuum ""                                                      Robot M | Status, Button
+
+Demo vacuum 4 fourth floor (demo)
+  => Robot M | Status, Button
+    vacuum ""                                                      Robot M | Status, Button
+
+Dusty (demo)
+  => Robot M | Status, Button
+    vacuum ""                                                      Robot M | Status, Button
+
+Ecobee (demo)
+  => Thermostat M | Setpoint, Status
+    climate ""                                                     Thermostat M | Setpoint, Status
+
+Entrance Color + White Lights (demo)
+  => Color M | Slider, Toggle, Status
+    light "Color + White Lights"                                   Color M | Slider, Toggle, Status
+
+Front Garden (demo)
+  => Button S | Status
+    valve "Front"                                                  Button S | Status
+
+Front Gate (demo)
+  => Button S | Status
+    cover "" gate                                                  Button S | Status
+
+Garage Door (demo)
+  => Button S | Status
+    cover "Door" garage                                            Button S | Status
+
+Hall Window (demo)
+  => Blinds M | Curtain, Button, Status
+    cover "" shutter                                               Blinds M | Curtain, Button, Status
+
+HeatPump (demo)
+  => Thermostat M | Setpoint, Status
+    climate ""                                                     Thermostat M | Setpoint, Status
+
+Hub switch and 2 like it (kitchen_sink)
+  => Toggle S | Button, Status
+    switch ""                                                      Toggle S | Button, Status
+
+Hvac (demo)
+  => Thermostat M | Setpoint, Status
+    climate ""                                                     Thermostat M | Setpoint, Status
+
+Kitchen Lights (demo)
+  => Color M | Slider, Toggle, Status
+    light "Lights"                                                 Color M | Slider, Toggle, Status
+
+Kitchen Window (demo)
+  => Blinds M | Curtain, Button, Status
+    cover "Window"                                                 Blinds M | Curtain, Button, Status
+
+Large Range (demo)
+  => Number S | Trend, Dial, Chart, Bar
+    number ""                                                      Number S | Trend, Dial, Chart, Bar
+
+Living Room RGBWW Lights (demo)
+  => Color M | Slider, Toggle, Status
+    light "RGBWW Lights"                                           Color M | Slider, Toggle, Status
+
+Living Room Window (demo)
+  => Blinds M | Curtain, Button, Status
+    cover "Window" blind                                           Blinds M | Curtain, Button, Status
+
+Movement Backyard (demo)
+  => Status S
+    binary_sensor "" motion                                        Status S
+
+My Lawn Mower (demo)
+  => Button S | Status
+    lawn_mower ""                                                  Button S | Status
+
+Office Blind (demo)
+  => Blinds M | Curtain, Button, Status
+    cover "Blind" blind                                            Blinds M | Curtain, Button, Status
+
+Office RGBW Lights (demo)
+  => Color M | Slider, Toggle, Status
+    light "RGBW Lights"                                            Color M | Slider, Toggle, Status
+
+Orchard (demo)
+  => Button S | Status
+    valve ""                                                       Button S | Status
+
+Outlet 1 and 1 like it (kitchen_sink)
+  => Toggle S | Number, Trend, Dial, Chart, Bar, Button, Status
+    switch ""                                                      Toggle S | Button, Status
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+
+Outside Humidity (demo)
+  => Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "" humidity %                                           Number S | Trend, Bar, Ring, Dial, Chart
+
+Outside Temperature (demo)
+  => Number S | Trend, Dial, Chart, Bar
+    sensor "" temperature °C                                       Number S | Trend, Dial, Chart, Bar
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    binary_sensor "Battery Charging" battery_charging diagnostic   Status S
+
+Password (demo)
+  => Status S
+    text ""                                                        Status S
+
+Pergola Roof (demo)
+  => Blinds M | Curtain, Button, Status
+    cover "" awning                                                Blinds M | Curtain, Button, Status
+
+Power consumption (demo)
+  => Number S | Trend, Dial, Chart, Bar
+    sensor "" power W                                              Number S | Trend, Dial, Chart, Bar
+
+Power strip with 2 sockets (kitchen_sink)
+  => Table M ([Outlet 1, Outlet 2]) | Readings, Status list, Toggle, Number, Trend, Dial, Chart, Bar, Button, Status
+    button "Restart"                                               Button S
+
+Push (demo)
+  => Button S | Number
+    event "Button press" button                                    Number S
+    button ""                                                      Button S
+
+PWM 1 (demo)
+  => Number S | Trend, Dial, Chart, Bar
+    number ""                                                      Number S | Trend, Dial, Chart, Bar
+
+Small Range (demo)
+  => Number S | Trend, Dial, Chart, Bar
+    number ""                                                      Number S | Trend, Dial, Chart, Bar
+
+Speed (demo)
+  => Status S
+    select ""                                                      Status S
+
+Statistics issues (kitchen_sink)
+  => Readings W ([Issue 1, Issue 2, Issue 3]) | Number, Trend, Dial, Chart, Bar
+    sensor "Issue 1" W                                             Number S | Trend, Dial, Chart, Bar
+    sensor "Issue 2" dogs                                          Number S | Trend, Dial, Chart, Bar
+    sensor "Issue 3" W                                             Number S | Trend, Dial, Chart, Bar
+    sensor "Issue 5" wind_direction °                              Number S | Trend, Dial, Chart, Bar
+
+Sun (sun)
+  => Number S of Next dawn | Countdown
+    sensor "Next dawn" timestamp diagnostic                        Countdown S | Number
+    sensor "Next dusk" timestamp diagnostic                        Countdown S | Number
+    sensor "Next midnight" timestamp diagnostic                    Countdown S | Number
+    sensor "Next noon" timestamp diagnostic                        Countdown S | Number
+    sensor "Next rising" timestamp diagnostic                      Countdown S | Number
+    sensor "Next setting" timestamp diagnostic                     Countdown S | Number
+
+Temperature setting (demo)
+  => Number S | Trend, Dial, Chart, Bar
+    number "" temperature °C                                       Number S | Trend, Dial, Chart, Bar
+
+Text (demo)
+  => Status S
+    text ""                                                        Status S
+
+Text with 1 to 5 characters (demo)
+  => Status S
+    text ""                                                        Status S
+
+Text with only lower case characters (demo)
+  => Status S
+    text ""                                                        Status S
+
+Thermostat (demo)
+  => Status S
+    sensor "" enum                                                 Status S
+
+Time (demo)
+  => Status S
+    time ""                                                        Status S
+
+Total energy 1 (demo)
+  => Daily bars M | Number, Calendar map
+    sensor "" energy kWh                                           Daily bars M | Number, Calendar map
+
+Total energy 2 (demo)
+  => Daily bars M | Number, Calendar map
+    sensor "" energy MWh                                           Daily bars M | Number, Calendar map
+
+Total gas 1 (demo)
+  => Daily bars M | Number, Calendar map
+    sensor "" gas m³                                               Daily bars M | Number, Calendar map
+
+Total gas 2 (demo)
+  => Daily bars M | Number, Calendar map
+    sensor "" gas m³                                               Daily bars M | Number, Calendar map
+
+Trees (demo)
+  => Button S | Status
+    valve ""                                                       Button S | Status
+
+volume (demo)
+  => Number S | Trend, Dial, Chart, Bar
+    number ""                                                      Number S | Trend, Dial, Chart, Bar
+
+Without a device: People
+    Anne Therese, Home Boy and 1 more                  device_tracker                           Status S
+    Demo scanner, Demo tracker                         device_tracker diagnostic                Status S
+    Test Admin                                         person                                   Person S | Status
+
+Without a device: Scenes
+    Movie night                                        scene                                    Scene S | Button
+
+Without a device: Scripts
+    Bedtime                                            script                                   Button S | Status
+
+Without a device: Cameras
+    Demo camera, Demo camera png and 1 more            camera                                   Camera M
+    QR Code                                            image                                    Camera M
+
+Without a device: Players
+    Bedroom, Browse and 5 more                         media_player                             Player M | Status
+    Lounge room                                        media_player tv                          Player M | Status
+    Remote One, Remote Two                             remote                                   Toggle S | Status
+
+Without a device: Calendars and lists
+    Calendar 1, Calendar 2 and 1 more                  calendar                                 Calendar M
+    Groceries                                          todo                                     To-do list M
+
+Without a device: Weather and sun
+    Demo Weather North, Demo Weather South and 5 more  weather                                  Weather L
+    Sun                                                sun                                      Sun and moon M
+
+Without a device: Lights and switches
+    Percentage Full Fan, Percentage Limited Fan and 1 more fan                                      Toggle S | Status
+
+Without a device: Doors, locks and alarm
+    Another basic lock, Another openable lock and 6 more lock                                     Button S | Status
+    Siren, Siren with all features                     siren                                    Toggle S | Status, Button
+
+Without a device: Climate
+    Dehumidifier                                       humidifier dehumidifier                  Toggle S | Status
+    Demo Water Heater                                  water_heater                             Button S | Status
+    Humidifier                                         humidifier humidifier                    Toggle S | Status
+    Hygrostat                                          humidifier                               Toggle S | Status
+
+Without a device: Sensors
+    Demo Air Quality Home, Demo Air Quality Office     air_quality μg/m³                        Number S | Trend, Dial, Chart, Bar
+    Never reported                                     sensor temperature °C                    Number S | Trend, Dial, Chart, Bar
+
+Without a device: Helpers
+    Guest mode                                         input_boolean                            Toggle S | Status
+    House mode                                         input_select                             Status S
+    Ring bell                                          input_button                             Button S
+    Target moisture                                    input_number %                           Number S | Trend, Bar, Ring, Dial, Chart
+    Tea                                                timer                                    Timer M | Status
+    Visitors                                           counter                                  Number S | Trend, Dial, Chart, Bar
+
+Without a device: Other
+    Demo Face                                          image_processing face                    Status S
+    Mower can do all, Mower can dock and 5 more        lawn_mower                               Button S | Status
+
+Without a device: Cellar
+    Demo Water Heater Celsius                          water_heater                             Button S | Status
+    Basement humidity                                  sensor humidity %                        Number S | Trend, Bar, Ring, Dial, Chart
+
+Without a device: Entrance
+    Security                                           alarm_control_panel                      Button S | Status
+    Front door                                         binary_sensor door                       Status S
+
+Without a device: Living room
+    Living Room Fan                                    fan                                      Toggle S | Status
+
+Without a device: Bedroom
+    Ceiling Fan                                        fan                                      Toggle S | Status

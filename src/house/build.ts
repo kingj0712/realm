@@ -19,8 +19,8 @@ const INSIDES = new Set(
   ).split(' '),
 );
 
-// Nothing has happened to these yet, and that is all "unknown" says about them.
-const PRESSED = new Set(['button', 'input_button', 'scene', 'event']);
+// Nobody has pressed these yet, and that is all "unknown" says about them.
+const PRESSED = new Set(['button', 'input_button', 'scene']);
 
 const NUMBERS = new Set(['sensor', 'number', 'input_number', 'counter', 'air_quality']);
 const WORDS = new Set(['date', 'timestamp', 'enum', 'uptime']);
