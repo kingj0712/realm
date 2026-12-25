@@ -194,21 +194,21 @@ All 60+ tile types (60 in the registry today plus the `EntityDetailModal` infras
 ### How to use
 1. Open Realm. The Overview is the only page that can be edited (Components is a catalog).
 2. Press **Edit** at the right end of the top bar, or `E`. The bar turns blue-green and says EDITING, **Done** stands where Edit was, and the commands are in a dock at the bottom: Undo, Redo, **Add pane**, **More**, `?`. Nothing on the page moves.
-3. **Rearrange:** drag a pane by any part of it. A label on it says what happens when you let go: the size of the place, Swap with another pane, New row (over a section header or between two bands), or No room. `Esc` puts it back. With a finger, rest on the pane for a moment first.
+3. **Rearrange:** drag a pane by any part of it. A label on it says what happens when you let go: the size of the place, Swap with another pane, or New row (over a section header or between two bands). `Esc` puts it back. With a finger, rest on the pane for a moment first.
 4. **A section** goes along with its header: drag the header, or select it and use its bar.
 5. **Resize:** drag the corner, or the right or bottom edge of the selected pane. It snaps to the sizes that pane is good at; hold `Alt` for any size.
 6. **Without dragging:** press a pane. Its bar has Move (arrows, Swap with..., To section, To tab), Size, Duplicate and More. The keyboard does all of it too, see `?`.
-7. **Several panes:** `Shift` and a press, or draw a box from beside the panes. `Ctrl+C` and `Ctrl+V` also work between tabs.
+7. **Several panes:** `Shift` and a press, or draw a box from beside the panes, also from the margin of the page. `Ctrl+C` and `Ctrl+V` also work between tabs.
 8. **Add a pane:** Add pane, or `/`. The panel has your home as a tree: rooms, devices, what is on them. Drag a row onto the page, or press its plus.
     - A **device** comes with everything of it in its place, a **room** as a finished section, a **sensor** as the pane that suits it.
     - Dropped on a pane that can show it, the pane takes it over ("Use here"). Over a small gap it takes a smaller size.
     - What was just added stands at the foot of the panel with other looks to press, so you can go on dragging.
     - The **Gallery** is the other way round: choose a look, then what it should show.
-9. **Change a pane:** press it. The panel has what it shows, its looks as live pictures, limits on a ruler, the other sensors in it, name and icon, size, and what else is on the same device. A look you leave gives everything back when you return to it.
+9. **Change a pane:** press it. The panel has what it shows, its looks as live pictures, limits on a ruler, the other sensors in it, name and icon, size, and what else is on the same device. A look you leave gives everything back when you return to it, and no other pane moves for one.
 10. **Delete:** `Del`, or More on the bar. A toast offers Undo.
 11. **On a phone or a small tablet** edit mode is a list with arrows. It changes the order on that kind of screen only; the layout on a larger one stays.
 12. **Behind More:** Build from my home, From a template, Replace devices (for a dashboard from another house), Alarms of this tab, Snapshots, Export and Import.
-13. **Reset** (behind More) goes back to the tabs Realm comes with. Reset and Import say what goes, save a snapshot first ("Before reset", "Before import"), and a toast offers Undo. Realm also saves one by itself before your first change ("Before edit", the last five are kept).
+13. **Reset** (behind More) goes back to the tabs Realm comes with. Reset, Import and restoring a snapshot say what goes, save a snapshot first ("Before reset", "Before import", "Before restore"), and a toast offers Undo. Realm also saves one by itself before your first change ("Before edit", the last five are kept).
 
 ### Layout schema
 ```ts
@@ -442,6 +442,8 @@ Track decisions we've deferred and known issues.
 - **Long history:** date-range controls. And the window of a bar pane or a calendar map, which shows the last day of the sensor and not the days of the pane.
 - **scada-panel sunset:** When Realm has feature parity, retire `scada-panel`. Remove `panel_custom` entry, delete `/config/www/scada-panel/`, remove `scada_dark.yaml` (or keep as a personal backup).
 - **PlotTile zoom/pan:** Currently no interactive zoom. Worth adding via uPlot once we have real history data.
+- **The order of the tabs** cannot be changed in the editor. Build from my home makes one per floor, and people will want their own order. The comparison of two versions knows about it already.
+- **Edit mode on a slow tablet:** opening it, or another tab, with fifty panes takes 0.4 s to the next picture on a machine four times slower. Most of that is the browser working out the styles and the layout of the page.
 - **Edit mode on real devices:** touch was only tried with the emulated one of Chromium. The back button of a phone does not close the panel, because the address belongs to Home Assistant.
 - **CameraTile real wiring:** Pass `entity.attributes.entity_picture` as `snapshotUrl` once real cameras are connected. May need to proxy through HA for auth.
 - **Energy flow accuracy:** Mock assumes home = grid + solar + battery. Real flow needs proper sign conventions for selling-back-to-grid and battery discharge.

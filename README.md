@@ -62,7 +62,7 @@ Realm is a Home Assistant integration: it puts the panel in the sidebar and keep
 1. Download `realm.zip` from the [latest release](https://github.com/kingj0712/realm/releases/latest) and unpack it into `/config/custom_components/realm`, so that `manifest.json` is directly in that folder. Restart Home Assistant.
 2. _Settings_, _Devices & services_, _Add integration_, Realm.
 
-Releases up to 0.14.6 are from before the integration and have no `realm.zip`.
+Releases up to 0.14.6 are from before the integration and have no `realm.zip`. Coming from one of those, or going back to one: [`docs/UPGRADE.md`](./docs/UPGRADE.md).
 
 Removing the integration does not delete the dashboard. It stays in `/config/.storage/realm`, and adding Realm again finds it.
 

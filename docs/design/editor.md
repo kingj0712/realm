@@ -270,7 +270,7 @@ onClick={() => placeNext(spec, true)} // the same without a pointer; true: the k
 
 ## 9. What is gone
 
-`EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `RemapEntitiesModal` (now `ReplaceDevices`, 6.2), the Welcome tab of instructions, the width and height buttons, and every JSON field. One prop lost its field, because it has done nothing for a long time: the color of a scene. A saved one keeps it.
+`EditModeBanner`, `Palette`, `Inspector`, `RowEditor`, `EntityPicker` as a list box, `StarterFromLiveModal`, `SampleBrowser`, `RemapEntitiesModal` (now `ReplaceDevices`, 6.2), the Welcome tab of instructions, the width and height buttons, and every JSON field. Three props lost their field, because they have done nothing for a long time: the color of a scene, the accent of a title and the word a chart printed for its span. The icon of a number in a table has none either: the pane does not draw it. A saved one keeps them all. "Confirm before action" of a button is "Ask before it acts" now; a saved one shows as Always, and Always is written both ways, so that an older version asks as well (`older` in the schema).
 
 ## 10. Proof
 
