@@ -122,6 +122,15 @@ describe('tile edits', () => {
     expect(items()[0].props.label).toBe('a');
   });
 
+  it('is no step when a letter was typed and deleted again', () => {
+    const { actions, store, clock } = setup();
+    for (const label of ['ab', 'a']) {
+      clock.t += 200;
+      actions.updateTile('a', (it) => ({ ...it, props: { ...it.props, label } }), 'a:label');
+    }
+    expect(store.getState().history.past).toEqual([]);
+  });
+
   it('pushes neighbors clear when a size change grows a tile into them', () => {
     const { actions, items } = setup();
     actions.updateTile('a', { w: 8 });
@@ -286,6 +295,17 @@ describe('a document from outside', () => {
     expect(store.getState().selectedTileId).toBeNull();
     actions.replaceDocument(doc([]));
     expect(store.getState().history.present.activeTabId).toBe('t1');
+  });
+
+  it('opens the tab of the same name when the other one was built somewhere else', () => {
+    const second = (id: string) => ({ id, name: 'Two', items: [], alarmEntities: [] });
+    const third = { id: 't3', name: 'Three', items: [], alarmEntities: [] };
+    const { actions, store } = setup(doc([], [second('t2')]));
+    actions.switchTab('t2');
+    actions.replaceDocument(doc([], [second('other')]));
+    expect(store.getState().history.present.activeTabId).toBe('other');
+    actions.replaceDocument(doc([], [third, second('further')]));
+    expect(store.getState().history.present.activeTabId).toBe('further');
   });
 
   it('restores a version that does not say which tab was open, on the tab that is', () => {

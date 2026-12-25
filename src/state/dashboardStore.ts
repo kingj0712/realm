@@ -187,10 +187,15 @@ function freeName(name: string, taken: readonly string[]): string {
 }
 
 // The tab someone is looking at stays open when the document around it is
-// swapped, as long as the new one still has it.
-function keepOpenTab(next: DashboardState, openTabId: string): DashboardState {
-  if (next.activeTabId === openTabId || !next.tabs.some((t) => t.id === openTabId)) return next;
-  return { ...next, activeTabId: openTabId };
+// swapped, as long as the new one still has it. One that was built somewhere
+// else has ids of its own: there it is the tab of the same name.
+function keepOpenTab(next: DashboardState, before: DashboardState): DashboardState {
+  const { id, name } = activeTabOf(before);
+  const place = before.tabs.findIndex((t) => t.id === id);
+  const open =
+    next.tabs.find((t) => t.id === id) ??
+    (next.tabs[place]?.name === name ? next.tabs[place] : next.tabs.find((t) => t.name === name));
+  return !open || next.activeTabId === open.id ? next : { ...next, activeTabId: open.id };
 }
 
 function sameRect(a: LayoutItem, b: { x: number; y: number; w: number; h: number }): boolean {
@@ -222,7 +227,10 @@ export function createDashboardStore({
       const next = fn(history.present);
       if (next === history.present || sameContent(next, history.present)) return;
       if (fresh) keepBeforeEdit(history.present);
-      set({ history: record(history, next, key, now()) });
+      const after = record(history, next, key, now(), sameContent);
+      // Back where the step began: the step is gone, and the open tab stays the open tab.
+      const present = after.present === next ? next : keepOpenTab(after.present, next);
+      set({ history: replacePresent(after, present) });
     };
 
     // ---- the snapshot "Before edit" ----
@@ -451,7 +459,7 @@ export function createDashboardStore({
         const saysTab = typeof (version as Partial<DashboardState>).activeTabId === 'string';
         // A restore is one undo step, so restoring the wrong snapshot is
         // recoverable with Ctrl+Z.
-        edit((doc) => (saysTab ? state : keepOpenTab(state, doc.activeTabId)));
+        edit((doc) => (saysTab ? state : keepOpenTab(state, doc)));
         set(pick([]));
       },
 
@@ -487,7 +495,7 @@ export function createDashboardStore({
       // other device's change, so an undo here would quietly take that change
       // out again.
       replaceDocument: (doc) => {
-        const next = keepOpenTab(doc, get().history.present.activeTabId);
+        const next = keepOpenTab(doc, get().history.present);
         set({ history: createHistory(next) });
         keepSelectionValid();
       },

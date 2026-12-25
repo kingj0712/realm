@@ -20,9 +20,21 @@ export function createHistory<T>(present: T): History<T> {
   return { past: [], present, future: [], lastKey: null, lastAt: 0 };
 }
 
-export function record<T>(h: History<T>, next: T, key: string | null, now: number): History<T> {
+export function record<T>(
+  h: History<T>,
+  next: T,
+  key: string | null,
+  now: number,
+  same: (a: T, b: T) => boolean = Object.is,
+): History<T> {
   if (next === h.present) return h;
   const coalesce = key !== null && key === h.lastKey && now - h.lastAt < COALESCE_MS;
+  const before = h.past.at(-1);
+  // A letter typed and deleted, a pane moved there and back: the folded step does nothing, so
+  // it goes. Without a key, or the next letter would fold into the step before this one.
+  if (coalesce && before !== undefined && same(next, before)) {
+    return { past: h.past.slice(0, -1), present: before, future: [], lastKey: null, lastAt: 0 };
+  }
   const past = coalesce ? h.past : [...h.past, h.present].slice(-HISTORY_LIMIT);
   return { past, present: next, future: [], lastKey: key, lastAt: now };
 }
