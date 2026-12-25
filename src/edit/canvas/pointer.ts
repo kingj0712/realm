@@ -292,14 +292,16 @@ export function startMark(e: PointerEvent): void {
     },
     onMove: (at) => {
       const now = onGrid(root, at);
+      // It can begin in the margin of the page, and be all in there.
+      const within = (x: number) => Math.min(metrics.width, Math.max(0, x));
       const box = {
-        left: Math.max(0, Math.min(from.x, now.x)),
+        left: within(Math.min(from.x, now.x)),
         top: Math.max(0, Math.min(from.y, now.y)),
         width: 0,
         height: 0,
       };
-      box.width = Math.min(metrics.width, Math.max(from.x, now.x)) - box.left;
-      box.height = Math.max(from.y, now.y) - box.top;
+      box.width = within(Math.max(from.x, now.x)) - box.left;
+      box.height = Math.max(0, from.y, now.y) - box.top;
       setBusy({ kind: 'mark', box });
       const cells = {
         x: box.left / stepX(metrics),

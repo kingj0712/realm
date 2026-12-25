@@ -19,7 +19,7 @@ import { Icon } from '../../components/Icon';
 import { useActiveTab, useTabs } from '../../state';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
 import { MenuBack, MenuItem, MenuLine, Popover, type Subject } from '../ui/Popover';
-import { setCanvas } from './canvasStore';
+import { setCanvas, useCanvas } from './canvasStore';
 import {
   copySelected,
   duplicateSelected,
@@ -212,6 +212,9 @@ export const PaneBar: FC<{ selected: readonly LayoutItem[]; m: Metrics }> = ({ s
     : hasRoom
       ? { top: box.top - ROOM_ABOVE, height: box.height + ROOM_ABOVE }
       : { top: box.top + HEADER_PX, height: box.height - HEADER_PX };
+  // Of a title, or a pane as wide as the page, the right end is under the panel.
+  const seenTo = useCanvas((s) => s.seenTo);
+  const width = Math.min(box.width, Math.max(0, (seenTo ?? Infinity) - box.left));
 
   // Somebody presses again and looks, so the menu may not lie over what it changes.
   const beside = (): Subject | undefined => {
@@ -247,8 +250,8 @@ export const PaneBar: FC<{ selected: readonly LayoutItem[]; m: Metrics }> = ({ s
   return (
     <div
       ref={root}
-      className={`pane-bar-place${isSection ? ' pane-bar-place--header' : hasRoom ? '' : ' pane-bar-place--inside'}`}
-      style={{ ...place, left: box.left, width: box.width }}
+      className={`pane-bar-place${isSection ? ' pane-bar-place--header' : hasRoom ? '' : ' pane-bar-place--inside'}${box.left === 0 ? ' pane-bar-place--first' : ''}`}
+      style={{ ...place, left: box.left, width }}
     >
       <div className="pane-bar" role="toolbar" aria-label="Selected pane" data-testid="pane-bar">
         <span className="pane-bar__what">{what}</span>

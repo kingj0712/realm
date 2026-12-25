@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -13,9 +14,9 @@ import { DashboardGrid, type GridEditor, type GridTile } from '../../layout/Dash
 import { CANONICAL_COLS, type GridMetrics } from '../../layout/grid';
 import { observeSize } from '../../layout/observeSize';
 import { useHass } from '../../hass';
-import { useActiveTab, useDashboard, useDashboardActions, useIsEditing } from '../../state';
+import { getDashboardStore, useActiveTab, useDashboard, useIsEditing } from '../../state';
 import type { LayoutItem } from '../types';
-import { leaveCanvas, setCanvas, useCanvas, useCanvasBusy } from './canvasStore';
+import { canvasStore, leaveCanvas, setCanvas, useCanvas, useCanvasBusy } from './canvasStore';
 import { CanvasLayer } from './CanvasLayer';
 import { CanvasList } from './CanvasList';
 import { around, boxOf } from './geometry';
@@ -62,6 +63,12 @@ export function panelShift(
   return { shift: Math.max(0, Math.min(covered + PANEL_GAP, pane.left - grid.left)), isDocked: false };
 }
 
+// A press beside the panes.
+function letGoOfPanes(): void {
+  if (canvasStore.getState().swapping) setCanvas({ swapping: null });
+  else getDashboardStore().getState().actions.selectTile(null);
+}
+
 interface CanvasProps {
   renderTile: (item: GridTile) => ReactNode;
 }
@@ -71,7 +78,6 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
   const { id: tabId, items } = useActiveTab();
   const isEditing = useIsEditing();
   const selectedIds = useDashboard((s) => s.selectedIds);
-  const { selectTile } = useDashboardActions();
   const swapping = useCanvas((s) => s.swapping);
   const goTo = useCanvas((s) => s.goTo);
   const isBusy = useCanvasBusy();
@@ -210,13 +216,17 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
     : null;
 
   // ---- stepping aside ----
-  const [shift, setShift] = useState(0);
+  const [{ shift, isDocked }, setAside] = useState({ shift: 0, isDocked: false });
+  // A pane the keyboard has gone to while another one is selected. What has the focus has to
+  // be seen as well, and Tab walks on under the panel.
+  const [focusedId, setFocused] = useState<string | null>(null);
   const selected = selectedIds.length === 1 ? items.find((it) => it.id === selectedIds[0]) : undefined;
   const wantsPane = useCanvas((s) => s.panel);
   const wantsAdd = useCanvas((s) => s.add !== null);
   const hasPanel = isEditing && (wantsAdd || (wantsPane && selected !== undefined));
   const besideId = useCanvas((s) => s.beside);
   const beside = items.find((it) => it.id === besideId);
+  const focused = items.find((it) => it.id === focusedId);
   // It was added beside the pane that was selected then.
   useEffect(() => () => setCanvas({ beside: null }), [selected?.id]);
   useEffect(() => {
@@ -225,8 +235,8 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
       const { width } = metrics.current;
       const isBeside = window.innerWidth >= PANEL_BESIDE;
       if (!hasPanel || !page || width === 0 || !isBeside) {
-        setShift(0);
-        setCanvas({ isDocked: false });
+        setAside({ shift: 0, isDocked: false });
+        setCanvas({ isDocked: false, seenTo: null });
         return;
       }
       const shell = root.current?.closest('.shell')?.getBoundingClientRect();
@@ -236,18 +246,59 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
         const box = boxOf(around(panes), metrics.current);
         return { left: page.left + box.left, right: page.left + box.left + box.width };
       };
-      const one = selected && !isBusy ? sidesOf([selected]) : null;
+      const what = focused ?? selected;
+      const one = what && !isBusy ? sidesOf([what]) : null;
       // Both of them, when they fit beside the panel.
-      const two = one && beside ? sidesOf([selected!, beside]) : null;
+      const two = one && beside ? sidesOf([what!, beside]) : null;
       const free = room.right - PANEL_PX - PANEL_GAP - grid.left;
       const next = panelShift(grid, room, two && two.right - two.left <= free ? two : one);
-      setShift(next.shift);
-      setCanvas({ isDocked: next.isDocked });
+      setAside(next);
+      // In the px of the grid. What stands at the right end of a pane has to stand before it.
+      setCanvas({ isDocked: next.isDocked, seenTo: next.isDocked ? null : free + next.shift });
     };
     measure();
     // Not the window: the sidebar of Home Assistant takes room as well.
     return root.current ? observeSize(root.current, measure) : undefined;
-  }, [hasPanel, isBusy, selected, beside]);
+  }, [hasPanel, isBusy, selected, beside, focused]);
+
+  // Beside a panel that stays, all of the page stands further left, and the tabs with it
+  // (canvas.css). For a pane that would be covered only the canvas moves, for as long.
+  const asideOfTabs = isDocked ? shift : 0;
+  useLayoutEffect(() => {
+    const page = root.current?.closest<HTMLElement>('.overview');
+    page?.style.setProperty('--aside', `${-asideOfTabs}px`);
+  }, [asideOfTabs]);
+
+  // ---- beside the page ----
+  // A box around several panes can begin in the margin, and a press there lets go of what is
+  // selected. On a page without holes, which is what Realm builds, there is hardly a free
+  // place between the panes.
+  useEffect(() => {
+    const shell = root.current?.closest<HTMLElement>('.shell');
+    if (!isEditing || !shell) return;
+    const isMargin = (e: Event) => {
+      const on = e.composedPath()[0] as HTMLElement;
+      return on === shell || on.matches?.('.shell__main, .overview');
+    };
+    let isDrawing = false;
+    const onDown = (e: globalThis.PointerEvent) => {
+      isDrawing = e.button === 0 && isMargin(e);
+      if (isDrawing) startMark(e);
+    };
+    const onClick = (e: Event) => {
+      if (isMargin(e)) letGoOfPanes();
+    };
+    // Or the browser marks the words of the page on the way.
+    const onSelect = (e: Event) => isDrawing && e.preventDefault();
+    shell.addEventListener('pointerdown', onDown);
+    shell.addEventListener('click', onClick);
+    shell.addEventListener('selectstart', onSelect);
+    return () => {
+      shell.removeEventListener('pointerdown', onDown);
+      shell.removeEventListener('click', onClick);
+      shell.removeEventListener('selectstart', onSelect);
+    };
+  }, [isEditing]);
 
   return (
     <div
@@ -255,9 +306,12 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
       className="canvas-stage"
       style={shift ? { transform: `translateX(${-shift}px)` } : undefined}
       onFocus={(e) => {
-        const id = (e.target as HTMLElement).dataset.hold;
+        const on = e.target as HTMLElement;
+        const id = on.dataset.hold;
         if (id) setLastStop(id);
+        setFocused(id && on.matches(':focus-visible') ? id : null);
       }}
+      onBlur={() => setFocused(null)}
       // Beside the panes: let go of what is selected, or draw a box around several.
       onPointerDown={(e) => {
         if (!isEditing || e.button !== 0) return;
@@ -267,8 +321,7 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
       onClick={(e) => {
         if (!isEditing) return;
         if ((e.target as HTMLElement).closest('[data-tile-id], .pane-bar, .canvas-list')) return;
-        if (swapping) setCanvas({ swapping: null });
-        else selectTile(null);
+        letGoOfPanes();
       }}
     >
       <DashboardGrid items={items} editor={editor} renderTile={renderTile} />

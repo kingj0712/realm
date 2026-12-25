@@ -497,6 +497,87 @@ test.describe('several panes', () => {
   });
 });
 
+// The panel lies over the right third of a laptop, and what somebody needs next may not be
+// under it. Asked of the browser: what is on top in the middle of it?
+const isOnTop = (what: Locator) =>
+  what.evaluate((el) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    const root = el.getRootNode() as ShadowRoot;
+    const hit = root.elementFromPoint(left + width / 2, top + height / 2);
+    return hit !== null && (el === hit || el.contains(hit) || hit.contains(el));
+  });
+
+test.describe('beside the open panel', () => {
+  for (const width of [1280, 1440, 1920]) {
+    test(`the bar of a section can be pressed (${width}px)`, async ({ page }) => {
+      await open(page, { width });
+      await edit(page);
+      await tile(page, 'Climate').click();
+      await expect(page.locator('[data-testid="pane-panel"]')).toBeVisible();
+      const bar = page.locator('[data-testid="pane-bar"]');
+      for (const name of ['Move', 'Duplicate', 'More']) {
+        await expect.poll(() => isOnTop(bar.getByRole('button', { name }))).toBe(true);
+      }
+      // Without the panel it stands at the end of the title, as ever.
+      await page.keyboard.press('Escape');
+      await expect
+        .poll(async () => {
+          const title = (await tile(page, 'Climate').boundingBox())!;
+          const box = (await bar.boundingBox())!;
+          return Math.abs(box.x + box.width - title.x - title.width);
+        })
+        .toBeLessThan(2);
+    });
+  }
+
+  test('the pane the keyboard goes to is seen', async ({ page }) => {
+    await open(page);
+    await edit(page);
+    await page.locator('[data-hold="one"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-testid="pane-panel"]')).toBeVisible();
+    await page.locator('[data-hold="wide"]').focus();
+    // Back in reading order, by way of the two at the right edge of the page.
+    for (const id of ['big', 'lamp']) {
+      await page.keyboard.press('Shift+Tab');
+      await expect(page.locator(`[data-hold="${id}"]`)).toBeFocused();
+      await expect.poll(() => isOnTop(page.locator(`[data-hold="${id}"]`))).toBe(true);
+    }
+  });
+
+  test('on a wide screen the tabs go along with the page', async ({ page }) => {
+    await open(page, { width: 1920, height: 1080 });
+    await edit(page);
+    const left = async (selector: string) => (await page.locator(selector).first().boundingBox())!.x;
+    const apart = async () => (await left('.tab-bar')) - (await left('.dashboard-canvas'));
+    const before = await left('.tab-bar');
+    expect(await apart()).toBeCloseTo(0, 0);
+    await page.locator('[data-testid="edit-add-tile"]').click();
+    await expect.poll(async () => before - (await left('.dashboard-canvas'))).toBeGreaterThan(100);
+    await expect.poll(apart).toBeCloseTo(0, 0);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => left('.tab-bar')).toBeCloseTo(before, 0);
+  });
+});
+
+test('a box can begin in the margin of the page, and a press there lets go', async ({ page }) => {
+  await open(page, { width: 1920, height: 1000 });
+  await edit(page);
+  const grid = (await page.locator('.dashboard-canvas').boundingBox())!;
+  const selected = page.locator('.grid-tile--selected');
+  for (const x of [grid.x - 12, grid.x / 2, grid.x + grid.width + 12]) {
+    await hold(page, [x, grid.y + 80], [grid.x + grid.width / 2, grid.y + 140]);
+    await expect(page.locator('.mark-box')).toBeVisible();
+    await page.mouse.up();
+    expect(await selected.count()).toBeGreaterThan(0);
+    // What was pressed on the way is not marked as text.
+    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
+    await page.mouse.click(grid.x / 2, grid.y + 300);
+    await expect(selected).toHaveCount(0);
+  }
+  expect(await saved(page)).toEqual(HOUSE);
+});
+
 test.describe('everything a drag does, by a press', () => {
   const choose = async (page: Page, menu: 'move' | 'size' | 'more', ...names: string[]) => {
     await page.locator(`[data-testid="pane-${menu}"]`).click();
@@ -758,6 +839,19 @@ test.describe('with a finger', () => {
           .map(({ what }) => what),
       );
     expect(small).toEqual([]);
+    // It is wider than a small pane, and on the page all the same: in the first column it
+    // goes on to the right, in the last one to the left.
+    const isWithin = async () => {
+      const bar = (await tablet.locator('[data-testid="pane-bar"]').boundingBox())!;
+      return bar.x >= 8 && bar.x + bar.width <= 1100 - 8;
+    };
+    expect(await isWithin()).toBe(true);
+    await tablet.locator('[data-testid="pane-panel"]').getByRole('button', { name: 'Close' }).tap();
+    await tile(tablet, 'two').tap();
+    await tablet.locator('[data-testid="pane-panel"]').getByRole('button', { name: 'Close' }).tap();
+    await expect.poll(isWithin).toBe(true);
+    await tile(tablet, 'one').tap();
+    await tablet.locator('[data-testid="pane-panel"]').getByRole('button', { name: 'Close' }).tap();
     const client = await context.newCDPSession(tablet);
     const box = (await tile(tablet, 'one').boundingBox())!;
     const grip: [number, number] = [box.x + box.width - 14, box.y + box.height - 14];

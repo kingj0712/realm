@@ -12,6 +12,11 @@
 .overview--editing .canvas-stage {
   flex: 1;
 }
+/* What stands over the canvas goes along with it beside a panel that stays (Canvas.tsx). */
+.overview > :is(.tab-bar, .alarm-chips, .start-offer) {
+  transform: translateX(var(--aside, 0));
+  transition: transform var(--motion-base) var(--ease-standard);
+}
 .dashboard-canvas {
   position: relative;
 }
@@ -451,6 +456,11 @@
 .pane-bar-place--header {
   align-items: center;
 }
+/* With a finger the bar is wider than a small pane. In the first column it goes on to the
+   right then, and not over the edge of the screen. */
+.pane-bar-place--first {
+  justify-content: safe flex-end;
+}
 .pane-bar {
   position: sticky;
   top: calc(var(--notch-top) + var(--topbar-h) + var(--space-2));
@@ -520,6 +530,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .canvas-stage,
+  .overview > :is(.tab-bar, .alarm-chips, .start-offer),
   .dashboard-canvas .react-grid-layout,
   .dashboard-canvas .react-grid-item,
   .grid-tile[data-lifted] .grid-tile__lift {
