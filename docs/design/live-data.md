@@ -56,8 +56,9 @@ Subscriptions go through `hass.connection.subscribeMessage(callback, message, { 
 - `{ type: 'todo/item/subscribe', entity_id }`, events `{ items: [{ uid, summary, status: 'needs_action' | 'completed', due, description, ... }] }`.
 - Ticking off is `todo.update_item` with `{ item: uid, status }`, only with `supported_features & 4`. Without it the rows have no box.
 - A tick is a command like any other (`useCommand`, one topic per item): it is done when the subscription reports the new status, not when the call returns. The command layer watches an entity today, so it needs a way to be told that an item changed.
+- **Done has three forms.** Most lists report the new status. Todoist shows only what is open: the task is gone, or, when it repeats, back as an open one with its next date. All three are the answer to a tick (`hasStatus`).
 - An item without a `uid` cannot be ticked.
-- An empty state (unknown) is not an empty list.
+- An empty state (unknown) is not an empty list. A list that is starting up is sent as `{ items: [] }`, and its state can arrive a moment before or after its items: an empty answer beside a count of 3 is one that is not there yet.
 
 ### 3.4 Events of the house
 

@@ -16,7 +16,8 @@ import { byDay, isDay, lastDay, type FeedEvent } from './feed';
 import { homeStats, lastMove, planPeople, readPeoplePlan, stayedPut, type Person } from './people';
 import { planMetrics, readMetricPlan } from './metrics';
 import { fitLine } from '../pane/fitLine';
-import { dueText, isLate, planTodo, readTasks, readTodoPlan, type TodoItem } from './todo';
+import type { TodoItem } from '../../hass';
+import { dueText, isLate, planTodo, readTodoPlan } from './todo';
 
 // The arithmetic of the list panes. What the panes themselves say is in
 // listTiles.test.tsx.
@@ -221,13 +222,6 @@ describe('to do', () => {
     expect(dueText(task('2026-12-24T17:00:00'), NOW, en)).toBe('Late');
     expect(dueText(task(), NOW, en)).toBe('');
     expect(dueText(task('2026-12-20', 'completed'), NOW, en)).toBe('');
-  });
-
-  it('knows a list that keeps its items to itself', () => {
-    const list = (attributes: Record<string, unknown>) => ({ attributes }) as HassEntity;
-    expect(readTasks(list({}))).toBeNull();
-    expect(readTasks(null)).toBeNull();
-    expect(readTasks(list({ items: [] }))).toEqual([]);
   });
 
   it('never drops an open task for one that is done', () => {

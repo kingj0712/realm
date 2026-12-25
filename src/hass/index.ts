@@ -26,3 +26,6 @@ export { createLiveHistoryProvider } from './liveHistory';
 export { siblingId } from './sibling';
 export { getEntityDisplayState, type EntityDisplayState } from './entityDisplayState';
 export { useClassifier, useEntityDisplay } from './useEntityDisplay';
+export { useTodoItems, useTodoSource } from './live/useTodoItems';
+export { hasStatus, type TodoItem } from './live/todo';
+export type { LiveSource } from './live/useLive';
