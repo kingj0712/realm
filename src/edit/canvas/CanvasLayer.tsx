@@ -9,7 +9,7 @@ import { setChip } from './externalDrag';
 import { STEP_Y, around, boxOf, type Box, type Metrics } from './geometry';
 import type { Landing } from './landing';
 import { PaneBar } from './PaneBar';
-import { sectionOf, sectionsOf } from './sections';
+import { sectionOf, sectionsOf } from '../../layout/sections';
 import { isStay, landingWords, pxText } from './words';
 
 const at = ({ left, top, width, height }: Box): CSSProperties => ({ left, top, width, height });

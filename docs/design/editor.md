@@ -138,7 +138,7 @@ interface Slot {
 
 ## 5. Sections
 
-A section is what stands between two headers. There is no section in the document, only `HeaderTile`s, and `sectionsOf(items)` (`src/layout/sections.ts`) reads them. Building new ones is `src/edit/sections/`.
+A section is what stands between two headers. There is no section in the document, only `HeaderTile`s, and `sectionsOf(items)` (`src/layout/sections.ts`) reads them. Only a header across the whole page is one: narrow ones beside each other are panes. Building new ones is `src/edit/sections/`, moving them `src/edit/canvas/`.
 
 - `buildSection(area, house)` makes a header and panes for an area. It picks **what somebody looks at**, not everything: alarms first, then climate, lights, covers and locks, doors and windows, media and machines, readings. At most eight panes are checked, the rest is in the list, unchecked. A thing is said once: where a thermostat shows how warm it is, the readings are about the rest.
 - **Many of a kind become one pane:** from two doors and windows a Status list, from three lights a Table with a switch each, from two readings of one kind Readings, from three servers a Homelab, from three circuits their power side by side.

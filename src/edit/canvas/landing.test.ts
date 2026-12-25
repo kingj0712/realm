@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hasOverlaps, type GridItem } from '../../layout/grid';
 import { STEP_Y } from './geometry';
 import { dropHeld, insertHeld, landAt, landSection, type Landing } from './landing';
-import type { Piece } from './sections';
+import type { Piece } from '../../layout/sections';
 import { drawing, panes, rectOf } from './testPanes';
 
 const stepX = 1376 / 12;

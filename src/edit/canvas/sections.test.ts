@@ -1,37 +1,9 @@
 import { expect, it } from 'vitest';
 import { hasOverlaps } from '../../layout/grid';
-import {
-  cleanBreaks,
-  closeRows,
-  moveSection,
-  openRows,
-  sectionsOf,
-  stepSection,
-  withSection,
-} from './sections';
+import { cleanBreaks, closeRows, moveSection, openRows, stepSection, withSection } from './sections';
 import { drawing, panes, rectOf } from './testPanes';
 
 const HOUSE = panes('aabc', 'H', 'defg', 'hh..', 'H', 'ijkk');
-
-it('reads the sections from the rows', () => {
-  const read = sectionsOf(HOUSE, 12).map((s) => [
-    s.header?.id ?? null,
-    s.items.map((i) => i.id).join(''),
-    s.top,
-    s.bottom,
-  ]);
-  expect(read).toEqual([
-    [null, 'abc', 0, 4],
-    ['H1', 'H1defgh', 4, 14],
-    ['H2', 'H2ijk', 14, 20],
-  ]);
-  expect(sectionsOf([], 12)).toEqual([]);
-});
-
-it('does not take a narrow header for a section', () => {
-  const cards = [{ id: 'n', type: 'HeaderTile', x: 0, y: 0, w: 4, h: 5 }];
-  expect(sectionsOf(cards, 12).map((s) => s.header)).toEqual([null]);
-});
 
 it('moves a section with everything in it, and nothing overlaps', () => {
   const up = moveSection(HOUSE, 'H2', 'H1', 12);

@@ -2,7 +2,7 @@
 // grammar every made page has to keep.
 import type { LayoutItem } from '../types';
 import { bottomOf } from '../../layout/grid';
-import { isHeader } from '../../layout/sections';
+import { isSectionHeader } from '../../layout/sections';
 
 export interface Dice {
   // 0 up to n, without n.
@@ -34,7 +34,7 @@ export function faults(items: readonly LayoutItem[]): string[] {
   const out: string[] = [];
   const rows = Array.from({ length: bottomOf(items) }, () => new Array<number>(12).fill(0));
   for (const item of items) {
-    const sized = isHeader(item)
+    const sized = isSectionHeader(item)
       ? item.w === 12 && item.h === 2
       : [3, 6, 12].includes(item.w) && [4, 8, 12].includes(item.h);
     if (!sized || item.x < 0 || item.x % 3 !== 0 || item.x + item.w > 12) out.push(at(item));

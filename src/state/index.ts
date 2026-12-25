@@ -78,6 +78,5 @@ export const useCanEdit = (): boolean => useSyncState((s) => s.canEdit);
 export { activeTabOf, serialize, LAYOUT_VERSION } from './model';
 export type { DashboardState, LayoutSnapshot, Tab } from './model';
 export type { DashboardActions, DashboardStore, NewTileSpec, TilePatch } from './dashboardStore';
-export type { Place } from '../layout/sections';
 export type { BrowserCopy } from './sync/dashboardSync';
 export type { SyncState } from './sync/engine';

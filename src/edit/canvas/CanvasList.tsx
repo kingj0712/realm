@@ -28,7 +28,7 @@ import {
 } from './commands';
 import { scrollerOf } from './follow';
 import { SpanPicture } from './SpanPicture';
-import { isSectionHeader } from './sections';
+import { isSectionHeader } from '../../layout/sections';
 import { spanName } from './sizes';
 import { countOf, tileDisplayName, typeName } from './words';
 

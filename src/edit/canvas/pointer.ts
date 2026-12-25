@@ -11,7 +11,7 @@ import { follow } from './follow';
 import { STEP_Y, boxOf, cellAt, stepX, type Metrics, type Point } from './geometry';
 import { dropHeld, landAt, landSection, sameLanding, type Landing } from './landing';
 import { liftPanes } from './lift';
-import { isSectionHeader, sectionOf, sectionsOf } from './sections';
+import { isSectionHeader, sectionOf, sectionsOf } from '../../layout/sections';
 import { freeSpan, nearestSpan, offeredSpans, reachableSpans, spanName, type Edge, type Span } from './sizes';
 import { pxText } from './words';
 

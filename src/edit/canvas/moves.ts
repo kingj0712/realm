@@ -11,7 +11,8 @@ import {
 } from '../../layout/grid';
 import { around, type Point } from './geometry';
 import { swapRects } from './landing';
-import { cleanBreaks, isSectionHeader, openRows, readingOrder, sectionsOf, type Piece } from './sections';
+import { isSectionHeader, readingOrder, sectionsOf, type Piece } from '../../layout/sections';
+import { cleanBreaks, openRows } from './sections';
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 export const STEPS: Record<Direction, Point> = {

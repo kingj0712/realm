@@ -22,7 +22,7 @@ import { boxOf } from './geometry';
 import { swapPartners } from './moves';
 import { PaneOver } from './PaneOver';
 import { setOpenCanvas, startMark, startMove, startResize } from './pointer';
-import { readingOrder } from './sections';
+import { readingOrder } from '../../layout/sections';
 import { setFriendlyNames } from './words';
 import type { Edge } from './sizes';
 

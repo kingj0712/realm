@@ -8,7 +8,7 @@ import { lookOfType } from '../looks/table';
 import { energyProps, hostsOf, powerFlowProps, roomsProps } from '../looks/whole';
 import type { Look, Props } from '../looks/types';
 import { findEntityIds } from '../entityRemap';
-import { isHeader, sectionsOf } from '../../layout/sections';
+import { isSectionHeader, sectionsOf } from '../../layout/sections';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
 import { houseMeter } from './buildHome';
 import { isPartOfMachine } from './buildSection';
@@ -196,7 +196,7 @@ export function fitTemplate(
   house: House,
   sample: House = sampleHouse(),
 ): Fitted {
-  const panes = items.filter((item) => !isHeader(item));
+  const panes = items.filter((item) => !isSectionHeader(item));
   const fitted = new Map<string, Props>();
   const used = new Set<string>();
 
@@ -237,11 +237,11 @@ export function fitTemplate(
 
   let y = 0;
   const out = sectionsOf(items).flatMap((section) => {
-    const own = section.items.filter((item) => !isHeader(item));
+    const own = section.items.filter((item) => !isSectionHeader(item));
     const left = own.filter((item) => fitted.has(item.id));
     if (left.length === 0) return [];
     const withProps = left.map((item) => ({ ...item, props: fitted.get(item.id)! }));
-    const header = section.items.filter(isHeader).slice(0, 1);
+    const header = section.items.filter((item) => isSectionHeader(item)).slice(0, 1);
     const top = header.reduce((h, item) => h + item.h, 0);
     // A section that is still complete stays the way it was made.
     const placed =

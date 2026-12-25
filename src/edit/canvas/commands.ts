@@ -15,16 +15,8 @@ import { say, setCanvas } from './canvasStore';
 import { clipboard } from './clipboard';
 import { insertHeld, swapRects, type Landing } from './landing';
 import { after, atEnd, neighborOf, settle, stepPanes, toSection, type Direction } from './moves';
-import {
-  closeRows,
-  isSectionHeader,
-  moveSection,
-  openRows,
-  sectionOf,
-  sectionsOf,
-  stepSection,
-  withSection,
-} from './sections';
+import { isSectionHeader, sectionOf, sectionsOf } from '../../layout/sections';
+import { closeRows, moveSection, openRows, stepSection, withSection } from './sections';
 import { reachableSpans, spanName } from './sizes';
 import { countOf, tileDisplayName } from './words';
 

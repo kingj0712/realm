@@ -32,7 +32,7 @@ import {
 } from './commands';
 import { around, boxOf, type Metrics } from './geometry';
 import { STEPS, swapPartners, type Direction } from './moves';
-import { isSectionHeader, sectionsOf } from './sections';
+import { isSectionHeader, sectionsOf } from '../../layout/sections';
 import { classOf, sizeName, sizesFor } from './sizes';
 import { SpanPicture } from './SpanPicture';
 import { countOf, tileDisplayName, typeName } from './words';
@@ -144,7 +144,7 @@ const MoveMenu: FC<{ selected: readonly LayoutItem[]; cols: number }> = ({ selec
 const SizeMenu: FC<{ item: LayoutItem }> = ({ item }) => {
   const now = classOf(item);
   const order: SizeClass[] = ['S', 'M', 'T', 'W', 'L', 'XL', 'BAND', 'BANNER'];
-  const sizes = sizesFor(item.type);
+  const sizes = sizesFor(item);
   return order
     .filter((size) => sizes.includes(size))
     .map((size) => (

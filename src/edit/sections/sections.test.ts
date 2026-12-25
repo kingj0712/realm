@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildHouse, EMPTY_HOUSE, type House } from '../../house';
 import { bigHouse, demoHouse, sampleHouse } from '../../house/fixtures';
 import { largeHouse } from '../../house/fixtures/largeHouse';
-import { isHeader } from '../../layout/sections';
+import { isSectionHeader } from '../../layout/sections';
 import type { HassRegistries } from '../../types';
 import { findEntityIds } from '../entityRemap';
 import { lookOfType, sizesOf } from '../looks';
@@ -41,7 +41,7 @@ const rowsOf = (plan: SectionPlan, name: string, prop: string) =>
 function check(items: readonly LayoutItem[], house: House): string[] {
   const wrong = faults(items);
   for (const item of items) {
-    if (isHeader(item)) continue;
+    if (isSectionHeader(item)) continue;
     const look = lookOfType(item.type)!;
     if (!sizesOf(look, item.props).some((s) => SIZE[s].w === item.w && SIZE[s].h === item.h))
       wrong.push(`${item.type} ${item.w}x${item.h}`);
@@ -245,9 +245,9 @@ describe('a template in a real house', () => {
   it.each(cases)('%s is closed in an empty house, a small one and a large one', (_, build) => {
     for (const house of [EMPTY_HOUSE, recorded, large, sampleHouse()]) {
       const { items, found, total } = fitTemplate(build(), house);
-      const panes = items.filter((i) => !isHeader(i));
+      const panes = items.filter((i) => !isSectionHeader(i));
       expect(panes).toHaveLength(found);
-      expect(total).toBe(build().filter((i) => !isHeader(i)).length);
+      expect(total).toBe(build().filter((i) => !isSectionHeader(i)).length);
       // The sizes of the template are its own, so only the page is checked here.
       expect(faults(items)).toEqual([]);
       expect(panes.flatMap((p) => findEntityIds(p.props)).filter((id) => !house.things.has(id))).toEqual([]);

@@ -2,7 +2,7 @@
 //
 // Each letter is a pane, a column is a cell of 3 and a line is a row of 4. A line of H
 // is a section header (12 by 2). A dot is nothing.
-import type { Piece } from './sections';
+import type { Piece } from '../../layout/sections';
 
 export function panes(...lines: string[]): Piece[] {
   const items = new Map<string, Piece>();

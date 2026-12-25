@@ -4,7 +4,7 @@ import { CANONICAL_COLS } from '../../layout/grid';
 import type { LayoutItem } from '../types';
 import { say, setCanvas, useCanvas, type Busy } from './canvasStore';
 import { nameOfPane, swapPanes } from './commands';
-import { isSectionHeader } from './sections';
+import { isSectionHeader } from '../../layout/sections';
 import { spanName } from './sizes';
 import { countOf, isStay, landingWords, tileDisplayName, typeName } from './words';
 

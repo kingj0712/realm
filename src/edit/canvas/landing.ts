@@ -14,15 +14,8 @@
 
 import { bottomOf, collides, type GridItem, type LayoutChange, type Rect } from '../../layout/grid';
 import { STEP_Y, around, type Point } from './geometry';
-import {
-  cleanBreaks,
-  closeRows,
-  isSectionHeader,
-  moveSection,
-  openRows,
-  sectionsOf,
-  type Piece,
-} from './sections';
+import { isSectionHeader, sectionsOf, type Piece } from '../../layout/sections';
+import { cleanBreaks, closeRows, moveSection, openRows } from './sections';
 
 export type Landing =
   // Every held pane, where it would stand.

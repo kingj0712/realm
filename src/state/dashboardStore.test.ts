@@ -295,157 +295,22 @@ describe('a document from outside', () => {
   });
 });
 
-describe('sections', () => {
-  const head = (id: string, y: number) => tile(id, 0, y, 12, 2, { type: 'HeaderTile', props: { text: id } });
-  // A: 0 to 6, B: 6 to 12.
-  const page = () => [head('A', 0), tile('a1', 0, 2, 12, 4), head('B', 6), tile('b1', 0, 8, 12, 4)];
-  const other = {
-    id: 't2',
-    name: 'Other',
-    items: [head('C', 0), tile('c1', 0, 2, 12, 4)],
-    alarmEntities: [],
-  };
-  const made = () => {
-    const all = setup(doc(page(), [other]));
-    const rows = () => all.items().map((i) => [i.id, i.y]);
-    const { undo } = all.actions;
-    // Every one of these is one step back.
-    const undone = () => {
-      undo();
-      return rows();
-    };
-    const selected = () => all.store.getState().selectedTileId;
-    return { ...all, rows, undone, selected };
-  };
-  const before = [
-    ['A', 0],
-    ['a1', 2],
-    ['B', 6],
-    ['b1', 8],
-  ];
-
-  it('inserts one after the section of a pane, and selects it', () => {
-    const { actions, rows, undone, selected } = made();
-    actions.insertSection([head('N', 0), tile('n1', 0, 2, 12, 8)], 'a1');
-    expect(rows()).toEqual([
-      ['A', 0],
-      ['a1', 2],
-      ['B', 16],
-      ['b1', 18],
-      ['N', 6],
-      ['n1', 8],
-    ]);
-    expect(selected()).toBe('N');
-    expect(undone()).toEqual(before);
-    // What was selected is gone with it.
-    expect(selected()).toBeNull();
-  });
-
-  it('inserts at the top for null, and at the end when nobody says where', () => {
-    const { actions, rows } = made();
-    actions.insertSection([head('T', 0)], null);
-    actions.insertSection([head('E', 0)]);
-    expect(rows().filter(([id]) => ['T', 'A', 'E'].includes(String(id)))).toEqual([
-      ['A', 2],
-      ['T', 0],
-      ['E', 14],
-    ]);
-    const { history } = made().store.getState();
-    actions.insertSection([]);
-    expect(history.past).toHaveLength(0);
-  });
-
-  it('moves one up and down, and says when there is nowhere to go', () => {
-    const { actions, rows, undone, store } = made();
-    expect(actions.moveSectionBy('B', -1)).toBe(true);
-    expect(rows()).toEqual([
-      ['A', 6],
-      ['a1', 8],
-      ['B', 0],
-      ['b1', 2],
-    ]);
-    expect(actions.moveSectionBy('B', -1)).toBe(false);
-    expect(actions.moveSection('nobody', 0)).toBe(false);
-    expect(store.getState().history.past).toHaveLength(1);
-    expect(undone()).toEqual(before);
-  });
-
-  it('moves one to the end of another tab', () => {
-    const { actions, rows, undone, store } = made();
-    actions.selectTile('a1');
-    expect(actions.moveSectionToTab('A', 't2')).toBe(true);
-    const { tabs, activeTabId } = store.getState().history.present;
-    expect(activeTabId).toBe('t1');
-    expect(rows()).toEqual([
-      ['B', 0],
-      ['b1', 2],
-    ]);
-    expect(tabs[1].items.map((i) => [i.id, i.y])).toEqual([
-      ['C', 0],
-      ['c1', 2],
-      ['A', 6],
-      ['a1', 8],
-    ]);
-    expect(store.getState().selectedTileId).toBeNull();
-    expect(undone()).toEqual(before);
-    expect(store.getState().history.present.tabs[1].items).toHaveLength(2);
-    expect(actions.moveSectionToTab('A', 't1')).toBe(false);
-    expect(actions.moveSectionToTab('A', 'gone')).toBe(false);
-  });
-
-  it('duplicates one under itself, with ids and props of its own', () => {
-    const { actions, items, undone, selected } = made();
-    actions.duplicateSection('A');
-    const copy = items().filter((i) => !['A', 'a1', 'B', 'b1'].includes(i.id));
-    expect(copy.map((i) => [i.type, i.y])).toEqual([
-      ['HeaderTile', 6],
-      ['value', 8],
-    ]);
-    expect(items().find((i) => i.id === 'B')?.y).toBe(12);
-    expect(selected()).toBe(copy[0].id);
-    expect(copy[0].props).not.toBe(items()[0].props);
-    expect(undone()).toEqual(before);
-  });
-
-  it('deletes one with everything in it', () => {
-    const { actions, rows, undone, selected } = made();
-    actions.selectTile('a1');
-    actions.removeSection('A');
-    expect(rows()).toEqual([
-      ['B', 0],
-      ['b1', 2],
-    ]);
-    expect(selected()).toBeNull();
-    expect(undone()).toEqual(before);
-  });
-
-  it('adds a pane where it was dropped, or to the section of another one', () => {
-    const { actions, items, undone, selected } = made();
-    const spec = { type: 'value', w: 3, h: 4, props: {} };
-    const id = actions.addTileAt(spec, { near: 'a1' });
-    expect(items().find((i) => i.id === id)).toMatchObject({ x: 0, y: 6, w: 3, h: 4 });
-    expect(items().find((i) => i.id === 'B')?.y).toBe(10);
-    expect(selected()).toBe(id);
-    expect(undone()).toEqual(before);
-    const free = actions.addTileAt(spec, { x: 9, y: 14 });
-    expect(items().find((i) => i.id === free)).toMatchObject({ x: 9, y: 14 });
-    expect(hasOverlaps(items())).toBe(false);
-  });
-
-  it('adds a whole dashboard of tabs as one step', () => {
-    const { actions, store } = made();
-    actions.addTabs([
-      { name: 'Home', items: [head('X', 0)] },
-      { name: 'Upstairs', items: [] },
-    ]);
-    const { tabs, activeTabId } = store.getState().history.present;
-    expect(tabs.map((t) => t.name)).toEqual(['Home', 'Other', 'Home', 'Upstairs']);
-    expect(activeTabId).toBe(tabs[2].id);
-    actions.undo();
-    expect(store.getState().history.present.tabs).toHaveLength(2);
-    actions.addTabs([]);
-    expect(store.getState().history.present.tabs).toHaveLength(2);
-  });
+it('adds a whole dashboard of tabs as one step, and opens the first', () => {
+  const { store, actions } = setup();
+  const [before] = store.getState().history.present.tabs;
+  actions.selectTile('a');
+  actions.addTabs([
+    { name: 'Home', items: [tile('x', 0, 0, 12, 4)] },
+    { name: 'Upstairs', items: [] },
+  ]);
+  const { tabs, activeTabId } = store.getState().history.present;
+  expect(tabs.map((t) => t.name)).toEqual([before.name, 'Home', 'Upstairs']);
+  expect(activeTabId).toBe(tabs[1].id);
+  expect(store.getState().selectedIds).toEqual([]);
+  actions.undo();
+  expect(store.getState().history.present.tabs).toEqual([before]);
+  actions.addTabs([]);
+  expect(store.getState().history.past).toHaveLength(0);
 });
 
 describe('several panes selected', () => {
