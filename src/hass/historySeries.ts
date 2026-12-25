@@ -29,6 +29,10 @@ export interface RawPoint {
 export interface HistoryPoint {
   t: number;
   v: number;
+  // The lowest and the highest reading inside it, when there was more than one. A pump
+  // that ran for five minutes is hardly there in the mean of twenty-four.
+  lo?: number;
+  hi?: number;
 }
 
 // One unbroken run of a state, for on/off, person and zone timelines.
@@ -213,8 +217,9 @@ export function resample(
   const out: HistoryPoint[] = [];
   for (let b = 0; b < count; b += 1) {
     const t = Math.round(startMs + b * bucketMs);
+    const spread = low[b] < high[b] ? { lo: low[b], hi: high[b] } : undefined;
     if (b === liveBucket && liveValue != null) {
-      out.push({ t, v: liveValue });
+      out.push({ t, v: liveValue, ...spread });
       continue;
     }
     if (held[b] <= 0) continue;
@@ -222,7 +227,7 @@ export function resample(
     // through sum/held can be off by one floating point step, which would
     // make an idle sensor look "changed" on every recompute.
     const v = low[b] === high[b] ? low[b] : Math.min(high[b], Math.max(low[b], sum[b] / held[b]));
-    out.push({ t, v });
+    out.push({ t, v, ...spread });
   }
   return out;
 }
@@ -262,6 +267,8 @@ export interface HistorySummary {
   // twenty minutes and say nothing about the latter.
   from: number;
   to: number;
+  // For a meter: what it counted in that stretch, resets and all (see counted).
+  used: number;
   // How much of that stretch had a reading in it. A sensor that was offline
   // most of the day spans 24 h and knows two of them.
   knownMs: number;
@@ -279,6 +286,7 @@ export function summarize(
   let out: HistorySummary | null = null;
   let weighted = 0;
   let held = 0;
+  let last: number | null = null;
   for (let i = Math.max(0, lastIndexAtOrBefore(series, startMs)); i < series.length; i += 1) {
     const point = series[i];
     if (point.t >= endMs) break;
@@ -287,7 +295,9 @@ export function summarize(
     const from = Math.max(point.t, startMs);
     const to = Math.min(i + 1 < series.length ? series[i + 1].t : endMs, endMs);
     if (to <= from) continue;
-    if (!out) out = { lo: value, hi: value, mean: value, first: value, from, to, knownMs: 0 };
+    if (!out) out = { lo: value, hi: value, mean: value, first: value, from, to, used: 0, knownMs: 0 };
+    out.used += counted(last ?? value, value, 'up');
+    last = value;
     out.lo = Math.min(out.lo, value);
     out.hi = Math.max(out.hi, value);
     out.to = to;
@@ -301,6 +311,27 @@ export function summarize(
   }
   return out;
 }
+
+// ---- meters --------------------------------------------------------------------
+
+// A meter that only climbs, and starts over at zero now and then, or one that also
+// counts back (a net meter). Null for anything that is not a meter.
+export type MeterKind = 'up' | 'net';
+
+// Home Assistant says so in state_class, there is nothing to guess. A plain total
+// that says when it was last reset is one of the first kind.
+export function meterKind(attributes: Record<string, unknown>): MeterKind | null {
+  if (attributes.state_class === 'total_increasing') return 'up';
+  if (attributes.state_class !== 'total') return null;
+  return attributes.last_reset != null ? 'up' : 'net';
+}
+
+// What a meter counted between two readings. The rule for a reset is Home
+// Assistant's own (reset_detected in sensor/recorder.py): it lost more than a tenth,
+// and what it shows now was counted since. Less than that is a correction. A net
+// meter has no resets to find, it just went down.
+export const counted = (before: number, now: number, kind: MeterKind): number =>
+  kind === 'up' && now >= 0 && now < before * 0.9 ? now : now - before;
 
 // Local midnight at or before `ms`.
 export function startOfLocalDay(ms: number): number {

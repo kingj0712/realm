@@ -162,7 +162,8 @@ describe('resample', () => {
   it('weights each value by how long it was held', () => {
     // 10 for 50 minutes, then 100 for 10 minutes: mean 25, not 55.
     const out = resample([p(0, '10'), { t: 50 * MINUTE_MS, s: '100' }], 0, HOUR_MS, 1);
-    expect(out).toEqual([{ t: 0, v: 25 }]);
+    // And between what they moved: the 100 is hardly there in the mean.
+    expect(out).toEqual([{ t: 0, v: 25, lo: 10, hi: 100 }]);
   });
 
   it('carries the last value forward across quiet buckets', () => {
@@ -229,24 +230,25 @@ describe('resample', () => {
     expect(live).toEqual([
       { t: 0, v: 10 },
       { t: HOUR_MS, v: 10 },
-      { t: 2 * HOUR_MS, v: 50 },
+      { t: 2 * HOUR_MS, v: 50, lo: 30, hi: 50 },
     ]);
     // The same bucket in a window that is over is a plain mean.
-    expect(resample(series, 0, 3 * HOUR_MS, 3)[2]).toEqual({ t: 2 * HOUR_MS, v: 45 });
+    expect(resample(series, 0, 3 * HOUR_MS, 3)[2]).toEqual({ t: 2 * HOUR_MS, v: 45, lo: 30, hi: 50 });
   });
 
   it('treats a bucket that ends exactly now as still in progress', () => {
     // Otherwise the last point would flip from "current" to "mean" for the
     // final minute of every bucket.
     const series = [p(0, '10'), p(0.5, '30')];
-    expect(resample(series, 0, 2 * HOUR_MS, 2, HOUR_MS)).toEqual([{ t: 0, v: 30 }]);
-    expect(resample(series, 0, HOUR_MS, 1, HOUR_MS)).toEqual([{ t: 0, v: 30 }]);
+    const last = [{ t: 0, v: 30, lo: 10, hi: 30 }];
+    expect(resample(series, 0, 2 * HOUR_MS, 2, HOUR_MS)).toEqual(last);
+    expect(resample(series, 0, HOUR_MS, 1, HOUR_MS)).toEqual(last);
   });
 
   it('settles a finished bucket to its mean once the next one starts', () => {
     const series = [p(0, '10'), p(0.5, '30')];
     expect(resample(series, 0, 2 * HOUR_MS, 2, 1.5 * HOUR_MS)).toEqual([
-      { t: 0, v: 20 },
+      { t: 0, v: 20, lo: 10, hi: 30 },
       { t: HOUR_MS, v: 30 },
     ]);
   });
@@ -262,7 +264,7 @@ describe('resample', () => {
     const out = resample(series, 0, 2 * HOUR_MS, 2, 1.75 * HOUR_MS);
     expect(out).toEqual([
       { t: 0, v: 10 },
-      { t: HOUR_MS, v: 15 },
+      { t: HOUR_MS, v: 15, lo: 10, hi: 20 },
     ]);
   });
 

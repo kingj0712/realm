@@ -1,79 +1,141 @@
 import { useState, type FC, type ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity } from '../../hass';
+import { BaseTile } from './BaseTile';
+import { HOST_LIMITS } from './hostLimits';
+import { RingSide, useRingRoom } from './ringSide';
+import { ValueTile } from './ValueTile';
+import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
+import { formatNumber, parseNumber } from '../../format/value';
 import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  ContextLine,
+  Hero,
+  SMALL_DIAL,
+  Stats,
+  TrendSlot,
+  amountStat,
+  daysLeftText,
+  evaluateThresholds,
+  hasTrend,
+  limitsOf,
+  projectDepletion,
+  rangeOf,
+  readingOf,
+  usePaneSize,
+  type Stat,
+  Ring,
+} from '../pane';
 
 interface NASTileProps {
+  // How full it is, in percent. total_tb, used_tb, read_mbps, write_mbps and
+  // connected_users are read from its attributes, each only if it is there.
   entityId: string;
   label?: string;
   icon?: ReactNode;
 }
 
-const CIRC = 2 * Math.PI * 30;
-
+// A disk fills over months. Four samples a day, as the tanks have.
+const WINDOW_MS = 30 * DAY_MS;
+const BUCKETS = 120;
 export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
-  const entity = useEntity(entityId);
+  const display = useEntityDisplay(entityId);
+  const env = useHassEnv();
+  const { cls, w } = usePaneSize();
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity)
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div>n/a</div>
-      </BaseTile>
-    );
+  const points = useHistoryPoints(display.missing ? '' : entityId, BUCKETS, WINDOW_MS);
+  const month = useHistorySummary(display.missing ? '' : entityId, WINDOW_MS);
+  const narrow = w === 'narrow';
+  const attributes = display.missing ? {} : display.entity.attributes;
+  // Notes to self: the attributes are called mbps and have always been printed
+  // as MB/s. Whoever feeds them has made them fit that, so it stays.
+  const rate = (name: string, value: unknown): Stat | null => {
+    const n = parseNumber(value);
+    return n == null ? null : { label: name, value: formatNumber(n, 1, env.locale), unit: 'MB/s' };
+  };
+  const users = parseNumber(attributes.connected_users);
+  const figures = [
+    rate('Read', attributes.read_mbps),
+    rate('Write', attributes.write_mbps),
+    users == null ? null : { label: 'Users', value: formatNumber(users, 0, env.locale) },
+  ].filter((s): s is Stat => s != null);
+  const total = parseNumber(attributes.total_tb);
+  const room = useRingRoom(figures.length > 0 || total != null);
+  const reading = display.missing ? null : readingOf(display.entity, env);
 
-  const pct = parseFloat(entity.state);
-  const safe = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
-  // The ring goes red at 90%. The pane does not: a full disk is something to
-  // look at soon, and red on a pane is kept for water and smoke.
-  const fill: TileStatus = safe >= 90 ? 'alarm' : safe >= 75 ? 'warn' : 'ok';
-  const status: TileStatus = fill === 'alarm' ? 'warn' : fill;
-  const totalTb = entity.attributes.total_tb as number | undefined;
-  const usedTb = entity.attributes.used_tb as number | undefined;
-  const read = entity.attributes.read_mbps as number | undefined;
-  const write = entity.attributes.write_mbps as number | undefined;
-  const users = entity.attributes.connected_users as number | undefined;
-  const dashOffset = CIRC * (1 - safe / 100);
-  const pill = totalTb != null ? `${usedTb?.toFixed(1)}/${totalTb} TB` : `${safe.toFixed(0)}%`;
+  // No device, or a word: a storage pane that says "degraded" is not at 0%.
+  if (display.missing || !reading) return <ValueTile entityId={entityId} label={label} icon={icon} />;
+  const entity = display.entity;
+  const friendly = label ?? (entity.attributes.friendly_name as string | undefined) ?? entityId;
+
+  const thresholds = HOST_LIMITS.disk;
+  const status = evaluateThresholds(reading.value, thresholds);
+  const percent = formatNumber(reading.value, 0, env.locale);
+
+  const used = parseNumber(attributes.used_tb) ?? (total != null ? (total * reading.value) / 100 : null);
+  const tb = (n: number) => formatNumber(n, Number.isInteger(n) ? 0 : 1, env.locale);
+  const free = total != null && used != null ? Math.max(0, Math.round((total - used) * 10) / 10) : null;
+  const freeText =
+    free != null ? `${tb(free)} TB free` : `${formatNumber(100 - reading.value, 0, env.locale)}% free`;
+
+  // What is free runs out like oil does. Null, and no figure, until a month of
+  // history really shows it going down.
+  const left = projectDepletion(
+    points.map((p) => ({ t: p.t, v: 100 - p.v })),
+    100 - reading.value,
+  );
+  const listed = [...figures];
+  if (left && left.days < 365) listed.push(amountStat('Full in', daysLeftText(left.days)));
+
+  const ring = { value: reading.value, status, limits: limitsOf(thresholds), format: reading.formatLimit };
+  const line = <ContextLine>{freeText}</ContextLine>;
+  const drawn = (
+    <Ring {...ring} size={room.size} text={percent} unit="%" line={room.lined ? line : undefined} />
+  );
+  // Beside a ring too small to say what is free, that is the first figure.
+  const column =
+    !room.lined && free != null ? [{ label: 'Free', value: tb(free), unit: 'TB' }, ...figures] : figures;
 
   return (
     <>
-      <BaseTile label={friendly} status={status} icon={icon} pill={pill} onClick={() => setOpen(true)}>
-        <div className="nas-tile">
-          <svg className="nas-tile__svg" viewBox="0 0 80 80" aria-hidden>
-            <circle cx="40" cy="40" r="30" className="nas-tile__bg" />
-            <circle
-              cx="40"
-              cy="40"
-              r="30"
-              className={`nas-tile__fg nas-tile__fg--${fill}`}
-              transform="rotate(-90 40 40)"
-              style={{ strokeDasharray: CIRC, strokeDashoffset: dashOffset }}
+      <BaseTile
+        entityId={entityId}
+        label={friendly}
+        icon={icon}
+        status={status}
+        meta={total != null && used != null ? `${tb(used)} of ${tb(total)} TB` : undefined}
+        onClick={() => setOpen(true)}
+        visual={<RingSide room={room} ring={drawn} figures={column} />}
+        primary={<Hero value={percent} unit="%" />}
+        context={line}
+        micro={!narrow ? <Ring {...ring} size={SMALL_DIAL} /> : undefined}
+        microPx={SMALL_DIAL}
+        flex={
+          // On a phone the figures take the room under the ring.
+          cls !== 'M' && !(narrow && listed.length > 0) && hasTrend(points) ? (
+            <TrendSlot
+              points={points}
+              buckets={BUCKETS}
+              windowMs={WINDOW_MS}
+              format={reading.format}
+              formatLimit={reading.formatLimit}
+              thresholds={thresholds}
+              minSpan={10}
+              range={rangeOf(month, reading)}
             />
-            <text x="40" y="44" textAnchor="middle" className="nas-tile__pct">
-              {safe.toFixed(0)}%
-            </text>
-          </svg>
-          <div className="nas-tile__meta">
-            <div className="nas-tile__metric">
-              <span className="nas-tile__metric-label">READ</span>
-              <span className="nas-tile__metric-val">{read?.toFixed(1) ?? '--'} MB/s</span>
-            </div>
-            <div className="nas-tile__metric">
-              <span className="nas-tile__metric-label">WRITE</span>
-              <span className="nas-tile__metric-val">{write?.toFixed(1) ?? '--'} MB/s</span>
-            </div>
-            {users != null && (
-              <div className="nas-tile__metric">
-                <span className="nas-tile__metric-label">USERS</span>
-                <span className="nas-tile__metric-val">{users}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </BaseTile>
+          ) : undefined
+        }
+        attrs={
+          listed.length > 0 && cls !== 'M' && (cls !== 'T' || narrow) ? (
+            <Stats items={listed} as={cls === 'XL' || narrow ? 'rows' : 'cells'} />
+          ) : undefined
+        }
+      />
       {open && (
-        <EntityDetailModal entityId={entityId} title={friendly} pill={pill} onClose={() => setOpen(false)} />
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={`${percent}%`}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
   );

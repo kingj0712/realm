@@ -37,11 +37,6 @@ export interface LayoutItem {
   props: Record<string, unknown>;
 }
 
-export interface DashboardLayout {
-  version: number;
-  items: LayoutItem[];
-}
-
 export type PropKind =
   'entity' | 'entity-multi' | 'string' | 'number' | 'boolean' | 'icon' | 'select' | 'json' | 'rows';
 

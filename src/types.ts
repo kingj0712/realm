@@ -58,6 +58,10 @@ export interface HassLocale {
   // 'local' (the browser's zone) | 'server' (hass.config.time_zone)
   time_zone?: string;
   first_weekday?: string;
+  // Not from hass.locale: main.tsx puts hass.config.time_zone here, so every
+  // formatter that gets the locale also knows on whose clock Home Assistant writes
+  // (format/zone.ts).
+  house_zone?: string;
 }
 
 // One row of hass.entities (HA calls it EntityRegistryDisplayEntry): the
@@ -134,8 +138,8 @@ export interface Hass {
 // - locale, entities and formatEntityState feed the formatters in src/format
 //   (through HassStore.setEnv and the useHassEnv hook).
 // - callWS and connection carry the dashboard to and from Home Assistant
-//   (src/state/sync). user and config only help there too: who may edit, and
-//   whether HA is still starting.
+//   (src/state/sync). user helps there (who may edit), and so does config (is HA
+//   still starting), which also has the clock of the house.
 // - dockedSidebar and kioskMode decide whether the top bar shows a menu button
 //   (src/hass/haSidebar.ts).
 export interface HassLike {
@@ -148,7 +152,7 @@ export interface HassLike {
   callWS?: <T = unknown>(msg: HassWsMessage) => Promise<T>;
   connection?: HassConnection;
   user?: Pick<HassUser, 'is_admin'>;
-  config?: Pick<HassConfig, 'state' | 'components'>;
+  config?: Partial<Pick<HassConfig, 'time_zone' | 'state' | 'components'>>;
   // Home Assistant's own sidebar: 'docked' | 'always_hidden' | 'auto'.
   dockedSidebar?: string;
   kioskMode?: boolean;

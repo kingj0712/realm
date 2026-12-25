@@ -1,6 +1,7 @@
 import { useEffect, useState, type FC } from 'react';
 import { useHass } from '../hass';
 import { ModalPortal } from './ModalPortal';
+import { answeredByPane } from './pane/command';
 import type { ServiceEvent } from '../hass/HassStore';
 import { uid } from '../hass/uid';
 import { subscribeToasts, type ToastAction, type ToastKind, type ToastRequest } from './toasts';
@@ -12,6 +13,8 @@ interface Toast {
   detail?: string;
   action?: ToastAction;
   expiresAt: number;
+  // What it was made from, so whoever pushed it can take it down again.
+  request: ToastRequest;
 }
 
 const DURATION_MS: Record<ToastKind, number> = {
@@ -61,6 +64,7 @@ export const ToastHost: FC = () => {
         detail: request.detail,
         action: request.action,
         expiresAt: Date.now() + (request.durationMs ?? DURATION_MS[request.kind]),
+        request,
       };
       setToasts((prev) => {
         const next = [...prev, toast];
@@ -68,13 +72,18 @@ export const ToastHost: FC = () => {
       });
     };
     const offService = store.subscribeServiceEvents((event) => {
+      // The pane shows how its own command is doing, and raises a toast with a
+      // Retry itself when it failed.
+      if (answeredByPane(event)) return;
       const friendly =
         event.entityIds.length === 1
           ? ((store.getEntity(event.entityIds[0])?.attributes?.friendly_name as string | undefined) ?? null)
           : null;
       show(summarize(event, friendly));
     });
-    const offApp = subscribeToasts(show);
+    const offApp = subscribeToasts(show, (request) =>
+      setToasts((prev) => prev.filter((t) => t.request !== request)),
+    );
     return () => {
       offService();
       offApp();

@@ -46,7 +46,7 @@ export function dialGeometry(size: number): DialGeometry {
 }
 
 // Height of the line of numbers under the two ends.
-export const DIAL_FOOT = 18;
+const DIAL_FOOT = 18;
 export const DIAL_MAX = 180;
 
 // The biggest dial for a box: it needs the full diameter across and, with its

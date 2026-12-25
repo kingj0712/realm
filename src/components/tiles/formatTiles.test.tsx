@@ -163,7 +163,7 @@ describe('ValueTile', () => {
   it('shows a not-found pane, with the id, when the entity does not exist', () => {
     const { q } = mount(<ValueTile entityId="sensor.outdoor_humidity" label="Humidity" />);
     expect(q('.tile__label')?.textContent).toBe('Humidity');
-    expect(q('.tile__pill')?.textContent).toBe('Not found');
+    expect(q('.tile__word')?.textContent).toBe('Not found');
     expect(q('.missing-state__line')?.textContent).toBe('sensor.outdoor_humidity is missing');
     expect(q('.missing-state__action')?.textContent).toBe('Remap');
     expect(q('.hero__num')).toBeNull();
@@ -176,7 +176,7 @@ describe('ValueTile', () => {
     offline.last_changed = new Date(2026, 11, 24, 14, 2).toISOString();
     const { q } = mount(<ValueTile entityId="sensor.outdoor_temperature" />, [offline]);
     expect(q('.tile')?.classList.contains('tile--stale')).toBe(true);
-    expect(q('.tile__pill')?.textContent).toBe('Offline');
+    expect(q('.tile__word')?.textContent).toBe('Offline');
     expect(q('.tile__label')?.textContent).toBe('Outdoor');
     expect(q('.missing-state__line')?.textContent).toBe('Offline since 14:02');
   });
@@ -188,7 +188,7 @@ describe('ValueTile', () => {
     cleanup();
     const second = mount(<ValueTile entityId="" label="New pane" />);
     expect(second.q('.missing-state')?.getAttribute('data-missing')).toBe('no-entity');
-    expect(second.q('.tile__pill')).toBeNull();
+    expect(second.q('.tile__word')).toBeNull();
     expect(second.q('.missing-state__action')?.textContent).toBe('Choose device');
   });
 
@@ -255,7 +255,7 @@ describe('StatusTile', () => {
       door('unavailable'),
     ]);
     expect(q('.hero-word')).toBeNull();
-    expect(q('.tile__pill')?.textContent).toBe('Offline');
+    expect(q('.tile__word')?.textContent).toBe('Offline');
     // A garage door guards the house, so losing it is a warning.
     expect(q('.tile')?.classList.contains('tile--warn')).toBe(true);
   });
@@ -293,7 +293,7 @@ describe('AlarmTile', () => {
     expect(q('.hero-word')).toBeNull();
     expect(q('.tile')?.classList.contains('tile--warn')).toBe(true);
     expect(q('.tile')?.classList.contains('tile--ok')).toBe(false);
-    expect(q('.tile__pill')?.textContent).toBe('Offline');
+    expect(q('.tile__word')?.textContent).toBe('Offline');
     expect(q('.missing-state__line')?.textContent).toBe('Offline since 14:02');
   });
 
@@ -320,7 +320,7 @@ describe('AlarmTile', () => {
     const { q, container } = mount(<AlarmTile entityId="binary_sensor.gone" label="Leak" />);
     expect(container.textContent).not.toContain('n/a');
     expect(container.textContent).not.toContain('unavail');
-    expect(q('.tile__pill')?.textContent).toBe('Not found');
+    expect(q('.tile__word')?.textContent).toBe('Not found');
     expect(q('.missing-state__line')?.textContent).toBe('binary_sensor.gone is missing');
   });
 });
@@ -378,7 +378,7 @@ describe('SpeedTestTile', () => {
     entity('sensor.speedtest', state, { friendly_name: 'Speedtest', ...attrs });
   const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
   const nums = (container: HTMLElement) =>
-    [...container.querySelectorAll('.speedtest-tile__num')].map((el) => el.textContent);
+    [...container.querySelectorAll('.hero__num')].map((el) => el.textContent);
 
   it('gives download and upload the same decimals', () => {
     const { container } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [
@@ -393,7 +393,7 @@ describe('SpeedTestTile', () => {
       speedtest({ download: 48.26, upload: 9.84, ping: 31.4, last_run: hoursAgo(3) }),
     ]);
     expect(nums(container)).toEqual(['48.3', '9.8']);
-    expect(container.querySelector('.speedtest-tile__ping-val')?.textContent).toBe('31 ms');
+    expect(container.querySelector('.context-line')?.textContent).toBe('Ping 31 ms');
   });
 
   it('reads numbers that arrive as strings and shows dashes for ones that do not arrive', () => {
@@ -401,14 +401,15 @@ describe('SpeedTestTile', () => {
       speedtest({ download: '512.4', last_run: hoursAgo(1) }),
     ]);
     expect(nums(container)).toEqual(['512', '--']);
-    expect(container.querySelector('.speedtest-tile__ping-val')?.textContent).toBe('-- ms');
+    // A ping nobody measured is left out. A dash is for one of a pair.
+    expect(container.querySelector('.context-line')).toBeNull();
   });
 
   it('shows the age of the result as a relative time', () => {
     const { q } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [
       speedtest({ download: 942.1, upload: 35.8, last_run: hoursAgo(3) }),
     ]);
-    expect(q('.tile__pill')?.textContent).toBe('3 h ago');
+    expect(q('.tile__meta')?.textContent).toBe('3 h ago');
     expect(q('.tile')?.classList.contains('tile--ok')).toBe(true);
   });
 
@@ -416,22 +417,24 @@ describe('SpeedTestTile', () => {
     const { q } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [
       speedtest({ download: 942.1, upload: 35.8, last_run: hoursAgo(24 * 224) }),
     ]);
-    expect(q('.tile__pill')?.textContent).toBe('7 mo ago');
+    expect(q('.tile__meta')?.textContent).toBe('7 mo ago');
     expect(q('.tile')?.classList.contains('tile--stale')).toBe(true);
     expect(q('.tile')?.classList.contains('tile--ok')).toBe(false);
+    // The last known numbers, and they look it.
+    expect(q('.hero-parts.hero--muted')).not.toBeNull();
   });
 
   it('is still healthy at 47 hours', () => {
     const { q } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [
       speedtest({ download: 942.1, upload: 35.8, last_run: hoursAgo(47) }),
     ]);
-    expect(q('.tile__pill')?.textContent).toBe('1 d ago');
+    expect(q('.tile__meta')?.textContent).toBe('1 d ago');
     expect(q('.tile')?.classList.contains('tile--ok')).toBe(true);
   });
 
   it('is idle, not green, when it has never run', () => {
     const { q } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [speedtest({})]);
-    expect(q('.tile__pill')?.textContent).toBe('Never');
+    expect(q('.tile__meta')?.textContent).toBe('Never run');
     expect(q('.tile')?.classList.contains('tile--idle')).toBe(true);
   });
 
@@ -439,40 +442,42 @@ describe('SpeedTestTile', () => {
     const { q } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [
       speedtest({ download: 942.1, upload: 35.8, last_run: hoursAgo(24 * 30) }, 'running'),
     ]);
-    expect(q('.tile__pill')?.textContent).toBe('Testing');
+    expect(q('.tile__word')?.textContent).toBe('Testing');
     expect(q('.tile')?.classList.contains('tile--info')).toBe(true);
   });
 
   it('shows a missing pane with a rows ghost when the entity is gone or offline', () => {
     const gone = mount(<SpeedTestTile entityId="sensor.speedtest" />);
-    expect(gone.q('.tile__pill')?.textContent).toBe('Not found');
+    expect(gone.q('.tile__word')?.textContent).toBe('Not found');
     expect(gone.q('.missing-state__ghost--rows')).not.toBeNull();
     expect(gone.container.textContent).not.toContain('n/a');
     cleanup();
     const offline = mount(<SpeedTestTile entityId="sensor.speedtest" />, [speedtest({}, 'unavailable')]);
-    expect(offline.q('.tile__pill')?.textContent).toBe('Offline');
-    expect(offline.q('.speedtest-tile')).toBeNull();
+    expect(offline.q('.tile__word')?.textContent).toBe('Offline');
+    expect(offline.q('.hero-parts')).toBeNull();
     // Nothing to press when there is nothing to run the test on.
-    expect(offline.q('.speedtest-tile__run')).toBeNull();
+    expect(offline.q('.btn')).toBeNull();
   });
 
   it('keeps its rows and the run button for an entity that has never reported', () => {
-    // The default run service presses this very entity, and a button that
-    // was never pressed reads `unknown`. A missing pane here would leave no
-    // way to start the first test.
+    // A test that was never run reads `unknown`. A missing pane here would leave no
+    // way to start the first one.
     const { q, container, store } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [
       speedtest({}, 'unknown'),
     ]);
     expect(q('.missing-state')).toBeNull();
     expect(nums(container)).toEqual(['--', '--']);
-    expect(container.querySelector('.speedtest-tile__ping-val')?.textContent).toBe('-- ms');
-    expect(q('.tile__pill')?.textContent).toBe('Never');
+    expect(container.querySelector('.context-line')).toBeNull();
+    expect(q('.tile__meta')?.textContent).toBe('Never run');
     expect(q('.tile')?.classList.contains('tile--idle')).toBe(true);
 
     const callService = vi.spyOn(store, 'callService').mockResolvedValue();
-    const run = q('.speedtest-tile__run');
+    const run = q('.tile__footer .btn');
     expect(run).not.toBeNull();
     fireEvent.click(run!);
-    expect(callService).toHaveBeenCalledWith('button', 'press', undefined, { entity_id: 'sensor.speedtest' });
+    // A sensor cannot be pressed. Asked to update, Home Assistant's own runs a test.
+    expect(callService).toHaveBeenCalledWith('homeassistant', 'update_entity', undefined, {
+      entity_id: 'sensor.speedtest',
+    });
   });
 });

@@ -1,7 +1,18 @@
 import { useContext, type FC } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
+import { isTightUnit } from '../../format/value';
 import { Digits } from './Digits';
-import { fitForms, fitVocabulary, heroRoom, microFits, numeralWidth, wordWidth, type Rung } from './fit';
+import { paneSizeFor } from '../../layout/paneSize';
+import {
+  fitForms,
+  fitVocabulary,
+  fitsBeside,
+  heroRoom,
+  microFits,
+  numeralWidth,
+  wordWidth,
+  type Rung,
+} from './fit';
 import { LeadContext } from './leadContext';
 
 const DEGREES = new Set(['\u00b0', '\u00b0F', '\u00b0C']);
@@ -10,7 +21,7 @@ const DEGREES = new Set(['\u00b0', '\u00b0F', '\u00b0C']);
 // line the way a thermostat prints them, everything else is on the baseline.
 function unitClasses(unit: string): string {
   if (DEGREES.has(unit)) return 'unit unit--deg';
-  return unit === '%' ? 'unit unit--tight' : 'unit';
+  return isTightUnit(unit) ? 'unit unit--tight' : 'unit';
 }
 
 interface HeroProps {
@@ -22,25 +33,37 @@ interface HeroProps {
   unit?: string;
   // The value is the last one known, not a live one.
   muted?: boolean;
+  // The value is what the operator asks for: under a finger on a slider, or on
+  // its way to the device. In the operator's color until the device agrees.
+  requested?: boolean;
+  // Px in front of the number in the same row: a lamp and its gap.
+  lead?: number;
 }
 
 // The pane's one big number. Goes in BaseTile's `primary` slot, which gives it
 // the shared baseline. It takes the step of the pane's height (32, 44 or 56)
 // and drops whole steps when it does not fit.
-export const Hero: FC<HeroProps> = ({ value, shorter = [], unit = '', muted = false }) => {
+export const Hero: FC<HeroProps> = ({
+  value,
+  shorter = [],
+  unit = '',
+  muted = false,
+  requested = false,
+  lead = 0,
+}) => {
   const place = useContext(LeadContext);
   const { h } = usePaneSize();
   const forms = [value, ...shorter];
   // One string, so a resize re-renders the number only when the answer changes.
   const answer = usePaneValue((box) => {
-    const { form, rung } = fitForms(forms, unit, heroRoom(box, place), h);
+    const { form, rung } = fitForms(forms, unit, heroRoom(box, place) - lead, h);
     return `${form}|${rung}`;
   });
   const [form, rung] = answer.split('|') as [string, Rung];
   const text = forms[Number(form)];
   return (
     <span
-      className={`hero hero--${rung}${muted ? ' hero--muted' : ''}`}
+      className={`hero hero--${rung}${muted ? ' hero--muted' : ''}${requested ? ' is-requested' : ''}`}
       title={text === value ? undefined : value}
     >
       <span className="hero__num">
@@ -56,6 +79,18 @@ export const Hero: FC<HeroProps> = ({ value, shorter = [], unit = '', muted = fa
 // out when that is a range strip, which takes any width.
 export function useMicroFits(value: string, unit: string = '', line: string = ''): boolean {
   return usePaneValue((box) => microFits(box, numeralWidth(value.length, unit, 'short', 'short'), line));
+}
+
+// The px of a small dial or ring beside a short pane's number, and whether it fits there.
+// One rule for both: at one width of the screen the battery kept its ring while the
+// gauge next to it lost its dial.
+export const SMALL_DIAL = 62;
+export function useDialFits(value: string, unit: string = '', line: string = ''): boolean {
+  return usePaneValue((box) => {
+    const { cls, w } = paneSizeFor(box.w, box.h);
+    const hero = numeralWidth(value.length, unit, 'short', 'short');
+    return cls === 'S' && w !== 'narrow' && fitsBeside(box, hero, SMALL_DIAL, line);
+  });
 }
 
 interface StateWordProps {

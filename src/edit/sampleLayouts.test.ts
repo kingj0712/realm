@@ -235,20 +235,20 @@ describe('grammar checks catch what they are for', () => {
 });
 
 describe('Showcase template', () => {
-  // Totals of the C1 band table: 7 headers x 2 rows + 88 rows of bands.
+  // Totals of the C1 band table: 7 headers x 2 rows + 92 rows of bands.
   it('matches the band table totals', () => {
     const items = showcaseLayout();
     expect(items.filter(isHeader).map((h) => h.props.text)).toEqual([
-      'HOUSE STATUS',
-      'ENVIRONMENT',
-      'HOUSEHOLD',
-      'COMFORT',
-      'ENERGY',
-      'HOMESTEAD',
-      'SYSTEMS',
+      'House status',
+      'Environment',
+      'Household',
+      'Comfort',
+      'Energy',
+      'Homestead',
+      'Systems',
     ]);
-    expect(items.filter((i) => !isHeader(i))).toHaveLength(39);
-    expect(bottomOf(items)).toBe(102);
+    expect(items.filter((i) => !isHeader(i))).toHaveLength(43);
+    expect(bottomOf(items)).toBe(106);
   });
 
   // The band table of docs/design/pane-evaluation.md 8.1 (C1), written out as
@@ -264,59 +264,64 @@ describe('Showcase template', () => {
       'Alarm 0,2 3x4',
       'Alarm 0,6 3x4',
       'StatusList 3,2 3x8',
-      'Alarm 6,2 3x4',
-      'Button 6,6 3x4',
-      'Blinds 9,2 3x8',
-      // House status, h12
-      'Camera 0,10 6x12',
-      'Camera 6,10 6x12',
-      // Environment, h8 (header at y22)
-      'Weather 0,24 6x8',
-      'PresenceList 6,24 3x8',
-      'NotificationFeed 9,24 3x8',
-      // Environment, h8
-      'SunMoon 0,32 3x8',
-      'WindCompass 3,32 3x8',
-      'Value 6,32 3x4',
-      'Value 6,36 3x4',
-      'Plot 9,32 3x8',
-      // Household, h8 (header at y40)
-      'Calendar 0,42 3x8',
-      'Laundry 3,42 3x8',
-      'Vehicle 6,42 3x4',
-      'Clock 6,46 3x4',
-      'Mailbox 9,42 3x4',
-      'TrashSchedule 9,46 3x4',
-      // Comfort, h8 (header at y50)
-      'HVACSchedule 0,52 6x8',
-      'ClimateThermostat 6,52 3x8',
-      'AirPurifier 9,52 3x8',
-      // Energy, h12 (header at y60)
-      'EnergyFlow 0,62 6x12',
-      'Sankey 6,62 6x12',
+      'Camera 6,2 3x8',
+      'Camera 9,2 3x8',
+      // House status, h8
+      'Alarm 0,10 3x4',
+      'Button 0,14 3x4',
+      'PresenceList 3,10 3x8',
+      'NotificationFeed 6,10 3x8',
+      'Clock 9,10 3x4',
+      'SceneButton 9,14 3x4',
+      // Environment, h8 (header at y18)
+      'Weather 0,20 6x8',
+      'SunMoon 6,20 3x8',
+      'WindCompass 9,20 3x8',
+      // Household, h8 (header at y28)
+      'Calendar 0,30 3x8',
+      'TodoList 3,30 3x8',
+      'Vehicle 6,30 3x8',
+      'Mailbox 9,30 3x4',
+      'TrashSchedule 9,34 3x4',
+      // Household, h8
+      'Laundry 0,38 3x8',
+      'Appliance 3,38 3x8',
+      'MediaPlayer 6,38 3x8',
+      'Vacuum 9,38 3x8',
+      // Comfort, h8 (header at y46)
+      'HVACSchedule 0,48 6x8',
+      'ClimateThermostat 6,48 3x8',
+      'AirPurifier 9,48 3x8',
+      // Comfort, h8
+      'AreaList 0,56 6x8',
+      'LightFan 6,56 3x8',
+      'Blinds 9,56 3x8',
+      // Energy, h12 (header at y64)
+      'EnergyFlow 0,66 6x12',
+      'Sankey 6,66 6x12',
       // Energy, h8
-      'Tank 0,74 3x8',
-      'Tank 3,74 3x8',
-      'Gauge 6,74 3x8',
-      'Donut 9,74 3x8',
-      // Homestead, h8 (header at y82)
-      'WeeklyDigest 0,84 6x8',
-      'Irrigation 6,84 3x8',
-      'Beehive 9,84 3x4',
-      'Generator 9,88 3x4',
-      // Systems, h8 (header at y92)
-      'Network 0,94 3x8',
-      'SpeedTest 3,94 3x8',
-      'NAS 6,94 3x8',
-      'Homelab 9,94 3x8',
+      'Tank 0,78 3x8',
+      'Tank 3,78 3x8',
+      'Gauge 6,78 3x8',
+      'Donut 9,78 3x8',
+      // Homestead, h8 (header at y86)
+      'WeeklyDigest 0,88 6x8',
+      'Irrigation 6,88 3x8',
+      'Beehive 9,88 3x4',
+      'Generator 9,92 3x4',
+      // Systems, h8 (header at y96)
+      'Network 0,98 3x8',
+      'SpeedTest 3,98 3x8',
+      'NAS 6,98 3x8',
+      'Homelab 9,98 3x8',
     ]);
   });
 
   it('labels each demo camera frame with its own camera', () => {
     const cameras = showcaseLayout().filter((i) => i.type === 'CameraTile');
     expect(cameras.map((c) => [c.props.entityId, c.props.placeholderLabel])).toEqual([
-      ['camera.front_porch', 'FRONT PORCH'],
-      ['camera.backyard', 'BACKYARD'],
+      ['camera.front_porch', 'Front porch'],
+      ['camera.backyard', 'Backyard'],
     ]);
   });
 });

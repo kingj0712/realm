@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { HassEntity } from '../types';
 import {
   NNBSP,
-  axisDecimals,
   decimalsFor,
   formatCompact,
   formatDelta,
@@ -11,7 +10,7 @@ import {
   parseNumber,
   resetDecimalsCache,
   resolveDecimals,
-  unitClass,
+  isTightUnit,
 } from './value';
 
 function sensor(id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity {
@@ -55,11 +54,11 @@ describe('joinUnitText', () => {
   });
 });
 
-describe('unitClass', () => {
+describe('isTightUnit', () => {
   it('closes the gap for the same units joinUnitText keeps tight', () => {
-    expect(unitClass('value-tile__unit', '%')).toBe('value-tile__unit unit--tight');
-    expect(unitClass('value-tile__unit', '°')).toBe('value-tile__unit unit--tight');
-    expect(unitClass('value-tile__unit', '°F')).toBe('value-tile__unit');
+    expect(isTightUnit('%')).toBe(true);
+    expect(isTightUnit('°')).toBe(true);
+    expect(isTightUnit('°F')).toBe(false);
   });
 });
 
@@ -294,15 +293,6 @@ describe('decimalsFor', () => {
     expect(
       decimalsFor(sensor('sensor.odd', '5', { unit_of_measurement: 7, device_class: ['battery'] })),
     ).toBe(1);
-  });
-});
-
-describe('axisDecimals', () => {
-  it('caps axis ticks at one decimal', () => {
-    expect(axisDecimals(0)).toBe(0);
-    expect(axisDecimals(1)).toBe(1);
-    expect(axisDecimals(2)).toBe(1);
-    expect(axisDecimals(6)).toBe(1);
   });
 });
 

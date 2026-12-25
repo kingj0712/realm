@@ -225,7 +225,6 @@ The context line has its own role because it is live derived data (H 61 L 42, ab
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;   /* macOS only: stops light-on-dark text bloating */
   -moz-osx-font-smoothing: grayscale;
-  font-variant-numeric: tabular-nums lining-nums;
   letter-spacing: 0;                     /* was 0.01em on everything, lowercase included */
 
   /* Sizes: nine values. Multiply each by --canvas-scale as pane-evaluation 5.6 does. */
@@ -286,10 +285,19 @@ The context line has its own role because it is live derived data (H 61 L 42, ab
   --type-stamp:    var(--weight-value) var(--fs-caption)/var(--lh-16) var(--font-mono);
 }
 
-/* Mono role. Ligatures off: IBM Plex Mono has none to lose, and the runner-up
-   (JetBrains Mono) would merge strings such as -- and <= that a dashboard prints
-   literally. */
-.mono, .hero__num { font-family: var(--font-mono); font-variant-ligatures: none; }
+/* Digits of one width everywhere, and no contextual ligatures: IBM Plex Mono has none
+   to lose, and the runner-up (JetBrains Mono) would merge strings such as -- and <=
+   that a dashboard prints literally.
+   As built: on every element and !important, not on :host. The font: shorthand resets
+   every font-variant-* property, and nearly every rule uses font: var(--type-*), so a
+   value that is only inherited never reaches the text. */
+* {
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-variant-ligatures: no-contextual !important;
+}
+
+/* Mono role. */
+.mono, .hero__num { font-family: var(--font-mono); }
 /* Only if JetBrains Mono is the face: clock and timestamps hold only digits and
    colons, so they may turn contextual alternates back on to get its vertically
    centered colon:  .clock, .stamp { font-feature-settings: 'calt' 1; }  */
@@ -330,7 +338,7 @@ The context line has its own role because it is live derived data (H 61 L 42, ab
 8. **Line boxes, not trimmed text.** Gaps are measured between line boxes, which already carry about 8px of leading between a label and the value under it. `text-box-trim` is deferred: old iPads and kiosk WebViews will never support it and the two code paths would give two different insets ([MDN][mdn-trim]).
 9. **Prose has a measure.** Cap sentences at 68ch (50 to 75 characters per line, [Baymard][baymard-line]). In wide panes use one capped column or cell-width columns, never edge to edge.
 10. **Weights.** Nothing lighter than 400 on this background, and no 700 on full-brightness text at hero sizes ([Apple HIG][apple-type]; [Carbon][carbon-type]).
-11. **Fit is stepped, never continuous.** A hero never takes an in-between size. A numeral that does not fit after reformatting drops to the next lower hero step of its profile (on desktop 56, 44, 32, then the 20px floor). A state word that does not fit drops one whole rung on 44, 32, 24, 20, at most twice, then truncates. Word fit is decided once per pane from the longest word its state set can show (the device class's state words, or the entity's `options` list; a free-text state falls back to the current word), so LOCKED and UNLOCKED take the same size, nothing jumps when the state changes, and like panes in a band match.
+11. **Fit is stepped, never continuous.** A hero never takes an in-between size. A numeral that does not fit after reformatting drops to the next lower hero step of its profile (on desktop 56, 44, 32, then the 20px floor). A state word that does not fit drops one whole rung on 44, 32, 24, 20, at most twice, then truncates. Word fit is decided once per pane from the longest word its state set can show (the device class's state words, or the entity's `options` list; a free-text state falls back to the current word), so LOCKED and UNLOCKED take the same size, nothing jumps when the state changes, and like panes in a band match. Under 200px every alarm word takes the size of the longest one (HIGH WATER, 20px): two equal alarms beside each other are two equal words. A number that had to drop to the 20px floor takes the 12px unit with it, and a count drops its noun before its size (the icon says packages too).
 
 ### 3.7 Per-device adjustments
 
@@ -550,7 +558,7 @@ M, 336 x 216
 - With the labeled range strip (32) in the context slot, the flex slot is 72 (24 with a footer).
 - A gauge, ring, compass or sun arc uses the whole body as its slot and centers inside it; its center value is the hero.
 - Rows: seven 24px rows, eight 20px rows or four two-line rows (160 of 168).
-- Weather at M: hero, context line (condition, high and low), then the three-day forecast (56: a 16px day label, a 20px glyph and a 20px high and low line) + 8 + one 20px tag row for humidity and wind = 84 of 88. The three-stat row returns at T (40 + 16 + 56 + 16 + a 60px trend = 188) and at L. Today's composition is 180px of content and no longer clears M under this frame (section 11).
+- Weather at M: hero with its sky, context line (today's high and low), then as many days of forecast as the width holds. Wind and humidity are in the header, where a climate pane has its humidity, each only when it fits whole. A short pane leaves them to its details. Four readings in the line under one number were a paragraph (7.1: two at most). The rows of figures return at T and at L.
 
 ### 4.6 T and XL: tall panes, 328px. W and L: wide panes
 
@@ -643,6 +651,7 @@ A band reads as one instrument panel when the eye can run along it. Box tops are
 
 Every primary number and word in a band then shares one baseline: about y = 60 in short panes, 74 in regular and 85 in tall with IBM Plex Mono, whose baseline sits at 0.875 of the line box (JetBrains Mono: 0.86, about a pixel higher; verify in the browser).
 - The lamp is 32px in short panes and 36px above, centered in the primary row (7.6), so the context line sits at one y across a band of hero panes and lamp panes: 68 in short panes, 84 in regular.
+- What stands beside the lamp may change from 60% to OFF; the row keeps its height, so the lamp never moves under the finger that pressed it.
 - Footers end on the bottom inset in every pane that has one, so controls in a band share a bottom line.
 - A missing value keeps the hero's box (7.8), so nothing moves between normal and unavailable.
 
@@ -656,12 +665,14 @@ Every primary number and word in a band then shares one baseline: about y = 60 i
 | Large | 32 | avatar rows; rows that are tap targets on fine pointers |
 | Touch | 48, coarse pointers only | rows that are tap targets |
 
-- Rows never stretch. Extra height shows more whole rows, then a "+N more" line, then leftover at the bottom. No partial rows and no inner scrollbars.
+- Rows never stretch. Extra height shows more whole rows, then a "+N more" line, then leftover at the bottom. No partial rows and no inner scrollbars. No row goes without a word: where there is no line for "+N more" the header says it.
+- The weeks of a calendar sheet are rows: 24px, or 20 where those do not fit, and then fewer weeks. Today stands on `--ink-track`. The day it is about is a `--status-active` outline over the 24% tint, never the solid sky of something that is on: nothing runs on the 16th.
 - A label and its state stay within one glance. A list never runs a row across a wide pane: panes wider than one cell lay rows out in cell-width columns with the 32px split, one column per cell of pane width ([NN/g proximity][nng-proximity]).
 - Numerals are right-aligned on a shared edge with one decimal count per column, in a value column sized in `ch` for the widest expected reading, so 9.8 turning into 10.1 moves nothing. The unit gets its own left-aligned column ([Smith and Mosier][smith-mosier]; [A List Apart][ala-tables]).
 - Dividers: none between rows of 24px or less in a cell-width column; otherwise 1px `--line-divider`. No zebra striping.
 - Dated lists use the two-line row. A one-line calendar row ("Thu, May 14", "3:00 PM" in 14px mono, then the title) is about 254px: it fits 312 but runs 36px over at 242 and 95px over at 175, and at M four one-line events fill 96 of 168 and leave 43% of the body empty. Two-line counts: S holds 1 row plus "+N more" (56 of 64), M holds 4 (160 of 168), T holds 7 (280 of 280). At 242 and 175 both lines fit (meta about 130px, title about 110px).
 - Two primitives carry every stat. **Stat cell**: label line box directly on value line box; value 14 / 20 in short panes (cell 36 tall, minimum 60 wide; four across fit 312, three fit 218, two fit 159) and 20 / 24 from regular up (cell 40 tall, minimum 72 wide; three across fit 312, so four attributes take two rows). Column gap 16 everywhere (`--col-gap`), row gap 8. **Tag row**: label left, value right-aligned, one 20px row. Every live value keeps its label; reclaim a line by putting the tag inline, never by deleting it.
+- A column of tag rows needs a block under or beside it that ends at the same edge. An L pane without a chart has none, so its figures are stat cells in a row from the left (136px at most each). Two short pairs beside each other (brood and humidity of a hive) keep each value 8px behind its own label: pushed to the edges, the value stands nearer to the next label than to its own.
 - At S, up to three stats use tag rows (3 x 20 = 60 of 64). A stat row at S carries a context line under it (36 + 4 + 16 = 56); alone it would leave 28px and put its value baseline 3px off the neighboring hero baseline.
 
 ### 4.9 Section header, gutter, page margins, top bar
@@ -679,6 +690,7 @@ Every primary number and word in a band then shares one baseline: about y = 60 i
 ```
 
 - **Section header.** The 48px grid row stays: 24 empty, a 20px title line box, 4 below. Title 16 / 20 caps, 0.12em, `--on-surface-variant`, hung at `--pane-inset-x` (12; 8 on the phone) on the pane content edge. The one neutral 1px `--line-control` rule sits on the title's vertical center line: it starts 12px after the title and runs to the right edge, stopping 12px before the rollup when one shows. That is the engraved group line of a physical panel, at no extra height. It puts the rule 22px above the pane edges below; a rule under the title sat 8px above a full row of pane top edges of nearly the same strength (12% against 8%), and two parallel hairlines 8px apart read as a tramline. It also binds the title to its own band: 32px of space above the title's line box (40 to 44 from the content of the band above) against 12 below (20 to the first label). A rollup (worst priority glyph plus a count with its noun) appears at the right only when something in the section is abnormal.
+- **No holes.** Where a page is reflowed to 6 or 4 columns, a pane without a neighbor takes the whole width. Half a row of nothing in the middle of a closed grid looks like a pane that failed to load.
 - **Gutter.** 8px on every device. It is also the budget for focus rings, so it never shrinks.
 - **Across panes.** Content to content is 24px vertically (8 + 8 + 8; 28 under regular and tall panes) and 32px horizontally (12 + 8 + 12). That stays larger than any designed gap inside a pane, which is the invariant that makes a pane read as one group ([NN/g common region][nng-region]; the "padding must not exceed the gutter" rule has no primary source and is not adopted).
 - **Page.** Margin `clamp(16px, (container width - 1248px) / 2, 24px)`: 16px up to a 1280px container, 24px from 1296px, and the grid holds at 1248px in between, so the grid never shrinks as the window grows. 16px above the first row; 32px at the bottom (plus 80px in edit mode for the dock). Maximum grid width 1368px ([Primer][primer-layout]).
@@ -793,8 +805,9 @@ One ring everywhere, drawn with `outline` so forced-colors modes keep it.
 ```
 
 - Accent on the pane is 9.95:1 and on the page 10.62:1. The target is WCAG AA (a visible indicator at 3:1); the AAA area rule needs about 3px when the ring is inset ([WCAG 2.4.13][wcag-focus]; [C40][wcag-c40]).
+- A list cuts what hangs out of it, so its slot has 4px of room for the ring around the rows and the switches at its edge.
 - The four inputs that set `outline: none` get the same ring. No transition on the ring.
-- Dialogs, sheets and faceplates: focus moves in on open, Tab cycles inside, Esc closes, focus returns to the opener, and the page behind is `inert` (a dim backdrop alone does not stop focus inside a shadow root). Initial focus goes to the safe button; remove `autoFocus` from the confirm button ([W3C APG][apg-dialog]).
+- Dialogs, sheets and faceplates: focus moves in on open, Tab cycles inside, Esc closes, focus returns to the opener, and the page behind is `inert` (a dim backdrop alone does not stop focus inside a shadow root). Initial focus goes to the safe button (Cancel, or the code field where one is asked for). The execute button ignores presses for its first 300ms, and an Enter still held from the press that opened the window does nothing ([W3C APG][apg-dialog]).
 
 ### 5.7 Selection
 
@@ -964,6 +977,8 @@ The owner likes the charts, and the numbers back him: every series hex clears 3:
 - Upload and download are mirrored about the zero line, download up and upload down, both solid sky; the arrows are neutral glyphs.
 - Gridlines: 1px `--line-edge`, horizontal only, none in short panes, three in regular, four in tall. Axis line `--line-control`. Tick labels 11px variant in the display face.
 - Limits and bands are neutral: band fill `rgba(255,255,255,0.06)`, limit lines 1px solid `--line-required` with the value labeled at the right end. The edge of a learned or estimated band is the only dashed line in a plot (`4 3`). Only the trace segment that leaves the band takes amber or red.
+- Heat map cells run from 10 to 60% of the series color, the one ramp above the 24% cap. Every digit on it is the same light ink; ink that flips in mid scale was hardest to read exactly there. The highest cell is also bold with a lit top edge, so it is found without comparing blues.
+- A line that belongs to the whole chart (the average of a bar chart) never crosses a printed number. Where every bar has its number, it is a mark at the edge of the plot.
 - Tooltips use the overlay role: value 12px `--on-surface`, label 11px variant.
 - Saturation goes down as area goes up. Full hex on marks up to 4px thick, on glyphs and on one instrument fill per pane. Broad areas (plot fills, schedule blocks, ribbons, selected rows, an alarmed pane) use the 12% or 24% tint. No chrome area larger than a tag or the one primary button is a solid status or accent hex ([Few][few-color]; [Fire TV][firetv]). A lit lamp and the annunciator window of 7.7 are instrument fills, not chrome, and are exempt from the tint rule.
 
@@ -1061,6 +1076,9 @@ A number alone is the main reason panes feel incomplete: Outdoor Temp with no hi
 - Show the derived quantity the reader needs (days of fuel, minutes of runtime, difference from setpoint) instead of leaving the arithmetic to them. A wrong "38 days" is worse than nothing, so projections need a minimum history window and carry a tilde.
 - Until the history cache lands, the stopgap depends on the data. Discrete states show time in state, which Home Assistant has for every entity. Analog values do not: for a sensor, "time since last change" is seconds ago and would tick on forty panes. They show today's high and low from Home Assistant long-term statistics, which exist for entities with a `state_class` (one request per entity per 5 minutes, no raw history; the documented form is the [recorder statistics action][ha-statistics], verify the call the frontend uses). An analog entity with neither a band nor statistics gets no context line and is capped at S, 3 columns. No pane ships bare.
 - A change indicator is neutral unless a rule says which direction is good.
+- The high and the low stand in one place, the same one in every pane of a size: in the figures where the pane lists figures, else at the foot of the trend (7.3), else in the context line.
+- At XL the figures stand beside the hero and the trend has the width under them. Under the trend they were 200px from the number they are about.
+- One kind of space between a number and its unit in running text, a whole one. The narrow one closes up between a bold number and a light word ("8mph").
 
 **Do:** `54 °F` at 32px, "H 61 L 42 today" 4px under it, a 132 x 52 trace to its right. **Do not:** center a 17px number in a 328px pane, put a 56px number alone in an XL pane, or stack two context lines and a strip under one value.
 
@@ -1100,14 +1118,15 @@ Trend on demand, inside a modal, works poorly in practice; the trend belongs bes
 | Normal band | rectangle in `--ink-band-area` |
 | Limit lines | 1px solid, `--line-required`, value labeled at the right end. Only a learned band edge is dashed (`4 3`) |
 | End dot | 5px, `--on-surface`, with a 2px halo in the color behind it, at the latest sample |
-| Labels | span at bottom left ("24 h"); window minimum and maximum at bottom right from regular height up; 11px variant |
+| Labels | span at bottom left ("24 h"), always; window minimum and maximum at bottom right ("44.3 to 47.3") unless the pane prints them as figures; 11px variant. The real extremes, never those of the averaged line |
+| Spread | behind a line of averages in a large plot, a band from the lowest to the highest reading of each stretch, at 24%. Without it the line never reaches the high and low printed beside it |
 | Area fill | the 12% tint of the series hue at most (`--status-active-bg`) |
 | Plot area | from regular height up the slot is a well (`--bg-well`, 2px radius, no border): the recorder window, with trace and labels 4px inside it. The short micro trend and the W strip sit on the pane |
 | Missing data | a gap, never a line across it |
 
-- **Fixed y scale, never raw autoscale.** With a band: the band plus half a band on each side, the same axis as the range strip; expand only when data leaves it, and mark that it expanded. Without a band: data minimum to maximum padded 10%, with a minimum span per unit (2 °F, 5% of a tank, 10% of a utilization scale) so sensor noise is not drawn as a mountain range. Today the same signal looks calm or violent depending on pane size.
+- **Fixed y scale, never raw autoscale.** With a band: the band plus half a band on each side, the same axis as the range strip; expand only when data leaves it, and mark that it expanded. Without a band: data minimum to maximum padded 10%, with a minimum span per unit (2 °F, 5% of a tank, 10% of a utilization scale) so sensor noise is not drawn as a mountain range. Today the same signal looks calm or violent depending on pane size. A limit the trace has passed stays in view, on either side. One too far away to draw is printed at the edge it is behind, with an arrow, and colors the line all the same: the further past a limit, the louder, never the calmer. A trend beside a vessel has the scale of the vessel, 0 to 100, so two tanks show their burn rates true to each other. An axis has at least two numbers: one is no scale.
 - **Hold the last sample to now.** Home Assistant records on change; holding removes the drop to the floor at the right edge.
-- **Size.** The trend fills its slot: 132 x 52 inline in a short pane (line and band only) and 88 tall in a regular pane. In a tall pane the trend is at most half its width tall (156 at 336, 109 at 242) and the rest of the 188 goes to attributes, for example a 132px trend, 16, and one 40px stat row. In a 12-wide short pane the trend is at most 448px wide (7:1) and the rest carries stat cells. With those two caps every plot stays between 2:1 and 7:1: S micro 2.5, M 3.5, T 2.0, W 6.9, L 2.6, XL 3.5. Uncapped, T would be 1.7:1 at 336 and 1.2:1 at 242, and a 12-wide short band 17.6:1. A 12-column M would be about 15:1, so it uses the hero-plus-chart split (6.7:1). Hide the trend below 28px tall or 120px wide.
+- **Size.** The trend fills its slot: 132 x 52 inline in a short pane (line and band only) and 88 tall in a regular pane. In a tall pane the trend is at most half its width tall (156 at 336, 109 at 242) and the rest of the 188 goes to attributes, for example a 132px trend, 16, and one 40px stat row. In a 12-wide short pane the trend is at most 448px wide (7:1) and the rest carries stat cells. With those two caps every plot stays between 2:1 and 7:1: S micro 2.5, M 3.5, T 2.0, W 6.9, L 2.6, XL 3.5. Uncapped, T would be 1.7:1 at 336 and 1.2:1 at 242, and a 12-wide short band 17.6:1. A 12-column M would be about 15:1, so it uses the hero-plus-chart split (6.7:1). Hide the trend below 28px tall or 120px wide, and show figures instead: a month of slow burning in 70px is a cliff, "~24 days" is an answer.
 - **Spans.** Temperature and humidity 24 h, tank and fuel 30 d, power 1 h (24 h when tall), network 1 h, pressure 6 h. One span per band of panes so slopes compare.
 - Only the segment that leaves the band takes a status color.
 - No trend where rate of change means nothing: counts, clock, enumerated states.
@@ -1132,6 +1151,9 @@ The shapes the owner likes stay. Each one starts carrying what a bullet graph ca
 Gauge, bullet bar and ring use `--fill-in-band` when limits are configured and met, and `--fill-normal` when none are configured; tank liquid is always `--fill-normal` (6.1). The graphic may take amber or red past a limit; the number never does; the priority glyph always comes with it. At most three ranges on any mark.
 
 - **Gauge.** Value arc on `--ink-track`, stroke 7 to 8% of the diameter. Limit ticks 2px in `--ink-limit` that cross the track at the warn and alarm limits and stay visible over the arc. Minimum and maximum labels at 11px or larger as HTML overlays; limit values labeled from regular height up. The center value is the hero. Diameter capped at 180px: in a tall pane the remaining room goes to a trend, not to a bigger dial. At most one radial form per band; neighbors use bars or strips.
+- **At 62px beside a short number** the gauge and the ring are one size, and appear at the same width of pane. No pane draws a small one while its neighbor cannot.
+- **Compass.** Only with a direction sensor. Without one the pane is a number with its breeze word and trend. A sensor that is silent keeps the rose, without a marker, and the pane says From: Unknown. No wind has no direction, and that is not missing.
+- **Marks on a bar** carry their number wherever it fits, counted in px and not as a share of the scale.
 - **Bullet bar.** Track 12px, featured bar 4px centered (one third, per Few), limit ticks 2 x 16, end labels 11px. Bars start at zero.
 - **Tank.** Remove the gloss stripe. Vessel outline 2px `--line-required`, 2px corners, cavity in the well tone. Flat liquid, 1px inside the outline. A 1px meniscus line in `--on-surface` at 60%. Ticks 8px long every 25% in regular panes; 4px ticks every 10% are added only in tall panes. From regular height up: labels at the configured low levels, and a 45 degree hatch (6px pitch, 1px `--stroke-faint`) below the alarm level, drawn only where that zone is at least 16px tall. A 4px pitch aliases into gray shimmer at devicePixelRatio 1 on a 64px vessel, and hatch stacked on 10% ticks, a meniscus and level labels tips a regular-height tank from instrument into ornament. Geometry is in 7.4.1.
 - **Ring.** One part-to-whole value only, flat arc, absolute figure in text.
@@ -1165,7 +1187,9 @@ Geometry is in 4.8. The patterns:
 
 - **Binary state in a row** is brightness, shape and a word, not red and green: a filled 8px dot in `--on-surface` with a bright word for the non-rest state (on, open, unlocked, home, running, detected); a 1.5px ring in `--stroke-faint` with the word in `--on-surface-variant` for the rest state (off, closed, locked, away, idle). Rest is defined per device class, and the bright form always marks the state worth noticing. The rest word is variant, not muted: muted on a value means stale (6.6). No hue either way. Hue appears only when a rule says the state is abnormal for the context (a door open over five minutes), and then the 14px priority glyph replaces the dot. Entry Points already has this pattern; it only has to stop painting every OPEN amber. Dots are 12px on the wall.
 - **One voice per job** inside a list: the display face for tags, the body face for sentences, the mono for numerals and times only.
-- **Prose** (Weekly Digest): body role, headings parsed from "Heading:" lines into the label role, an excerpt with the 24px fade and "Read more" into the faceplate. Panes never scroll.
+- **Prose** (Weekly Digest): body role, headings parsed from "Heading:" lines into the label role, an excerpt with the 24px fade and "Read more" into the faceplate. Panes never scroll. In two columns a section stays in one of them; its last line on top of the next column is an item without a name. A section that has to be cut has two lines on each side. With two columns "Read more" is in the header and costs no line.
+- **A log** (Notifications) leads with the most serious event of the last 24 hours, and counts the alarms of that day in its header. The rest follows newest first. The newest event is only the headline of a day on which nothing happened.
+- **Names** are cut last. A list of hosts or rooms prints them whole, or shortened so that no two look the same, before a bar or a strip gets more width.
 
 **Do:** fixed pitch, whole rows, "+N more", cell-width columns, right-aligned numerals. **Do not:** put a label at the left edge and its state 600px away, add an inner scrollbar, or delete a stat label because an icon is nearby.
 
@@ -1194,16 +1218,20 @@ The lamp's hit zone runs from the pane's left edge to 8px right of the lamp, and
 | Primary button | filled accent with `--accent-on` text (8.22:1). At most one per view |
 | Segmented control | one outer stroke, `--line-control` dividers, segments at least 56px wide; up to four options when the content is 224px or wider, three from 168px; with more options, or less width, the row is one current-value button that opens the faceplate |
 | Toggle | on: sky track, `#0a0c0f` knob (7.07:1). Off: transparent track with the 1px stroke, muted knob. Always with the word |
-| Slider | 4px `--ink-track` track inside a hit row `--touch-min` tall; sky fill for the reported value; a 2 x 12 accent tick for the requested value, drawn 4px above and below the track with a 1px `--bg-pane` keyline on each side (cyan on the sky fill is only 1.53:1, so without the keyline a request below the reported value disappears); 16px thumb (28px on coarse pointers). On coarse pointers the value moves only when the gesture starts on the thumb and travels mostly sideways (`touch-action: pan-y` on the row), a tap on the track does nothing, and steppers at both ends give single steps. The command is sent on release. A scroll that starts on a slider and changes its value is the best-known touch failure of home dashboards ([forum thread][ha-scroll-1]; [feature request][ha-scroll-2]) |
+| Slider | at least 140px long, or it is left out: a shorter one cannot be set. Not in a short pane for a finger. Named (Volume, White, Speed) wherever a pane has two, or where it does not set the hero. While it moves, and in the details always, its value stands beside it. A finger that leaves the row by 48px lets go of it, and so does Escape. 4px `--ink-track` track inside a hit row `--touch-min` tall; sky fill for the reported value; a 2 x 12 accent tick for the requested value, drawn 4px above and below the track with a 1px `--bg-pane` keyline on each side (cyan on the sky fill is only 1.53:1, so without the keyline a request below the reported value disappears); 16px thumb (28px on coarse pointers). On coarse pointers the value moves only when the gesture starts on the thumb and travels mostly sideways (`touch-action: pan-y` on the row), a tap on the track does nothing, and steppers at both ends give single steps. The command is sent on release. A scroll that starts on a slider and changes its value is the best-known touch failure of home dashboards ([forum thread][ha-scroll-1]; [feature request][ha-scroll-2]) |
 | Stepper | `--control-h` square, on either side of the setpoint |
 | Well | `--bg-well`, no border, 2px radius. For trend plot areas from regular height up (the recorder window), tank and vessel cavities, the camera letterbox and text inputs. Never around a hero numeral: a boxed hero is a box inside a box and breaks the body math |
 
-- **Few and placed.** Feature rows per pane: one plus the footer at regular height, two plus the footer at tall, and up to three in the flex column of an L pane, which has a column to spare (two on coarse pointers, where rows pitch at 48). A short pane is one control row or a lamp. Each pane names one primary control (thermostat: the setpoint stepper; vehicle: lock state). Controls live in the footer slot, pinned to the bottom, so an action sits in the same place at every pane size. 8px between peers; 16px or a divider between a routine action and a consequential one. In wide panes the state and its time go left and the command goes right; a 656px button is an empty bar, not a bigger target.
+- **Few and placed.** Feature rows per pane: one plus the footer at regular height, two plus the footer at tall, and up to three in the flex column of an L pane, which has a column to spare (two on coarse pointers, where rows pitch at 48). A short pane is one control row or a lamp. Each pane names one primary control (thermostat: the setpoint stepper; vehicle: lock state). Controls live in the footer slot, pinned to the bottom, so an action sits in the same place at every pane size. 8px between peers; 16px or a divider between a routine action and a consequential one. Open is on the left, Stop in the middle, Close on the right, in every pane. In a wide pane the word and the controls share one budget of width: the chart goes first, then the second control, and nothing lies on top of anything. In wide panes the state and its time go left and the command goes right; a 656px button is an empty bar, not a bigger target.
 - **Thermostat as the worked case.** M: setpoint hero with steppers plus one read-only line (Heat, Fan auto, Comfort). T: the stepper footer plus up to two rows (mode, fan). L: three rows in the flex column (3 x 32 + 2 x 8 = 112 of 120). On the wall, T has 100px of flex above the footer, which is room for two 48px rows. A row with more than four options (the demo thermostat has five modes and five presets) is one current-value button, and presets live in the faceplate. Thirteen 20px chips become one faceplate.
 - **Tap grammar, the same on every pane.** The lamp zone or a footer control acts. Anywhere else on the pane opens the faceplate. The footer box, its gaps and 8px above it swallow pointer events, so a near miss does nothing. Commands fire on release. No double tap, swipe or long press in view mode. The wall differs on purpose: a one-screen board has no scroll, so on the wall profile a single-control pane is one big target, the whole pane commands, and a details button with a `--touch-min` hit area sits in the header. A phone page scrolls, and controls that fire during a scroll gesture are a recurring complaint on Home Assistant phone dashboards ([forum thread][ha-scroll-1]; [feature request][ha-scroll-2]), so there only the lamp zone commands; a tablet with no profile follows the phone. A miss is harmless both ways: on the phone the faceplate opens with the same control in it, and on the wall the lamp still works.
+- **Guards, as built.** The question hangs on what a command does and not on the pane it is sent from (`pane/guard.ts`): unlock, open a garage, a gate or a door, disarm, start an engine, and a button whose name says one of those. It is a small window with Cancel and the verb, which also works in half a phone where no footer can split. Always and Never are a setting of the pane. The armed footer below stays the plan for the wall.
+- **Words on buttons.** A button says what it will do in one verb, from the device when it knows one: Start, Restart, Climate on. Never Press, never a bare noun. Its accessible name begins with the words on it ("Run scene, Movie Night"), and no two buttons in a pane share a name. The square before a state word is a lamp only when it can be pressed, and an annunciator window in every other case.
+- **Rows in a scene pane** stand under NOW: they are how things are, not what the scene will do.
+- **Stop is never dead.** It works from the press on, before the device says that it moves.
 - **Guards in proportion to consequence.** Reversible and cheap (lights, fans, scenes, media, blind position): act at once. Reversible with a physical cost (irrigation start, thermostat mode): act at once and swap the control to its opposite in place, for example Stop with the remaining run time. Security or hard to reverse (garage or gate open, unlock, disarm, vehicle start): arm, then execute. The first press splits the footer into Cancel (40%) and an execute button named for the outcome (60%), with a 2px accent outline, a 10s depleting bar with the remaining seconds as a numeral (the numeral alone under Calm and Off) and an `ARMED` tag. Execute ignores input for the first 300ms; the control disarms at 10s, on scroll and on blur, and one press arms it again. Five seconds was short for an older family member to read "Open garage" and decide, and a bare bar is a motion-only time cue ([WCAG 2.2.1][wcag-timing]). In a pane with no footer (Lock and Garage are lamp panes) the primary row itself becomes Cancel (40%) and the execute button (60%) for the armed period, each `--touch-min` tall; the lamp and state readout return when it ends. The guard class is a per-pane setting under Behavior in the inspector, so an owner can guard a scene. Close, Lock, Stop and Arm never guard. Labels follow state: Open, Close, Stop, never Operate or Toggle.
 - **Requested and reported are two things.** On press the control answers within 100ms and shows the request in the accent (the setpoint tick, a target word such as Opening). The reported value stays where the device says it is until Home Assistant reports the change. Timings are in section 8.
-- **The faceplate.** The pane is the indicator; the faceplate is the control surface. One anatomy for every commandable type: header (name, area, indicator, close), present value and setpoint, command rows with their labels above, a 24 h trend 160px tall with limits, attributes, and a footer line with the entity id and last change in 12px mono. When the entity is in alarm, the header also carries the ACKNOWLEDGE and SNOOZE 1 H buttons of 7.7. A 440px sheet with 16px padding beside the pane on desktop, the same template as the inspector; a full-screen sheet under 600px. Never a sheet from a sheet. Every command is within three interactions: pane, faceplate, command.
+- **The faceplate.** The pane is the indicator; the faceplate is the control surface. One anatomy for every commandable type: header (name, area, indicator, close), present value and setpoint, command rows with their labels above, a 24 h trend 160px tall with limits, attributes, and a footer line with the entity id and last change in 12px mono. When the entity is in alarm, the header also carries the ACKNOWLEDGE and SNOOZE 1 H buttons of 7.7. A 440px sheet with 16px padding beside the pane on desktop, the same template as the inspector; a full-screen sheet under 600px. Never a sheet from a sheet. Every command is within three interactions: pane, faceplate, command. As built it is a window: from 760px of width the controls stand on the left and the history on the right, below that they follow each other. The attributes are folded in and translated (names, units, times); a raw dump is no last chapter. Close and the rows are `--touch-min` for a finger.
 
 **Do:** one labeled 32px control row pinned to the bottom, with the lamp as the state. **Do not:** draw a control chip that looks like a status tag, show three equal buttons where one is remote start, or encode one bit three times (icon, word and switch).
 
@@ -1372,10 +1400,10 @@ The pane is the feedback. The toast is the exception. Limits from [NN/g][nng-res
 
 | When | What the pane shows |
 |---|---|
-| 0 to 100ms | pressed state on the control; the request appears in the accent (setpoint tick, target word) |
+| 0 to 100ms | pressed state on the control; the request appears in the accent (setpoint tick, target word, or a line under the hero or the name of the row). Every control has one of these: a second of nothing is a second press |
 | 1s with no report | `PENDING` tag; 1px dashed accent outline on the control. No spinner |
 | Device reports the change | the request marker settles into the reported value; the 600ms green confirmation |
-| Service call rejected | at once: the request reverts, one line of reason sits in the pane body for 10s, and an error toast with Retry stays until dismissed |
+| Service call rejected | at once: the request reverts, one line of reason sits in the pane body for 10s, and an error toast with Retry stays until dismissed. It names the pane and what was asked ("Hallway, brightness 71%"), so Retry repeats something that can be read. In a list the row that failed says it |
 | No report by the timeout | 10s for lights and switches; 45 to 60s for covers, locks and garage doors, which follow the device's own opening and closing states and show Stop. Then the same as a rejection, with "No response" |
 | Stateless command (scene, script, button) | `SENT` tag when the call resolves |
 

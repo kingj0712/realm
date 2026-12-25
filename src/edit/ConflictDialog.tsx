@@ -1,6 +1,6 @@
-import { useId, useRef, useState, type FC } from 'react';
+import { useId, useState, type FC } from 'react';
 import { ModalPortal } from '../components/ModalPortal';
-import { useDialog } from '../components/useDialog';
+import { useDialogFocus } from '../components/useDialogFocus';
 import { dashboardSync, useDashboard, useSyncState, type DashboardState } from '../state';
 import { differences, shortList } from './compareDashboards';
 
@@ -46,11 +46,10 @@ export const ConflictDialog: FC<{ onLater: () => void }> = ({ onLater }) => {
   useSyncState((s) => s.theirRevision);
   const titleId = useId();
   const textId = useId();
-  const ref = useRef<HTMLDivElement>(null);
   // It opens by itself after Done, and then what had the focus is gone. The bar's
   // button is the way back to this question, and once it is answered there is
   // only the edit button.
-  const onKeyDown = useDialog(ref, onLater, ['.storage-bar button', '.shell__edit-toggle']);
+  const { ref, onKeyDown } = useDialogFocus(onLater, ['.storage-bar button', '.shell__edit-toggle']);
   const mine = engine.document();
   const theirs = engine.waiting();
 

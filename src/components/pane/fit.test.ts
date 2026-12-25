@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bodyOver,
   daysThatFit,
   fitForms,
   fitNumeral,
   fitVocabulary,
   fitWords,
+  fitsBeside,
+  footPx,
+  footRows,
   heroRoom,
   listsFigures,
   microFits,
+  nameFits,
   numeralWidth,
   plotHeight,
   roomUnderLead,
+  segmentsFit,
   stripIsLabeled,
   TREND_MIN,
   WELL_MIN,
@@ -178,6 +184,11 @@ describe('heroRoom', () => {
     expect(heroRoom({ w: 336, h: 104 }, { ...PLAIN, micro: true })).toBe(164);
   });
 
+  it('has one cell of an XL pane with its picture beside it, and all of it without', () => {
+    expect(heroRoom({ w: 680, h: 328 }, { ...PLAIN, split: true })).toBe(656);
+    expect(heroRoom({ w: 680, h: 328 }, { ...PLAIN, split: true, half: true })).toBe(312);
+  });
+
   it('gives up the graphic column, by size', () => {
     const tank = { ...PLAIN, graphic: true };
     expect(heroRoom({ w: 336, h: 216 }, tank)).toBe(200);
@@ -205,5 +216,64 @@ describe('microFits', () => {
     const line = 'H 60.9 L 48.9 in 24 h';
     expect(microFits({ w: 336, h: 104 }, hero, line)).toBe(true);
     expect(microFits({ w: 268, h: 104 }, hero, line)).toBe(false);
+  });
+});
+
+describe('room for controls', () => {
+  const box = (h: number, w = 336) => ({ w, h });
+
+  it('takes one row from a regular pane and up to two from a tall one', () => {
+    expect([104, 216, 328].map((h) => footRows(box(h)))).toEqual([1, 1, 2]);
+    expect(footPx(box(216), 1, 32)).toBe(48);
+    expect(footPx(box(328), 2, 32)).toBe(88);
+    // Touch rows are 48px with their air inside.
+    expect(footPx(box(328), 2, 48)).toBe(112);
+    // Beside the hero, not under it.
+    expect(footPx(box(104), 1, 32)).toBe(0);
+  });
+
+  it('takes as many rows as a pane of controls wants, if they stand clear of the hero', () => {
+    expect([104, 188, 216, 328].map((h) => footRows(box(h), 3))).toEqual([1, 1, 2, 3]);
+    // With a finger there is one at regular height.
+    expect(footRows(box(216), 3, 48)).toBe(1);
+    expect(footRows(box(328), 3, 48)).toBe(3);
+  });
+
+  it('knows what stands beside the hero over the controls', () => {
+    expect(bodyOver(box(216), 0, 32)).toBe(168);
+    expect(bodyOver(box(216), 1, 32)).toBe(120);
+    expect(bodyOver(box(216), 2, 32)).toBe(80);
+    // It asked for three and got two.
+    expect(bodyOver(box(216), 3, 32)).toBe(80);
+  });
+
+  it('drops the name in a button before it cuts the value', () => {
+    expect(nameFits('Mode', 'Heat/Cool', 152)).toBe(true);
+    expect(nameFits('Suction', 'Auto', 151)).toBe(true);
+    expect(nameFits('Suction', 'Performance', 151)).toBe(false);
+  });
+
+  it('leaves the spec its 40px for a chart over a row of buttons, and 24 on a touch screen', () => {
+    expect(roomUnderLead(box(216), footPx(box(216), 1, 32))).toBe(40);
+    expect(roomUnderLead(box(216), footPx(box(216), 1, 48))).toBe(24);
+  });
+
+  it('puts a button beside a word only where both fit whole', () => {
+    expect(fitsBeside(box(104), 130, 64)).toBe(true);
+    expect(fitsBeside(box(104, 175), 130, 64)).toBe(false);
+    expect(fitsBeside(box(104, 242), 130, 64, 'A line that is a good deal longer than that')).toBe(false);
+  });
+});
+
+describe('segmentsFit', () => {
+  it('needs 56px for each option, and room for the longest word', () => {
+    expect(segmentsFit(['Off', 'Low', 'High'], 168)).toBe(true);
+    expect(segmentsFit(['Off', 'Low', 'High'], 167)).toBe(false);
+    expect(segmentsFit(['Auto', 'Circulate'], 170)).toBe(true);
+    expect(segmentsFit(['Auto', 'Circulate'], 120)).toBe(false);
+  });
+
+  it('never puts more than four side by side', () => {
+    expect(segmentsFit(['A', 'B', 'C', 'D', 'E'], 2000)).toBe(false);
   });
 });

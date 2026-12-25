@@ -90,6 +90,35 @@ describe('reflow', () => {
     expect(out.map((o) => o.id)).toEqual(['header', 'a', 'b', 'c', 'footer']);
   });
 
+  it('keeps a stack together where the columns are gone', () => {
+    // Two alarms in one column beside a list and a camera, then the next band.
+    const band = [
+      { id: 'leak', x: 0, y: 0, w: 3, h: 4 },
+      { id: 'sump', x: 0, y: 4, w: 3, h: 4 },
+      { id: 'doors', x: 3, y: 0, w: 3, h: 8 },
+      { id: 'camera', x: 6, y: 0, w: 6, h: 8 },
+      { id: 'smoke', x: 0, y: 8, w: 3, h: 4 },
+    ];
+    const at = (cols: number) => reflow(band, cols).map((i) => `${i.id} ${i.x},${i.y}`);
+    expect(at(4)).toEqual(['leak 0,0', 'sump 2,0', 'doors 0,4', 'camera 0,12', 'smoke 0,20']);
+    // Eight columns are a quarter each, like twelve: the stack stays a stack.
+    expect(at(8)).toEqual(['leak 0,0', 'doors 2,0', 'camera 4,0', 'sump 0,4', 'smoke 0,8']);
+  });
+
+  it('gives a pane without a neighbor the whole width, on a tablet and a phone', () => {
+    // Five panes of a quarter: two and two, and the last one alone.
+    const odd = [0, 3, 6, 9].map((x) => item(`p${x}`, x, 0, 3, 8));
+    odd.push(item('last', 0, 8, 3, 8));
+    const last = (cols: number) => reflow(odd, cols).find((i) => i.id === 'last')!;
+    expect(last(6)).toMatchObject({ x: 0, w: 6 });
+    expect(last(4)).toMatchObject({ x: 0, w: 4 });
+    // Eight columns keep the columns of the desktop, and with them its gaps.
+    expect(last(8).w).toBe(2);
+    // A stack beside a tall pane has a neighbor.
+    const pair = [item('tall', 0, 0, 6, 8), item('top', 6, 0, 6, 4), item('low', 6, 4, 6, 4)];
+    expect(reflow(pair, 6).map((i) => i.w)).toEqual([6, 6, 6]);
+  });
+
   it('does not mutate its input', () => {
     const copy = structuredClone(desktop);
     reflow(desktop, 4);

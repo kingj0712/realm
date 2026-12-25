@@ -1,10 +1,12 @@
 import type { FC } from 'react';
-import { formatClock, formatElapsed, formatSince } from '../../format/time';
+import { formatClock, formatElapsed, formatSince, formatWeekday } from '../../format/time';
+import { floating } from '../../format/zone';
 import { DAY_MS, MINUTE_MS, useHassEnv, useStateHistory, type StateSegment } from '../../hass';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { useMinute } from './clock';
 import { ROW_PX, daysThatFit, roomUnderLead } from './fit';
 import { ListSlot } from './ListSlot';
+import { useFoot } from './room';
 import { splitDays } from './stateDays';
 import { StateStrip, type StripTone } from './StateStrip';
 import { Stats } from './Stats';
@@ -33,6 +35,7 @@ export function hasStateHistory(segments: readonly StateSegment[]): boolean {
 // A list of one or two changes says what the hero and the line under it already
 // said, beside an empty half pane.
 const MIN_LOG = 3;
+const MIN_DAYS = 3;
 const STRIP_PX = 28; // the bar and its two labels
 const STRIP_GAP = 8;
 
@@ -54,16 +57,19 @@ interface StateHistoryProps {
 export const StateHistory: FC<StateHistoryProps> = ({ segments, tone, word, stats }) => {
   const { cls } = usePaneSize();
   const days = DAYS[cls];
+  const foot = useFoot();
   const rows = usePaneValue((box) =>
-    Math.max(0, Math.floor((roomUnderLead(box) - STRIP_PX - STRIP_GAP) / ROW_PX)),
+    Math.max(0, Math.floor((roomUnderLead(box, foot) - STRIP_PX - STRIP_GAP) / ROW_PX)),
   );
-  const dayRows = usePaneValue((box) => daysThatFit(box, days));
+  const dayRows = usePaneValue((box) => daysThatFit(box, days, foot));
   if (segments.length === 0) return null;
-  if (days === 1) {
+  // Over two rows of controls there is room for a day or two, which is no week.
+  // The last 24 hours then, as at M.
+  if (days === 1 || (foot > 0 && dayRows < MIN_DAYS)) {
     return (
       <div className="state-history">
         <StateStrip segments={segments} windowMs={DAY_MS} tone={tone} />
-        <Stats items={stats.slice(0, rows)} as="rows" />
+        {days === 1 && <Stats items={stats.slice(0, rows)} as="rows" />}
       </div>
     );
   }
@@ -105,17 +111,6 @@ export const StateLog: FC<{
   );
 };
 
-const DAY_NAMES = new Map<string, Intl.DateTimeFormat>();
-function dayName(ms: number, language: string | undefined): string {
-  const key = language ?? '';
-  let f = DAY_NAMES.get(key);
-  if (!f) {
-    f = new Intl.DateTimeFormat(language, { weekday: 'short' });
-    DAY_NAMES.set(key, f);
-  }
-  return f.format(ms);
-}
-
 // The last few days, one row each, midnight to midnight. A habit (the garage
 // opens at eight and at six) shows as a column.
 export const StateDays: FC<{
@@ -129,7 +124,7 @@ export const StateDays: FC<{
   // `now` is the end of this minute. Taken as it is, the last minute before
   // midnight would already be tomorrow, and drop the oldest day.
   // A recorder that starts on Tuesday gets no row for Monday.
-  const days = splitDays(segments, now - MINUTE_MS, count).filter((day) => day.to > known);
+  const days = splitDays(segments, now - MINUTE_MS, count, locale).filter((day) => day.to > known);
   return (
     <div className="state-days">
       {days.map((day) => {
@@ -143,7 +138,7 @@ export const StateDays: FC<{
         if (known > day.from) runs.unshift({ state: '', start: day.from, end: known, kind: 'gap' });
         return (
           <div key={day.from} className={`state-days__row${now <= day.to ? ' is-today' : ''}`}>
-            <span className="state-days__name">{dayName(day.from, locale?.language)}</span>
+            <span className="state-days__name">{formatWeekday(day.from, { locale })}</span>
             <div className="state-strip__track" style={{ width: `${width}%` }}>
               {runs.map((s) => (
                 <span
@@ -158,7 +153,9 @@ export const StateDays: FC<{
       })}
       <div className="state-days__foot" aria-hidden>
         {[0, 6, 12, 18].map((hour) => (
-          <span key={hour}>{formatClock(new Date(2026, 0, 1, hour), { locale }).replace(':00', '')}</span>
+          <span key={hour}>
+            {formatClock(new Date(2026, 0, 1, hour), { locale: floating(locale) }).replace(':00', '')}
+          </span>
         ))}
       </div>
     </div>

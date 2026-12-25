@@ -1,0 +1,822 @@
+/* Panes that are a chart or a ring: plot, sparkline, bars, heatmap, donut, schedule, energy.
+   Loaded after pane.css. Shared pieces belong there, not here. */
+
+/* ---- sparkline -------------------------------------------------------------- */
+
+/* Short pane: the number takes what it needs and the line gets the rest. The
+   shared split gives a trend 132px and leaves a hole beside a two digit number. */
+.pane[data-pane='S'] .tile__body--slots:has(> .tile__micro > .spark-beside) {
+  grid-template-columns: auto minmax(var(--micro-w), 1fr);
+}
+/* A range strip under the number has no width of its own, and 47px of it under a
+   two digit number is a smudge. */
+.pane[data-pane='S'] .tile__body--slots:has(> .tile__micro > .spark-beside):has(.range-strip) {
+  grid-template-columns: minmax(40%, auto) minmax(var(--micro-w), 1fr);
+}
+.spark-beside {
+  height: 100%;
+}
+/* No room beside the number: the line runs under it, down to the bottom inset. */
+.spark-under {
+  height: var(--spark-under-h);
+}
+
+/* ---- plot --------------------------------------------------------------------- */
+
+/* The recorder's window, as .trend--well. The axis numbers are drawn by ECharts,
+   so the insets here are what is left of the 8px. */
+.plot-chart {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--bg-well);
+  border-radius: var(--radius-sm);
+  padding: var(--space-half) var(--space-1) 0 var(--space-half);
+}
+.pane[data-pane-h='short'] .plot-chart {
+  background: none;
+  padding: 0;
+}
+.plot-tile__chart {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+/* The window, in the corner every other trend has it. */
+.plot-chart__span {
+  position: absolute;
+  left: var(--space-1h);
+  bottom: 0;
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+  pointer-events: none;
+}
+.pane[data-pane-h='short'] .plot-chart__span {
+  left: 0;
+}
+/* XL: the chart gets the full width and all of the height under the hero, and the
+   figures stand beside the hero, on its line. The same for every number with a trend: a
+   plot had them up there and the sparkline of the same sensor under its chart, with
+   400px of nothing beside its number. */
+.pane[data-pane='XL']
+  .tile__body--slots.has-attrs:not(.has-visual, .has-graphic, .flex-beside):has(
+    > .tile__flex > .chart-first
+  ) {
+  grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead attrs' 'flex flex' 'foot foot';
+  column-gap: var(--col-gap);
+}
+.pane[data-pane='XL']
+  .tile__body--slots:not(.has-visual, .has-graphic, .flex-beside):has(> .tile__flex > .chart-first)
+  > .tile__attrs {
+  margin-top: 0;
+  align-self: end;
+}
+/* A strip under the number wants a width, and gets a cell. */
+.pane[data-pane='XL']
+  .tile__body--slots.has-attrs:has(> .tile__flex > .chart-first):has(
+    > .tile__lead :is(.range-strip, .level-strip)
+  ) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+}
+
+/* Four of them in there are two and two, and not three and one. */
+.pane[data-pane='XL']
+  .tile__body--slots:has(> .tile__flex > .chart-first):has(> .tile__lead :is(.range-strip, .level-strip))
+  .stats--cells:has(> :nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The same chart in the detail window and on the entity page. */
+.entity-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-group);
+}
+.entity-history > .plot-chart {
+  flex: none;
+  height: var(--detail-plot-h);
+}
+
+/* ---- a bar per day ------------------------------------------------------------ */
+
+.day-bars {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.day-bars--well {
+  background: var(--bg-well);
+  border-radius: var(--radius-sm);
+  padding: var(--space-half) var(--space-2) var(--space-half);
+}
+.day-bars__plot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  /* The number on the highest bar, and the number of the average line. */
+  padding: var(--lh-16) var(--space-5) 0 0;
+}
+.day-bars--plain .day-bars__plot {
+  padding: 0;
+}
+.day-bars__cols {
+  position: relative;
+  flex: 1;
+  display: flex;
+}
+.day-bars__col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* A tint with a lit top edge, and today solid: broad areas stay quiet (6.5) and
+   the one bar that is still moving is the one that is lit. */
+.day-bars__bar {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  min-height: 2px;
+  background: var(--status-active-bg-strong);
+  border-top: 2px solid var(--series-1);
+  transition: height var(--motion-data) var(--ease-standard);
+}
+.day-bars__bar.is-today {
+  background: var(--series-1);
+}
+.day-bars__bar--warn {
+  background: var(--status-warn-bg-strong);
+  border-color: var(--status-warn);
+}
+.day-bars__bar--warn.is-today {
+  background: var(--status-warn);
+}
+.day-bars__bar--alarm {
+  background: var(--status-alarm-bg-strong);
+  border-color: var(--status-alarm);
+}
+.day-bars__bar--alarm.is-today {
+  background: var(--status-alarm);
+}
+@media (hover: hover) {
+  .day-bars__col:hover .day-bars__bar:not(.is-today) {
+    background: var(--status-active-border);
+  }
+}
+.day-bars__num {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px); /* clear of the lit edge */
+  transform: translateX(-50%);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.day-bars__bar.is-today .day-bars__num {
+  color: var(--on-surface);
+}
+.day-bars__average {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line-required);
+}
+.day-bars__average.is-mark {
+  left: 100%;
+  right: auto;
+  width: var(--space-1);
+}
+.day-bars__average.is-mark > b {
+  padding-left: var(--space-half);
+}
+.day-bars__average > b {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  padding-left: var(--space-1h);
+  transform: translateY(-50%);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.day-bars__axis {
+  display: flex;
+  height: var(--lh-16);
+  padding-right: var(--space-5);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.day-bars__axis > span {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  text-align: center;
+}
+.day-bars__axis i,
+.heat-grid__names span {
+  font-style: normal;
+}
+/* A date is wider than its bar: it ends where the bar does. */
+.day-bars__axis .is-date {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+}
+.day-bars__axis .is-today,
+.heat-grid__names .is-today {
+  color: var(--on-surface);
+  font-weight: var(--weight-label);
+}
+
+/* ---- calendar ------------------------------------------------------------------- */
+
+.heat-grid {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.heat-grid--dated {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+}
+.heat-grid__cells {
+  grid-row: 2;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--heat-cols), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 2px;
+}
+.heat-grid__names {
+  display: grid;
+  grid-template-columns: repeat(var(--heat-cols), minmax(0, 1fr));
+  gap: 2px;
+  height: var(--lh-16);
+  font: var(--type-micro);
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+.heat-grid--dated > .heat-grid__names,
+.heat-grid--dated > .heat-grid__cells {
+  grid-column: 2;
+}
+.heat-grid__dates {
+  grid-row: 2;
+  grid-column: 1;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 2px;
+  align-items: center;
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+.heatmap-tile__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font: var(--type-micro);
+  color: var(--on-surface);
+}
+/* The color is a layer of its own, so the number on it is not faded with it. */
+.heatmap-tile__cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--series-1);
+  /* It ends at 60% of the sky: up to there light digits keep 4.7:1 in every cell. It
+     used to go to 90%, with dark digits from somewhere in the middle on, and the same
+     2.6 was black on Monday and white on Tuesday. */
+  opacity: calc(0.1 + var(--heat, 0) * 0.5);
+}
+.heatmap-tile__cell > b {
+  position: relative;
+  font-weight: var(--weight-meta);
+}
+/* The highest day has the lit top edge that the bars have, and its number bold. */
+.heatmap-tile__cell.is-peak::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--series-1);
+}
+.heatmap-tile__cell.is-peak > b {
+  font-weight: var(--weight-label);
+}
+/* A day with no reading: outlined, never filled. */
+.heatmap-tile__cell--empty {
+  border: var(--border-subtle);
+}
+.heatmap-tile__cell--empty::before {
+  content: none;
+}
+/* Today, by its edge: its color is taken. */
+.heatmap-tile__cell.is-today {
+  box-shadow: inset 0 0 0 1px var(--on-surface);
+}
+.heatmap-tile__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 312px;
+  font: var(--type-context);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.heatmap-tile__legend-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-sm);
+  /* The same 10 to 60% as the cells. */
+  background: linear-gradient(to right, transparent -20%, var(--series-1));
+  opacity: 0.6;
+}
+
+/* ---- schedule ------------------------------------------------------------------- */
+
+.schedule {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  --trend-ground: var(--bg-pane);
+}
+.schedule--well {
+  --trend-ground: var(--bg-well);
+  background: var(--bg-well);
+  border-radius: var(--radius-sm);
+  padding: var(--space-half) var(--space-2) var(--space-half);
+}
+.schedule__plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* The setpoint of the highest step stands above it. */
+  margin-top: var(--lh-16);
+}
+.schedule--plain .schedule__plot {
+  margin-top: var(--space-half);
+}
+.schedule__plot > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.schedule__block {
+  fill: var(--status-active-bg);
+}
+.schedule__block.is-now {
+  fill: var(--status-active-border);
+}
+.schedule__value {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+/* Now: neutral, like the dot at the end of a trend. */
+.schedule__now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--on-surface-variant);
+}
+.schedule__now > .trend__dot {
+  left: -0.5px;
+}
+.schedule__hours {
+  position: relative;
+  height: var(--lh-16);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.schedule__hours > span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.schedule__hours > .is-start {
+  transform: none;
+}
+.schedule__hours > .is-end {
+  transform: translateX(-100%);
+}
+.entity-history > .schedule {
+  flex: none;
+  height: var(--detail-plot-h);
+}
+
+/* ---- energy ---------------------------------------------------------------------- */
+
+/* The one place that says which supply has which color. */
+.power--solar {
+  --power: var(--series-solar);
+}
+.power--grid,
+.power--other {
+  --power: var(--series-grid);
+}
+.power--battery {
+  --power: var(--series-battery);
+}
+/* The Unmetered node balances the two columns. It is not a real meter, so it
+   stays neutral. */
+.power--none {
+  --power: var(--stroke-faint);
+}
+.mix-bar {
+  display: flex;
+  gap: 2px;
+  height: var(--strip-track-h);
+  margin-top: var(--stack-tight);
+}
+.mix-bar__part {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--power);
+}
+
+.tile__flex > .mix-bar {
+  margin-top: 0;
+  height: var(--strip-h);
+}
+
+.flow {
+  position: relative;
+}
+.flow__pipes {
+  position: absolute;
+  inset: 0;
+}
+.flow__pipes path {
+  fill: none;
+}
+.flow__idle {
+  stroke: var(--line-control);
+  stroke-width: 1px;
+}
+/* The bed says how much, the dashes that it moves, the arrow which way. */
+.flow__bed {
+  stroke: var(--power);
+  opacity: 0.24;
+}
+.flow__dash {
+  stroke: var(--power);
+  stroke-width: 2px;
+  stroke-dasharray: 6 10;
+  animation: flow-into 6s linear infinite;
+}
+.flow__dash--out {
+  animation-name: flow-out;
+}
+.flow__pipes .flow__arrow {
+  fill: var(--power);
+  stroke: var(--bg-pane);
+  stroke-width: 2px;
+  paint-order: stroke;
+}
+@keyframes flow-into {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes flow-out {
+  to {
+    stroke-dashoffset: 16;
+  }
+}
+/* Quiet boxes: a tone up from the pane and no stroke, because a stroke means it
+   can be pressed. */
+.flow__home,
+.flow__node {
+  position: absolute;
+  background: var(--bg-control);
+  border-radius: var(--radius-md);
+}
+.flow__home {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--on-surface-variant);
+}
+.flow__node {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+}
+.flow__node--two {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: var(--inline-icon);
+}
+.flow__icon {
+  display: inline-flex;
+  color: var(--on-surface-muted);
+  margin-right: var(--inline-icon);
+}
+.flow__node--two > .flow__icon {
+  margin-right: 0;
+}
+.flow__name {
+  flex: 1;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+.flow__value {
+  font: var(--type-value-sm);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.flow__value .unit {
+  --unit-size: var(--fs-caption);
+}
+.flow__node--two > .flow__value {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  font: var(--type-value);
+}
+/* The day beside the value, in the source's own color. */
+.flow__day {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  justify-self: end;
+  width: 92px;
+  height: var(--spark-under-h);
+}
+.flow__node:has(> .flow__day) > .flow__value {
+  align-self: center;
+}
+.flow__day .trend {
+  --trend-ground: var(--bg-control);
+}
+.flow__day .trend__line {
+  stroke: var(--power);
+}
+.flow__day .trend__area {
+  fill: var(--power);
+  opacity: 0.12;
+}
+.flow__word {
+  grid-row: 1;
+  grid-column: 3;
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+/* XL: the number and the house's day in a column, the diagram the full height
+   beside it. */
+.pane[data-pane='XL'] .tile__body--slots:has(> .tile__flex > .flow) {
+  grid-template-columns: var(--lead-min) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead flex' 'attrs flex' 'foot foot';
+  column-gap: var(--col-gap);
+}
+.pane[data-pane='XL'] .tile__body--slots:has(> .tile__flex > .flow) > .tile__flex {
+  margin-top: 0;
+}
+.flow-home-day {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-row);
+}
+
+/* One load or source: name, bar, value. */
+.power-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(24px, 1fr) auto;
+  grid-auto-flow: column;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.power-row__name {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.power-row__track {
+  height: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+  overflow: hidden;
+}
+.power-row__bar {
+  display: flex;
+  height: 100%;
+}
+.power-row__bar > span {
+  flex: 1 1 0;
+  background: var(--power);
+}
+.power-head {
+  display: flex;
+  align-items: flex-end;
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+.power-row + .power-head {
+  height: var(--row-h-lg);
+}
+.power-row__value {
+  min-width: 7ch;
+  text-align: right;
+  font: var(--type-value-sm);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.power-row__value .unit {
+  --unit-size: var(--fs-caption);
+}
+.power-row__share {
+  min-width: 4ch;
+  text-align: right;
+  font: var(--type-context);
+  color: var(--on-surface-variant);
+}
+/* 151px: the name and the number. */
+.pane[data-pane-w='narrow'] .power-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.pane[data-pane-w='narrow'] .power-row__track {
+  display: none;
+}
+
+/* ---- sankey ----------------------------------------------------------------------- */
+
+.sankey-tile__svg {
+  display: block;
+}
+.sankey-tile__node {
+  fill: var(--power);
+}
+/* 24% at most (6.5): the ribbons are the biggest area of color on the board, and
+   an alarm in the next band has to win. */
+.sankey-tile__ribbon {
+  fill: var(--power);
+  opacity: 0.24;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+@media (hover: hover) {
+  .sankey-tile__ribbon:hover {
+    opacity: 0.4;
+  }
+}
+.sankey-tile__arrow {
+  fill: none;
+  stroke: var(--power);
+  stroke-width: 1.5px;
+  pointer-events: none;
+}
+.sankey-tile__leader {
+  fill: none;
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+}
+.sankey-tile__label {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  fill: var(--on-surface-muted);
+}
+.sankey-tile__value {
+  font: var(--type-value-sm);
+  fill: var(--on-surface);
+}
+.sankey-tile__unit {
+  font: var(--type-meta);
+  fill: var(--on-surface-muted);
+}
+.sankey-tile__share {
+  font: var(--type-meta);
+  fill: var(--on-surface-variant);
+}
+.sankey-modal {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--stack-group) var(--col-gap-split);
+}
+.sankey-modal .power-row {
+  height: var(--row-h-lg);
+}
+.sankey-modal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 var(--stack-tight);
+  font: var(--type-title);
+  color: var(--on-surface-variant);
+}
+.sankey-modal__total {
+  font: var(--type-value);
+  color: var(--on-surface);
+}
+.sankey-modal__empty {
+  font: var(--type-body);
+  color: var(--on-surface-muted);
+}
+
+/* ---- bar --------------------------------------------------------------------- */
+
+.level-strip {
+  --level-h: var(--strip-track-h);
+  --level-tick: calc(var(--strip-track-h) + 4px);
+}
+.pane[data-pane-h='regular'] .level-strip,
+.pane[data-pane-h='tall'] .level-strip {
+  --level-h: calc(var(--strip-h) - 4px);
+  --level-tick: var(--strip-h);
+}
+.level-strip__lane {
+  position: relative;
+  height: var(--level-tick);
+}
+.level-strip__track {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--level-h);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+  overflow: hidden;
+}
+.level-strip__fill {
+  display: block;
+  height: 100%;
+  background: var(--fill-normal);
+  /* The end of the liquid, as the pointer of a dial. */
+  border-right: 2px solid var(--ink-pointer);
+  transition: width var(--motion-data) var(--ease-standard);
+}
+.level-strip__fill--ok {
+  background: var(--fill-in-band);
+}
+.level-strip__fill--warn {
+  background: var(--status-warn);
+}
+.level-strip__fill--alarm {
+  background: var(--status-alarm);
+}
+.level-strip__limit {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  background: var(--ink-limit);
+}
+.level-strip__labels {
+  position: relative;
+  height: var(--lh-16);
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.level-strip__labels > span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.level-strip__labels > .is-start {
+  left: 0;
+  transform: none;
+}
+.level-strip__labels > .is-end {
+  right: 0;
+  transform: none;
+}
+
+/* ---- reduced motion ----------------------------------------------------------- */
+
+/* Stays last. */
+@media (prefers-reduced-motion: reduce) {
+  .level-strip__fill,
+  .day-bars__bar {
+    transition: none;
+  }
+  /* The dashes stay where they are. The arrows and the words say which way. */
+  .flow__dash {
+    animation: none;
+  }
+}

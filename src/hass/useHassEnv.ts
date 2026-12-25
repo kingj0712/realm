@@ -14,7 +14,6 @@ import type { HassEnv } from './HassStore';
 // Every field is undefined in the demo store and on an HA too old to send it.
 export function useHassEnv(): HassEnv {
   const store = useHass();
-  const subscribe = useCallback((cb: () => void) => store.subscribeEnv(cb), [store]);
   const getSnapshot = useCallback(() => store.getEnv(), [store]);
-  return useSyncExternalStore(subscribe, getSnapshot);
+  return useSyncExternalStore(store.subscribeEnv, getSnapshot);
 }

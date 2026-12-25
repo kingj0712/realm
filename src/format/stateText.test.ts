@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HassEntity } from '../types';
-import { isSafetyEntity, sentenceCase, stateText } from './stateText';
+import { isSafetyEntity, ownWord, sentenceCase, stateText } from './stateText';
 
 function entity(id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity {
   return {
@@ -15,6 +15,53 @@ function entity(id: string, state: string, attributes: Record<string, unknown> =
 
 const binary = (deviceClass: string | undefined, state: string) =>
   entity('binary_sensor.thing', state, deviceClass ? { device_class: deviceClass } : {});
+
+describe('the binary sensor table', () => {
+  // binary_sensor/const.py of Home Assistant 2026.12. Paste the new list here when
+  // it grows: a class nobody has heard of says On, in the calm look of a lamp.
+  const CLASSES = [
+    'battery',
+    'battery_charging',
+    'carbon_monoxide',
+    'cold',
+    'connectivity',
+    'door',
+    'garage_door',
+    'gas',
+    'glass_break',
+    'heat',
+    'light',
+    'lock',
+    'moisture',
+    'motion',
+    'moving',
+    'occupancy',
+    'opening',
+    'plug',
+    'presence',
+    'problem',
+    'running',
+    'safety',
+    'smoke',
+    'sound',
+    'tamper',
+    'update',
+    'vibration',
+    'window',
+  ];
+
+  it('has a word of its own for both states of every class', () => {
+    for (const cls of CLASSES) {
+      expect([cls, stateText('binary_sensor', 'on', cls)]).not.toEqual([cls, 'On']);
+      expect([cls, stateText('binary_sensor', 'off', cls)]).not.toEqual([cls, 'Off']);
+    }
+  });
+
+  it('calls broken glass an alarm, and its silence a warning', () => {
+    expect(stateText(binary('glass_break', 'on'))).toEqual({ text: 'Detected', status: 'alarm' });
+    expect(stateText(binary('glass_break', 'unavailable')).status).toBe('warn');
+  });
+});
 
 describe('stateText(domain, state), the bare enum form', () => {
   it('spells out weather conditions that are one raw word in HA', () => {
@@ -279,7 +326,12 @@ describe('stateText(entity), unavailable and unknown come first', () => {
   });
 
   it('says No data for unknown', () => {
-    expect(stateText(binary('smoke', 'unknown'))).toEqual({ text: 'No data', status: 'stale' });
+    expect(stateText(binary('motion', 'unknown'))).toEqual({ text: 'No data', status: 'stale' });
+    // It guards nothing, like one that is offline.
+    expect(stateText(binary('smoke', 'unknown'))).toEqual({ text: 'No data', status: 'warn' });
+    // Unless Home Assistant has only just started.
+    const fresh = { ...binary('smoke', 'unknown'), last_changed: new Date().toISOString() };
+    expect(stateText(fresh).status).toBe('stale');
     expect(stateText(entity('person.jake', 'unknown'))).toEqual({ text: 'No data', status: 'stale' });
   });
 
@@ -388,5 +440,14 @@ describe('isSafetyEntity', () => {
     expect(isSafetyEntity(entity('cover.mystery', 'open'))).toBe(false);
     expect(isSafetyEntity(entity('sensor.outdoor_temperature', '54'))).toBe(false);
     expect(isSafetyEntity(entity('switch.porch_light', 'on'))).toBe(false);
+  });
+});
+
+describe('ownWord', () => {
+  it("keeps the owner's word, and writes the usual one the usual way", () => {
+    expect(ownWord('Wide open', 'Open')).toBe('Wide open');
+    expect(ownWord('OPEN', 'Open')).toBe('Open');
+    expect(ownWord('ZU', 'Closed')).toBe('ZU');
+    expect(ownWord(undefined, 'Open')).toBe('Open');
   });
 });

@@ -1,5 +1,8 @@
 import type { FC, ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
+import { MissingTile } from './MissingTile';
+import { describeMissing } from '../../format/missing';
+import { usePaneSize } from '../pane';
 
 interface WeatherRadarTileProps {
   label?: string;
@@ -8,35 +11,39 @@ interface WeatherRadarTileProps {
   iframeUrl?: string;
 }
 
+// A frame for a radar map from another site. The map is the pane: it runs to the
+// edges under the header, and the header is not laid over it because the map has
+// buttons of its own up there.
 export const WeatherRadarTile: FC<WeatherRadarTileProps> = ({ label = 'Weather radar', icon, iframeUrl }) => {
+  const { cls } = usePaneSize();
+  const url = iframeUrl?.trim();
+  if (!url) {
+    const state = describeMissing('needs-setup', {
+      line: 'No radar map yet',
+      hint: 'Use an embed link from Windy, RainViewer or your weather service.',
+      action: 'Add a map link',
+    });
+    const short = cls === 'S' || cls === 'W';
+    return (
+      <MissingTile label={label} icon={icon} state={state} ghost="none">
+        {short ? undefined : <RadarGhost />}
+      </MissingTile>
+    );
+  }
   return (
-    <BaseTile label={label} icon={icon} pill={iframeUrl ? 'LIVE' : 'PLACEHOLDER'}>
-      <div className="radar-tile">
-        {iframeUrl ? (
-          <iframe
-            className="radar-tile__iframe"
-            src={iframeUrl}
-            title="Weather radar"
-            frameBorder={0}
-            allow="geolocation"
-          />
-        ) : (
-          <div className="radar-tile__placeholder">
-            <svg className="radar-tile__svg" viewBox="0 0 100 100" aria-hidden>
-              {/* Radar rings */}
-              <circle cx="50" cy="50" r="44" className="radar-tile__ring" />
-              <circle cx="50" cy="50" r="32" className="radar-tile__ring" />
-              <circle cx="50" cy="50" r="20" className="radar-tile__ring" />
-              <circle cx="50" cy="50" r="8" className="radar-tile__ring" />
-              {/* Sweep */}
-              <line x1="50" y1="50" x2="50" y2="6" className="radar-tile__sweep" />
-              {/* Center pin */}
-              <circle cx="50" cy="50" r="2.5" className="radar-tile__pin" />
-            </svg>
-            <div className="radar-tile__hint">SET iframeUrl IN EDIT MODE</div>
-          </div>
-        )}
-      </div>
+    <BaseTile label={label} icon={icon}>
+      <iframe className="radar" src={url} title={label} loading="lazy" allow="geolocation" />
     </BaseTile>
   );
 };
+
+// Rings and a cross, dashed like every other skeleton. No sweep: nothing is being
+// scanned.
+const RadarGhost: FC = () => (
+  <svg className="radar-ghost" viewBox="-50 -50 100 100">
+    {[16, 32, 48].map((r) => (
+      <circle key={r} r={r} />
+    ))}
+    <path d="M-48 0H48M0-48V48" />
+  </svg>
+);

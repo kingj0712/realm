@@ -1,6 +1,11 @@
 import type { FC, ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { observeSize } from '../../layout/observeSize';
+import { describeMissing } from '../../format/missing';
+import { usePaneSize, usePaneValue } from '../pane';
+import { BaseTile } from './BaseTile';
+import { parseDigest, readPayload, type DigestBlock, type DigestPayload } from './digest';
+import { MissingTile } from './MissingTile';
 import { TileModal } from './TileModal';
 
 interface WeeklyDigestTileProps {
@@ -41,128 +46,98 @@ Field mowing before the weekend.
 
 (Configure URL in the inspector to replace this sample with live content.)`;
 
-// One block of a digest: the lines between two blank lines. `heading` is set
-// when the block opens with a "Something:" line of its own.
-interface DigestBlock {
-  heading?: string;
-  body: string;
-}
-
-// Plain text to blocks. Blank lines separate blocks; a first line ending in
-// ":" becomes the block's heading. The body keeps its own line breaks and
-// relative indents (it renders pre-wrap), minus the indent every line shares,
-// so nested lists in a real digest survive. No markdown, no other guessing.
-function parseDigest(text: string): DigestBlock[] {
-  const blocks: DigestBlock[] = [];
-  for (const chunk of text.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/)) {
-    const lines = chunk.split('\n').filter((line) => line.trim() !== '');
-    if (lines.length === 0) continue;
-    let heading: string | undefined;
-    if (lines.length > 1 && lines[0].trim().endsWith(':')) {
-      heading = lines.shift()!.trim().slice(0, -1);
-    }
-    const shared = Math.min(...lines.map((line) => line.length - line.trimStart().length));
-    blocks.push({ heading, body: lines.map((line) => line.slice(shared).trimEnd()).join('\n') });
-  }
-  return blocks;
-}
-
-const DigestBlocks: FC<{ blocks: DigestBlock[] }> = ({ blocks }) => (
-  <div className="digest-tile__blocks">
+const DigestBlocks: FC<{ blocks: readonly DigestBlock[] }> = ({ blocks }) => (
+  <>
     {blocks.map((block, i) => (
-      <div key={i} className="digest-tile__block">
-        {block.heading && <div className="digest-tile__heading">{block.heading}</div>}
-        <div className="digest-tile__text">{block.body}</div>
+      <div key={i} className="digest__block">
+        {block.heading && <div className="digest__heading">{block.heading}</div>}
+        {block.lines.map((line, n) => (
+          <div key={n} className={`digest__line${line.bullet ? ' is-bullet' : ''}`}>
+            {line.text}
+          </div>
+        ))}
       </div>
     ))}
-  </div>
+  </>
 );
 
-// The pane's view of a digest. A pane never scrolls, so this shows the digest
-// from its first block down, as far as the pane is tall (side by side when the
-// pane is wide enough for two columns). When something is cut off, the bottom
-// fades out and a "Read more" line appears; the full text lives in the modal
-// that the pane opens on click. `notice` is an optional line above the text
-// (the fetch error, while an older digest is still on screen).
-const DigestExcerpt: FC<{ blocks: DigestBlock[]; notice?: ReactNode }> = ({ blocks, notice }) => {
-  // The frame is kept in state (a callback ref, not useRef) so the effect
-  // re-runs when the element mounts.
-  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const [clipped, setClipped] = useState(false);
+// Px the "Read more" line takes, with the gap over it. A short pane has no height
+// for it, and there the header says it.
+const FOOT = 24;
+// The columns of .digest__columns: --digest-col-min and --col-gap-split.
+const COLUMN_MIN = 272;
+const COLUMN_GAP = 32;
+// Px of nothing under the text that are more than the gap after a paragraph.
+const HOLE = 60;
 
-  useEffect(() => {
-    if (!frame || typeof ResizeObserver === 'undefined') return undefined;
-    const list = frame.firstElementChild as HTMLElement | null;
-    if (!list) return undefined;
+// Px between the last thing that is in the frame and the bottom of its column.
+function blankUnder(el: HTMLElement): number {
+  const box = el.getBoundingClientRect();
+  const seen = [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.left < box.right - 1);
+  const last = seen[seen.length - 1];
+  return last ? box.bottom - last.bottom : 0;
+}
 
+// The pane's view of a digest: from the first line down, in as many columns as
+// have room, as far as the pane is tall. A pane never scrolls; the rest is in the
+// sheet it opens.
+//
+// Notes to self: the text runs through CSS columns like a newspaper, and that is
+// what keeps the lines whole. The browser never cuts a line at the bottom of a
+// column, it moves it to the next one, and the columns that do not fit end up
+// outside the frame. So there is no line counting here: the only question is
+// whether anything went over the edge.
+const DigestExcerpt: FC<{
+  blocks: readonly DigestBlock[];
+  // The header says that there is more, and the text has all of the height.
+  inHeader: boolean;
+  onCut: (cut: boolean) => void;
+}> = ({ blocks, inHeader, onCut }) => {
+  const frame = useRef<HTMLDivElement | null>(null);
+  const text = useRef<HTMLDivElement | null>(null);
+  const [cut, setCut] = useState(false);
+
+  useLayoutEffect(() => {
+    const outer = frame.current;
+    const el = text.current;
+    if (!outer || !el) return undefined;
     const measure = () => {
-      // 1. Is the text cut off? Compare it with the room it would have WITHOUT
-      // the footer. The footer only exists while clipped and takes its own
-      // height plus one flex gap from the frame; measuring against the shorter
-      // frame would keep "Read more" forever once it had appeared, even after
-      // the text got short enough to fit (window widened again, or a shorter
-      // digest arrived). Measuring against the footer-less room gives the same
-      // answer whether the footer is showing or not, so it cannot flicker.
-      const footer = frame.nextElementSibling as HTMLElement | null;
-      const gap = frame.parentElement ? parseFloat(getComputedStyle(frame.parentElement).rowGap) || 0 : 0;
-      const room = frame.clientHeight + (footer ? footer.offsetHeight + gap : 0);
-      setClipped(list.offsetHeight > room + 1);
-
-      // 2. Hide a block whose heading made it into the frame but whose first
-      // line of text did not: a lone ghosted "SYSTEMS" above "Read more" reads
-      // as a glitch. Set straight on the element (no React state) because it
-      // is pure presentation and visibility does not change any size, so it
-      // cannot re-trigger the observer. The first block is never hidden: a
-      // pane too small for one line still shows its heading. Rects, not
-      // offsets, so this keeps working if the canvas is ever scaled.
-      const frameBottom = frame.getBoundingClientRect().bottom;
-      Array.from(list.children).forEach((block, i) => {
-        const text = block.querySelector('.digest-tile__text');
-        let orphan = false;
-        if (i > 0 && text && block.querySelector('.digest-tile__heading')) {
-          const range = document.createRange();
-          range.selectNodeContents(text);
-          const firstLine = range.getClientRects()[0];
-          orphan =
-            !!firstLine &&
-            block.getBoundingClientRect().top < frameBottom &&
-            firstLine.bottom > frameBottom + 0.5;
-        }
-        block.toggleAttribute('data-orphan', orphan);
-      });
+      const room = outer.clientHeight;
+      if (room === 0) return;
+      const n = Math.max(1, Math.floor((el.clientWidth + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP)));
+      // A section stays in one column where there is more than one: its last line on top
+      // of the next column reads like an item without a name. Not when that leaves a hole
+      // under the last one, or a single column half empty.
+      el.classList.toggle('is-whole', n > 1);
+      el.classList.remove('is-split');
+      // First with all of the height. Only when that is not enough does the text
+      // give up the height of the foot, so the answer does not depend on whether
+      // the foot is there already.
+      el.style.height = `${room}px`;
+      const over = el.scrollWidth > el.clientWidth + 1;
+      if (over && !inHeader) el.style.height = `${room - FOOT}px`;
+      if (over && n > 1 && blankUnder(el) > HOLE) {
+        el.classList.remove('is-whole');
+        el.classList.add('is-split');
+      }
+      // How wide the last column is, for the fade at its end.
+      el.style.setProperty('--digest-last', `${(el.clientWidth - (n - 1) * COLUMN_GAP) / n}px`);
+      setCut(over);
+      onCut(over);
     };
-
-    // Watch the frame (pane resized, footer added or removed) and the blocks
-    // inside it (text rewrapped). An observer also reports once right after
-    // observe(), which is the first measurement. `blocks` is a dependency so a
-    // new digest of the same height is measured too.
-    const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [frame, blocks]);
+    measure();
+    return observeSize(outer, measure);
+  }, [blocks, inHeader, onCut]);
 
   return (
-    <div className="digest-tile">
-      {notice}
-      <div
-        ref={setFrame}
-        className={`digest-tile__excerpt${clipped ? ' digest-tile__excerpt--clipped' : ''}`}
-      >
+    <div ref={frame} className={`digest${cut ? ' is-cut' : ''}`}>
+      <div ref={text} className="digest__columns">
         <DigestBlocks blocks={blocks} />
       </div>
-      {/* Must stay the element right after the frame: measure() finds it as
-          the frame's next sibling. */}
-      {clipped && <div className="digest-tile__more">Read more</div>}
+      {cut && !inHeader && <div className="digest__more">Read more</div>}
     </div>
   );
 };
-
-interface DigestPayload {
-  title?: string;
-  date?: string;
-  content: string;
-}
 
 // Pulls weekly digest text from a custom endpoint. Accepts JSON
 // (`content`/`text`/`body` field) or plain text. Needs CORS headers on the
@@ -177,52 +152,37 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
   // A blank URL is treated the same as demo mode: the tile renders the SAMPLE
   // digest instead of trying (and failing) to fetch a hallucinated host.
   const sampleMode = demo || !url.trim();
+  const { h } = usePaneSize();
+  // Under this the words would cost the pane its name.
+  const roomForMore = usePaneValue((box) => box.w >= 300);
+  // Two columns: a foot under them would cost each a line, for two words under the first.
+  const columns = usePaneValue((box) => box.w - 24 >= 2 * COLUMN_MIN + COLUMN_GAP);
 
   const [data, setData] = useState<DigestPayload | null>(null);
-  const [loading, setLoading] = useState(!sampleMode);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
 
   useEffect(() => {
     if (sampleMode) return undefined; // Skip fetch entirely; render SAMPLE.
     let cancelled = false;
     async function fetchDigest() {
       try {
-        if (!cancelled) setLoading(true);
         const res = await fetch(url, { mode: 'cors' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const text = await res.text();
+        const payload = readPayload(await res.text());
         if (cancelled) return;
-        let payload: DigestPayload;
-        try {
-          const json = JSON.parse(text);
-          payload = {
-            title: typeof json.title === 'string' ? json.title : undefined,
-            date: typeof json.date === 'string' ? json.date : undefined,
-            content:
-              typeof json.content === 'string'
-                ? json.content
-                : typeof json.text === 'string'
-                  ? json.text
-                  : typeof json.body === 'string'
-                    ? json.body
-                    : text,
-          };
-        } catch {
-          payload = { content: text };
-        }
-        if (!cancelled) {
-          setData(payload);
-          setError(null);
-        }
+        setData(payload);
+        setError(null);
       } catch (e) {
         if (cancelled) return;
-        setError(e instanceof Error ? e.message : 'fetch failed');
-      } finally {
-        if (!cancelled) setLoading(false);
+        // The browser only says that a request was blocked, never why. In a panel
+        // that asks another server it is nearly always this.
+        const blocked = e instanceof TypeError;
+        setError(blocked ? 'Its server has to allow requests from this page (CORS)' : (e as Error).message);
       }
     }
-    fetchDigest();
+    void fetchDigest();
     const t = setInterval(fetchDigest, Math.max(1, refreshMinutes) * 60_000);
     return () => {
       cancelled = true;
@@ -232,47 +192,42 @@ export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
 
   const content = sampleMode ? SAMPLE_DIGEST : data?.content;
   const blocks = useMemo(() => (content ? parseDigest(content) : []), [content]);
+  const title = (!sampleMode && data?.title) || label;
 
-  // A digest that could not be fetched is old news, not an emergency.
-  const failed = !sampleMode && error != null;
-  const status: TileStatus = failed ? 'stale' : 'idle';
-  const pillText = sampleMode ? 'SAMPLE' : error ? 'OFFLINE' : (data?.date ?? (loading ? 'LOADING' : 'OK'));
-  const tileLabel = (!sampleMode && data?.title) || label;
-  const hasText = blocks.length > 0;
+  if (blocks.length === 0) {
+    // A digest that could not be fetched is old news, not an emergency.
+    const state = error
+      ? describeMissing('offline', {
+          line: 'The digest did not load',
+          hint: `${error}.`,
+        })
+      : data
+        ? describeMissing('empty-collection', { line: 'The digest is empty' })
+        : describeMissing('no-data', { line: 'Loading the digest' });
+    return <MissingTile label={title} icon={icon} state={state} ghost="none" />;
+  }
 
-  const errorNote = !sampleMode && error && (
-    <div className="digest-tile__error">
-      <div className="digest-tile__error-msg">{error}</div>
-      <div className="digest-tile__error-hint">Endpoint must allow CORS from this origin.</div>
-    </div>
-  );
-
+  const inHeader = h === 'short' || columns;
+  const date = sampleMode ? undefined : data?.date;
+  const more = inHeader && cut && roomForMore ? 'Read more' : undefined;
   return (
     <>
-      {/* Clickable only when there is a digest to open. The modal is a sibling,
-          not a child, so clicks inside it do not bubble back into the pane. */}
+      {/* The modal is a sibling, not a child, so clicks inside it do not bubble
+          back into the pane. */}
       <BaseTile
-        label={tileLabel}
+        label={title}
         icon={icon}
-        status={status}
-        quality={failed ? 'offline' : undefined}
+        // The last one it got is still worth reading while the server is away.
+        status={error ? 'stale' : 'idle'}
+        quality={error ? 'offline' : undefined}
         tag={sampleMode ? 'Sample' : undefined}
-        word={sampleMode ? undefined : pillText}
-        onClick={hasText ? () => setOpen(true) : undefined}
+        meta={[date, more].filter(Boolean).join(', ') || undefined}
+        onClick={() => setOpen(true)}
       >
-        {hasText ? (
-          <DigestExcerpt blocks={blocks} notice={errorNote} />
-        ) : (
-          <div className="digest-tile">
-            {loading && !data && !error && (
-              <div className="digest-tile__loading">Fetching from {new URL(url).host}…</div>
-            )}
-            {errorNote}
-          </div>
-        )}
+        <DigestExcerpt blocks={blocks} inHeader={inHeader} onCut={setCut} />
       </BaseTile>
-      {open && hasText && (
-        <TileModal title={tileLabel} pill={pillText} onClose={() => setOpen(false)}>
+      {open && (
+        <TileModal title={title} pill={sampleMode ? 'Sample' : date} onClose={() => setOpen(false)}>
           <div className="digest-modal">
             <DigestBlocks blocks={blocks} />
           </div>

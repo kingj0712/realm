@@ -1,11 +1,10 @@
-import type { FC, ReactNode } from 'react';
+import { useContext, type CSSProperties, type FC, type ReactNode } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { Digits } from './Digits';
 import { ROW_PX, roomUnderLead } from './fit';
+import { OpenContext, useFoot } from './room';
 import type { Stat } from './statText';
-
-const Unit: FC<{ unit?: string }> = ({ unit }) =>
-  unit ? <span className={unit === '%' ? 'unit unit--tight' : 'unit'}>{unit}</span> : null;
+import { Unit } from './Unit';
 
 // Only what starts with a number is set in the readout face. "~Feb 13" is text
 // with a number in it, "None" is a word and also steps back a tone.
@@ -19,13 +18,13 @@ const Value: FC<{ base: string } & Omit<Stat, 'label'>> = ({ base, value, unit }
   return (
     <span className={className}>
       {typeof value === 'string' && className === base ? <Digits>{value}</Digits> : value}
-      <Unit unit={unit} />
+      <Unit>{unit}</Unit>
     </span>
   );
 };
 
 // Label over value. For a row of two to four under a chart.
-export const StatCell: FC<Stat> = ({ label, value, unit }) => (
+const StatCell: FC<Stat> = ({ label, value, unit }) => (
   <div className="stat-cell">
     <div className="stat-cell__label">{label}</div>
     <Value base="stat-cell__value" value={value} unit={unit} />
@@ -55,11 +54,18 @@ const CELL_GAP = 8;
 // of an L) only as many are shown as there is height for.
 export const Stats: FC<StatsProps> = ({ items, as }) => {
   const { cls, w } = usePaneSize();
-  const cells = as ? as === 'cells' : w !== 'narrow' && (cls === 'T' || cls === 'XL' || cls === 'W');
+  const foot = useFoot();
+  // In a row from the left, whatever the pane asks for beside its chart. Over the
+  // buttons of a finger there is no height for one, and then it is a line after all.
+  const across = useContext(OpenContext);
+  const open = usePaneValue((box) => across > 0 && roomUnderLead(box, foot) >= CELL_PX);
+  const own = as ? as === 'cells' : w !== 'narrow' && (cls === 'T' || cls === 'XL' || cls === 'W');
+  const cells = open || (own && across === 0);
   // Cells under each other happen in one place, beside the slim tank of a phone.
   const room = usePaneValue((box) => {
     if (cls !== 'M' && cls !== 'L') return Infinity;
-    const px = roomUnderLead(box);
+    const px = roomUnderLead(box, foot);
+    if (open) return across * Math.floor((px + CELL_GAP) / (CELL_PX + CELL_GAP));
     if (cells && w !== 'narrow') return Infinity;
     return Math.max(0, Math.floor(cells ? (px + CELL_GAP) / (CELL_PX + CELL_GAP) : px / ROW_PX));
   });
@@ -67,7 +73,10 @@ export const Stats: FC<StatsProps> = ({ items, as }) => {
   if (shown.length === 0) return null;
   const Item = cells ? StatCell : TagRow;
   return (
-    <div className={cells ? 'stats stats--cells' : 'stats stats--rows'}>
+    <div
+      className={`stats stats--${cells ? 'cells' : 'rows'}${open ? ' stats--open' : ''}`}
+      style={open ? ({ '--across': across } as CSSProperties) : undefined}
+    >
       {shown.map((item) => (
         <Item key={item.label} {...item} />
       ))}

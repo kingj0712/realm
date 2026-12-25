@@ -1,9 +1,25 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
+import {
+  DAY_MS,
+  MINUTE_MS,
+  useEntityDisplay,
+  useHassEnv,
+  useHistoryPoints,
+  useHistorySummary,
+} from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { dateStateOf } from '../../format/entityDate';
 import { stateText } from '../../format/stateText';
+import {
+  formatClock,
+  formatDate,
+  formatDuration,
+  formatWhen,
+  isDateOnly,
+  parseHaDate,
+} from '../../format/time';
 import { joinUnitText } from '../../format/value';
 import {
   ContextLine,
@@ -13,6 +29,7 @@ import {
   StateWord,
   Stats,
   TrendSlot,
+  amountStat,
   bandOf,
   dayRangeLine,
   dayStats,
@@ -20,10 +37,12 @@ import {
   hasStateHistory,
   hasTrend,
   minSpanFor,
+  rangeOf,
   readingOf,
   useHeld,
   useListsFigures,
   useMicroFits,
+  useMinute,
   usePaneSize,
   useStateWindow,
   type Thresholds,
@@ -55,11 +74,14 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
   const { locale } = env;
 
   const reading = display.missing ? null : readingOf(display.entity, env, precision);
-  const text = display.missing
-    ? ''
-    : (reading?.text ??
-      stateText(display.entity, { formatEntityState: env.formatEntityState, language: locale?.language })
-        .text);
+  // Only a date is written against the time of now, but the hook runs for all.
+  const now = useMinute() - MINUTE_MS;
+  const date = display.missing || reading ? null : dateStateOf(display.entity);
+  const said =
+    display.missing || reading || date
+      ? null
+      : stateText(display.entity, { formatEntityState: env.formatEntityState, language: locale?.language });
+  const text = reading?.text ?? said?.text ?? formatWhen(date, { locale, now });
   const unit = reading?.unit ?? '';
   // Hooks run before the missing check, so they always run. An empty id reads
   // no history.
@@ -68,7 +90,7 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
   const day = useHistorySummary(historyId);
   const segments = useStateWindow(display.missing || reading ? '' : entityId);
   const strip = bandOf(thresholds) != null;
-  const roomBeside = useMicroFits(text, unit, reading && !strip ? dayRangeLine(day, reading.format) : '');
+  const roomBeside = useMicroFits(text, unit, reading && !strip ? dayRangeLine(day, reading) : '');
   const listed = useListsFigures();
   const { held } = useHeld(display.entity, segments, locale);
 
@@ -86,13 +108,42 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
   );
   const frame = { entityId, label: friendly, icon, onClick: () => setOpen(true) };
 
-  if (!reading) {
-    const word = isWord(entity.state);
+  // The next alarm of a phone, a pickup day: how far off it is, and the date under it.
+  if (date) {
+    const day = formatDate(date, { locale, weekday: true, now });
+    const clock = isDateOnly(date) ? '' : formatClock(date, { locale });
+    const line = [day, text.includes(clock) ? '' : clock].filter(Boolean).join(', ');
+    const short = clock || formatDate(date, { locale, now });
+    const away = parseHaDate(date, locale).getTime() - now;
+    const span = formatDuration(Math.abs(away), { locale });
     return (
       <>
         <BaseTile
           {...frame}
-          status="idle"
+          primary={<StateWord text={text} short={{ text: short }} active />}
+          context={<ContextLine>{line}</ContextLine>}
+          attrs={
+            isDateOnly(date) ? undefined : (
+              <Stats items={[amountStat(away > 0 ? 'Time left' : 'Time since', span)]} />
+            )
+          }
+        />
+        {modal}
+      </>
+    );
+  }
+
+  if (!reading) {
+    const word = isWord(entity.state);
+    // An alarm panel that has been triggered is one here too. Only what somebody has to
+    // see: the rest of a pane that shows a word is calm.
+    const serious = said?.status === 'alarm' || said?.status === 'warn' ? said.status : 'idle';
+    return (
+      <>
+        <BaseTile
+          {...frame}
+          status={serious}
+          since={entity.last_changed}
           primary={word ? <StateWord text={text} active /> : <Hero value={text} />}
           context={held && <ContextLine>{`For ${held}`}</ContextLine>}
           flex={
@@ -143,10 +194,10 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
         }
         micro={roomBeside && hasTrend(points) ? <TrendSlot {...trend} micro /> : undefined}
         // The low and the high go under the plot only where nothing else in the
-        // pane says them: at M, when the line under the hero is a strip.
+        // pane says them: when the line under the hero is a strip and no figures are listed.
         flex={
           hasTrend(points) ? (
-            <TrendSlot {...trend} range={cls === 'M' && strip && stats.length > 0 ? day : undefined} />
+            <TrendSlot {...trend} range={strip && !listed ? rangeOf(day, reading) : undefined} />
           ) : undefined
         }
         attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}

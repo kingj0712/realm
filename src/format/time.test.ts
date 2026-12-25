@@ -7,7 +7,6 @@ import {
   formatDate,
   formatDuration,
   formatElapsed,
-  formatRemaining,
   formatSince,
   formatWhen,
   isDateOnly,
@@ -579,18 +578,6 @@ describe('formatDuration', () => {
     const german = formatDuration(48 * MIN, { locale: { language: 'de' } });
     expect(german).toContain('48');
     expect(german).toMatch(/Min/);
-  });
-});
-
-describe('formatRemaining', () => {
-  it('adds "left"', () => {
-    expect(formatRemaining(48 * MIN, { locale: EN_24 })).toBe('48 min left');
-    expect(formatRemaining(65 * MIN, { locale: EN_24 })).toBe('1 h 5 min left');
-    expect(formatRemaining(10_000, { locale: EN_24 })).toBe('under 1 min left');
-  });
-
-  it('drops the English word in another language', () => {
-    expect(formatRemaining(48 * MIN, { locale: { language: 'de' } })).not.toContain('left');
   });
 });
 

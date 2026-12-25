@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { stripIsLabeled } from './fit';
+import { useFoot } from './room';
 import { stripGeometry, stripLabels } from './strip';
 import type { Thresholds } from './thresholds';
 
@@ -32,7 +33,8 @@ export const RangeStrip: FC<RangeStripProps> = ({
   untrusted = false,
 }) => {
   const { w } = usePaneSize();
-  const labeled = usePaneValue(stripIsLabeled);
+  const foot = useFoot();
+  const labeled = usePaneValue((box) => stripIsLabeled(box, foot));
   const g = stripGeometry({ value, thresholds, min, max });
   if (!g) return null;
   const labels = labeled ? stripLabels(g, w === 'narrow' ? 22 : 12) : [];

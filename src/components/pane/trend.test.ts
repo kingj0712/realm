@@ -37,6 +37,15 @@ describe('trendScale', () => {
     expect(far.max).toBeLessThan(30);
   });
 
+  it('keeps a limit in view that the whole trace has passed', () => {
+    // 12.4 in of water over a limit of 10: without it the red line had nothing to be
+    // over.
+    const past = trendScale({ lo: 11.4, hi: 13.5, band: { lo: null, hi: 10 } });
+    expect(past.min).toBeLessThanOrEqual(10);
+    const under = trendScale({ lo: 18, hi: 24, band: { lo: 25, hi: null } });
+    expect(under.max).toBeGreaterThanOrEqual(25);
+  });
+
   it('invents no room below zero for a reading that has none', () => {
     expect(trendScale({ lo: 0, hi: 0.4, minSpan: 1 }).min).toBe(0);
     expect(trendScale({ lo: -3, hi: 4 }).min).toBeLessThan(-3);

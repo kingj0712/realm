@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SUN_ARC, sunArcPath, sunArcPoint, sunDayFraction } from './sunArc';
+import { readSunDay, sunArcFor, sunArcPath, sunArcPoint, sunDayFraction } from './sunArc';
 
 // Timestamps in UTC so the expectations do not depend on the machine's zone
 // or on a daylight-saving change between two of them.
@@ -57,48 +57,81 @@ describe('sunDayFraction', () => {
   });
 });
 
+const ARC = sunArcFor(312, 126, 8);
+
 describe('sunArcPoint', () => {
   it('starts and ends on the horizon at the feet of the arc', () => {
-    expect(sunArcPoint(0)).toEqual({ x: SUN_ARC.left, y: SUN_ARC.horizonY });
-    expect(sunArcPoint(1)).toEqual({ x: SUN_ARC.right, y: SUN_ARC.horizonY });
+    expect(sunArcPoint(ARC, 0)).toEqual({ x: ARC.left, y: ARC.horizonY });
+    const end = sunArcPoint(ARC, 1);
+    expect(end.x).toBeCloseTo(ARC.right);
+    expect(end.y).toBeCloseTo(ARC.horizonY);
   });
 
-  it('peaks at the center, halfway between the horizon and the control point', () => {
-    const p = sunArcPoint(0.5);
-    expect(p.x).toBeCloseTo(50);
-    expect(p.y).toBeCloseTo((SUN_ARC.horizonY + SUN_ARC.controlY) / 2);
+  it('peaks at the center, with the whole sun inside the box', () => {
+    const p = sunArcPoint(ARC, 0.5);
+    expect(p.x).toBeCloseTo(156);
+    expect(p.y).toBeCloseTo(8);
   });
 
-  it('lies on the same quadratic curve the path draws', () => {
-    const { left, right, horizonY, controlY } = SUN_ARC;
-    const p0 = { x: left, y: horizonY };
-    const p1 = { x: (left + right) / 2, y: controlY };
-    const p2 = { x: right, y: horizonY };
+  it('lies on the same ellipse the path draws', () => {
+    const cx = (ARC.left + ARC.right) / 2;
+    const rx = (ARC.right - ARC.left) / 2;
     for (const t of [0.1, 0.25, 0.4, 0.6, 0.85]) {
-      const u = 1 - t;
-      const expected = {
-        x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
-        y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
-      };
-      const p = sunArcPoint(t);
-      expect(p.x).toBeCloseTo(expected.x);
-      expect(p.y).toBeCloseTo(expected.y);
+      const p = sunArcPoint(ARC, t);
+      expect(((p.x - cx) / rx) ** 2 + ((p.y - ARC.horizonY) / ARC.rise) ** 2).toBeCloseTo(1);
     }
   });
 
   it('is symmetric around noon', () => {
-    expect(sunArcPoint(0.2).y).toBeCloseTo(sunArcPoint(0.8).y);
-    expect(sunArcPoint(0.2).x + sunArcPoint(0.8).x).toBeCloseTo(SUN_ARC.left + SUN_ARC.right);
+    expect(sunArcPoint(ARC, 0.2).y).toBeCloseTo(sunArcPoint(ARC, 0.8).y);
+    expect(sunArcPoint(ARC, 0.2).x + sunArcPoint(ARC, 0.8).x).toBeCloseTo(ARC.left + ARC.right);
   });
 
   it('clamps fractions outside 0..1 to the feet', () => {
-    expect(sunArcPoint(-0.5)).toEqual(sunArcPoint(0));
-    expect(sunArcPoint(1.5)).toEqual(sunArcPoint(1));
+    expect(sunArcPoint(ARC, -0.5)).toEqual(sunArcPoint(ARC, 0));
+    expect(sunArcPoint(ARC, 1.5)).toEqual(sunArcPoint(ARC, 1));
+  });
+});
+
+describe('sunArcFor', () => {
+  it('is never taller than a half circle', () => {
+    expect(sunArcFor(151, 400, 6).rise).toBe(69.5);
   });
 });
 
 describe('sunArcPath', () => {
-  it('draws the curve from the same constants', () => {
-    expect(sunArcPath()).toBe('M 5,60 Q 50,5 95,60');
+  it('draws the curve from the same numbers as the point', () => {
+    expect(sunArcPath(ARC)).toBe('M 8,126 A 148 118 0 0 1 304,126');
+    const p = sunArcPoint(ARC, 0.5);
+    expect(sunArcPath(ARC, 0.5)).toBe(`M 8,126 A 148 118 0 0 1 ${Math.round(p.x)},${Math.round(p.y)}`);
+  });
+});
+
+describe('readSunDay', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+  const times = { next_rising: iso(at(15, 6)), next_setting: iso(at(14, 20)) };
+
+  it('counts down to sunset by day and to sunrise by night', () => {
+    const day = readSunDay('above_horizon', times, at(14, 17));
+    expect(day.leftMs).toBe(3 * 3_600_000);
+    expect(day.dayMs).toBe(14 * 3_600_000);
+    expect(day.fraction).toBeCloseTo(11 / 14);
+    const night = readSunDay('below_horizon', { ...times, next_setting: iso(at(15, 20)) }, at(14, 22));
+    expect(night.leftMs).toBe(8 * 3_600_000);
+    expect(night.fraction).toBeNull();
+  });
+
+  it('knows nothing from an entity without times', () => {
+    expect(readSunDay('above_horizon', {}, at(14, 17))).toEqual({
+      up: true,
+      fraction: null,
+      leftMs: null,
+      dayMs: null,
+      rise: null,
+      set: null,
+      dawn: null,
+      dusk: null,
+      noon: null,
+    });
   });
 });

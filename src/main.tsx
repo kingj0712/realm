@@ -7,6 +7,11 @@ import tokensCss from './styles/tokens.css?inline';
 import componentsCss from './styles/components.css?inline';
 import paneCss from './styles/pane.css?inline';
 import storageCss from './styles/storage.css?inline';
+import controlsCss from './styles/panes/controls.css?inline';
+import chartsCss from './styles/panes/charts.css?inline';
+import environmentCss from './styles/panes/environment.css?inline';
+import listsCss from './styles/panes/lists.css?inline';
+import systemsCss from './styles/panes/systems.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
 import { noteSidebar } from './hass/haSidebar';
@@ -43,8 +48,8 @@ function insideHomeAssistant(): boolean {
 // Custom element HA mounts when the user opens the Realm panel.
 // HA assigns hass/narrow/route/panel as properties on the element. When `hass`
 // is set we sync its states into our store (live wins over mock for collisions)
-// and install a live service handler. Mock-only demo entities keep their local
-// behavior so the dashboard stays usable during setup.
+// and install a live service handler. From then on a pane that points at a sample
+// says so (HassStore.isHiddenSample).
 class RealmPanel extends HTMLElement {
   private root: Root | null = null;
   private mountNode: HTMLElement | null = null;
@@ -77,8 +82,9 @@ class RealmPanel extends HTMLElement {
     // update: the store ignores it unless one of the three was replaced.
     // The formatter is only passed on when it really is a function (it is
     // missing before HA 2023.9).
+    const house_zone = value.config?.time_zone;
     this.store.setEnv({
-      locale: value.locale,
+      locale: house_zone ? { ...(value.locale ?? { language: '' }), house_zone } : value.locale,
       entities: value.entities,
       formatEntityState: typeof value.formatEntityState === 'function' ? value.formatEntityState : undefined,
     });
@@ -137,7 +143,19 @@ class RealmPanel extends HTMLElement {
     const shadow = this.attachShadow({ mode: 'open' });
 
     const style = document.createElement('style');
-    style.textContent = `${tokensCss}\n${componentsCss}\n${paneCss}\n${storageCss}\n${rglCss}\n${resizableCss}`;
+    style.textContent = [
+      tokensCss,
+      componentsCss,
+      paneCss,
+      storageCss,
+      controlsCss,
+      chartsCss,
+      environmentCss,
+      listsCss,
+      systemsCss,
+      rglCss,
+      resizableCss,
+    ].join('\n');
     shadow.appendChild(style);
 
     this.mountNode = document.createElement('div');

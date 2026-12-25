@@ -35,15 +35,18 @@ export const HeroParts: FC<HeroPartsProps> = ({ parts, unit = '', muted = false 
   const { h } = usePaneSize();
   const chars = parts.reduce((sum, p) => sum + p.value.length, 0);
   const own = parts.reduce((sum, p) => sum + (p.unit ? numeralWidth(0, p.unit, 'min', 'regular') : 0), 0);
-  const extra = own + parts.length * MARK + (parts.length - 1) * BETWEEN;
+  const marks = parts.length * MARK + (parts.length - 1) * BETWEEN;
   const steps: Rung[] = h === 'tall' ? ['regular', 'short'] : ['short'];
-  const rung = usePaneValue<Rung>(
-    (box) =>
-      steps.find(
-        (r) =>
-          numeralWidth(chars, unit, r, h === 'short' ? 'short' : 'regular') + extra <= heroRoom(box, place),
-      ) ?? 'min',
-  );
+  // The nouns go before the numbers get smaller: the icon says packages as well, and two
+  // panes above each other had a count of 20px over one of 32.
+  const answer = usePaneValue((box) => {
+    const fits = (r: Rung, extra: number) =>
+      numeralWidth(chars, unit, r, h === 'short' ? 'short' : 'regular') + extra <= heroRoom(box, place);
+    const whole = steps.find((r) => fits(r, own + marks));
+    if (whole) return `${whole}|`;
+    return own > 0 && fits('short', marks) ? 'short|bare' : 'min|';
+  });
+  const [rung, bare] = answer.split('|') as [Rung, string];
   return (
     <span className={`hero-parts hero--${rung}${muted ? ' hero--muted' : ''}`}>
       {parts.map((p, i) => (
@@ -56,7 +59,7 @@ export const HeroParts: FC<HeroPartsProps> = ({ parts, unit = '', muted = false 
           <span className="hero__num">
             <Digits>{p.value}</Digits>
           </span>
-          {p.unit && <span className="unit">{p.unit}</span>}
+          {p.unit && <span className={bare ? 'sr-only' : 'unit'}>{p.unit}</span>}
           {unit && i === parts.length - 1 && <span className="unit">{unit}</span>}
         </span>
       ))}

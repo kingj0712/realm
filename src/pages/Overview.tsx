@@ -50,6 +50,7 @@ export const Overview: FC = () => {
         <TileErrorBoundary
           tileType={item.type}
           isEditing={isEditing}
+          settings={(item as LayoutItem).props}
           onSelect={() => selectTile(item.id)}
           onDelete={() => removeTileWithUndo(item.id)}
         >

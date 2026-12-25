@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useHass } from './HassProvider';
 import type { HassStore } from './HassStore';
 import {
@@ -31,14 +31,11 @@ function useHistorySubscription(store: HassStore, entityId: string, windowMs: nu
 // can be shorter than `points` (and is empty while a live entity's first
 // load is still out).
 //
-// Known limit: plain values carry no timestamps, so a caller that places
-// them by array index (Sparkline, Plot and HistoryBars today) closes every
-// gap up. A sensor with two hours of recorded history draws those two hours
-// stretched across the full width, and a night spent unavailable joins the
-// evening to the morning with no break. Demo data never shows this (it fills
-// every bucket). Anything that needs honest gaps or a time axis uses
-// useHistoryPoints and positions by `t`; move those three tiles over when
-// they take a window prop.
+// Known limit: plain values carry no timestamps. Placed by array index they
+// close every gap up: a sensor with two hours of recorded history draws those
+// two hours stretched across the full width, and a night spent unavailable joins
+// the evening to the morning with no break. So no pane draws from this any more.
+// Anything on a time axis uses useHistoryPoints and positions by `t`.
 export function useHistory(
   entityId: string,
   points: number = 24,
@@ -78,6 +75,39 @@ export function useStateHistory(
   return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
     store.getStateHistory(entityId, windowMs),
   );
+}
+
+// Subscribe and snapshot for a list of ids. Outside the hook so the last answer is
+// plain closure state: the array keeps its identity until one of the inner ones
+// changes (as createListSource does in useEntity.ts).
+function createHistoriesSource(store: HassStore, ids: readonly string[], windowMs: number) {
+  let last: (readonly StateSegment[])[] = [];
+  return {
+    subscribe: (onChange: () => void) => {
+      const offs = ids.map((id) => store.subscribeHistory(id, onChange, windowMs));
+      return () => offs.forEach((off) => off());
+    },
+    read: () => {
+      const next = ids.map((id) => store.getStateHistory(id, windowMs));
+      if (next.length !== last.length || next.some((s, i) => s !== last[i])) last = next;
+      return last;
+    },
+  };
+}
+
+// The same for a list of entities, in one hook call: a pane that lists doors
+// cannot call a hook per door. One array per id, in order.
+export function useStateHistories(
+  entityIds: readonly string[],
+  windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
+): readonly (readonly StateSegment[])[] {
+  const store = useHass();
+  const key = entityIds.join(',');
+  const source = useMemo(
+    () => createHistoriesSource(store, key ? key.split(',') : [], windowMs),
+    [store, key, windowMs],
+  );
+  return useSyncExternalStore(source.subscribe, source.read);
 }
 
 // The true high and low of a numeric entity, its average and its first

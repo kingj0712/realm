@@ -3,6 +3,8 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 interface Props {
   tileType: string;
   isEditing: boolean;
+  // The pane's settings. When they change, whatever was wrong may be put right.
+  settings?: unknown;
   onSelect?: () => void;
   onDelete?: () => void;
   children: ReactNode;
@@ -16,15 +18,36 @@ interface State {
 // thresholds, missing attribute) should NOT blank the whole Overview. We
 // catch the throw, render a SCADA-styled "render error" placeholder, and
 // surface a Select/Delete action when edit mode is on.
+// It also tries again by itself. The cause is as often one bad push from Home
+// Assistant (a null in a list of events), and on a wall screen there is nobody to
+// press RETRY when the next one is fine.
+const RETRY_MS = 30_000;
+
 export class TileErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private warned = '';
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.warn(`[realm] Tile render failed (${this.props.tileType}):`, error, info.componentStack);
+    // Once per error, not twice a minute for as long as the page is open.
+    if (this.warned !== error.message) {
+      console.warn(`[realm] Tile render failed (${this.props.tileType}):`, error, info.componentStack);
+      this.warned = error.message;
+    }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(this.reset, RETRY_MS);
+  }
+
+  componentDidUpdate(prev: Props): void {
+    if (this.state.error && prev.settings !== this.props.settings) this.reset();
+  }
+
+  componentWillUnmount(): void {
+    clearTimeout(this.timer);
   }
 
   private reset = () => this.setState({ error: null });

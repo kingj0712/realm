@@ -141,9 +141,9 @@ test.describe('Realm dashboard — smoke', () => {
 test.describe('pane behavior', () => {
   test('Enter and Space on a control inside a pane press the control, not the pane', async ({ page }) => {
     await gotoFresh(page, '#/components');
-    const pane = page.locator('.tile', { has: page.locator('.thermo-tile') });
-    const target = pane.locator('.thermo-tile__target');
-    const plus = pane.locator('.thermo-tile__adj').last();
+    const pane = page.locator('.tile', { hasText: 'Main Thermostat' }).first();
+    const target = pane.locator('.stepper__value');
+    const plus = pane.getByRole('button', { name: /^Raise/ });
     const modal = page.locator('.tile-modal');
     await expect(target).toHaveText(/^\d+/);
     const start = parseFloat(await target.innerText());
@@ -157,13 +157,14 @@ test.describe('pane behavior', () => {
     await expect(target).toHaveText(new RegExp(`^${start + 2}\\D`));
     await expect(modal).toHaveCount(0);
 
-    // The same keys on the pane itself still open it.
-    await pane.focus();
+    // The same keys on the pane's own label, which is what opens it, still do.
+    const opener = pane.getByRole('button', { name: 'Main Thermostat, details' });
+    await opener.focus();
     await page.keyboard.press('Enter');
     await expect(modal).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(modal).toHaveCount(0);
-    await pane.focus();
+    await opener.focus();
     await page.keyboard.press('Space');
     await expect(modal).toBeVisible();
   });
@@ -188,7 +189,7 @@ test.describe('pane behavior', () => {
     // The Components page has every pane type, the Showcase tab adds the
     // alarm state on real dashboard panes.
     await gotoFresh(page, '#/components');
-    await expect(page.locator('.flow-line--active').first()).toBeAttached();
+    await expect(page.locator('.flow__dash').first()).toBeAttached();
     // Without the preference there are loops to find. This keeps the check
     // below honest: an empty list must mean "stopped", not "looked wrong".
     expect((await looping()).length).toBeGreaterThan(5);
@@ -198,7 +199,7 @@ test.describe('pane behavior', () => {
     await page.goto('/#/');
     await page.locator('.tab-bar__label', { hasText: 'Showcase' }).click();
     await expect(page.locator('text=ENVIRONMENT').first()).toBeVisible();
-    await expect(page.locator('.flow-line--active').first()).toBeAttached();
+    await expect(page.locator('.flow__dash').first()).toBeAttached();
     expect(await looping()).toEqual([]);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     expect((await looping()).length).toBeGreaterThan(0);

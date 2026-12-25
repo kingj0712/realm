@@ -118,13 +118,13 @@ describe('MissingTile', () => {
     const tile = q(container, '.tile');
     expect(tile?.classList.contains('tile--warn')).toBe(true);
     expect(q(container, '.tile__label')?.textContent).toBe('Basement smoke');
-    expect(q(container, '.tile__pill')?.textContent).toBe('Offline');
+    expect(q(container, '.tile__word')?.textContent).toBe('Offline');
     expect(q(container, '.tile__body .missing-state__line')?.textContent).toBe('Offline since 14:02');
   });
 
   it('has no pill for the kinds whose line says it all', () => {
     const { container } = render(<MissingTile label="Mailbox" state={describeMissing('empty-collection')} />);
-    expect(q(container, '.tile__pill')).toBeNull();
+    expect(q(container, '.tile__word')).toBeNull();
     expect(q(container, '.tile')?.classList.contains('tile--idle')).toBe(true);
   });
 

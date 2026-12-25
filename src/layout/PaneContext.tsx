@@ -31,7 +31,7 @@ export interface PaneStore {
   subscribe: (onChange: () => void) => () => void;
 }
 
-export function createPaneStore(initial: PaneBox): PaneStore {
+function createPaneStore(initial: PaneBox): PaneStore {
   let box = initial;
   const listeners = new Set<() => void>();
   return {
@@ -50,7 +50,7 @@ export function createPaneStore(initial: PaneBox): PaneStore {
 
 // The size of a pane that nobody measures: a tile rendered bare, outside any
 // <Pane>. One cell wide and two high (M), the size most types are designed at.
-export const DEFAULT_PANE_BOX: PaneBox = { w: 336, h: 216 };
+const DEFAULT_PANE_BOX: PaneBox = { w: 336, h: 216 };
 const UNMEASURED = createPaneStore(DEFAULT_PANE_BOX);
 
 // null = not inside a <Pane>.
@@ -78,7 +78,7 @@ interface PaneProps {
   // chart in a modal): the height to classify it by. Measuring it would let
   // the content pick the class that picks the content.
   nominalHeight?: number;
-  // A fixed height in px, for a pane outside the grid. A migrated tile needs
+  // A fixed height in px, for a pane outside the grid. A slotted tile needs
   // one: its slots fill a pane, they do not give it a height.
   height?: number;
   className?: string;

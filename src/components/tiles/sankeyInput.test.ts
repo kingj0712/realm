@@ -95,16 +95,17 @@ describe('readSankey', () => {
     ]);
   });
 
-  it('reads missing, unavailable and non-numeric entities as zero, in place', () => {
+  it('keeps the ones that do not answer apart, and does not read them as zero', () => {
     const input = readSankey(
       [GRID, SOLAR, BATTERY],
       [HOME],
       [null, ent('unavailable', 'kW'), undefined, ent('2.0', 'kW')],
     );
-    expect(brief(input.sources)).toEqual([
-      ['GRID', 0],
-      ['SOLAR', 0],
-      ['BATTERY', 0],
+    expect(input.sources).toEqual([]);
+    expect(input.silent.map((n) => [n.label, n.asSource])).toEqual([
+      ['GRID', true],
+      ['SOLAR', true],
+      ['BATTERY', true],
     ]);
     expect(brief(input.consumers)).toEqual([['HOME', 2]]);
     expect(input.unit).toBe('kW');
@@ -193,6 +194,6 @@ describe('readSankey', () => {
   });
 
   it('handles empty lists', () => {
-    expect(readSankey([], [], [])).toEqual({ sources: [], consumers: [], unit: '' });
+    expect(readSankey([], [], [])).toEqual({ sources: [], consumers: [], silent: [], unit: '' });
   });
 });

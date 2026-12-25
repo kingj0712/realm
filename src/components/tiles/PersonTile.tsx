@@ -1,49 +1,104 @@
-import type { FC, ReactNode } from 'react';
-import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity } from '../../hass';
+import { useState, type FC, type ReactNode } from 'react';
+import { Avatar } from './Avatar';
+import { BaseTile } from './BaseTile';
+import { MissingTile } from './MissingTile';
+import { HOME, homeStats, pictureOf, placeTone, placeWord, stayedPut } from './people';
+import { DAY_MS, useEntityDisplay, useHassEnv, useStateHistory } from '../../hass';
+import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  ContextLine,
+  StateHistory,
+  StateStrip,
+  StateWord,
+  Stats,
+  hasStateHistory,
+  useHeld,
+  useMicroFitsWord,
+  usePaneSize,
+  usePaneValue,
+} from '../pane';
+import { NUMERAL_PX, ROW_PX, roomUnderLead } from '../pane/fit';
 
 interface PersonTileProps {
   entityId: string;
   label?: string;
+  // Only for the pane while there is nobody to show: the face is the icon.
   icon?: ReactNode;
 }
 
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return parts
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .slice(0, 2)
-    .join('');
-}
+const GAP = 12;
+const WEEK = 7;
+const STRIP_PX = 36; // the bar, its labels and the gap under them
 
+// One person: the face, where they are, since when, and how much of the day they
+// were home. Several people belong in a PresenceListTile.
 export const PersonTile: FC<PersonTileProps> = ({ entityId, label, icon }) => {
-  const entity = useEntity(entityId);
+  const display = useEntityDisplay(entityId);
+  const env = useHassEnv();
+  const { cls, h } = usePaneSize();
+  const [open, setOpen] = useState(false);
+  const { entity } = display;
+  const segments = useStateHistory(entityId, (cls === 'S' ? 1 : WEEK) * DAY_MS);
+  const { held, line } = useHeld(entity, segments, env.locale);
+  // The avatar is 4px under the height of the hero row.
+  const lead = NUMERAL_PX[h] - 4 + GAP;
+  const word = entity ? placeWord(entity, entity.state, env) : '';
+  // Home and Away, and the zone while they are in one.
+  const words = entity ? [word, placeWord(entity, HOME, env), placeWord(entity, 'not_home', env)] : [];
+  // Lines of figures under a strip in a regular pane.
+  const figures = usePaneValue((box) => Math.max(0, Math.floor((roomUnderLead(box) - STRIP_PX) / ROW_PX)));
+  const roomBeside = useMicroFitsWord(words, lead, line);
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  if (!entity)
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div>n/a</div>
-      </BaseTile>
+  if (display.missing || !entity) {
+    return <MissingTile label={friendly} icon={icon} state={display.missing!} />;
+  }
+
+  const home = entity.state === HOME;
+  const known = hasStateHistory(segments);
+  // Two days in one place is a blank bar over 24 hours. The week has the coming
+  // and going in it.
+  const still = stayedPut(segments);
+  const days = cls === 'M' && still ? WEEK : 1;
+  const stats = homeStats(segments, env.locale, days);
+  const history =
+    days === WEEK ? (
+      <div className="state-history">
+        <StateStrip segments={segments} windowMs={WEEK * DAY_MS} tone={placeTone} />
+        <Stats items={stats.slice(0, figures)} />
+      </div>
+    ) : (
+      <StateHistory
+        segments={segments}
+        tone={placeTone}
+        word={(state) => placeWord(entity, state, env)}
+        stats={stats}
+      />
     );
 
-  const state = entity.state;
-  const isHome = state === 'home';
-  const tone: TileStatus = isHome ? 'ok' : state === 'not_home' || state === 'away' ? 'idle' : 'info';
-  const picture = entity.attributes.entity_picture as string | undefined | null;
-  const zone = state.replace(/_/g, ' ').toUpperCase();
-
   return (
-    <BaseTile label={friendly} status={isHome ? 'info' : 'idle'} icon={icon} pill={zone}>
-      <div className="person-tile">
-        <div className={`person-tile__avatar person-tile__avatar--${tone}`}>
-          {picture ? <img src={picture} alt={friendly} /> : <span>{initialsOf(friendly)}</span>}
-          <span className={`person-tile__indicator person-tile__indicator--${tone}`} />
-        </div>
-        <div className="person-tile__info">
-          <div className="person-tile__name">{friendly}</div>
-          <div className="person-tile__zone">{zone}</div>
-        </div>
-      </div>
-    </BaseTile>
+    <>
+      <BaseTile
+        entityId={entityId}
+        label={friendly}
+        status={home ? 'info' : 'idle'}
+        meta={held}
+        onClick={() => setOpen(true)}
+        primary={
+          <>
+            <Avatar name={friendly} picture={pictureOf(entity)} where={home ? 'home' : 'away'} size="hero" />
+            <StateWord text={word} words={words} active={home} lead={lead} />
+          </>
+        }
+        context={<ContextLine>{line}</ContextLine>}
+        micro={
+          known && !still && roomBeside ? (
+            <StateStrip segments={segments} windowMs={DAY_MS} tone={placeTone} />
+          ) : undefined
+        }
+        flex={known ? history : undefined}
+        attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}
+      />
+      {open && <EntityDetailModal entityId={entityId} title={friendly} onClose={() => setOpen(false)} />}
+    </>
   );
 };
