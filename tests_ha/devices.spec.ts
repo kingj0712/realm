@@ -522,6 +522,7 @@ test('players: play, volume, source, and the one that can only be looked at', as
       pane('music', 'MediaPlayerTile', music, 'M'),
       pane('lounge', 'MediaPlayerTile', lounge, 'L'),
       pane('browse', 'MediaPlayerTile', browse, 'M'),
+      pane('short', 'MediaPlayerTile', browse),
       pane('button', 'ButtonTile', music),
       pane('toggle', 'ToggleTile', browse),
     ]),
@@ -564,7 +565,7 @@ test('players: play, volume, source, and the one that can only be looked at', as
   await expect.poll(state(music)).toBe('off');
   await button(desk.tile('music'), 'Turn on Kitchen').click();
   await expect.poll(state(music)).toBe('playing');
-  for (const id of ['browse', 'toggle']) {
+  for (const id of ['browse', 'short', 'toggle']) {
     await expect(word(desk.tile(id))).toHaveText('Playing');
     await expect(pressable(desk.tile(id))).toHaveCount(0);
   }
@@ -720,7 +721,7 @@ test('a siren, a humidifier, a water heater, updates and a car in the panes they
   await expect(word(desk.tile('heater'))).toHaveText('Off');
 
   // It restarts something, so it asks.
-  await expect(facts('addOn')).toHaveText(/Installed1\.0\.0Latest1\.0\.1/);
+  await expect(facts('addOn')).toHaveText(/Latest1\.0\.1Installed1\.0\.0/);
   await button(desk.tile('addOn'), 'Install Demo add-on').click();
   await answer(desk, 'Cancel');
   expect(await state(addOn)()).toBe('on');
@@ -807,8 +808,10 @@ test('every one of them fits its pane, in every size', async ({ open }) => {
         'climate.ecobee',
         'input_button.restart_pump',
         'datetime.date_and_time',
+        'notify.notifier',
       ],
     ],
+    ['ValueTile', ['button.push', 'number.pwm_1', 'select.speed']],
     [
       'StatusTile',
       ['binary_sensor.movement_backyard', 'sun.sun', 'datetime.date_and_time', 'update.demo_no_update'],
