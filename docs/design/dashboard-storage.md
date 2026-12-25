@@ -110,6 +110,10 @@ as the dashboard. An older `version` is fine in a snapshot.
 - **A conflict** asks: use theirs, or keep mine. Whichever loses is kept as a snapshot, before
   anything is replaced. While someone is editing, the question waits behind a button in a notice;
   it asks by itself after Done. A version that comes in during the answer gets its own question.
+  The question says what is different: tabs and tiles, against the version both started from.
+- **Reset, Import and restoring a snapshot** are ordinary edits, so on a shared dashboard they reach
+  every device. All three ask first, in the same words. Reset and Import keep a snapshot ("Before
+  reset", "Before import") and offer Undo in a toast, because a phone has no Ctrl+Z.
 - **Offline** edits stay on the device, survive a reload, and are sent when the link is back. When the
   browser's storage is full or blocked they are only in memory. The panel says so, and the browser
   asks before it closes the page.

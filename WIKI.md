@@ -202,7 +202,7 @@ The TEMPLATES picker in edit mode offers four curated layouts, each with a diffe
 7. **Edit multi-entity rows:** For AreaListTile, MultiMetricTile, StatusListTile, IrrigationTile, PresenceListTile — the Rows section has add/remove/reorder controls per entry. AreaListTile rows additionally manage typed cells inside each row.
 8. **Add a tile:** Click `+ ADD TILE` to open the Palette. Pick a category, click a tile type — it appears at the end of the grid with default props, ready to configure.
 9. **Delete a tile:** Inspector → `DELETE TILE` button (red, at the bottom).
-10. **Reset to defaults:** Banner → `RESET`. Confirms first.
+10. **Reset to defaults:** Banner → `RESET`. Confirms first, and a toast offers Undo. On a shared dashboard Reset and Import say that every device gets it, and save a snapshot first ("Before reset", "Before import").
 11. Click `DONE` (green) to exit edit mode.
 
 ### Layout schema
@@ -224,9 +224,9 @@ The `icon` prop is stored as a string name (e.g. `"mdiBarrel"`); the tile regist
 - **With the Realm integration set up in Home Assistant**, the dashboard and its snapshots are stored there. Every device shows the same one, a change on one appears on the others, and Home Assistant's backups include it. Only administrators can change it.
 - **Without it**, everything stays in this browser, in localStorage under `realm:layout:overview` and `realm:layout:snapshots`, as it always has. Realm says nothing about it.
 - The open tab belongs to the device and is never shared.
-- **Moving over:** with a dashboard in this browser and none in Home Assistant yet, a bar at the top offers "Save in Home Assistant". The browser keeps its copy, and so does every other browser that had one: Snapshots lists it under "Only in this browser".
-- **While editing**, the toolbar says Saved, Saving or Not saved yet, with the reason. Without a connection the edits wait on the device, also through a reload.
-- **Two devices changed it at the same time:** Realm asks which version to use. The other one becomes a snapshot.
+- **Moving over:** with a dashboard in this browser and none in Home Assistant yet, a bar at the top offers "Save in Home Assistant". Without a connection it waits for one, and when it is refused the bar comes back. The browser keeps its copy, and so does every other browser that had one: Snapshots lists it under "Only in this browser", and a bar says so until somebody closes it.
+- **While editing**, the toolbar says Saved, Saving or Not saved yet, with the reason. Without a connection the edits wait on the device, also through a reload. After Done, a bar at the bottom says when the last changes are still not saved.
+- **Two devices changed it at the same time:** Realm says what is different and asks which version to use. The other one becomes a snapshot.
 - The schema is versioned (`LAYOUT_VERSION`). A version this build cannot read is never written over: in the browser it is set aside first, from Home Assistant the screen turns view only and asks for a reload.
 - How it works, and why: `docs/design/dashboard-storage.md`.
 

@@ -87,6 +87,19 @@ for (const [house, slowSeconds] of [
   });
 }
 
+test('Home Assistant shows the icon that comes with Realm', async ({ request }) => {
+  const socket = await Socket.open('admin');
+  const { token } = await socket.call<{ token: string }>('brands/access_token');
+  socket.close();
+  for (const name of ['icon.png', 'icon@2x.png', 'dark_icon.png', 'logo.png']) {
+    const response = await request.get(`${HA_URL}/api/brands/integration/realm/${name}?token=${token}`);
+    expect(response.status(), name).toBe(200);
+    const ours = name === 'icon@2x.png' ? name : 'icon.png';
+    const file = await readFile(join('custom_components', 'realm', 'brand', ours));
+    expect((await response.body()).equals(file), name).toBe(true);
+  }
+});
+
 test('reloading Realm leaves every screen where it is, also after an update', async ({ open }) => {
   await store(dashboard(['Home', 'Garage']));
   const devices = [await open(), await open({ as: 'viewer' }), await open({ phone: true })];
@@ -99,6 +112,9 @@ test('reloading Realm leaves every screen where it is, also after an update', as
   // An update of the panel: another file, so another address.
   const bundle = join(CONFIG_DIR, 'custom_components', 'realm', 'frontend', 'realm.js');
   await appendFile(bundle, '\n// newer\n');
+  // Not under the old address, not even before the reload: a browser keeps it.
+  const old = async () => (await fetch(`${HA_URL}${before}`)).text();
+  expect(await old()).not.toMatch(/\/\/ newer\s*$/);
   await reloadRealm();
   await expect.poll(panelUrl).not.toBe(before);
   await desk.page.waitForTimeout(3000);

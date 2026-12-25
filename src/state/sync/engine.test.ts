@@ -1311,6 +1311,11 @@ describe('the first save', () => {
     page.engine.moveToHomeAssistant();
     expect(page.engine.getState()).toMatchObject({ moving: true, canMove: false, problem: 'offline' });
     expect(page.notices).toEqual([]);
+    // A promise for the next page as well.
+    const reloaded = open({ area: page.area, browser: doc('mine') });
+    await reloaded.connect();
+    expect(reloaded.engine.getState()).toMatchObject({ moving: true });
+    reloaded.engine.disconnect();
     page.link.refuse = 'unknown_command';
     await page.link.comeBack();
     expect(page.engine.getState()).toMatchObject({ moving: true, problem: 'missing' });
@@ -1713,6 +1718,27 @@ describe('storage that is blocked or full', () => {
     expect(page.engine.getState()).toMatchObject({ unsaved: true, keepsEdits: true });
     expect([...area.data.keys()]).toEqual([`realm:ha:unsent:${page.pageId}`]);
     expect([...area.data.values()].join()).toContain('three');
+  });
+
+  it('never removes what another window wrote after its edits were taken', async () => {
+    const size = JSON.stringify({ revision: 1, dashboard: doc('one') }).length;
+    const limits = { maxLength: Infinity };
+    const area = memoryArea(limits);
+    const other = await openSaved({ area });
+    await other.link.drop();
+    other.engine.edit(doc('two'));
+    // No room to move them, not even in the place of the ones that are there.
+    limits.maxLength = Math.round(size / 2);
+    const page = open({ area });
+    page.link.up = false;
+    await page.connect();
+    expect(page.screen()).toBe('two');
+    limits.maxLength = Infinity;
+    other.engine.edit(doc('two and more'));
+    page.engine.edit(doc('three'));
+    const stored = [...area.data.values()].join();
+    expect(stored).toContain('two and more');
+    expect(stored).toContain('three');
   });
 
   it('leaves no old dashboard behind when the new one does not fit', async () => {

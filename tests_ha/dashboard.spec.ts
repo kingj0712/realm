@@ -132,6 +132,80 @@ test('snapshots are kept, renamed and deleted for everyone', async ({ open }) =>
   await expect.poll(async () => (await shared()).snapshots.length).toBe(count);
 });
 
+test('a snapshot with tiles on top of each other is restored once, not saved for ever', async ({ open }) => {
+  await store(dashboard(['Home']));
+  const stacked = dashboard(['Home']);
+  stacked.tabs[0].items[1].y = 0;
+  const snapshots = [
+    { id: 'old', name: 'Before overlap repair', createdAt: '2026-06-01T10:00:00Z', state: stacked },
+  ];
+  const desk = await open({ storage: { 'realm:layout:snapshots': snapshots } });
+  const before = (await shared()).revision;
+  await desk.edit();
+  await desk.page.locator('[data-testid="edit-snapshots"]').click();
+  await desk.page.getByRole('button', { name: 'Restore Before overlap repair' }).click();
+  await desk.page.getByRole('button', { name: 'Yes, restore' }).click();
+  await desk.page.waitForTimeout(3000);
+  // Repaired, that is the dashboard that was there already.
+  expect((await shared()).revision - before).toBeLessThanOrEqual(1);
+  await expect(desk.status).toHaveText('Saved');
+});
+
+test.describe('what makes Home Assistant hang up', () => {
+  // How often the connection was lost, from here on.
+  const countDrops = (desk: Device) =>
+    desk.page.evaluate(() => {
+      const app = document.querySelector('home-assistant') as HTMLElement & {
+        hass: { connection: { addEventListener: (event: string, run: () => void) => void } };
+      };
+      const counted = Object.assign(window, { drops: 0 });
+      app.hass.connection.addEventListener('disconnected', () => (counted.drops += 1));
+    });
+  const drops = (desk: Device) => desk.page.evaluate(() => (window as unknown as { drops: number }).drops);
+
+  test('half an emoji from a file does not', async ({ open }) => {
+    await store(dashboard(['Home']));
+    const desk = await open();
+    await desk.edit();
+    await countDrops(desk);
+    const file = dashboard(['From a file']);
+    file.tabs[0].items[1].props.label = 'Half \ud83d';
+    await desk.page.locator('.edit-banner__file').setInputFiles({
+      name: 'dashboard.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(file)),
+    });
+    await expect.poll(sharedTabs).toEqual(['From a file']);
+    await expect(desk.status).toHaveText('Saved');
+    expect(JSON.stringify((await shared()).dashboard)).toContain('Half \ufffd');
+    expect((await shared()).snapshots[0].name).toBe('Before import');
+    expect(await drops(desk)).toBe(0);
+  });
+
+  test('anything else is not sent again and again', async ({ open }) => {
+    await store(dashboard(['Home']));
+    const desk = await open();
+    desk.expectComplaints(/WebSocket connection to|ERR_/);
+    await desk.edit();
+    await countDrops(desk);
+    // Every save turns into something it cannot parse.
+    await desk.page.evaluate(() => {
+      const send = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (data) {
+        const isSave = typeof data === 'string' && data.includes('realm/dashboard/save');
+        send.call(this, isSave ? '{"half": ' : data);
+      };
+    });
+    await desk.renameOpenTab('Poison');
+    await desk.page.waitForTimeout(10_000);
+    // At once, once more, and then after 2 and after 5 seconds. It was 300.
+    expect(await drops(desk)).toBeGreaterThanOrEqual(2);
+    expect(await drops(desk)).toBeLessThanOrEqual(4);
+    await expect(desk.status).toHaveText(/^Not saved yet/);
+    expect(await sharedTabs()).toEqual(['Home']);
+  });
+});
+
 test('somebody who is not an administrator can look and not touch', async ({ open }) => {
   await store(dashboard(['Home', 'Garage']));
   const desk = await open();

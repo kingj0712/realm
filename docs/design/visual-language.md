@@ -1400,7 +1400,7 @@ Today the banner pushes the grid down about 68px, and opening the 440px inspecto
 - **Safety net.** Entering edit mode saves an automatic snapshot named "Before edit" with the date and time; the newest five are kept. Undo alone does not survive a reload.
 - **Scale.** On a desktop running at a canvas scale above 1, edit mode keeps the view scale once drag at scale is verified. Until then edit mode is offered at scale 1 only, and the rescale on entry is a known exception to the 0px target (section 11).
 - **Color.** `--edit` is the accent. The amber banner, the green Done and the red Reset all go, so amber, green and red keep their meanings.
-- **Reset** asks through a sheet that names the tab and its pane count, with Reset tab and Keep tab, and saves an automatic snapshot first.
+- **Reset** asks through a sheet that names the tab and its pane count, with Reset tab and Keep tab, and saves an automatic snapshot first. Notes to self: today it is a browser confirm and resets all tabs. On a shared dashboard the snapshot is there ("Before reset", and "Before import" for Import), and both offer Undo in a toast.
 - Edit is hidden for non-admin Home Assistant users. On wall and TV the edit button leaves the top bar, and Edit layout and Import layout move into the device menu (10.5). Notes to self: with the integration the layout is stored in Home Assistant and shared, so such a screen shows what was made elsewhere. Without it a layout lives in that browser's localStorage, and a screen with no edit or import path can never receive one.
 
 ### 9.2 Panes in edit mode
