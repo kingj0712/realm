@@ -219,7 +219,7 @@ export function dropHeld<T extends Piece>(
       return header ? moveSection(items, header, landing.before, cols) : (items as T[]);
     case 'row': {
       const ids = new Set(landing.rects.map((r) => r.id));
-      const from = around(items.filter((it) => ids.has(it.id)));
+      const from = items.filter((it) => ids.has(it.id));
       const opened = openRows(
         items.filter((it) => !ids.has(it.id)),
         landing.y,
@@ -232,8 +232,7 @@ export function dropHeld<T extends Piece>(
       );
       // A band the panes had to themselves goes with them. Left open it would be a hole
       // across the whole page, and everything below has just moved anyway.
-      const top = from.y >= landing.y ? from.y + landing.rows : from.y;
-      return closeRows(next, top, top + from.h);
+      return closeRows(next, openRows(from, landing.y, landing.rows));
     }
     case 'use':
     case 'none':

@@ -56,7 +56,7 @@ export function landingWords(
     case 'row':
       return 'New row';
     case 'use':
-      return `Use in ${nameOf(landing.id)}`;
+      return 'Use here';
     case 'section':
       if (isStay(landing, header)) return 'Stays here';
       return landing.before === null ? 'At the end' : `Before ${nameOf(landing.before)}`;

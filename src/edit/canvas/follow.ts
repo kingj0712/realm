@@ -74,8 +74,15 @@ function swallowClick(): void {
   setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
 }
 
+// Ends the gesture that is going on. There is one at a time.
+let endCurrent: (() => void) | null = null;
+
 // Follows the pointer of `down`. Gives back a way to end it from outside.
 export function follow(down: PointerEvent, gesture: Gesture): () => void {
+  // A second finger does nothing. A new first one means that the end of the last gesture
+  // got lost on the way.
+  if (endCurrent && !down.isPrimary) return () => undefined;
+  endCurrent?.();
   const { pointerId, pointerType } = down;
   const isFinger = pointerType === 'touch';
   const from: Point = { x: down.clientX, y: down.clientY };
@@ -125,6 +132,7 @@ export function follow(down: PointerEvent, gesture: Gesture): () => void {
   const end = () => {
     if (over) return;
     over = true;
+    if (endCurrent === cancel) endCurrent = null;
     window.clearTimeout(rest);
     cancelAnimationFrame(frame);
     window.removeEventListener('pointermove', onMove);
@@ -176,7 +184,11 @@ export function follow(down: PointerEvent, gesture: Gesture): () => void {
     // Nothing else is done with the keyboard while something is held.
     e.stopPropagation();
     e.preventDefault();
-    if (e.type === 'keydown' && e.key === 'Escape') cancel();
+    if (e.type === 'keydown' && e.key === 'Escape') {
+      cancel();
+      // The button is still down. Letting go of it is part of this, and not a press.
+      window.addEventListener('pointerup', swallowClick, { capture: true, once: true });
+    }
     if (e.key === 'Alt') {
       free = e.type === 'keydown';
       gesture.onMove(at, free);
@@ -200,6 +212,7 @@ export function follow(down: PointerEvent, gesture: Gesture): () => void {
   if (isFinger) window.addEventListener('contextmenu', onMenu, { capture: true });
   target?.addEventListener('touchmove', onTouch as EventListener, { passive: false });
 
+  endCurrent = cancel;
   if (gesture.begin === 'now') begin();
   else if (isFinger) rest = window.setTimeout(begin, REST_MS);
   return cancel;

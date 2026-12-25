@@ -63,9 +63,11 @@ it('opens and closes rows', () => {
   const open = openRows(HOUSE, 4, 6);
   expect(rectOf(open, 'H1')[1]).toBe(10);
   expect(rectOf(open, 'a')[1]).toBe(0);
-  expect(drawing(closeRows(open, 4, 10))).toBe(drawing(HOUSE));
+  expect(drawing(closeRows(open, [{ id: 'x', x: 0, y: 4, w: 12, h: 6 }]))).toBe(drawing(HOUSE));
   // Rows something still stands in stay.
-  expect(closeRows(HOUSE, 0, 4)).toEqual(HOUSE);
+  expect(closeRows(HOUSE, HOUSE)).toEqual(HOUSE);
+  // So do empty rows nobody has just left.
+  expect(drawing(closeRows(open, [HOUSE[0]]))).toBe(drawing(open));
 });
 
 it('a header alone stands for its section, with others it is one of them', () => {

@@ -225,10 +225,24 @@ test.describe('dragging', () => {
     await hold(page, await middle(tile(page, 'one')), await middle(tile(page, 'tall')));
     await expect(says(page)).toHaveText('No room');
     await expect(page.locator('.landing--none')).toHaveCount(1);
+    // Watched from inside: from here it would be home again before the first look.
+    await tile(page, 'one')
+      .locator('.pane')
+      .evaluate((el) => {
+        const trail: number[] = [];
+        Object.assign(window, { trail });
+        const look = () => {
+          trail.push(Math.round(el.getBoundingClientRect().y));
+          if (trail.length < 600) requestAnimationFrame(look);
+        };
+        look();
+      });
     await page.mouse.up();
-    // On its way, not there at once.
-    expect(await tile(page, 'one').getAttribute('data-lifted')).toBe('down');
     await settled(page);
+    // It glides, it is not there at once.
+    const trail = await page.evaluate(() => (window as unknown as { trail: number[] }).trail);
+    const between = trail.filter((y) => y < trail[0] - 5 && y > home!.y + 5);
+    expect(between.length).toBeGreaterThan(0);
     expect(await tile(page, 'one').locator('.pane').boundingBox()).toEqual(home);
     expect(await saved(page)).toEqual(before);
   });
@@ -237,11 +251,16 @@ test.describe('dragging', () => {
     await open(page);
     await edit(page);
     const before = await saved(page);
-    await hold(page, await middle(tile(page, 'one')), await middle(tile(page, 'lamp')));
+    const from = await middle(tile(page, 'one'));
+    await hold(page, from, await middle(tile(page, 'lamp')));
+    await page.mouse.move(from[0] + 40, from[1] + 10);
     await page.keyboard.press('Escape');
     await expect(says(page)).toHaveCount(0);
     await settled(page);
+    // The button was still down, and letting go of it is not a press on what is there.
     await page.mouse.up();
+    await page.waitForTimeout(100);
+    await expect(page.locator('.inspector')).toHaveCount(0);
     expect(await saved(page)).toEqual(before);
     await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
   });

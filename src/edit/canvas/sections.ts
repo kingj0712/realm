@@ -73,10 +73,13 @@ export function cleanBreaks(items: readonly GridItem[]): number[] {
 export const openRows = <T extends GridItem>(items: readonly T[], y: number, rows: number): T[] =>
   items.map((it) => (rows !== 0 && it.y >= y ? { ...it, y: it.y + rows } : it));
 
-// Take out the rows of from..to that nothing stands in any more.
-export function closeRows<T extends GridItem>(items: readonly T[], from: number, to: number): T[] {
+// Take out the rows that `gone` stood in and nothing stands in any more. Other empty rows
+// stay: somebody may want them.
+export function closeRows<T extends GridItem>(items: readonly T[], gone: readonly GridItem[]): T[] {
+  const rows = new Set(gone.flatMap((it) => Array.from({ length: it.h }, (_, i) => it.y + i)));
   let out = [...items];
-  for (let y = to - 1; y >= from; y--) {
+  // From the bottom, so that the numbers of the rows that are left still count.
+  for (const y of [...rows].sort((a, b) => b - a)) {
     const empty = !out.some((it) => it.y <= y && it.y + it.h > y);
     if (empty) out = out.map((it) => (it.y > y ? { ...it, y: it.y - 1 } : it));
   }

@@ -136,7 +136,7 @@ export function moveSelectedToTab(tabId: string): void {
     tabId,
     (left, there, moving) =>
       header
-        ? { left: closeGap(left, panes), there: atEnd(there, moving) }
+        ? { left: closeRows(left, panes), there: atEnd(there, moving) }
         : { left, there: settle(there, moving, 0, Infinity) },
   );
   offerUndo(`Moved ${header ? tileDisplayName(header) : nameOf(panes)} to ${tab.name}`);
@@ -219,11 +219,6 @@ export function pastePanes(from: readonly LayoutItem[] | null = clipboard.get())
 
 // ---- deleting ----
 
-// Rows that nothing stands in any more go, so that a band that was taken out does not
-// leave a hole across the page.
-const closeGap = (items: readonly LayoutItem[], gone: readonly GridItem[]): LayoutItem[] =>
-  closeRows(items, Math.min(...gone.map((it) => it.y)), Math.max(...gone.map((it) => it.y + it.h)));
-
 // Delete, with Undo in a toast instead of a question. `headerOnly`: the panes of the
 // section stay and join the one above.
 export function removeTiles(ids: readonly string[], { headerOnly = false } = {}): void {
@@ -232,8 +227,9 @@ export function removeTiles(ids: readonly string[], { headerOnly = false } = {})
   const gone = headerOnly ? items.filter((it) => ids.includes(it.id)) : withSection(items, ids, COLS);
   if (gone.length === 0) return;
   const goneIds = new Set(gone.map((it) => it.id));
+  // A band that was taken out leaves no hole across the page.
   actions.changeItems((list) =>
-    closeGap(
+    closeRows(
       list.filter((it) => !goneIds.has(it.id)),
       gone,
     ),

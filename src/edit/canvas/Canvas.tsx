@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { DashboardGrid, type GridEditor, type GridTile } from '../../layout/DashboardGrid';
 import { CANONICAL_COLS, type GridMetrics } from '../../layout/grid';
+import { observeSize } from '../../layout/observeSize';
 import { useHass } from '../../hass';
 import { useActiveTab, useDashboard, useDashboardActions, useIsEditing } from '../../state';
 import type { LayoutItem } from '../types';
@@ -50,7 +51,7 @@ interface CanvasProps {
 
 // The panes of the open tab, and in edit mode everything that can be done to them.
 export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
-  const items = useActiveTab().items;
+  const { id: tabId, items } = useActiveTab();
   const isEditing = useIsEditing();
   const selectedIds = useDashboard((s) => s.selectedIds);
   const { selectTile } = useDashboardActions();
@@ -75,6 +76,8 @@ export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
   useEffect(() => {
     if (!isEditing) leaveCanvas();
   }, [isEditing]);
+  // What was asked for on one tab is not meant on the next.
+  useEffect(() => () => setCanvas({ swapping: null, adding: false }), [tabId]);
 
   useEffect(() => {
     setFriendlyNames((id) => hass.getEntity(id)?.attributes.friendly_name as string | undefined);
@@ -169,8 +172,8 @@ export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
       setShift(panelShift({ left, right: left + box.width }, { left: page.left, right: window.innerWidth }));
     };
     measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    // Not the window: the sidebar of Home Assistant takes room as well.
+    return root.current ? observeSize(root.current, measure) : undefined;
   }, [wantsRoom, selected]);
 
   return (
@@ -197,7 +200,7 @@ export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
     >
       <DashboardGrid items={items} editor={editor} renderTile={renderTile} />
       {isEditing && items.length === 0 && (
-        <p className="canvas-empty">Nothing here yet. Press Add pane, or drag one in from there.</p>
+        <p className="canvas-empty">Nothing here yet. Press Add pane to begin.</p>
       )}
     </div>
   );
