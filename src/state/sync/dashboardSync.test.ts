@@ -337,7 +337,7 @@ describe('two devices', () => {
     desk.actions.updateTile(id, { w: 3 });
     await world.pass(1500);
     expect(wall.store.getState().selectedTileId).toBe('a');
-    desk.actions.removeTile('a');
+    desk.actions.changeItems((items) => items.filter((it) => it.id !== 'a'));
     await world.pass(1500);
     expect(wall.store.getState().selectedTileId).toBeNull();
   });

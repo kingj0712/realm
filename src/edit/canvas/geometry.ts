@@ -4,13 +4,9 @@
 // an outline sits half a px beside the pane it is around. It rounds the left edge of
 // a pane and the left edge of what comes after it, and takes the gutter off that.
 
-import { GRID_MARGIN, ROW_HEIGHT, type Rect } from '../../layout/grid';
+import { GRID_MARGIN, ROW_HEIGHT, type GridMetrics, type Rect } from '../../layout/grid';
 
-export interface Metrics {
-  // Of the grid, in px and in columns.
-  width: number;
-  cols: number;
-}
+export type Metrics = GridMetrics;
 
 export interface Box {
   left: number;

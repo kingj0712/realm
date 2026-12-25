@@ -26,6 +26,8 @@ function doc(items: LayoutItem[], extraTabs: DashboardState['tabs'] = []): Dashb
 
 const defaultDoc = (): DashboardState => doc([tile('welcome', 0, 0, 12, 4)]);
 
+const without = (id: string) => (list: LayoutItem[]) => list.filter((it) => it.id !== id);
+
 // Store with a controllable clock so coalescing is deterministic.
 function setup(
   saved: unknown = doc([tile('a', 0, 0, 4, 4), tile('b', 4, 0, 4, 4)]),
@@ -83,7 +85,7 @@ describe('tile edits', () => {
     const { actions, items, store } = setup();
     const id = actions.addTile({ type: 'gauge', w: 4, h: 4, props: {} });
     expect(items().find((i) => i.id === id)).toMatchObject({ x: 8, y: 0 });
-    expect(store.getState()).toMatchObject({ selectedTileId: id, focusTileId: id });
+    expect(store.getState()).toMatchObject({ selectedTileId: id });
     actions.undo();
     expect(items().some((i) => i.id === id)).toBe(false);
     // The selection pointed at the tile that no longer exists.
@@ -95,24 +97,11 @@ describe('tile edits', () => {
   it('removes a tile, clears its selection, and undo brings it back', () => {
     const { actions, items, store } = setup();
     actions.selectTile('a');
-    actions.removeTile('a');
+    actions.changeItems(without('a'));
     expect(items().map((i) => i.id)).toEqual(['b']);
     expect(store.getState().selectedTileId).toBeNull();
     actions.undo();
     expect(items().map((i) => i.id)).toEqual(['a', 'b']);
-  });
-
-  it('duplicates without overlap, and gives the copy a place of its own on a phone', () => {
-    const src = tile('a', 0, 0, 4, 4, { layouts: { xs: { x: 0, y: 0, w: 4, h: 4 } } });
-    const { actions, items } = setup(doc([src, tile('b', 4, 0, 4, 4)]));
-    actions.duplicateTile('a');
-    const copy = items()[2];
-    expect(copy.id).not.toBe('a');
-    // On the desktop it stands right of b, so on the phone it comes after b.
-    expect(items().map((i) => i.layouts?.xs?.y)).toEqual([0, 4, 8]);
-    expect(copy.props).toEqual(src.props);
-    expect(copy.props).not.toBe(src.props);
-    expect(hasOverlaps(items())).toBe(false);
   });
 
   it('folds rapid edits to one field into a single undo step', () => {
@@ -153,22 +142,6 @@ describe('tile edits', () => {
 });
 
 describe('keyboard nudge and resize', () => {
-  it('moves into free space and refuses to move onto a neighbor', () => {
-    const { actions, items, store } = setup();
-    expect(actions.moveTileBy('a', 1, 0)).toBe(false); // b is in the way
-    expect(store.getState().history.past).toHaveLength(0);
-    expect(actions.moveTileBy('a', 0, 1)).toBe(true);
-    expect(items()[0]).toMatchObject({ x: 0, y: 1 });
-  });
-
-  it('clamps at the grid edges', () => {
-    const { actions, items } = setup(doc([tile('a', 0, 0, 4, 4)]));
-    expect(actions.moveTileBy('a', -1, 0)).toBe(false);
-    expect(actions.moveTileBy('a', 0, -1)).toBe(false);
-    actions.moveTileBy('a', 20, 0);
-    expect(items()[0]).toMatchObject({ x: 8 });
-  });
-
   it('resizes within limits and not into neighbors', () => {
     const { actions, items } = setup();
     expect(actions.resizeTileBy('a', 1, 0)).toBe(false); // would cover b
@@ -178,15 +151,15 @@ describe('keyboard nudge and resize', () => {
     expect(items()[0]).toMatchObject({ w: 1, h: 2 });
   });
 
-  it('treats a run of nudges as one undo step', () => {
+  it('treats a run of key presses as one undo step', () => {
     const { actions, items, clock } = setup();
     for (let i = 0; i < 3; i++) {
       clock.t += 100;
-      actions.moveTileBy('a', 0, 1);
+      actions.resizeTileBy('a', 0, 1);
     }
-    expect(items()[0]).toMatchObject({ y: 3 });
+    expect(items()[0]).toMatchObject({ h: 7 });
     actions.undo();
-    expect(items()[0]).toMatchObject({ y: 0 });
+    expect(items()[0]).toMatchObject({ h: 4 });
   });
 });
 
@@ -206,7 +179,7 @@ describe('tabs', () => {
 
   it('undo returns to the tab where the edit happened', () => {
     const { actions, store } = setup(twoTabs());
-    actions.removeTile('a');
+    actions.changeItems(without('a'));
     actions.switchTab('t2');
     actions.undo();
     const present = store.getState().history.present;
@@ -252,7 +225,7 @@ describe('import, reset, snapshots', () => {
     const { actions, items, store, mem } = setup();
     const snap = actions.saveSnapshot('  before  ');
     expect(snap.name).toBe('before');
-    actions.removeTile('a');
+    actions.changeItems(without('a'));
     actions.restoreSnapshot(snap.id);
     expect(items().map((i) => i.id)).toEqual(['a', 'b']);
     actions.undo();
@@ -267,7 +240,7 @@ describe('import, reset, snapshots', () => {
 describe('persistence', () => {
   it('writes the document after every edit and on tab switches', () => {
     const { actions, mem, store } = setup();
-    actions.removeTile('b');
+    actions.changeItems(without('b'));
     expect(mem.saved.state).toBe(store.getState().history.present);
     actions.undo();
     expect(mem.saved.state).toBe(store.getState().history.present);
@@ -329,7 +302,7 @@ describe('several panes selected', () => {
     expect(store.getState()).toMatchObject({ selectedIds: ['a'], selectedTileId: 'a' });
     actions.toggleTile('b');
     expect(store.getState()).toMatchObject({ selectedIds: ['a', 'b'], selectedTileId: null });
-    actions.removeTile('a');
+    actions.changeItems(without('a'));
     expect(store.getState()).toMatchObject({ selectedIds: ['b'], selectedTileId: 'b' });
     actions.toggleTile('b');
     expect(store.getState()).toMatchObject({ selectedIds: [], selectedTileId: null });
@@ -359,7 +332,10 @@ describe('the canvas', () => {
       ),
     );
     actions.selectTiles(['a']);
-    actions.sendToTab(['a'], 't2', (there, panes) => [...there, ...panes.map((p) => ({ ...p, y: 4 }))]);
+    actions.sendToTab(['a'], 't2', (left, there, panes) => ({
+      left,
+      there: [...there, ...panes.map((p) => ({ ...p, y: 4 }))],
+    }));
     const { history, selectedIds } = store.getState();
     expect(history.present.activeTabId).toBe('t1');
     expect(items().map((i) => [i.id, i.layouts?.xs?.y])).toEqual([['b', 0]]);
@@ -383,8 +359,8 @@ describe('the snapshot before an edit', () => {
     actions.setEditing(true);
     await Promise.resolve();
     expect(names(mem)).toEqual([]);
-    actions.removeTile('a');
-    actions.removeTile('b');
+    actions.changeItems(without('a'));
+    actions.changeItems(without('b'));
     await Promise.resolve();
     expect(names(mem)).toEqual(['Before edit']);
     const [kept] = mem.saved.snapshots as Array<{ state: DashboardState }>;

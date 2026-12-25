@@ -29,6 +29,12 @@ export type Breakpoint = 'lg' | 'md' | 'sm' | 'xs';
 export const ROW_HEIGHT = 20;
 export const GRID_MARGIN: readonly [number, number] = [8, 8];
 
+// The grid as it is on screen: its width in px and its columns.
+export interface GridMetrics {
+  width: number;
+  cols: number;
+}
+
 // The canonical (stored, edited) layout is always the 12-column desktop one.
 // Narrower breakpoints are DERIVED from it at render time and never written
 // back, which is what keeps a phone visit from rewriting the desktop layout.

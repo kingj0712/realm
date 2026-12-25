@@ -6,10 +6,10 @@ import { downloadDashboard } from './download';
 import { storageMessage } from './storageCopy';
 
 interface StorageBarProps {
-  // 'page': in the flow above the tabs. 'toolbar': hanging from the edit
-  // toolbar. 'screen': at the bottom of the screen, when there is no toolbar.
+  // 'page': in the flow above the tabs. 'dock': standing on the dock of edit
+  // mode. 'screen': at the bottom of the screen, when there is no dock.
   // All three are always in the tree and at most one shows.
-  place: 'page' | 'toolbar' | 'screen';
+  place: 'page' | 'dock' | 'screen';
   onChoose: () => void;
   onOpenSnapshots: () => void;
 }
@@ -31,7 +31,7 @@ function useLasting(on: boolean, ms: number): boolean {
   return on && lasted;
 }
 
-// The slim bar for what has to be said about storage outside the toolbar's one
+// The slim bar for what has to be said about storage outside the dock's one
 // line, mostly things that need a decision.
 //
 // Notes to self on the places: what another device does can happen in the middle
@@ -52,7 +52,7 @@ export const StorageBar: FC<StorageBarProps> = ({ place, onChoose, onOpenSnapsho
   const message = storageMessage(copy ? state : { ...state, swapped: null }, isEditing);
   const isLate = useLasting(message?.late === true, LATE_MS);
   if (!message || (message.late && !isLate)) return null;
-  if (place !== (message.inPage ? 'page' : isEditing ? 'toolbar' : 'screen')) return null;
+  if (place !== (message.inPage ? 'page' : isEditing ? 'dock' : 'screen')) return null;
 
   const run =
     message.action &&

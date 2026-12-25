@@ -1,0 +1,218 @@
+/* What the windows and menus of edit mode share: the small window beside a button, its
+   items, icon buttons, key caps. Notes to self:
+   - Overlay tone, one line around it, 8px corners (5.4). No shadow does any work.
+   - Menu items are phrases, so they keep their case. Only buttons are in capitals. */
+
+.ed-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.ed-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.ed-icon-btn[aria-expanded='true'] {
+  background: var(--bg-overlay-control);
+  color: var(--on-surface);
+}
+@media (hover: hover) {
+  .ed-icon-btn:enabled:hover {
+    background: var(--bg-overlay-control);
+    color: var(--on-surface);
+  }
+}
+.ed-icon-btn:enabled:active {
+  background: var(--bg-overlay-control);
+}
+
+.ed-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu);
+  /* The modal root lets everything through. */
+  pointer-events: auto;
+}
+.ed-popover {
+  position: fixed;
+  min-width: 216px;
+  max-width: min(320px, 100vw - 2 * var(--space-2));
+  max-height: calc(100vh - 2 * var(--space-2));
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+  animation: ed-in var(--motion-fast) var(--ease-enter);
+}
+.ed-popover:focus {
+  outline: none;
+}
+@keyframes ed-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.ed-item,
+.ed-back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--on-surface);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+}
+.ed-item > svg,
+.ed-item__icon {
+  flex: none;
+  color: var(--on-surface-variant);
+}
+.ed-item__icon {
+  display: inline-flex;
+  justify-content: center;
+}
+.ed-item__icon:empty {
+  display: none;
+}
+.ed-item__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.ed-item__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ed-item__note {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+.ed-item:disabled {
+  color: var(--on-surface-muted);
+  cursor: default;
+}
+.ed-item:disabled .ed-item__icon {
+  opacity: 0.5;
+}
+.ed-item:focus-visible,
+.ed-back:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+@media (hover: hover) {
+  .ed-item:enabled:hover,
+  .ed-back:hover {
+    background: var(--bg-overlay-control);
+  }
+}
+.ed-item:enabled:active {
+  background: var(--bg-overlay-control);
+}
+.ed-back {
+  gap: var(--space-1);
+  padding-left: var(--space-1);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+.ed-line {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--line-control);
+  border: 0;
+}
+@media (pointer: coarse) {
+  .ed-item,
+  .ed-back {
+    min-height: 48px;
+  }
+  /* There are no keys to press. */
+  .ed-item .ed-key {
+    display: none;
+  }
+}
+
+.ed-key {
+  display: inline-block;
+  flex: none;
+  padding: 0 var(--space-1h);
+  background: var(--bg-overlay-control);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+  font: var(--type-meta);
+  line-height: 20px;
+  white-space: nowrap;
+}
+.ed-item .ed-key {
+  background: transparent;
+  padding: 0;
+  color: var(--on-surface-muted);
+}
+
+/* The four arrows of the Move menu, as a cross. */
+.move-pad {
+  display: grid;
+  grid-template-areas: '. up .' 'left . right' '. down .';
+  justify-content: center;
+  gap: var(--space-half);
+  padding: var(--space-2) 0;
+}
+/* A section goes up and down only. */
+.move-pad--rows {
+  grid-template-areas: 'up down';
+}
+.move-pad__btn {
+  width: 40px;
+  height: 40px;
+  background: var(--bg-overlay-control);
+  color: var(--on-surface);
+}
+@media (hover: hover) {
+  .move-pad__btn:enabled:hover {
+    background: var(--accent-bg);
+  }
+}
+@media (pointer: coarse) {
+  .move-pad__btn {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* A size, drawn on a small page. */
+.span-picture {
+  display: block;
+  flex: none;
+}
+.span-picture__page {
+  fill: none;
+  stroke: var(--line-required);
+}
+.span-picture__pane {
+  fill: var(--on-surface-variant);
+}
+.ed-item[aria-pressed='true'] .span-picture__pane {
+  fill: var(--accent);
+}

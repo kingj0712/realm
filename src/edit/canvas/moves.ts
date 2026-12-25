@@ -11,7 +11,7 @@ import {
 } from '../../layout/grid';
 import { around, type Point } from './geometry';
 import { swapRects } from './landing';
-import { isSectionHeader, openRows, readingOrder, sectionsOf, type Piece } from './sections';
+import { cleanBreaks, isSectionHeader, openRows, readingOrder, sectionsOf, type Piece } from './sections';
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 export const STEPS: Record<Direction, Point> = {
@@ -114,6 +114,16 @@ export function toSection<T extends Piece>(
   return settle(rest, held, section.top, section.bottom, cols);
 }
 
+// At the end of the tab: in the last band when there is room, else under it. A section
+// always goes under it.
+export function atEnd<T extends Piece>(items: readonly T[], fresh: readonly T[], cols = CANONICAL_COLS): T[] {
+  const end = bottomOf(items);
+  const top = fresh.some((it) => isSectionHeader(it, cols))
+    ? end
+    : Math.max(0, ...cleanBreaks(items).filter((y) => y < end));
+  return settle(items, fresh, top, end, cols);
+}
+
 // After a pane: the next place from its row on, in its section if there is room. Without
 // one: at the end.
 export function after<T extends Piece>(
@@ -123,7 +133,7 @@ export function after<T extends Piece>(
   cols = CANONICAL_COLS,
 ): T[] {
   const own = id === null ? undefined : items.find((it) => it.id === id);
-  if (!own) return settle(items, fresh, bottomOf(items), bottomOf(items), cols);
+  if (!own) return atEnd(items, fresh, cols);
   const section = sectionsOf(items, cols).find((s) => s.items.includes(own));
   return settle(items, fresh, own.y, section?.bottom ?? bottomOf(items), cols);
 }

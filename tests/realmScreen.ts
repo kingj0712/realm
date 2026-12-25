@@ -65,13 +65,31 @@ export class RealmScreen {
   async expectTabs(names: string[]) {
     await expect(this.page.locator('.tab-bar__label')).toHaveText(names);
   }
+  // The commands of edit mode, at the bottom of the screen.
+  get dock() {
+    return this.page.locator('[data-testid="edit-dock"]');
+  }
   async edit() {
-    await this.page.getByRole('button', { name: 'enter edit mode' }).click();
-    await expect(this.page.locator('[data-testid="edit-banner"]')).toBeVisible();
+    await this.page.getByRole('button', { name: 'Edit this dashboard' }).click();
+    await expect(this.dock).toBeVisible();
   }
   async done() {
-    await this.page.locator('[data-testid="edit-done"]').click();
-    await expect(this.page.locator('[data-testid="edit-banner"]')).toHaveCount(0);
+    await this.page.getByRole('button', { name: 'Done, stop editing' }).click();
+    await expect(this.dock).toHaveCount(0);
+  }
+  // One of the things behind More.
+  async more(what: 'templates' | 'build-from-ha' | 'remap' | 'alarms' | 'snapshots' | 'reset') {
+    await this.page.locator('[data-testid="edit-more"]').click();
+    await this.page.locator(`[data-testid="edit-${what}"]`).click();
+  }
+  async importFile(text: string) {
+    await this.page
+      .locator('[data-testid="edit-import-file"]')
+      .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  }
+  // The question before the dashboard is replaced.
+  question(title: string) {
+    return this.page.getByRole('dialog', { name: title });
   }
   // Rename the open tab. The smallest edit that shows on every device.
   async renameOpenTab(name: string) {

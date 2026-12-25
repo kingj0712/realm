@@ -570,7 +570,7 @@ export const SAMPLE_LAYOUTS: SampleLayout[] = [
     id: 'welcome',
     name: 'Welcome',
     description:
-      'First-run intro screen. It needs no entities, only instruction tiles. Re-add any time you want a reminder of what each control does.',
+      'First-run intro screen. It needs no entities, only instructions. Re-add any time you want a reminder of what each control does.',
     build: welcomeLayout,
   },
   {
@@ -591,7 +591,7 @@ export const SAMPLE_LAYOUTS: SampleLayout[] = [
     id: 'showcase',
     name: 'Showcase',
     description:
-      'Curated example of a finished dashboard in seven sections: House Status, Environment, Household, Comfort, Energy, Homestead, Systems. The /components page is the exhaustive tile catalog.',
+      'Curated example of a finished dashboard in seven sections: House Status, Environment, Household, Comfort, Energy, Homestead, Systems. The Components page has every pane there is.',
     build: showcaseLayout,
   },
 ];

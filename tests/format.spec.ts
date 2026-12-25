@@ -299,8 +299,8 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await expect(action).toBeHidden();
     await expect(tile(page, 'value-empty').locator('.missing-state__action')).toBeHidden();
 
-    await page.locator('.shell__edit-toggle').click();
-    await expect(page.locator('[data-testid="edit-banner"]')).toBeVisible();
+    await page.locator('[data-testid="edit-start"]').click();
+    await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
     await expect(action).toBeVisible();
     await expect(tile(page, 'value-empty').locator('.missing-state__action')).toHaveText('Choose device');
     await expect(tile(page, 'value-empty').locator('.missing-state__action')).toBeVisible();
@@ -311,9 +311,9 @@ test.describe('Realm dashboard, formats and missing states', () => {
     await expect(page.locator('.inspector')).toBeVisible();
     await expect(page.locator('.inspector__title')).toHaveText('Value');
 
-    // Leave edit mode with Done: the open Inspector covers the pencil button.
+    // Done is above the Inspector, so it can always be pressed.
     await page.locator('[data-testid="edit-done"]').click();
-    await expect(page.locator('[data-testid="edit-banner"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
     await expect(action).toBeHidden();
   });
 

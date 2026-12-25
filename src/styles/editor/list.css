@@ -1,0 +1,114 @@
+/* Edit mode on a narrow screen: the panes as a list (visual-language.md 9.3). */
+.canvas-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0 var(--space-3);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.canvas-list__says {
+  color: var(--on-surface);
+}
+.canvas-list__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list-row {
+  background: var(--bg-pane);
+  border: 1px solid var(--line-edge);
+  border-radius: var(--radius-md);
+}
+.list-row.is-open {
+  border-color: var(--edit);
+}
+.list-row__line {
+  display: flex;
+  align-items: center;
+}
+.list-row__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.list-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.list-row__name,
+.list-row__type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-row__name {
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+.list-row__type {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+/* 48px each, whatever the pointer: they stand side by side at the edge of the screen. */
+.list-row__step {
+  width: 48px;
+  height: 48px;
+}
+
+/* A header is a line of text, as on the dashboard, and its section stands under it. */
+.list-row--header {
+  margin-top: var(--space-3);
+  background: transparent;
+  border-color: transparent;
+}
+.list-row--header:first-child {
+  margin-top: 0;
+}
+.list-row--header .list-row__name {
+  font: var(--type-title);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+
+.list-row__open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-3);
+}
+/* The pane as this screen shows it: at its own width, which can be the whole one. */
+.list-row__pane {
+  max-width: calc(100% + 2 * var(--space-3));
+  margin: 0 calc(-1 * var(--space-3));
+}
+.list-row__actions {
+  display: flex;
+  align-self: stretch;
+  gap: var(--space-2);
+}
+.list-row__actions > .btn {
+  flex: 1;
+  height: 48px;
+}
+.list-row__actions > .ed-icon-btn {
+  width: 48px;
+  height: 48px;
+}

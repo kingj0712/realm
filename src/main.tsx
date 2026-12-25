@@ -12,14 +12,18 @@ import chartsCss from './styles/panes/charts.css?inline';
 import environmentCss from './styles/panes/environment.css?inline';
 import listsCss from './styles/panes/lists.css?inline';
 import systemsCss from './styles/panes/systems.css?inline';
+import shellCss from './styles/editor/shell.css?inline';
+import dockCss from './styles/editor/dock.css?inline';
+import canvasCss from './styles/editor/canvas.css?inline';
+import listCss from './styles/editor/list.css?inline';
+import popoverCss from './styles/editor/popover.css?inline';
+import windowsCss from './styles/editor/windows.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
 import { noteSidebar } from './hass/haSidebar';
 import { dashboardSync } from './state';
-// react-grid-layout ships its own stylesheets — pull them as ?inline so they
-// land inside our Shadow DOM along with the rest of Realm's CSS.
+// react-grid-layout ships its own stylesheet; as ?inline it lands inside our Shadow DOM along with the rest of Realm's CSS.
 import rglCss from 'react-grid-layout/css/styles.css?inline';
-import resizableCss from 'react-resizable/css/styles.css?inline';
 
 // Load Realm's typography at the document level: Barlow Semi Condensed for
 // labels, Barlow for sentences and the mono named by --font-mono-face in
@@ -155,7 +159,13 @@ class RealmPanel extends HTMLElement {
       listsCss,
       systemsCss,
       rglCss,
-      resizableCss,
+      // Behind the grid's own: they change some of its rules.
+      popoverCss,
+      shellCss,
+      dockCss,
+      canvasCss,
+      listCss,
+      windowsCss,
     ].join('\n');
     shadow.appendChild(style);
 

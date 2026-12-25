@@ -82,12 +82,14 @@ interface PaneProps {
   // one: its slots fill a pane, they do not give it a height.
   height?: number;
   className?: string;
+  // Shown, and nothing in it can be pressed: edit mode.
+  inert?: boolean;
   children: ReactNode;
 }
 
 // The box around one tile. Everything that shows a tile puts it in one of
 // these: the dashboard grid, the Components page and the detail modals.
-export const Pane: FC<PaneProps> = ({ initial, nominalHeight, height, className, children }) => {
+export const Pane: FC<PaneProps> = ({ initial, nominalHeight, height, className, inert, children }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const [store] = useState(() =>
     createPaneStore(initial ?? { w: DEFAULT_PANE_BOX.w, h: nominalHeight ?? DEFAULT_PANE_BOX.h }),
@@ -108,6 +110,7 @@ export const Pane: FC<PaneProps> = ({ initial, nominalHeight, height, className,
         ref={ref}
         className={['pane', height != null && 'pane--sized', className].filter(Boolean).join(' ')}
         style={height == null ? undefined : { height }}
+        inert={inert}
         data-pane={size.cls}
         data-pane-h={size.h}
         data-pane-w={size.w}

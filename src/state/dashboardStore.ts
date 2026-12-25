@@ -15,7 +15,8 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LayoutItem } from '../edit/types';
-import { CANONICAL_COLS, collides, findFreeSlot, repairLayout, type LayoutChange } from '../layout/grid';
+import { after } from '../edit/canvas/moves';
+import { CANONICAL_COLS, collides, repairLayout, type LayoutChange } from '../layout/grid';
 import { keepOrders } from '../layout/phoneOrder';
 import { uid } from '../hass/uid';
 import {
@@ -61,9 +62,8 @@ export interface DashboardActions {
   setActiveTabAlarmEntities(entityIds: string[]): void;
 
   // Tile actions apply to the active tab.
+  // A new one goes after the selected pane, or to the end of the tab, and is selected.
   addTile(spec: NewTileSpec): string;
-  removeTile(id: string): void;
-  duplicateTile(id: string): void;
   // coalesceKey groups rapid edits into one undo step (defaults to the tile).
   updateTile(id: string, patch: TilePatch, coalesceKey?: string): void;
   // Replace props on several tiles as ONE undo step (entity remap).
@@ -73,15 +73,19 @@ export interface DashboardActions {
   // works a move out as a pure function (edit/canvas/) and hands it over. Give the same
   // list back for "nothing changed". `key` folds quick repeats together.
   changeItems(change: (items: LayoutItem[]) => LayoutItem[], key?: string): void;
-  // Panes to another tab, where `arrive` puts them among the ones there.
+  // Panes to another tab. `change` gets the panes that stay, the ones of the other tab and
+  // the ones that go there, and gives back both tabs.
   sendToTab(
     ids: readonly string[],
     tabId: string,
-    arrive: (there: LayoutItem[], panes: LayoutItem[]) => LayoutItem[],
+    change: (
+      left: LayoutItem[],
+      there: LayoutItem[],
+      panes: LayoutItem[],
+    ) => { left: LayoutItem[]; there: LayoutItem[] },
   ): void;
-  // Keyboard nudge/resize. No-ops (returns false) when blocked by a neighbor
-  // or the grid edge, so a key press never shoves other tiles around.
-  moveTileBy(id: string, dx: number, dy: number): boolean;
+  // One cell wider or higher. Does nothing (false) when a neighbor or the edge of the
+  // grid is in the way, so a key press never shoves other panes around.
   resizeTileBy(id: string, dw: number, dh: number): boolean;
 
   importLayout(rawText: string): void;
@@ -111,8 +115,6 @@ export interface DashboardStore {
   selectedIds: readonly string[];
   // The one of them when it is the only one: that is the pane whose fields can be shown.
   selectedTileId: string | null;
-  // Tile the grid should scroll to and flash (set by add/duplicate).
-  focusTileId: string | null;
   actions: DashboardActions;
 }
 
@@ -231,24 +233,6 @@ export function createDashboardStore({
       if (still.length < selectedIds.length) set(pick(still));
     };
 
-    const tryReplaceTile = (
-      id: string,
-      fn: (item: LayoutItem) => LayoutItem | null,
-      key: string,
-    ): boolean => {
-      let applied = false;
-      editActiveItems((items) => {
-        const item = items.find((i) => i.id === id);
-        if (!item) return items;
-        const next = fn(item);
-        if (!next || sameRect(item, next)) return items;
-        if (items.some((o) => o.id !== id && collides(o, next))) return items;
-        applied = true;
-        return items.map((o) => (o.id === id ? next : o));
-      }, key);
-      return applied;
-    };
-
     const actions: DashboardActions = {
       // Leaving edit mode drops the selection so the Inspector doesn't
       // reappear on a stale tile next time.
@@ -311,40 +295,11 @@ export function createDashboardStore({
 
       addTile: (spec) => {
         const id = uid();
-        editActiveItems((items) => {
-          const w = Math.min(spec.w, CANONICAL_COLS);
-          // First gap that fits, top-down, instead of always the page bottom.
-          const slot = findFreeSlot(items, w, spec.h, CANONICAL_COLS);
-          return [...items, { id, type: spec.type, ...slot, w, h: spec.h, props: spec.props }];
-        });
-        set({ ...pick([id]), focusTileId: id });
+        const { type, h, props } = spec;
+        const pane: LayoutItem = { id, type, x: 0, y: 0, w: Math.min(spec.w, CANONICAL_COLS), h, props };
+        editActiveItems((items) => after(items, [pane], get().selectedIds.at(-1) ?? null));
+        set(pick([id]));
         return id;
-      },
-
-      removeTile: (id) => {
-        editActiveItems((items) => {
-          const next = items.filter((i) => i.id !== id);
-          return next.length === items.length ? items : next;
-        });
-        keepSelectionValid();
-      },
-
-      duplicateTile: (id) => {
-        const newId = uid();
-        let created = false;
-        editActiveItems((items) => {
-          const src = items.find((i) => i.id === id);
-          if (!src) return items;
-          created = true;
-          // Per-breakpoint overrides are not copied: they would put the copy
-          // exactly on top of the original on those screens.
-          const { layouts: _layouts, ...rest } = src;
-          // Nearest free slot at or below the source's row (right of it when
-          // there's room), never on top of another tile.
-          const slot = findFreeSlot(items, src.w, src.h, CANONICAL_COLS, src.y);
-          return [...items, { ...rest, id: newId, ...slot, props: structuredClone(src.props) }];
-        });
-        if (created) set({ ...pick([newId]), focusTileId: newId });
       },
 
       updateTile: (id, patch, coalesceKey) =>
@@ -398,7 +353,7 @@ export function createDashboardStore({
         keepSelectionValid();
       },
 
-      sendToTab: (ids, tabId, arrive) => {
+      sendToTab: (ids, tabId, change) => {
         edit((doc) => {
           const from = activeTabOf(doc);
           const to = doc.tabs.find((t) => t.id === tabId);
@@ -406,37 +361,27 @@ export function createDashboardStore({
           if (!to || to === from || panes.length === 0) return doc;
           // Their places on a phone belong to the tab they leave.
           const moving = panes.map(({ layouts: _layouts, ...rest }) => rest);
-          const left = from.items.filter((i) => !ids.includes(i.id));
+          const { left, there } = change(
+            from.items.filter((i) => !ids.includes(i.id)),
+            to.items,
+            moving,
+          );
           const without = replaceTab(doc, from.id, (t) => ({ ...t, items: keepOrders(t.items, left) }));
-          return replaceTab(without, to.id, (t) => ({
-            ...t,
-            items: keepOrders(t.items, arrive(t.items, moving)),
-          }));
+          return replaceTab(without, to.id, (t) => ({ ...t, items: keepOrders(t.items, there) }));
         });
         keepSelectionValid();
       },
 
-      moveTileBy: (id, dx, dy) =>
-        tryReplaceTile(
-          id,
-          (it) => {
-            const x = Math.min(Math.max(it.x + dx, 0), CANONICAL_COLS - it.w);
-            const y = Math.max(it.y + dy, 0);
-            return { ...it, x, y };
-          },
-          `nudge:${id}`,
-        ),
-
-      resizeTileBy: (id, dw, dh) =>
-        tryReplaceTile(
-          id,
-          (it) => {
-            const w = Math.min(Math.max(it.w + dw, MIN_W), CANONICAL_COLS - it.x);
-            const h = Math.max(it.h + dh, MIN_H);
-            return { ...it, w, h };
-          },
-          `resize:${id}`,
-        ),
+      resizeTileBy: (id, dw, dh) => {
+        const { items } = activeTabOf(get().history.present);
+        const item = items.find((i) => i.id === id);
+        if (!item) return false;
+        const w = Math.min(Math.max(item.w + dw, MIN_W), CANONICAL_COLS - item.x);
+        const next = { ...item, w, h: Math.max(item.h + dh, MIN_H) };
+        if (sameRect(item, next) || items.some((o) => o.id !== id && collides(o, next))) return false;
+        editActiveItems((list) => list.map((o) => (o.id === id ? next : o)), `resize:${id}`);
+        return true;
+      },
 
       importLayout: (rawText) => {
         // Throws with a user-facing message; the caller shows it.
@@ -515,7 +460,6 @@ export function createDashboardStore({
       snapshots: initial.snapshots,
       isEditing: false,
       ...pick([]),
-      focusTileId: null,
       actions,
     };
   });

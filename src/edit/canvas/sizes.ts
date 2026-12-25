@@ -114,17 +114,10 @@ const fits = (rect: Rect, others: readonly Rect[], cols: number): boolean =>
 
 export type Edge = 'e' | 's' | 'se';
 
-// Where the edge that is dragged can go to from where the pane stands: the sizes of the
-// type that do not touch a neighbor, and the size it has now. Dragging the right edge
-// leaves the height alone and the other way round, so a pane of a height that is no
-// class still gets the widths.
-export function reachableSpans(
-  item: GridItem & { type: string },
-  items: readonly GridItem[],
-  edge: Edge,
-  cols: number,
-): Span[] {
-  const others = items.filter((o) => o.id !== item.id);
+// What the edge that is dragged can go to: the sizes of the type, and the size the pane has
+// now. Dragging the right edge leaves the height alone and the other way round, so a pane
+// of a height that is no class still gets the widths.
+export function offeredSpans(item: GridItem & { type: string }, edge: Edge): Span[] {
   const now = { w: item.w, h: item.h };
   const spans = [now];
   for (const cls of sizesFor(item.type)) {
@@ -134,10 +127,20 @@ export function reachableSpans(
     const known = classOf(span);
     // A width and a height that are both fine need not be fine together.
     if (edge !== 'se' && classOf(now) && (!known || !sizesFor(item.type).includes(known))) continue;
-    if (spans.some((s) => sameSpan(s, span))) continue;
-    if (fits({ x: item.x, y: item.y, ...span }, others, cols)) spans.push(span);
+    if (!spans.some((s) => sameSpan(s, span))) spans.push(span);
   }
   return spans;
+}
+
+// The ones that touch no neighbor and stay on the page, from where the pane stands.
+export function reachableSpans(
+  item: GridItem & { type: string },
+  items: readonly GridItem[],
+  edge: Edge,
+  cols: number,
+): Span[] {
+  const others = items.filter((o) => o.id !== item.id);
+  return offeredSpans(item, edge).filter((span) => fits({ x: item.x, y: item.y, ...span }, others, cols));
 }
 
 // The nearest of them to what the pointer asks for, in px.
