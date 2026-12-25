@@ -1,7 +1,12 @@
+import { partsAt, timeAt } from '../format/zone';
+import { NOT_LOADED, UNKNOWN_COMMAND, codeOf } from './live/link';
+import type { StatisticsSource } from './live/statistics';
 import {
+  DAY_MS,
   DEFAULT_HISTORY_WINDOW_MS,
   HOUR_MS,
   MINUTE_MS,
+  daysOf,
   insertPoint,
   mergeSeries,
   parseNumericState,
@@ -10,8 +15,11 @@ import {
   summarize,
   toSegments,
   trimSeries,
+  type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
+  type HourRow,
+  type MeterKind,
   type RawPoint,
   type StateSegment,
 } from './historySeries';
@@ -53,6 +61,17 @@ const CATCH_UP_OVERLAP_MS = MINUTE_MS;
 // most. The number on the pane is the entity's own and does not wait for it.
 const LONG_SERIES = 5_000;
 export const LONG_SERIES_MS = 5_000;
+// A longer window than this is read from the statistics, an hour in one row, when the
+// entity has any. The recorder has thousands of rows a day, and only ten days of them.
+export const LONG_WINDOW_MS = 3 * DAY_MS;
+// The readings then only have to go back this far, however long the window is. It is far
+// more than the hour that is not in the statistics yet, on purpose: today is made of
+// readings, and the statistics can be asked for as rarely as this:
+const READINGS_MS = DAY_MS;
+export const HOURS_TTL_MS = 12 * HOUR_MS;
+// What the recorder keeps of the readings unless it is told otherwise. Statistics that
+// go back less far than this have nothing to add yet.
+export const RECORDER_KEEPS_MS = 10 * DAY_MS;
 // Guard against a typo in a tile's `points` prop allocating millions of buckets.
 const MAX_BUCKETS = 2000;
 // Snapshots kept per entity before the leftovers are cleared out. Each
@@ -89,6 +108,18 @@ interface SeriesEntry {
   // Failed fetches in a row, 0 after a success. Sets the retry wait and
   // keeps the console to one warning per run of failures.
   failures: number;
+  // The hours of the statistics, null until they were asked for and answered. They may
+  // overlap the points, see hoursBefore().
+  hours: readonly HourRow[] | null;
+  // From when on they were asked for, and when.
+  hoursFrom: number;
+  hoursAt: number;
+  hoursFailedAt: number;
+  hoursFailures: number;
+  // The hours do not do for a long window: there are none (a new sensor, another unit,
+  // refused), or they begin later than the readings may. Then the readings are asked
+  // for over the whole window as well, as they are for an entity without a state_class.
+  short: boolean;
   // When the last tile showing this entity went away, 0 while one is
   // mounted. See HISTORY_IDLE_MS.
   idleSince: number;
@@ -100,14 +131,37 @@ interface Snapshot {
   value: readonly unknown[];
 }
 
-interface Subscriber {
-  listener: () => void;
+interface Window {
   windowMs: number;
+  // It is about the states themselves and not about numbers. The statistics know
+  // nothing of those.
+  states: boolean;
+}
+
+interface Subscriber extends Window {
+  listener: () => void;
+}
+
+// How far back an entity is wanted: its readings, and the hours of the statistics (0 for
+// not at all).
+interface Wanted {
+  readings: number;
+  hours: number;
+}
+
+// The midnights of a stretch of days, for days().
+export interface DaysWanted {
+  count: number;
+  meter: MeterKind | null;
+  // Whose midnight. Undefined for the browser's.
+  zone: string | undefined;
 }
 
 const NO_POINTS: readonly HistoryPoint[] = Object.freeze([]);
 const NO_SEGMENTS: readonly StateSegment[] = Object.freeze([]);
 const NO_SUMMARY: readonly HistorySummary[] = Object.freeze([]);
+const NO_DAYS: readonly HistoryDay[] = Object.freeze([]);
+const NO_HOURS: readonly HourRow[] = Object.freeze([]);
 // Typed mutable because existing tiles take number[]; frozen so a caller
 // that tries to change the shared empty list fails loudly.
 const NO_VALUES = Object.freeze([]) as unknown as number[];
@@ -127,10 +181,18 @@ function retryDelay(failures: number): number {
   return Math.min(HISTORY_RETRY_MS * 2 ** (failures - 1), HISTORY_TTL_MS);
 }
 
+// Both at once, and either may fail or be left out (null). The calls themselves happen
+// right here, before anything is awaited.
+type Asked<T> = (() => Promise<T>) | null;
+const attempt = async <T>(ask: Asked<T>): Promise<T | null> => (ask ? ask() : null);
+const attemptBoth = <A, B>(a: Asked<A>, b: Asked<B>) => Promise.allSettled([attempt(a), attempt(b)]);
+
 const samePoint = (a: HistoryPoint, b: HistoryPoint) =>
   a.t === b.t && a.v === b.v && a.lo === b.lo && a.hi === b.hi;
 const sameSegment = (a: StateSegment, b: StateSegment) =>
   a.state === b.state && a.start === b.start && a.end === b.end;
+const sameDay = (a: HistoryDay, b: HistoryDay) =>
+  a.from === b.from && a.value === b.value && a.today === b.today;
 // Notes to self: the times move with the clock, and a summary whose numbers did
 // not change should not re-render a pane every minute. But the panes decide
 // from the length of the stretch whether there is enough of it to print (see
@@ -153,11 +215,17 @@ const sameSummary = (a: HistorySummary, b: HistorySummary) =>
 //    and timelines are resampled from it on demand.
 //  - A state change appends one point. Nothing is thrown away and refetched.
 //  - Fetches are shared: three panes on one sensor make one call.
+//  - A long window is the hours of the statistics and then the readings. Both are stored
+//    in one go, so a pane never shows the one and a moment later the other.
 export class HistoryCache {
   private demoProvider: DemoHistoryProvider | null = null;
   private liveProvider: LiveHistoryProvider | null = null;
+  private statistics: StatisticsSource | null = null;
+  private watchLink: ((listener: (up: boolean) => void) => () => void) | null = null;
+  private offLink: (() => void) | null = null;
   private series = new Map<string, SeriesEntry>();
-  private inflight = new Map<string, { from: number; promise: Promise<void> }>();
+  // Infinity for what was not asked for.
+  private inflight = new Map<string, { from: number; hoursFrom: number; promise: Promise<void> }>();
   private snapshots = new Map<string, Map<string, Snapshot>>();
   private valueLists = new WeakMap<readonly HistoryPoint[], number[]>();
   private subscribers = new Map<string, Set<Subscriber>>();
@@ -185,10 +253,25 @@ export class HistoryCache {
     this.resetAll();
   }
 
+  // `watchLink` says when the connection is back (LiveLink.watch).
+  setStatistics(source: StatisticsSource, watchLink: (listener: (up: boolean) => void) => () => void): void {
+    this.statistics = source;
+    this.watchLink = watchLink;
+  }
+
   // Live entities fall back to generated history when HA gave us no way to
   // fetch the real thing (same rule the store had before).
   private usesLive(entityId: string): boolean {
     return this.liveProvider != null && this.isLiveEntity(entityId);
+  }
+
+  private usesHours(entityId: string, { windowMs, states }: Window): boolean {
+    return (
+      windowMs > LONG_WINDOW_MS &&
+      !states &&
+      this.usesLive(entityId) &&
+      this.statistics?.covers(entityId) === true
+    );
   }
 
   // ---- reads -------------------------------------------------------------
@@ -204,10 +287,9 @@ export class HistoryCache {
   // bucket size divides the zone's UTC offset: hourly buckets start on the
   // hour in whole-hour zones (on :30 in India), and DAY buckets start at UTC
   // midnight, which is 19:00 or 20:00 the evening before in Michigan. Every
-  // caller today uses sub-day buckets, where that does no harm. Before
-  // anything draws one bar per day, build the edges from local midnights
-  // (new Date(y, m, d), so DST days come out 23 or 25 hours long); fixed
-  // 24 h buckets on this grid would count Wednesday evening as Thursday.
+  // caller uses sub-day buckets, where that does no harm. A figure per day is
+  // days(), which knows the midnights; fixed 24 h buckets on this grid would
+  // count Wednesday evening as Thursday.
   points(
     entityId: string,
     buckets: number = 24,
@@ -220,10 +302,10 @@ export class HistoryCache {
       windowMs,
       `p:${windowMs}:${count}`,
       NO_POINTS,
-      (series, now) => {
+      (series, now, hours) => {
         const bucketMs = windowMs / count;
         const gridEnd = Math.ceil(now / bucketMs) * bucketMs;
-        return resample(series, gridEnd - windowMs, gridEnd, count, now);
+        return resample(series, gridEnd - windowMs, gridEnd, count, now, hours);
       },
       samePoint,
     );
@@ -252,6 +334,7 @@ export class HistoryCache {
       NO_SEGMENTS,
       (series, now) => toSegments(series, now - windowMs, now),
       sameSegment,
+      true,
     );
   }
 
@@ -265,16 +348,40 @@ export class HistoryCache {
       windowMs,
       `h:${span}`,
       NO_SUMMARY,
-      (series, now) => {
+      (series, now, hours) => {
         // `now` is the snapshot clock, up to a minute ahead. Taking the day
         // from it would start a new day a minute early.
         const start = span === 'today' ? startOfLocalDay(now - HISTORY_TICK_MS) : now - windowMs;
-        const result = summarize(series, start, now);
+        const result = summarize(series, start, now, hours);
         return result ? [result] : [];
       },
       sameSummary,
     );
     return found[0] ?? null;
+  }
+
+  // A figure per day, today last, see daysOf(). Or why there is none: "no days recorded"
+  // is something else than "not asked yet", and a pane says the one and not the other.
+  days(entityId: string, { count, meter, zone }: DaysWanted): readonly HistoryDay[] | 'waiting' | 'error' {
+    const entry = this.series.get(entityId);
+    if (entityId && this.usesLive(entityId) && !entry?.hours?.length && !isAnswered(entry)) {
+      return entry && entry.failures > 0 ? 'error' : 'waiting';
+    }
+    return this.read(
+      entityId,
+      daysWindow(count),
+      `d:${count}:${meter}:${zone}`,
+      NO_DAYS,
+      (series, now, hours) => {
+        // The day of the wall clock, as in summary().
+        const { year, month, day } = partsAt(now - HISTORY_TICK_MS, zone);
+        const midnights = Array.from({ length: count }, (_, i) =>
+          timeAt(zone, year, month, day - (count - 1 - i)),
+        );
+        return daysOf(series, midnights, now, meter, hours);
+      },
+      sameDay,
+    );
   }
 
   // Shared read path. The result is memoised on (series version, minute
@@ -286,8 +393,9 @@ export class HistoryCache {
     windowMs: number,
     key: string,
     empty: readonly T[],
-    compute: (series: readonly RawPoint[], now: number) => T[],
+    compute: (series: readonly RawPoint[], now: number, hours: readonly HourRow[]) => T[],
     same: (a: T, b: T) => boolean,
+    states = false,
   ): readonly T[] {
     if (!entityId || !(windowMs > 0)) return empty;
     // Demo history is generated on the spot (synchronous and repeatable, so
@@ -296,7 +404,15 @@ export class HistoryCache {
     const entry = this.usesLive(entityId)
       ? this.series.get(entityId)
       : this.seedDemo(entityId, windowMs, Date.now());
-    if (!entry || entry.points.length === 0) return empty;
+    if (!entry) return empty;
+    let hours = NO_HOURS;
+    if (this.usesHours(entityId, { windowMs, states })) {
+      // A day of a month, and the month a moment later, is a chart that jumps. The pane
+      // says what it says without a history until both are in.
+      if (!entry.hours && !entry.short) return empty;
+      hours = hoursBefore(entry);
+    }
+    if (entry.points.length + hours.length === 0) return empty;
 
     // +1 so the snapshot clock is always ahead of the wall clock: a point
     // appended this very millisecond still lands inside the window.
@@ -312,9 +428,9 @@ export class HistoryCache {
     // HA stamps points with its own clock. If this device's clock runs
     // behind, the newest point would sit past "now" and vanish, so the
     // window is stretched to include it.
-    const newest = entry.points[entry.points.length - 1].t;
+    const newest = entry.points[entry.points.length - 1]?.t ?? 0;
     const now = Math.max(slot * HISTORY_TICK_MS, newest + 1);
-    const fresh = compute(entry.points, now);
+    const fresh = compute(entry.points, now, hours);
     let value: readonly T[] = fresh.length > 0 ? fresh : empty;
     if (hit && sameList(hit.value as readonly T[], fresh, same)) value = hit.value as readonly T[];
     if (cached.size >= MAX_SNAPSHOTS_PER_ENTITY) {
@@ -382,17 +498,27 @@ export class HistoryCache {
     // some sensors stamp every reading.
     if (!entry || !this.usesLive(entityId) || parseNumericState(state) != null) return;
     entry.behind = true;
-    if (this.subscribers.has(entityId)) void this.load(entityId, this.wantedWindow(entityId));
+    this.refresh(entityId);
+  }
+
+  // Something may have happened that nobody told us, and whatever was refused may have
+  // been refused because of it.
+  private reconnected(): void {
+    for (const [entityId, entry] of this.series) {
+      if (!this.usesLive(entityId)) continue;
+      entry.behind = true;
+      entry.failures = 0;
+      entry.hoursFailures = 0;
+      this.refresh(entityId);
+    }
   }
 
   // Forget one entity's history (it switched from demo to live, so the
   // generated series under it is fiction now). Mounted tiles are reloaded.
   reset(entityId: string): void {
     this.drop(entityId);
-    if (this.subscribers.has(entityId)) {
-      void this.load(entityId, this.wantedWindow(entityId));
-      this.notify(entityId);
-    }
+    this.refresh(entityId);
+    this.notify(entityId);
   }
 
   private resetAll(): void {
@@ -400,7 +526,7 @@ export class HistoryCache {
     this.inflight.clear();
     this.snapshots.clear();
     for (const entityId of [...this.subscribers.keys()]) {
-      void this.load(entityId, this.wantedWindow(entityId));
+      this.refresh(entityId);
       this.notify(entityId);
     }
   }
@@ -432,6 +558,12 @@ export class HistoryCache {
       failedAt: 0,
       failures: 0,
       behind: false,
+      hours: null,
+      hoursFrom: Infinity,
+      hoursAt: 0,
+      hoursFailedAt: 0,
+      hoursFailures: 0,
+      short: false,
       // A series made by a bare read or load(), with no tile mounted, is
       // idle from the start.
       idleSince: this.subscribers.has(entityId) ? 0 : Date.now(),
@@ -500,75 +632,170 @@ export class HistoryCache {
   // Callers that arrive while a fetch is out get that same promise back.
   load(entityId: string, windowMs: number = DEFAULT_HISTORY_WINDOW_MS): Promise<void> {
     if (!entityId || !(windowMs > 0)) return DONE;
-    const now = Date.now();
-    if (!this.usesLive(entityId)) {
-      this.seedDemo(entityId, windowMs, now);
-      return DONE;
-    }
-    const entry = this.series.get(entityId) ?? this.createEntry(entityId, windowMs);
-    if (windowMs > entry.windowMs) entry.windowMs = windowMs;
-
-    let from: number;
-    if (entry.coveredFrom > now - windowMs) {
-      // First load, or someone asked for a longer window than we hold.
-      from = now - windowMs;
-    } else if (now - entry.syncedAt >= (entry.behind ? HISTORY_TICK_MS : HISTORY_TTL_MS)) {
-      // Top-up: only the stretch since the last sync, not the whole window.
-      from = entry.syncedAt - CATCH_UP_OVERLAP_MS;
-    } else {
-      return DONE;
-    }
-    const pending = this.inflight.get(entityId);
-    if (pending && pending.from <= from) return pending.promise;
-    if (entry.failures > 0 && now - entry.failedAt < retryDelay(entry.failures) - RETRY_SLACK_MS) {
-      return DONE;
-    }
-    return this.fetch(entityId, entry, from, now);
+    return this.bring(entityId, [{ windowMs, states: false }]);
   }
 
-  private fetch(entityId: string, entry: SeriesEntry, from: number, startedAt: number): Promise<void> {
-    const provider = this.liveProvider;
-    if (!provider) return DONE;
-    let request: Promise<RawPoint[]>;
-    try {
-      // Called right here, not in a later microtask, so the in-flight entry
-      // exists before any other caller can ask.
-      request = Promise.resolve(provider(entityId, from, startedAt));
-    } catch (error) {
-      request = Promise.reject(error);
+  // For what the mounted tiles want.
+  private refresh(entityId: string): void {
+    if (this.subscribers.has(entityId)) void this.bring(entityId);
+  }
+
+  private bring(entityId: string, more: readonly Window[] = []): Promise<void> {
+    const now = Date.now();
+    const wanted = this.wanted(entityId, more);
+    if (!this.usesLive(entityId)) {
+      this.seedDemo(entityId, wanted.readings, now);
+      return DONE;
     }
-    const finish = () => {
+    const entry = this.series.get(entityId) ?? this.createEntry(entityId, wanted.readings);
+    if (wanted.readings > entry.windowMs) entry.windowMs = wanted.readings;
+
+    let from = this.readingsDue(entry, wanted.readings, now);
+    const hoursFrom = this.hoursDue(entry, wanted.hours, now);
+    if (from == null && hoursFrom == null) return DONE;
+    const pending = this.inflight.get(entityId);
+    if (pending) {
+      const hasReadings = pending.from <= (from ?? Infinity);
+      const hasHours = pending.hoursFrom <= (hoursFrom ?? Infinity);
+      if (hasReadings && hasHours) return pending.promise;
+      // Half of it is on its way: the day of a pane is out, and a month is opened. The
+      // rest is asked for after that, or the day would be asked for twice.
+      if ((from != null && hasReadings) || (hoursFrom != null && hasHours)) {
+        return pending.promise.then(() => this.bring(entityId, more));
+      }
+    }
+    if (entry.failures > 0 && now - entry.failedAt < retryDelay(entry.failures) - RETRY_SLACK_MS) from = null;
+    if (from == null && hoursFrom == null) return DONE;
+    const promise = this.fetch(entityId, entry, from, hoursFrom, now, more).finally(() => {
       if (this.inflight.get(entityId)?.promise === promise) this.inflight.delete(entityId);
-      // False when the series was reset while the request was out; its
-      // answer belongs to a series that no longer exists.
-      return this.series.get(entityId) === entry;
-    };
-    const promise: Promise<void> = request.then(
-      (rows) => {
-        if (!finish()) return;
-        entry.failedAt = 0;
-        entry.failures = 0;
-        entry.behind = false;
-        entry.syncedAt = startedAt;
-        entry.coveredFrom = Math.min(entry.coveredFrom, from);
-        const merged = this.withCurrent(entityId, mergeSeries(entry.points, Array.isArray(rows) ? rows : []));
-        if (merged === entry.points) return;
-        this.commit(entry, merged);
-        this.notify(entityId);
-      },
-      (error) => {
-        if (!finish()) return;
-        entry.failedAt = startedAt;
-        entry.failures += 1;
-        // One line per run of failures. With a dozen trend panes and an
-        // endpoint that is down, a warning per attempt buried the console.
-        if (entry.failures === 1) {
-          console.warn('[realm] history fetch failed, will keep retrying:', entityId, error);
-        }
-      },
-    );
-    this.inflight.set(entityId, { from, promise });
+    });
+    this.inflight.set(entityId, { from: from ?? Infinity, hoursFrom: hoursFrom ?? Infinity, promise });
     return promise;
+  }
+
+  // From when on to ask for readings, null when we have them.
+  private readingsDue(entry: SeriesEntry, windowMs: number, now: number): number | null {
+    // First load, or someone asked for a longer window than we hold.
+    if (entry.coveredFrom > now - windowMs) return now - windowMs;
+    // Top-up: only the stretch since the last sync, not the whole window.
+    if (now - entry.syncedAt >= (entry.behind ? HISTORY_TICK_MS : HISTORY_TTL_MS)) {
+      return entry.syncedAt - CATCH_UP_OVERLAP_MS;
+    }
+    return null;
+  }
+
+  // The same for the hours. All of them every time: it is a row an hour, twice a day, and
+  // somebody may have corrected one.
+  private hoursDue(entry: SeriesEntry, windowMs: number, now: number): number | null {
+    if (windowMs === 0) return null;
+    const from = Math.floor((now - windowMs) / HOUR_MS) * HOUR_MS;
+    if (entry.hoursFrom <= from && now - entry.hoursAt < HOURS_TTL_MS) return null;
+    const { hoursFailures: failures, hoursFailedAt } = entry;
+    if (failures > 0 && now - hoursFailedAt < retryDelay(failures) - RETRY_SLACK_MS) return null;
+    return from;
+  }
+
+  private async fetch(
+    entityId: string,
+    entry: SeriesEntry,
+    from: number | null,
+    hoursFrom: number | null,
+    startedAt: number,
+    more: readonly Window[],
+  ): Promise<void> {
+    const provider = this.liveProvider;
+    if (!provider) return;
+    // False when the series was reset while the request was out; its
+    // answer belongs to a series that no longer exists.
+    const isMine = () => this.series.get(entityId) === entry;
+    const readings = (since: number) => () => provider(entityId, since, startedAt);
+    const [first, hours] = await attemptBoth(
+      from == null ? null : readings(from),
+      hoursFrom == null ? null : () => this.statistics!.hours(entityId, hoursFrom),
+    );
+    if (!isMine()) return;
+    let rows = first;
+    let changed = false;
+    if (hoursFrom != null) {
+      changed = this.takeHours(entityId, entry, hours, hoursFrom, startedAt);
+      // Without the statistics it takes more readings than were asked for. Only now, or
+      // every pane would ask for ten days of them to be on the safe side.
+      const since = startedAt - this.wanted(entityId, more).readings;
+      if (rows.status === 'fulfilled' && since < Math.min(entry.coveredFrom, from ?? Infinity)) {
+        from = since;
+        // Or they would be dropped again as soon as they are in.
+        entry.windowMs = Math.max(entry.windowMs, startedAt - since);
+        [rows] = await attemptBoth(readings(since), null);
+        if (!isMine()) return;
+      }
+    }
+    if (from != null) changed = this.takeReadings(entityId, entry, rows, from, startedAt) || changed;
+    if (changed) this.notify(entityId);
+  }
+
+  // These two store an answer, or that there was none. True when a pane can see it.
+  private takeReadings(
+    entityId: string,
+    entry: SeriesEntry,
+    answer: PromiseSettledResult<RawPoint[] | null>,
+    from: number,
+    startedAt: number,
+  ): boolean {
+    // The first answer is news whatever is in it, see days().
+    const isFirst = !isAnswered(entry);
+    if (answer.status === 'rejected') {
+      entry.failedAt = startedAt;
+      entry.failures += 1;
+      // One line per run of failures. With a dozen trend panes and an
+      // endpoint that is down, a warning per attempt buried the console.
+      if (entry.failures === 1) {
+        console.warn('[realm] history fetch failed, will keep retrying:', entityId, answer.reason);
+      }
+      return isFirst;
+    }
+    entry.failedAt = 0;
+    entry.failures = 0;
+    entry.behind = false;
+    entry.syncedAt = startedAt;
+    entry.coveredFrom = Math.min(entry.coveredFrom, from);
+    const rows = Array.isArray(answer.value) ? answer.value : [];
+    const merged = this.withCurrent(entityId, mergeSeries(entry.points, rows));
+    if (merged === entry.points) return isFirst;
+    this.commit(entry, merged);
+    return true;
+  }
+
+  private takeHours(
+    entityId: string,
+    entry: SeriesEntry,
+    answer: PromiseSettledResult<HourRow[] | null>,
+    from: number,
+    startedAt: number,
+  ): boolean {
+    if (answer.status === 'rejected') {
+      entry.hoursFailedAt = startedAt;
+      entry.hoursFailures += 1;
+      const code = codeOf(answer.reason);
+      if (entry.hoursFailures === 1 && code !== UNKNOWN_COMMAND && code !== NOT_LOADED) {
+        console.warn('[realm] statistics refused, will keep trying:', entityId, answer.reason);
+      }
+      // What is there stays. Without anything the readings have to do, as far as they go.
+      if (entry.hours || entry.short) return false;
+      entry.short = true;
+      entry.version = this.nextVersion();
+      return true;
+    }
+    const hours = answer.value ?? [];
+    const first = hours.length > 0 ? hours[0].from : Infinity;
+    entry.hours = hours;
+    entry.hoursFrom = from;
+    entry.hoursAt = startedAt;
+    entry.hoursFailures = 0;
+    entry.short = first > Math.max(from + DAY_MS, startedAt - RECORDER_KEEPS_MS);
+    entry.version = this.nextVersion();
+    // The readings that were kept in their place can go.
+    if (this.subscribers.has(entityId)) entry.windowMs = this.wanted(entityId).readings;
+    return true;
   }
 
   // ---- subscriptions -----------------------------------------------------
@@ -577,28 +804,33 @@ export class HistoryCache {
   // the load, keeps the series fresh, and calls `listener` whenever a read
   // might return something new. While anything is subscribed one shared
   // timer ticks once a minute (no per-tile timers).
+  // `states` is for a timeline: it needs every state of the window, also of a long one.
   subscribe(
     entityId: string,
     listener: () => void,
     windowMs: number = DEFAULT_HISTORY_WINDOW_MS,
+    states: boolean = false,
   ): () => void {
-    const subscriber: Subscriber = { listener, windowMs };
+    const subscriber: Subscriber = { listener, windowMs, states };
     let set = this.subscribers.get(entityId);
     if (!set) {
       set = new Set();
       this.subscribers.set(entityId, set);
     }
     set.add(subscriber);
-    if (this.timer == null) this.timer = setInterval(() => this.tick(), HISTORY_TICK_MS);
+    if (this.timer == null) {
+      this.timer = setInterval(() => this.tick(), HISTORY_TICK_MS);
+      this.offLink = this.watchLink?.((up) => up && this.reconnected()) ?? null;
+    }
     // Generated history is there at once, and seeding it has to raise the
     // retention before the next state change (see seedDemo).
     if (this.usesLive(entityId)) this.loadSoon(entityId);
-    else void this.load(entityId, windowMs);
+    else this.refresh(entityId);
     const held = this.series.get(entityId);
     if (held) {
       // A tile is showing this entity again: stop the idle clock.
       held.idleSince = 0;
-      held.windowMs = Math.max(held.windowMs, windowMs);
+      held.windowMs = Math.max(held.windowMs, this.wanted(entityId).readings);
     }
 
     return () => {
@@ -609,13 +841,15 @@ export class HistoryCache {
       if (entry) {
         // Retention follows the tiles still mounted, so closing a long-range
         // view lets the extra points age out again.
-        entry.windowMs = this.wantedWindow(entityId);
+        entry.windowMs = this.wanted(entityId).readings;
         // That was the last tile: start the idle clock (see record()).
         if (current.size === 0) entry.idleSince = Date.now();
       }
       if (this.subscribers.size === 0 && this.timer != null) {
         clearInterval(this.timer);
         this.timer = null;
+        this.offLink?.();
+        this.offLink = null;
       }
     };
   }
@@ -630,18 +864,23 @@ export class HistoryCache {
     this.queued.add(entityId);
     void Promise.resolve().then(() => {
       this.queued.delete(entityId);
-      if (this.subscribers.has(entityId)) void this.load(entityId, this.wantedWindow(entityId));
+      this.refresh(entityId);
     });
   }
 
-  // Largest window any mounted tile wants for this entity (the default when
-  // nothing is mounted).
-  private wantedWindow(entityId: string): number {
-    let wanted = 0;
-    this.subscribers.get(entityId)?.forEach((subscriber) => {
-      if (subscriber.windowMs > wanted) wanted = subscriber.windowMs;
-    });
-    return wanted > 0 ? wanted : DEFAULT_HISTORY_WINDOW_MS;
+  // The largest windows the mounted tiles want of this entity (the default when nothing is
+  // mounted), and `more` on top of them.
+  private wanted(entityId: string, more: readonly Window[] = []): Wanted {
+    const wanted: Wanted = { readings: 0, hours: 0 };
+    const short = this.series.get(entityId)?.short === true;
+    for (const window of [...(this.subscribers.get(entityId) ?? []), ...more]) {
+      const { windowMs } = window;
+      const usesHours = this.usesHours(entityId, window);
+      if (usesHours) wanted.hours = Math.max(wanted.hours, windowMs);
+      wanted.readings = Math.max(wanted.readings, usesHours && !short ? READINGS_MS : windowMs);
+    }
+    if (wanted.readings === 0) wanted.readings = DEFAULT_HISTORY_WINDOW_MS;
+    return wanted;
   }
 
   private notify(entityId: string): void {
@@ -654,8 +893,27 @@ export class HistoryCache {
   // mounted tile re-read, so windows keep sliding even when a sensor is idle.
   private tick(): void {
     for (const entityId of [...this.subscribers.keys()]) {
-      void this.load(entityId, this.wantedWindow(entityId));
+      this.refresh(entityId);
       this.notify(entityId);
     }
   }
+}
+
+// Has the recorder told us anything? What came in by itself since does not count.
+const isAnswered = (entry: SeriesEntry | undefined): boolean =>
+  entry !== undefined && entry.coveredFrom !== Infinity;
+
+// An hour on top: the clocks may have gone back in between, and the first day is to be
+// there from its midnight.
+export const daysWindow = (count: number): number => count * DAY_MS + HOUR_MS;
+
+// The hours up to where the readings begin. The hour in which they begin is one of them,
+// and the readings then count from its end (eachStretch in historySeries.ts), so nothing
+// is there twice and nothing is missing.
+function hoursBefore({ hours, points, coveredFrom }: SeriesEntry): readonly HourRow[] {
+  if (!hours) return NO_HOURS;
+  // The recorder was asked from coveredFrom on. What it had may begin later.
+  const since = Math.max(coveredFrom, points[0]?.t ?? Infinity);
+  const end = hours.findIndex((hour) => hour.from >= since);
+  return end < 0 ? hours : hours.slice(0, end);
 }
