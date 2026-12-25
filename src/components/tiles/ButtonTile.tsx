@@ -10,9 +10,12 @@ import {
   type ServiceCall,
 } from './buttonActions';
 import { useQuestion } from './useQuestion';
+import { useDateWord } from './useDateWord';
 import { useEntityDisplay, useHassEnv } from '../../hass';
+import { factsOf } from './facts';
 import { ownWord, stateText } from '../../format/stateText';
 import { formatSince } from '../../format/time';
+import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
 import {
@@ -22,6 +25,7 @@ import {
   DAYS_MIN,
   MOVE,
   StateWord,
+  Stats,
   TILT,
   askedText,
   asksFirst,
@@ -30,6 +34,7 @@ import {
   isPending,
   isRestState,
   lampIcons,
+  positionOf,
   useCommand,
   useLampLead,
   usePaneSize,
@@ -76,7 +81,7 @@ const STATES: Record<string, { all: readonly string[]; active: string }> = {
 const ON_OFF = { all: ['on', 'off'], active: 'on' } as const;
 // For half a phone, where the whole word would be cut.
 const SHORT: Record<string, Record<string, string>> = {
-  update: { on: 'Update' },
+  update: { on: 'Update', off: 'Up to date' },
   alarm_control_panel: {
     triggered: 'Alarm',
     armed_home: 'Armed',
@@ -86,6 +91,18 @@ const SHORT: Record<string, Record<string, string>> = {
     armed_custom_bypass: 'Armed',
   },
 };
+
+// Open says nothing about how far, and a valve can be open a third. Installing takes a
+// while, and some say how much of it is done.
+function howFar(entity: HassEntity): string | undefined {
+  const domain = domainOf(entity.entity_id);
+  if (domain === 'update') {
+    const { in_progress: busy, update_percentage: done } = entity.attributes;
+    return busy === true && typeof done === 'number' ? `${Math.round(done)}% done` : undefined;
+  }
+  const at = domain === 'cover' || domain === 'valve' ? positionOf(entity) : null;
+  return at != null && at > 0 && at < 100 ? `${at}% open` : undefined;
+}
 
 // A state and the one thing to do about it: a garage door, a lock, a scene. The
 // word says how it is, the button says what a press will do.
@@ -114,6 +131,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   // 'unknown' is a button nobody has pressed yet, not one that is broken.
   const missing = pressOnly && display.missing?.kind === 'no-data' ? null : display.missing;
   const live = missing ? null : entity;
+  const date = useDateWord(live);
 
   const domain = domainOf(entityId);
   const describe = (state: string): { text: string; status: TileStatus } => {
@@ -133,6 +151,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   const set = STATES[domain] ?? (state === 'on' || state === 'off' ? ON_OFF : null);
   const words = set ? set.all.map((s) => describe(s).text) : [describe(state).text];
   const story = useStateStory({
+    note: live ? howFar(live) : undefined,
     entity: pressOnly ? null : live,
     describe: (s) => ({ text: describe(s).text, tone: isRestState(s) ? 'rest' : 'active' }),
     activeWord: set ? describe(set.active).text : undefined,
@@ -166,9 +185,10 @@ export const ButtonTile: FC<ButtonTileProps> = ({
     return <MissingTile label={friendly} icon={icon} state={missing ?? display.missing!} />;
   }
 
+  const facts = factsOf(live, locale);
   const active = !pressOnly && !isRestState(state);
   const wrong = now.status === 'warn' || now.status === 'alarm' ? now.status : null;
-  const icons = lampIcons(icon, entityId);
+  const icons = lampIcons(icon, live);
   const brief = states?.[state]?.pill ? undefined : SHORT[domain]?.[state];
 
   // The service stands in for a value: it says which of two buttons is waiting.
@@ -215,8 +235,8 @@ export const ButtonTile: FC<ButtonTileProps> = ({
               icon={<Icon path={active ? icons.iconOn : icons.icon} />}
             />
             <StateWord
-              text={now.text}
-              words={words}
+              text={date ?? now.text}
+              words={date ? undefined : words}
               short={brief ? { text: brief } : undefined}
               active={active}
               lead={lead}
@@ -225,7 +245,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
         }
         context={line ? <ContextLine>{line}</ContextLine> : undefined}
         flex={roomForDays ? story.flex : undefined}
-        attrs={story.attrs}
+        attrs={facts.length > 0 ? <Stats items={facts} /> : story.attrs}
         // Where the button does not fit beside the word it takes the line under it.
         footerAtS={roomForButton ? 'beside' : 'under'}
         footer={shown.length > 0 ? <>{shown.map(button)}</> : undefined}
@@ -237,7 +257,18 @@ export const ButtonTile: FC<ButtonTileProps> = ({
           pill={now.text}
           command={command}
           onClose={() => setOpen(false)}
-          controls={actions.length > 0 ? <>{actions.map(button)}</> : undefined}
+          controls={
+            actions.length + facts.length > 0 ? (
+              <>
+                {facts.length > 0 && <Stats items={facts} as="cells" />}
+                {facts.length > 0 ? (
+                  <div className="control-row">{actions.map(button)}</div>
+                ) : (
+                  actions.map(button)
+                )}
+              </>
+            ) : undefined
+          }
         />
       )}
       {asked}

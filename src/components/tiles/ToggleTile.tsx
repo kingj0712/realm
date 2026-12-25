@@ -2,13 +2,16 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { Named } from './Named';
+import { useDateWord } from './useDateWord';
 import { useQuestion } from './useQuestion';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { lampColor } from '../../format/color';
-import { stateText } from '../../format/stateText';
+import { stateText, type StateText } from '../../format/stateText';
 import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { Icon } from '../Icon';
 import {
+  Annunciator,
   ContextLine,
   Lamp,
   POWER,
@@ -16,9 +19,13 @@ import {
   Switch,
   asksFirst,
   brightnessOf,
+  canSwitch,
+  isOn,
   isPending,
+  isRestState,
   lampIcons,
   switchCommand,
+  switchStates,
   useCommand,
   useLampLead,
   useStateStory,
@@ -45,20 +52,22 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
   const env = useHassEnv();
   const command = useCommand(entityId);
   const lead = useLampLead();
+  const date = useDateWord(display.entity);
   const [open, setOpen] = useState(false);
   const { ask, question } = useQuestion();
 
-  const describe = (state: string): string =>
+  const read = (state: string): StateText =>
     display.entity
       ? stateText(
           { ...display.entity, state },
           { formatEntityState: env.formatEntityState, language: env.locale?.language },
-        ).text
-      : '';
-  const words = [describe('on'), describe('off')];
+        )
+      : { text: '', status: 'idle' };
+  const describe = (state: string): string => read(state).text;
+  const words = switchStates(entityId).map(describe);
   const story = useStateStory({
     entity: display.missing ? null : display.entity,
-    describe: (state) => ({ text: describe(state), tone: state === 'off' ? 'rest' : 'active' }),
+    describe: (state) => ({ text: describe(state), tone: isRestState(state) ? 'rest' : 'active' }),
     activeWord: words[0],
     quiet: 'No change',
     words,
@@ -71,8 +80,14 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
   const entity = display.entity;
 
-  const on = entity.state !== 'off';
-  const text = describe(entity.state);
+  const on = isOn(entity);
+  // A sensor, a robot, a lock that wants a code: this pane can show it and no more. It had
+  // a lit lamp all the same, and a press on it was an error message.
+  const switches = canSwitch(entity, !on);
+  const active = switches ? on : !isRestState(entity.state);
+  const { text: said, status } = read(entity.state);
+  const text = date ?? said;
+  const icons = lampIcons(icon, entity);
   const pending = isPending(command, POWER);
   const toggle = () => {
     const spec = switchCommand(entityId, !wantsOn(command, on));
@@ -90,21 +105,30 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
       <BaseTile
         entityId={entityId}
         label={friendly}
-        status={on ? 'info' : 'idle'}
+        status={status === 'warn' || status === 'alarm' ? status : active ? 'info' : 'idle'}
+        since={entity.last_changed}
+        indicator={switches ? 'header' : 'body'}
         meta={story.held}
-        command={command}
+        command={switches ? command : undefined}
         onClick={() => setOpen(true)}
         primary={
           <>
-            <Lamp
-              state={on ? 'on' : 'off'}
-              pending={pending}
-              {...lampIcons(icon, entityId)}
-              color={lampColor(entity)}
-              label={friendly}
-              onPress={toggle}
-            />
-            <StateWord text={text} words={words} active={on} lead={lead} />
+            {switches ? (
+              <Lamp
+                state={on ? 'on' : 'off'}
+                pending={pending}
+                {...icons}
+                color={lampColor(entity)}
+                label={friendly}
+                onPress={toggle}
+              />
+            ) : (
+              <Annunciator
+                status={status === 'warn' || status === 'alarm' ? status : active ? 'active' : 'rest'}
+                icon={<Icon path={active ? icons.iconOn : icons.icon} />}
+              />
+            )}
+            <StateWord text={text} words={date ? undefined : words} active={active} lead={lead} />
           </>
         }
         context={<ContextLine>{story.line}</ContextLine>}
@@ -120,19 +144,22 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
           command={command}
           onClose={() => setOpen(false)}
           controls={
-            <Named
-              name="Power"
-              aside={
-                <Switch
-                  on={on}
-                  requested={wantsOn(command, on)}
-                  word={text}
-                  label={friendly}
-                  pending={pending}
-                  onChange={toggle}
-                />
-              }
-            />
+            switches && (
+              <Named
+                // "Power: Locked" is not something a lock says.
+                name={words[0] === 'On' ? 'Power' : 'State'}
+                aside={
+                  <Switch
+                    on={on}
+                    requested={wantsOn(command, on)}
+                    word={text}
+                    label={friendly}
+                    pending={pending}
+                    onChange={toggle}
+                  />
+                }
+              />
+            )
           }
         />
       )}
