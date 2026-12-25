@@ -28,6 +28,8 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const MARK = join(CONFIG_DIR, '.made-by-realm-test-ha');
 const INTEGRATION = resolve('custom_components', 'realm');
+// What the demo integration does not have: house.yaml, and a few devices in Python.
+const HOUSE = resolve('tests_ha', 'house');
 
 // Not default_config: that one looks for devices on the network and talks to the
 // cloud. These are the parts the panel meets.
@@ -40,6 +42,8 @@ homeassistant:
   # Somewhere in Kansas. The demo integration fills in a place when there is none.
   latitude: 38.5
   longitude: -98.5
+  packages:
+    house: !include house.yaml
 
 frontend:
 config:
@@ -71,18 +75,16 @@ panel_custom:
     trust_external_script: false
 `;
 
-// The test house starts in a few seconds. A real one can take a minute, and
-// browsers are back long before it is done. This makes Realm wait, and nothing
-// else: an integration that takes its time, and Realm set up after it.
-const SLOW = 'slow_house';
-async function writeSlowHouse(seconds: number): Promise<void> {
-  const folder = join(CONFIG_DIR, 'custom_components', SLOW);
+// An integration of our own. The manifest is written here and not kept beside the code,
+// because hassfest reads every manifest.json in the repo.
+async function writeIntegration(domain: string, name: string): Promise<string> {
+  const folder = join(CONFIG_DIR, 'custom_components', domain);
   await mkdir(folder, { recursive: true });
   await writeFile(
     join(folder, 'manifest.json'),
     JSON.stringify({
-      domain: SLOW,
-      name: 'Slow house',
+      domain,
+      name,
       version: '1.0.0',
       codeowners: [],
       dependencies: [],
@@ -90,6 +92,23 @@ async function writeSlowHouse(seconds: number): Promise<void> {
       iot_class: 'calculated',
     }),
   );
+  return folder;
+}
+
+async function writeHouse(): Promise<void> {
+  const folder = await writeIntegration('test_house', 'Test house');
+  for (const file of await readdir(HOUSE)) {
+    if (file.endsWith('.py')) await cp(join(HOUSE, file), join(folder, file));
+  }
+  await cp(join(HOUSE, 'house.yaml'), join(CONFIG_DIR, 'house.yaml'));
+}
+
+// The test house starts in a few seconds. A real one can take a minute, and
+// browsers are back long before it is done. This makes Realm wait, and nothing
+// else: an integration that takes its time, and Realm set up after it.
+const SLOW = 'slow_house';
+async function writeSlowHouse(seconds: number): Promise<void> {
+  const folder = await writeIntegration(SLOW, 'Slow house');
   await writeFile(
     join(folder, '__init__.py'),
     `import asyncio
@@ -105,6 +124,7 @@ async def async_setup(hass, config):
 }
 
 export async function writeConfiguration({ yamlPanel = false, slowSeconds = 0 } = {}): Promise<void> {
+  await writeHouse();
   if (slowSeconds > 0) await writeSlowHouse(slowSeconds);
   await writeFile(
     join(CONFIG_DIR, 'configuration.yaml'),
@@ -305,15 +325,14 @@ export async function forgetDashboard(): Promise<void> {
   await addRealm();
 }
 
-export async function addRealm(): Promise<void> {
+// "Add integration", with one form to fill in. Nothing happens when it is there already.
+export async function addIntegration(handler: string, form: Json = {}): Promise<void> {
   const token = await adminToken();
-  const flow = await post<{ flow_id: string }>(
-    '/api/config/config_entries/flow',
-    { handler: 'realm' },
-    token,
-  );
-  await post(`/api/config/config_entries/flow/${flow.flow_id}`, {}, token);
+  const flows = '/api/config/config_entries/flow';
+  const flow = await post<{ flow_id: string }>(flows, { handler }, token);
+  await post(`${flows}/${flow.flow_id}`, form, token);
 }
+export const addRealm = (): Promise<void> => addIntegration('realm');
 
 const ENTRIES = '/api/config/config_entries/entry';
 async function realmEntry(): Promise<string> {
@@ -351,6 +370,10 @@ export const setState = async (entityId: string, state: string): Promise<unknown
     { state, attributes: (await stateOf(entityId)).attributes },
     await adminToken(),
   );
+
+// Something happens in the house, and not in Realm. `data` has the entity_id.
+export const callService = async (name: string, data: Json): Promise<unknown> =>
+  post(`/api/services/${name.replace('.', '/')}`, data, await adminToken());
 
 // One websocket connection, as somebody. Refusals reject with { code, message }.
 export class Socket {

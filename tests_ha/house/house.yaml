@@ -1,0 +1,77 @@
+# What the test house has besides the rooms of the demo integration: the helpers people
+# make themselves, and the devices of house/*.py. A package, so it can have any domain.
+input_boolean:
+  cellar_door:
+    name: Cellar door contact
+input_button:
+  restart_pump:
+    name: Restart pump
+input_number:
+  tank_limit:
+    name: Tank limit
+    min: 0
+    max: 10
+    step: 0.5
+    initial: 4
+input_select:
+  house_mode:
+    name: House mode
+    options: [Home, Away, Asleep]
+timer:
+  oven:
+    name: Oven
+    duration: '00:10:00'
+group:
+  hall:
+    name: Hall
+    entities: [light.bed_light, switch.ac]
+scene:
+  - name: Movie night
+    entities:
+      light.ceiling_lights: { state: 'on', brightness: 77 }
+      light.bed_light: 'off'
+script:
+  good_night:
+    alias: Good night
+    sequence:
+      - action: light.turn_off
+        target: { entity_id: light.ceiling_lights }
+      - delay: 30
+template:
+  - binary_sensor:
+      - name: Cellar door
+        unique_id: cellar_door
+        device_class: door
+        state: "{{ is_state('input_boolean.cellar_door', 'on') }}"
+  - sensor:
+      # Thirty days of statistics are put behind these two (live.spec.ts).
+      - name: Shed temperature
+        unique_id: shed_temperature
+        state: '12.5'
+        unit_of_measurement: '°C'
+        device_class: temperature
+        state_class: measurement
+      - name: Water meter
+        unique_id: water_meter
+        state: '5000'
+        unit_of_measurement: L
+        device_class: water
+        state_class: total_increasing
+      - name: Line download
+        unique_id: line_download
+        state: '412'
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+      - name: Car battery
+        unique_id: car_battery
+        state: '64'
+        unit_of_measurement: '%'
+        device_class: battery
+        state_class: measurement
+lock:
+  - platform: test_house
+switch:
+  - platform: test_house
+todo:
+  - platform: test_house
