@@ -299,16 +299,19 @@ function isReading({ entity_id: id, attributes }: HassEntity): boolean {
 const DETECTORS = new Set(['smoke', 'carbon_monoxide', 'gas', 'moisture', 'safety', 'glass_break']);
 const DOORS = new Set(['door', 'garage_door', 'opening']);
 const WAYS_IN = new Set(['garage', 'door', 'gate']);
-const MAX_WATCHED = 40;
+// It is one question to the recorder, however long the list is. The end is for a house that
+// has a contact on everything.
+const MAX_WATCHED = 120;
 
-// The most important first. -1 = not watched.
+// What there is least of comes first, or a house with a leak sensor under every sink has no
+// room left for its front door. -1 = not watched.
 function rankOf({ entity_id: id, attributes }: HassEntity): number {
   const deviceClass = String(attributes.device_class ?? '');
-  if (id.startsWith('binary_sensor.'))
-    return DETECTORS.has(deviceClass) ? 0 : DOORS.has(deviceClass) ? 1 : -1;
+  if (id.startsWith('alarm_control_panel.')) return 0;
+  if (id.startsWith('lock.')) return 1;
   if (id.startsWith('cover.')) return WAYS_IN.has(deviceClass) ? 2 : -1;
-  if (id.startsWith('lock.')) return 3;
-  return id.startsWith('alarm_control_panel.') ? 4 : -1;
+  if (!id.startsWith('binary_sensor.')) return -1;
+  return DETECTORS.has(deviceClass) ? 3 : DOORS.has(deviceClass) ? 4 : -1;
 }
 
 // Detectors, doors, garages and gates, locks, alarm panels. Not what is hidden in Home

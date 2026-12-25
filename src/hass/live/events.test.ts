@@ -123,6 +123,11 @@ describe('what happened, from the states', () => {
     ).toEqual(['300 Front door closed']);
   });
 
+  it('does not tell a leak that has been there for days as one of today', () => {
+    // The first row of the past is how it was when the day began, also for an alarm.
+    expect(told(leak, [[1440, 'on']])).toEqual([]);
+  });
+
   it('sees through a restart, and sees what changed during it', () => {
     expect(
       told(door, [
@@ -381,7 +386,7 @@ describe('plainText', () => {
 describe('what is watched by itself', () => {
   const make = (id: string, deviceClass?: string) => fakeEntity(id, 'off', { device_class: deviceClass });
 
-  it('is what can matter, the detectors first', () => {
+  it('is what can matter, what there is least of first', () => {
     const house = [
       make('alarm_control_panel.home'),
       make('lock.front'),
@@ -397,24 +402,31 @@ describe('what is watched by itself', () => {
       make('sensor.door_battery', 'battery'),
     ];
     expect(watchedIds(house)).toEqual([
+      'alarm_control_panel.home',
+      'lock.front',
+      'cover.garage',
       'binary_sensor.leak',
       'binary_sensor.smoke',
       'binary_sensor.front',
-      'cover.garage',
-      'lock.front',
-      'alarm_control_panel.home',
     ]);
   });
 
-  it('is forty at most, and not what is hidden or a diagnostic', () => {
-    const doors = Array.from({ length: 60 }, (_, i) => make(`binary_sensor.door_${100 + i}`, 'door'));
+  it('has the front door in a house with a leak sensor under every sink', () => {
+    const leaks = Array.from({ length: 42 }, (_, i) => make(`binary_sensor.leak_${100 + i}`, 'moisture'));
+    const door = make('binary_sensor.front', 'door');
+    const ids = watchedIds([...leaks, door, make('lock.front'), make('alarm_control_panel.home')]);
+    expect(ids).toHaveLength(45);
+    expect(ids).toContain(door.entity_id);
+  });
+
+  it('has an end, and not what is hidden or a diagnostic', () => {
+    const doors = Array.from({ length: 160 }, (_, i) => make(`binary_sensor.door_${100 + i}`, 'door'));
     const ids = watchedIds([make('lock.front'), ...doors, make('binary_sensor.smoke', 'smoke')], {
       'binary_sensor.door_100': { entity_id: 'binary_sensor.door_100', hidden: true },
       'binary_sensor.door_101': { entity_id: 'binary_sensor.door_101', entity_category: 'diagnostic' },
     });
-    expect(ids).toHaveLength(40);
-    expect(ids.slice(0, 2)).toEqual(['binary_sensor.smoke', 'binary_sensor.door_102']);
-    expect(ids).not.toContain('lock.front');
+    expect(ids).toHaveLength(120);
+    expect(ids.slice(0, 3)).toEqual(['lock.front', 'binary_sensor.smoke', 'binary_sensor.door_102']);
   });
 });
 
