@@ -10,6 +10,7 @@ import {
   HistoryCache,
   type DaysWanted,
   type DemoHistoryProvider,
+  type HistoryPhase,
   type LiveHistoryProvider,
 } from './HistoryCache';
 import {
@@ -17,6 +18,7 @@ import {
   type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
+  type HourOfDay,
   type StateSegment,
 } from './historySeries';
 import { LiveLink } from './live/link';
@@ -356,6 +358,16 @@ export class HassStore {
   // A figure per day of the house, see useHistoryDays.
   getHistoryDays(entityId: string, wanted: DaysWanted): readonly HistoryDay[] | 'waiting' | 'error' {
     return this.history.days(entityId, wanted);
+  }
+
+  // The hours of today beside the usual ones, see useHistoryHours.
+  getHistoryHours(entityId: string, wanted: DaysWanted): readonly HourOfDay[] {
+    return this.history.hoursOfDay(entityId, wanted);
+  }
+
+  // Whether all of a window is in, see useHistoryPhase.
+  getHistoryPhase(entityId: string, windowMs: number): HistoryPhase {
+    return this.history.phase(entityId, windowMs);
   }
 
   // Fill the cache for the last `windowMs`. Concurrent callers share one

@@ -47,6 +47,7 @@ export function daysFromList(raw: unknown, now: number, count: number, locale?: 
       return {
         from: new Date(last.getFullYear(), last.getMonth(), last.getDate() - daysAgo).getTime(),
         value: typeof v === 'number' && Number.isFinite(v) ? v : null,
+        ...{ byNow: null, lo: null, hi: null },
         today: daysAgo === 0,
       };
     }),

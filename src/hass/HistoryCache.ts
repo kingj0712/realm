@@ -7,6 +7,7 @@ import {
   HOUR_MS,
   MINUTE_MS,
   daysOf,
+  hoursOfToday,
   insertPoint,
   mergeSeries,
   parseNumericState,
@@ -18,6 +19,7 @@ import {
   type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
+  type HourOfDay,
   type HourRow,
   type MeterKind,
   type RawPoint,
@@ -108,6 +110,8 @@ interface SeriesEntry {
   // Failed fetches in a row, 0 after a success. Sets the retry wait and
   // keeps the console to one warning per run of failures.
   failures: number;
+  // From when on the last one was, Infinity after a success.
+  failedFrom: number;
   // The hours of the statistics, null until they were asked for and answered. They may
   // overlap the points, see hoursBefore().
   hours: readonly HourRow[] | null;
@@ -116,6 +120,7 @@ interface SeriesEntry {
   hoursAt: number;
   hoursFailedAt: number;
   hoursFailures: number;
+  hoursFailedFrom: number;
   // The hours do not do for a long window: there are none (a new sensor, another unit,
   // refused), or they begin later than the readings may. Then the readings are asked
   // for over the whole window as well, as they are for an entity without a state_class.
@@ -161,6 +166,7 @@ const NO_POINTS: readonly HistoryPoint[] = Object.freeze([]);
 const NO_SEGMENTS: readonly StateSegment[] = Object.freeze([]);
 const NO_SUMMARY: readonly HistorySummary[] = Object.freeze([]);
 const NO_DAYS: readonly HistoryDay[] = Object.freeze([]);
+const NO_DAY: readonly HourOfDay[] = Object.freeze([]);
 const NO_HOURS: readonly HourRow[] = Object.freeze([]);
 // Typed mutable because existing tiles take number[]; frozen so a caller
 // that tries to change the shared empty list fails loudly.
@@ -192,7 +198,14 @@ const samePoint = (a: HistoryPoint, b: HistoryPoint) =>
 const sameSegment = (a: StateSegment, b: StateSegment) =>
   a.state === b.state && a.start === b.start && a.end === b.end;
 const sameDay = (a: HistoryDay, b: HistoryDay) =>
-  a.from === b.from && a.value === b.value && a.today === b.today;
+  a.from === b.from &&
+  a.value === b.value &&
+  a.byNow === b.byNow &&
+  a.lo === b.lo &&
+  a.hi === b.hi &&
+  a.today === b.today;
+const sameHour = (a: HourOfDay, b: HourOfDay) =>
+  a.from === b.from && a.value === b.value && a.usual === b.usual;
 // Notes to self: the times move with the clock, and a summary whose numbers did
 // not change should not re-render a pane every minute. But the panes decide
 // from the length of the stretch whether there is enough of it to print (see
@@ -364,11 +377,8 @@ export class HistoryCache {
   // is something else than "not asked yet", and a pane says the one and not the other.
   days(entityId: string, { count, meter, zone }: DaysWanted): readonly HistoryDay[] | 'waiting' | 'error' {
     const windowMs = daysWindow(count);
-    if (entityId && this.usesLive(entityId)) {
-      const entry = this.series.get(entityId);
-      if (!entry || !isComplete(entry, windowMs)) return 'waiting';
-      if (!isAnswered(entry) && !entry.hours?.length) return 'error';
-    }
+    const phase = this.phase(entityId, windowMs);
+    if (phase !== 'ready') return phase;
     return this.read(
       entityId,
       windowMs,
@@ -376,14 +386,46 @@ export class HistoryCache {
       NO_DAYS,
       (series, now, hours) => {
         // The day of the wall clock, as in summary().
-        const { year, month, day } = partsAt(now - HISTORY_TICK_MS, zone);
-        const midnights = Array.from({ length: count }, (_, i) =>
-          timeAt(zone, year, month, day - (count - 1 - i)),
-        );
-        return daysOf(series, midnights, now, meter, hours);
+        const { year, month, day, hour, minute } = partsAt(now - HISTORY_TICK_MS, zone);
+        const at = (h: number, m: number) =>
+          Array.from({ length: count }, (_, i) => timeAt(zone, year, month, day - (count - 1 - i), h, m));
+        return daysOf(series, at(0, 0), now, meter, hours, at(hour, minute + 1));
       },
       sameDay,
     );
+  }
+
+  // The hours of today beside the usual ones, see hoursOfToday(). Empty until the days
+  // are there, and for a reading.
+  hoursOfDay(entityId: string, { count, meter, zone }: DaysWanted): readonly HourOfDay[] {
+    const windowMs = daysWindow(count);
+    if (!meter || this.phase(entityId, windowMs) !== 'ready') return NO_DAY;
+    return this.read(
+      entityId,
+      windowMs,
+      `u:${count}:${meter}:${zone}`,
+      NO_DAY,
+      (series, now, hours) => {
+        const { year, month, day } = partsAt(now - HISTORY_TICK_MS, zone);
+        const starts = Array.from({ length: count }, (_, i) =>
+          Array.from({ length: 24 }, (_, h) => timeAt(zone, year, month, day - (count - 1 - i), h)),
+        );
+        return hoursOfToday(series, starts, now, meter, hours);
+      },
+      sameHour,
+    );
+  }
+
+  // Is all of this window there that there is? A pane whose picture changes with it (a
+  // chart that comes, a line that changes) asks, and keeps the place until then.
+  // Notes to self: a shorter stretch that is known already is not the answer. Two weeks of
+  // bars on one tab were four weeks of calendar on the next for a moment, and for good
+  // when Home Assistant refused the rest.
+  phase(entityId: string, windowMs: number): HistoryPhase {
+    if (!entityId || !this.usesLive(entityId)) return 'ready';
+    const entry = this.series.get(entityId);
+    if (!entry) return 'waiting';
+    return phaseOf(entry, Date.now() - windowMs, this.usesHours(entityId, { windowMs, states: false }));
   }
 
   // Shared read path. The result is memoised on (series version, minute
@@ -411,7 +453,7 @@ export class HistoryCache {
     if (this.usesHours(entityId, { windowMs, states })) {
       // A day of a month, and the month a moment later, is a chart that jumps. The pane
       // says what it says without a history until all of it is in.
-      if (!isComplete(entry, windowMs)) return empty;
+      if (phaseOf(entry, Date.now() - windowMs, true) !== 'ready') return empty;
       hours = hoursBefore(entry);
     }
     if (entry.points.length + hours.length === 0) return empty;
@@ -559,12 +601,14 @@ export class HistoryCache {
       syncedAt: 0,
       failedAt: 0,
       failures: 0,
+      failedFrom: Infinity,
       behind: false,
       hours: null,
       hoursFrom: Infinity,
       hoursAt: 0,
       hoursFailedAt: 0,
       hoursFailures: 0,
+      hoursFailedFrom: Infinity,
       short: false,
       // A series made by a bare read or load(), with no tile mounted, is
       // idle from the start.
@@ -679,9 +723,11 @@ export class HistoryCache {
   private readingsDue(entry: SeriesEntry, windowMs: number, now: number): number | null {
     // First load, or someone asked for a longer window than we hold.
     if (entry.coveredFrom > now - windowMs) return now - windowMs;
-    // Top-up: only the stretch since the last sync, not the whole window.
+    // Top-up: only the stretch since the last sync. And never more than the window: a
+    // tablet that wakes up after a week asked for a week of every sensor on the page, and
+    // threw six days of it away.
     if (now - entry.syncedAt >= (entry.behind ? HISTORY_TICK_MS : HISTORY_TTL_MS)) {
-      return entry.syncedAt - CATCH_UP_OVERLAP_MS;
+      return Math.max(entry.syncedAt - CATCH_UP_OVERLAP_MS, now - windowMs);
     }
     return null;
   }
@@ -723,12 +769,20 @@ export class HistoryCache {
       // Without the statistics it takes more readings than were asked for. Only now, or
       // every pane would ask for ten days of them to be on the safe side.
       const since = startedAt - this.wanted(entityId, more).readings;
-      if (rows.status === 'fulfilled' && since < Math.min(entry.coveredFrom, from ?? Infinity)) {
-        from = since;
+      const isLonger = since < Math.min(entry.coveredFrom, from ?? Infinity);
+      const day = from;
+      // Who refuses a day has no month either.
+      if (isLonger) from = since;
+      if (isLonger && rows.status === 'fulfilled') {
         // Or they would be dropped again as soon as they are in.
         entry.windowMs = Math.max(entry.windowMs, startedAt - since);
-        [rows] = await attemptBoth(readings(since), null);
+        const [all] = await attemptBoth(readings(since), null);
         if (!isMine()) return;
+        // Refused. What came first is still the day of the pane beside it.
+        if (all.status === 'rejected' && day != null) {
+          changed = this.takeReadings(entityId, entry, rows, day, startedAt) || changed;
+        }
+        rows = all;
       }
     }
     if (from != null) changed = this.takeReadings(entityId, entry, rows, from, startedAt) || changed;
@@ -743,26 +797,33 @@ export class HistoryCache {
     from: number,
     startedAt: number,
   ): boolean {
-    // The first answer is news whatever is in it, see days().
-    const isFirst = !isAnswered(entry);
+    // Further back than before is news whatever is in it, and so is the first refusal: see
+    // phase().
+    const isNews = from < entry.coveredFrom;
     if (answer.status === 'rejected') {
       entry.failedAt = startedAt;
       entry.failures += 1;
+      entry.failedFrom = from;
       // One line per run of failures. With a dozen trend panes and an
       // endpoint that is down, a warning per attempt buried the console.
       if (entry.failures === 1) {
         console.warn('[realm] history fetch failed, will keep retrying:', entityId, answer.reason);
       }
-      return isFirst;
+      return isNews || entry.failures === 1;
     }
+    // Nobody asked for what happened between the last time and `from`, so what was held
+    // then does not hold until now.
+    const isGap = isAnswered(entry) && from > entry.syncedAt;
+    const held = isGap ? entry.points.filter((point) => point.t >= from) : entry.points;
     entry.failedAt = 0;
     entry.failures = 0;
+    entry.failedFrom = Infinity;
     entry.behind = false;
     entry.syncedAt = startedAt;
-    entry.coveredFrom = Math.min(entry.coveredFrom, from);
+    entry.coveredFrom = isGap ? from : Math.min(entry.coveredFrom, from);
     const rows = Array.isArray(answer.value) ? answer.value : [];
-    const merged = this.withCurrent(entityId, mergeSeries(entry.points, rows));
-    if (merged === entry.points) return isFirst;
+    const merged = this.withCurrent(entityId, mergeSeries(held, rows));
+    if (merged === entry.points) return isNews;
     this.commit(entry, merged);
     return true;
   }
@@ -777,12 +838,13 @@ export class HistoryCache {
     if (answer.status === 'rejected') {
       entry.hoursFailedAt = startedAt;
       entry.hoursFailures += 1;
+      entry.hoursFailedFrom = from;
       const code = codeOf(answer.reason);
       if (entry.hoursFailures === 1 && code !== UNKNOWN_COMMAND && code !== NOT_LOADED) {
         console.warn('[realm] statistics refused, will keep trying:', entityId, answer.reason);
       }
       // What is there stays. Without anything the readings have to do, as far as they go.
-      if (entry.hours || entry.short) return false;
+      if (entry.hours || entry.short) return entry.hoursFailures === 1;
       entry.short = true;
       entry.version = this.nextVersion();
       return true;
@@ -793,6 +855,7 @@ export class HistoryCache {
     entry.hoursFrom = from;
     entry.hoursAt = startedAt;
     entry.hoursFailures = 0;
+    entry.hoursFailedFrom = Infinity;
     entry.short = first > Math.max(from + DAY_MS, startedAt - RECORDER_KEEPS_MS);
     entry.version = this.nextVersion();
     // The readings that were kept in their place can go.
@@ -904,14 +967,20 @@ export class HistoryCache {
 // Has the recorder told us anything? What came in by itself since does not count.
 const isAnswered = (entry: SeriesEntry): boolean => entry.coveredFrom !== Infinity;
 
-// Is everything in that a window this long can get? The hours, or the readings over all of
-// it. When those were refused there is nothing to wait for.
-const isComplete = ({ hours, short, failures, coveredFrom }: SeriesEntry, windowMs: number): boolean =>
-  (hours !== null && !short) || failures > 0 || coveredFrom <= Date.now() - windowMs;
+export type HistoryPhase = 'waiting' | 'ready' | 'error';
 
-// An hour on top: the clocks may have gone back in between, and the first day is to be
-// there from its midnight.
-export const daysWindow = (count: number): number => count * DAY_MS + HOUR_MS;
+// Is everything in that a window from there on can get? The hours, or else the readings
+// over all of it. Refused is what was asked for from there on and did not come.
+function phaseOf(entry: SeriesEntry, from: number, usesHours: boolean): HistoryPhase {
+  const byHours = usesHours && !entry.short;
+  if (byHours && entry.hours !== null && entry.hoursFrom <= from) return 'ready';
+  if (entry.coveredFrom <= from) return 'ready';
+  return (byHours ? entry.hoursFailedFrom : entry.failedFrom) <= from ? 'error' : 'waiting';
+}
+
+// A day on top. The clocks may have gone back in between, and what a meter counted on the
+// first day is told from what it showed before that: an inverter shows nothing all night.
+export const daysWindow = (count: number): number => (count + 1) * DAY_MS;
 
 // The hours up to where the readings begin. The hour in which they begin is one of them,
 // and the readings then count from its end (eachStretch in historySeries.ts), so nothing

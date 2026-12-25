@@ -4,6 +4,7 @@ import {
   HOUR_MS,
   MINUTE_MS,
   daysOf,
+  hoursOfToday,
   insertPoint,
   lastIndexAtOrBefore,
   mergeSeries,
@@ -480,10 +481,11 @@ describe('daysOf', () => {
 
   it('gives a reading its average of the day', () => {
     const days = daysOf(readings([at(0), '10'], [at(1, 12), '20']), midnights, NOW, null);
+    // With its real extremes: the average of a day hides the frost of the night.
     expect(days).toEqual([
-      { from: at(0), value: 10, today: false },
-      { from: at(1), value: 15, today: false },
-      { from: at(2), value: 20, today: true },
+      { from: at(0), value: 10, byNow: null, lo: 10, hi: 10, today: false },
+      { from: at(1), value: 15, byNow: null, lo: 10, hi: 20, today: false },
+      { from: at(2), value: 20, byNow: null, lo: 20, hi: 20, today: true },
     ]);
   });
 
@@ -550,5 +552,88 @@ describe('daysOf', () => {
 
   it('has no days without midnights', () => {
     expect(daysOf([], [], NOW, null)).toEqual([]);
+  });
+
+  // An inverter: 1 kWh an hour from eight to five, and offline from dusk to dawn. Home
+  // Assistant writes no row for an hour in which it was.
+  const solar = (day: number, counts = 1) =>
+    Array.from({ length: 9 }, (_, i) => hour(day * 24 + 8 + i, 0, { used: counts, last: day * 9 + i + 1 }));
+
+  it('knows the days of a meter that is offline every night', () => {
+    const hours = [...solar(-1), ...solar(0), ...solar(1)];
+    const today = readings([at(1, 17), 'unavailable'], [at(2, 8), '18.5'], [at(2, 12), '22']);
+    expect(values(daysOf(today, midnights, NOW, 'up', hours))).toEqual([9, 9, 4]);
+    // The same from readings alone, where the first one in the morning has what was
+    // counted since the last one of the evening.
+    const days = [-1, 0, 1].flatMap((d) =>
+      readings([at(d, 8), String(100 + d * 9)], [at(d, 16), String(108 + d * 9)], [at(d, 17), 'unavailable']),
+    );
+    expect(values(daysOf([...days, ...today.slice(1)], midnights, NOW, 'up'))).toEqual([9, 9, 22]);
+    // And not those of a thermometer, whose average it would be of nine hours.
+    expect(values(daysOf([], midnights, NOW, null, hours))).toEqual([null, null, null]);
+  });
+
+  it('has no day for a meter nobody heard of that day, or that began in the middle of it', () => {
+    const silent = [...solar(-1), ...solar(1)];
+    expect(values(daysOf([], midnights, NOW, 'up', silent))).toEqual([null, 9, null]);
+    expect(values(daysOf([], midnights, NOW, 'up', [...solar(0), ...solar(1)]))).toEqual([null, 9, null]);
+  });
+
+  it('knows what a meter had come to at this time of every day', () => {
+    // It is eight in the evening. Two an hour by day, and ten in the last hour of it.
+    const hours = Array.from({ length: 48 }, (_, i) => hour(i, 0, { used: i % 24 === 23 ? 10 : 2, last: i }));
+    const series = readings([at(1, 23.5), '47'], [at(2, 9), '50'], [at(2, 19.9), '53']);
+    const days = daysOf(series, midnights, NOW, 'up', hours);
+    expect(days.map((d) => d.byNow)).toEqual([40, 40, 6]);
+    expect(values(days)).toEqual([56, 56, 6]);
+    // In the middle of an hour it is its share.
+    const half = daysOf(series, midnights, at(2, 20.5), 'up', hours);
+    expect(half.map((d) => d.byNow)).toEqual([41, 41, 6]);
+    // From readings, those that had come in by then.
+    const raw = readings([at(-1, 1), '0'], [at(0, 20), '7'], [at(0, 20.1), '9'], [at(1, 3), '10']);
+    expect(daysOf(raw, midnights, NOW, 'up').map((d) => d.byNow)).toEqual([0, 1, 0]);
+    // By the clock, where the caller says what that is.
+    const marks = [at(0, 19), at(1, 19), NOW];
+    expect(daysOf(series, midnights, NOW, 'up', hours, marks).map((d) => d.byNow)).toEqual([38, 38, 6]);
+  });
+});
+
+describe('hoursOfToday', () => {
+  const at = (day: number, h = 0) => T + day * DAY_MS + h * HOUR_MS;
+  const starts = (count: number) =>
+    Array.from({ length: count }, (_, d) => Array.from({ length: 24 }, (_, h) => at(d, h)));
+  // Six finished days. Every hour counts its own number, and the hours of day 3 are twice that.
+  const past = Array.from({ length: 6 * 24 }, (_, i) =>
+    hour(i, 0, { used: (i % 24) * (i >= 72 && i < 96 ? 2 : 1), last: i }),
+  );
+  const today: RawPoint[] = [
+    { t: at(5, 23.9), s: '143' },
+    { t: at(6, 1.5), s: '146' },
+    { t: at(6, 2.2), s: '147' },
+  ];
+
+  it('is what was counted in each, beside what is usual', () => {
+    const day = hoursOfToday(today, starts(7), at(6, 2.5), 'up', past);
+    expect(day).toHaveLength(24);
+    expect(day.slice(0, 4).map((h) => h.value)).toEqual([0, 3, 1, null]);
+    expect(day.map((h) => h.from)).toEqual(starts(7)[6]);
+    expect(day[10].usual).toBeCloseTo((10 * 7) / 6);
+  });
+
+  it('calls nothing usual that it has seen four times', () => {
+    const day = hoursOfToday(today, starts(7).slice(2), at(6, 2.5), 'up', past.slice(48));
+    expect(day.map((h) => h.usual)).toEqual(Array(24).fill(null));
+    expect(day[1].value).toBe(3);
+  });
+
+  it('has an empty hour where the clocks go forward, and moves no other', () => {
+    // Day 2 has no two o'clock: it begins where three does.
+    const days = starts(7);
+    days[2][2] = days[2][3];
+    const day = hoursOfToday(today, days, at(6, 2.5), 'up', past);
+    expect(day[2].usual).toBeCloseTo((2 * 6) / 6);
+    // What was counted meanwhile is in the hour before.
+    expect(day[1].usual).toBeCloseTo((1 * 7 + 2) / 6);
+    expect(day[3].usual).toBeCloseTo((3 * 7) / 6);
   });
 });
