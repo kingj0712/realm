@@ -45,7 +45,7 @@ export interface ToggleCell {
 export type AreaCell = ValueCell | BinaryCell | ToggleCell;
 
 export interface AreaRow {
-  label: string;
+  label?: string;
   cells: AreaCell[];
 }
 
@@ -106,6 +106,10 @@ const HEADS: Record<string, string> = {
 // rooms bring them up, and a room without one has a blank there.
 export function tableOf(rows: ReadonlyArray<{ name: string; cells: readonly TableCell[] }>): Table {
   const columns: Column[] = [];
+  // A list of switches, one per row, is no table: they stand under each other whether it is
+  // a lamp or the plug a lamp hangs on, and "Light" over a list of lights says nothing.
+  const isList =
+    rows.length > 1 && rows.every(({ cells: [one, two] }) => one?.cell.type === 'toggle' && !two);
   const placed = rows.map(({ name, cells }) => {
     const seen = new Map<string, number>();
     const at = new Map<string, TableCell>();
@@ -113,13 +117,18 @@ export function tableOf(rows: ReadonlyArray<{ name: string; cells: readonly Tabl
     for (const cell of cells) {
       // Not in Home Assistant any more: nobody can say what it was of.
       if (!cell.kind) continue;
-      const kind = `${cell.cell.type}|${cell.kind}`;
+      const kind = isList ? 'toggle' : `${cell.cell.type}|${cell.kind}`;
       const nth = seen.get(kind) ?? 0;
       seen.set(kind, nth + 1);
       const id = `${kind}|${nth}`;
       at.set(id, cell);
       const known = columns.findIndex((c) => c.id === id);
-      if (known < 0) columns.splice(last + 1, 0, { id, type: cell.cell.type, head: HEADS[cell.kind] ?? '' });
+      if (known < 0)
+        columns.splice(last + 1, 0, {
+          id,
+          type: cell.cell.type,
+          head: isList ? '' : (HEADS[cell.kind] ?? ''),
+        });
       last = known < 0 ? last + 1 : known;
     }
     return { name, at, lost: cells.filter((c) => !c.kind) };

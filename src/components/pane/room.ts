@@ -2,6 +2,8 @@ import { createContext, useContext, useSyncExternalStore } from 'react';
 import { usePaneValue } from '../../layout/PaneContext';
 import {
   COL_GAP,
+  INSET_X,
+  SLIDER_MIN,
   TOUCH_COARSE,
   TOUCH_FINE,
   bodyOver,
@@ -84,6 +86,17 @@ export function useRoomBeside(
 // none)? See fitsInRow. True at every other size.
 export const useRoomInRow = (least: number, side: number = 0): boolean =>
   usePaneValue((box) => fitsInRow(box, least, side));
+
+// In a short pane under a finger a slider stands beside the lamp, in the one row of 48px
+// there is, and its value goes into the header. The lamp, 16 between the two, and what a
+// slider needs at least.
+export function useSliderBesideLamp(): boolean {
+  const isFinger = useTouchPx() > TOUCH_FINE;
+  const fits = usePaneValue(
+    (box) => paneSizeFor(box.w, box.h).cls === 'S' && box.w - 2 * INSET_X - 40 - COL_GAP >= SLIDER_MIN,
+  );
+  return isFinger && fits;
+}
 
 // Is there room for one of these words behind the number, on the same line, in the
 // smallest step of a state word? For a number that has a name (air quality).

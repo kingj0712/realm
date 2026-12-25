@@ -15,20 +15,26 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LayoutItem } from '../edit/types';
-import { CANONICAL_COLS, collides, findFreeSlot, repairLayout, type LayoutChange } from '../layout/grid';
+import { after } from '../edit/canvas/moves';
+import { CANONICAL_COLS, collides, repairLayout, type LayoutChange } from '../layout/grid';
+import { keepOrders } from '../layout/phoneOrder';
 import { uid } from '../hass/uid';
 import {
+  BEFORE_EDIT,
   activeTabOf,
+  automaticId,
   migrate,
   parseImport,
   parseSnapshots,
   repairState,
+  withoutOldEdits,
   type DashboardState,
   type LayoutSnapshot,
   type Tab,
 } from './model';
 import { createHistory, record, redo, replacePresent, undo, type History } from './history';
 import type { DashboardStorage } from './storage';
+import { sameContent } from './sync/content';
 
 // Smallest tile the keyboard resize will produce (cells).
 const MIN_W = 1;
@@ -46,26 +52,45 @@ export type TilePatch = Partial<LayoutItem> | ((item: LayoutItem) => LayoutItem)
 export interface DashboardActions {
   setEditing(editing: boolean): void;
   selectTile(id: string | null): void;
+  selectTiles(ids: readonly string[]): void;
+  // Add this one to what is selected, or take it out.
+  toggleTile(id: string): void;
 
   addTab(name?: string): void;
-  addTabWithLayout(name: string, items: LayoutItem[]): void;
+  // One or several with panes in them, as one undo step: a dashboard made from the house, a
+  // template. Opens the first. They take the place of the open tab when there is nothing on
+  // it: that is where somebody asked for them. A tab that is `inTheWay` goes with it.
+  addTabs(tabs: ReadonlyArray<Pick<Tab, 'name' | 'items'>>, inTheWay?: (tab: Tab) => boolean): void;
   renameTab(id: string, name: string): void;
   deleteTab(id: string): void;
   switchTab(id: string): void;
   setActiveTabAlarmEntities(entityIds: string[]): void;
 
   // Tile actions apply to the active tab.
+  // A new one goes after the selected pane, or to the end of the tab, and is selected.
   addTile(spec: NewTileSpec): string;
-  removeTile(id: string): void;
-  duplicateTile(id: string): void;
   // coalesceKey groups rapid edits into one undo step (defaults to the tile).
   updateTile(id: string, patch: TilePatch, coalesceKey?: string): void;
   // Replace props on several tiles as ONE undo step (entity remap).
   setTileProps(propsById: Record<string, Record<string, unknown>>): void;
   commitLayout(changes: LayoutChange[]): void;
-  // Keyboard nudge/resize. No-ops (returns false) when blocked by a neighbor
-  // or the grid edge, so a key press never shoves other tiles around.
-  moveTileBy(id: string, dx: number, dy: number): boolean;
+  // Anything else that is done to the panes of the open tab, as ONE undo step. The canvas
+  // works a move out as a pure function (edit/canvas/) and hands it over. Give the same
+  // list back for "nothing changed". `key` folds quick repeats together.
+  changeItems(change: (items: LayoutItem[]) => LayoutItem[], key?: string): void;
+  // Panes to another tab. `change` gets the panes that stay, the ones of the other tab and
+  // the ones that go there, and gives back both tabs.
+  sendToTab(
+    ids: readonly string[],
+    tabId: string,
+    change: (
+      left: LayoutItem[],
+      there: LayoutItem[],
+      panes: LayoutItem[],
+    ) => { left: LayoutItem[]; there: LayoutItem[] },
+  ): void;
+  // One cell wider or higher. Does nothing (false) when a neighbor or the edge of the
+  // grid is in the way, so a key press never shoves other panes around.
   resizeTileBy(id: string, dw: number, dh: number): boolean;
 
   importLayout(rawText: string): void;
@@ -91,9 +116,10 @@ export interface DashboardStore {
   history: History<DashboardState>;
   snapshots: LayoutSnapshot[];
   isEditing: boolean;
+  // In the order they were selected.
+  selectedIds: readonly string[];
+  // The one of them when it is the only one: that is the pane whose fields can be shown.
   selectedTileId: string | null;
-  // Tile the grid should scroll to and flash (set by add/duplicate).
-  focusTileId: string | null;
   actions: DashboardActions;
 }
 
@@ -101,12 +127,16 @@ export interface DashboardStoreOptions {
   storage: DashboardStorage;
   makeDefault: () => DashboardState;
   now?: () => number;
+  // Panes that lay over each other were moved apart on the way in, and the dashboard as it
+  // was is this snapshot.
+  onRepaired?: (moved: number, snapshot: string) => void;
 }
 
 interface InitialLoad {
   state: DashboardState;
   snapshots: LayoutSnapshot[];
   changed: boolean;
+  repaired?: { moved: number; snapshot: string };
 }
 
 // Load, migrate and repair the saved document. Anything that had to change
@@ -126,11 +156,16 @@ function loadInitial(storage: DashboardStorage, makeDefault: () => DashboardStat
   const plural = repaired.moved === 1 ? '' : 's';
   const backup: LayoutSnapshot = {
     id: uid(),
-    name: `Before overlap repair (${repaired.moved} tile${plural} moved)`,
+    name: `Before overlap repair (${repaired.moved} pane${plural} moved)`,
     createdAt: new Date(now).toISOString(),
     state: structuredClone(base),
   };
-  return { state: repaired.state, snapshots: [backup, ...snapshots], changed: true };
+  return {
+    state: repaired.state,
+    snapshots: [backup, ...snapshots],
+    changed: true,
+    repaired: { moved: repaired.moved, snapshot: backup.name },
+  };
 }
 
 function replaceTab(doc: DashboardState, tabId: string, fn: (tab: Tab) => Tab): DashboardState {
@@ -144,31 +179,81 @@ function replaceTab(doc: DashboardState, tabId: string, fn: (tab: Tab) => Tab): 
   return changed ? { ...doc, tabs } : doc;
 }
 
+// "Home 2" when there is a Home already. Two tabs of one name cannot be told apart.
+function freeName(name: string, taken: readonly string[]): string {
+  let own = name;
+  for (let n = 2; taken.includes(own); n++) own = `${name} ${n}`;
+  return own;
+}
+
 // The tab someone is looking at stays open when the document around it is
-// swapped, as long as the new one still has it.
-function keepOpenTab(next: DashboardState, openTabId: string): DashboardState {
-  if (next.activeTabId === openTabId || !next.tabs.some((t) => t.id === openTabId)) return next;
-  return { ...next, activeTabId: openTabId };
+// swapped, as long as the new one still has it. One that was built somewhere
+// else has ids of its own: there it is the tab of the same name.
+function keepOpenTab(next: DashboardState, before: DashboardState): DashboardState {
+  const { id, name } = activeTabOf(before);
+  const place = before.tabs.findIndex((t) => t.id === id);
+  const open =
+    next.tabs.find((t) => t.id === id) ??
+    (next.tabs[place]?.name === name ? next.tabs[place] : next.tabs.find((t) => t.name === name));
+  return !open || next.activeTabId === open.id ? next : { ...next, activeTabId: open.id };
 }
 
 function sameRect(a: LayoutItem, b: { x: number; y: number; w: number; h: number }): boolean {
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 }
 
+const pick = (ids: readonly string[]) => ({
+  selectedIds: ids,
+  selectedTileId: ids.length === 1 ? ids[0] : null,
+});
+
 export function createDashboardStore({
   storage,
   makeDefault,
   now = Date.now,
+  onRepaired,
 }: DashboardStoreOptions): StoreApi<DashboardStore> {
   const initial = loadInitial(storage, makeDefault, now());
 
   const store = createStore<DashboardStore>()((set, get) => {
-    // Apply an edit to the document as one undo step. Returning the same
-    // document means "nothing changed" and records nothing.
+    // Apply an edit to the document as one undo step. A document that says the same as the
+    // one before means "nothing changed" and records nothing.
+    // Notes to self: that is asked here and not left to every caller. A pane put back where
+    // it was, the size it has already: each made a step that Undo took back without
+    // anything to see, and threw away what Redo still had. Cheap, because whatever was not
+    // touched is the same object.
     const edit = (fn: (doc: DashboardState) => DashboardState, key: string | null = null): void => {
       const { history } = get();
       const next = fn(history.present);
-      if (next !== history.present) set({ history: record(history, next, key, now()) });
+      if (next === history.present || sameContent(next, history.present)) return;
+      if (fresh) keepBeforeEdit(history.present);
+      const after = record(history, next, key, now(), sameContent);
+      // Back where the step began: the step is gone, and the open tab stays the open tab.
+      const present = after.present === next ? next : keepOpenTab(after.present, next);
+      set({ history: replacePresent(after, present) });
+    };
+
+    // ---- the snapshot "Before edit" ----
+    // Notes to self: it is the dashboard as it was when edit mode started, and it is made
+    // with the first change. Made at the start, five looks at edit mode without touching
+    // anything would push out the only one that is worth something.
+    // A moment later and not at once, because Reset and Import keep the same dashboard
+    // under a name of their own, and one of the two is enough.
+    let fresh = false;
+    let toKeep: DashboardState | null = null;
+    const keepBeforeEdit = (doc: DashboardState): void => {
+      fresh = false;
+      toKeep = doc;
+      queueMicrotask(() => {
+        if (toKeep) keepSnapshot(automaticId(), BEFORE_EDIT, toKeep);
+      });
+    };
+    const keepSnapshot = (id: string, name: string, doc: DashboardState): LayoutSnapshot => {
+      const createdAt = new Date(now()).toISOString();
+      const snapshot: LayoutSnapshot = { id, name, createdAt, state: structuredClone(doc) };
+      if (doc === toKeep) toKeep = null;
+      set({ snapshots: withoutOldEdits([snapshot, ...get().snapshots]) });
+      return snapshot;
     };
 
     const editActiveItems = (fn: (items: LayoutItem[]) => LayoutItem[], key: string | null = null): void =>
@@ -176,43 +261,33 @@ export function createDashboardStore({
         const tab = activeTabOf(doc);
         return replaceTab(doc, tab.id, (t) => {
           const items = fn(t.items);
-          return items === t.items ? t : { ...t, items };
+          return items === t.items ? t : { ...t, items: keepOrders(t.items, items) };
         });
       }, key);
 
     // Undo, redo and restores can remove the selected tile out from under
     // the Inspector. Drop the selection when that happens.
     const keepSelectionValid = (): void => {
-      const { selectedTileId, history } = get();
-      if (selectedTileId && !activeTabOf(history.present).items.some((i) => i.id === selectedTileId)) {
-        set({ selectedTileId: null });
-      }
-    };
-
-    const tryReplaceTile = (
-      id: string,
-      fn: (item: LayoutItem) => LayoutItem | null,
-      key: string,
-    ): boolean => {
-      let applied = false;
-      editActiveItems((items) => {
-        const item = items.find((i) => i.id === id);
-        if (!item) return items;
-        const next = fn(item);
-        if (!next || sameRect(item, next)) return items;
-        if (items.some((o) => o.id !== id && collides(o, next))) return items;
-        applied = true;
-        return items.map((o) => (o.id === id ? next : o));
-      }, key);
-      return applied;
+      const { selectedIds, history } = get();
+      const { items } = activeTabOf(history.present);
+      const still = selectedIds.filter((id) => items.some((i) => i.id === id));
+      if (still.length < selectedIds.length) set(pick(still));
     };
 
     const actions: DashboardActions = {
       // Leaving edit mode drops the selection so the Inspector doesn't
       // reappear on a stale tile next time.
-      setEditing: (editing) =>
-        set(editing ? { isEditing: true } : { isEditing: false, selectedTileId: null }),
-      selectTile: (id) => set({ selectedTileId: id }),
+      setEditing: (editing) => {
+        if (editing && !get().isEditing) fresh = true;
+        if (!editing) fresh = false;
+        set(editing ? { isEditing: true } : { isEditing: false, ...pick([]) });
+      },
+      selectTile: (id) => set(pick(id === null ? [] : [id])),
+      selectTiles: (ids) => set(pick([...ids])),
+      toggleTile: (id) => {
+        const { selectedIds } = get();
+        set(pick(selectedIds.includes(id) ? selectedIds.filter((s) => s !== id) : [...selectedIds, id]));
+      },
 
       addTab: (name) => {
         edit((doc) => {
@@ -224,15 +299,32 @@ export function createDashboardStore({
           };
           return { ...doc, tabs: [...doc.tabs, tab], activeTabId: tab.id };
         });
-        set({ selectedTileId: null });
+        set(pick([]));
       },
 
-      addTabWithLayout: (name, items) => {
+      addTabs: (tabs, inTheWay = () => false) => {
+        if (tabs.length === 0) return;
         edit((doc) => {
-          const tab: Tab = { id: uid(), name, items, alarmEntities: [] };
-          return { ...doc, tabs: [...doc.tabs, tab], activeTabId: tab.id };
+          const open = activeTabOf(doc);
+          const isBlank = open.items.length === 0 && !open.alarmEntities?.length;
+          const before = doc.tabs.filter((tab) => (!isBlank || tab !== open) && !inTheWay(tab));
+          const names = before.map((tab) => tab.name);
+          const added = tabs.map(({ name, items }): Tab => {
+            const own = freeName(name, names);
+            names.push(own);
+            return { id: uid(), name: own, items, alarmEntities: [] };
+          });
+          // Where the open one was, among the ones that stay.
+          const at = isBlank
+            ? before.filter((tab) => doc.tabs.indexOf(tab) < doc.tabs.indexOf(open)).length
+            : before.length;
+          return {
+            ...doc,
+            tabs: [...before.slice(0, at), ...added, ...before.slice(at)],
+            activeTabId: added[0].id,
+          };
         });
-        set({ selectedTileId: null });
+        set(pick([]));
       },
 
       renameTab: (id, name) =>
@@ -253,7 +345,7 @@ export function createDashboardStore({
         const { history } = get();
         const doc = history.present;
         if (doc.activeTabId === id || !doc.tabs.some((t) => t.id === id)) return;
-        set({ history: replacePresent(history, { ...doc, activeTabId: id }), selectedTileId: null });
+        set({ history: replacePresent(history, { ...doc, activeTabId: id }), ...pick([]) });
       },
 
       setActiveTabAlarmEntities: (entityIds) =>
@@ -261,40 +353,11 @@ export function createDashboardStore({
 
       addTile: (spec) => {
         const id = uid();
-        editActiveItems((items) => {
-          const w = Math.min(spec.w, CANONICAL_COLS);
-          // First gap that fits, top-down, instead of always the page bottom.
-          const slot = findFreeSlot(items, w, spec.h, CANONICAL_COLS);
-          return [...items, { id, type: spec.type, ...slot, w, h: spec.h, props: spec.props }];
-        });
-        set({ selectedTileId: id, focusTileId: id });
+        const { type, h, props } = spec;
+        const pane: LayoutItem = { id, type, x: 0, y: 0, w: Math.min(spec.w, CANONICAL_COLS), h, props };
+        editActiveItems((items) => after(items, [pane], get().selectedIds.at(-1) ?? null));
+        set(pick([id]));
         return id;
-      },
-
-      removeTile: (id) => {
-        editActiveItems((items) => {
-          const next = items.filter((i) => i.id !== id);
-          return next.length === items.length ? items : next;
-        });
-        if (get().selectedTileId === id) set({ selectedTileId: null });
-      },
-
-      duplicateTile: (id) => {
-        const newId = uid();
-        let created = false;
-        editActiveItems((items) => {
-          const src = items.find((i) => i.id === id);
-          if (!src) return items;
-          created = true;
-          // Per-breakpoint overrides are not copied: they would put the copy
-          // exactly on top of the original on those screens.
-          const { layouts: _layouts, ...rest } = src;
-          // Nearest free slot at or below the source's row (right of it when
-          // there's room), never on top of another tile.
-          const slot = findFreeSlot(items, src.w, src.h, CANONICAL_COLS, src.y);
-          return [...items, { ...rest, id: newId, ...slot, props: structuredClone(src.props) }];
-        });
-        if (created) set({ selectedTileId: newId, focusTileId: newId });
       },
 
       updateTile: (id, patch, coalesceKey) =>
@@ -343,34 +406,47 @@ export function createDashboardStore({
         });
       },
 
-      moveTileBy: (id, dx, dy) =>
-        tryReplaceTile(
-          id,
-          (it) => {
-            const x = Math.min(Math.max(it.x + dx, 0), CANONICAL_COLS - it.w);
-            const y = Math.max(it.y + dy, 0);
-            return { ...it, x, y };
-          },
-          `nudge:${id}`,
-        ),
+      changeItems: (change, key) => {
+        editActiveItems(change, key ?? null);
+        keepSelectionValid();
+      },
 
-      resizeTileBy: (id, dw, dh) =>
-        tryReplaceTile(
-          id,
-          (it) => {
-            const w = Math.min(Math.max(it.w + dw, MIN_W), CANONICAL_COLS - it.x);
-            const h = Math.max(it.h + dh, MIN_H);
-            return { ...it, w, h };
-          },
-          `resize:${id}`,
-        ),
+      sendToTab: (ids, tabId, change) => {
+        edit((doc) => {
+          const from = activeTabOf(doc);
+          const to = doc.tabs.find((t) => t.id === tabId);
+          const panes = from.items.filter((i) => ids.includes(i.id));
+          if (!to || to === from || panes.length === 0) return doc;
+          // Their places on a phone belong to the tab they leave.
+          const moving = panes.map(({ layouts: _layouts, ...rest }) => rest);
+          const { left, there } = change(
+            from.items.filter((i) => !ids.includes(i.id)),
+            to.items,
+            moving,
+          );
+          const without = replaceTab(doc, from.id, (t) => ({ ...t, items: keepOrders(t.items, left) }));
+          return replaceTab(without, to.id, (t) => ({ ...t, items: keepOrders(t.items, there) }));
+        });
+        keepSelectionValid();
+      },
+
+      resizeTileBy: (id, dw, dh) => {
+        const { items } = activeTabOf(get().history.present);
+        const item = items.find((i) => i.id === id);
+        if (!item) return false;
+        const w = Math.min(Math.max(item.w + dw, MIN_W), CANONICAL_COLS - item.x);
+        const next = { ...item, w, h: Math.max(item.h + dh, MIN_H) };
+        if (sameRect(item, next) || items.some((o) => o.id !== id && collides(o, next))) return false;
+        editActiveItems((list) => list.map((o) => (o.id === id ? next : o)), `resize:${id}`);
+        return true;
+      },
 
       importLayout: (rawText) => {
         // Throws with a user-facing message; the caller shows it.
         const parsed = parseImport(rawText);
         const next = repairState(parsed)?.state ?? parsed;
         edit(() => next);
-        set({ selectedTileId: null });
+        set(pick([]));
       },
 
       restoreVersion: (version) => {
@@ -383,13 +459,13 @@ export function createDashboardStore({
         const saysTab = typeof (version as Partial<DashboardState>).activeTabId === 'string';
         // A restore is one undo step, so restoring the wrong snapshot is
         // recoverable with Ctrl+Z.
-        edit((doc) => (saysTab ? state : keepOpenTab(state, doc.activeTabId)));
-        set({ selectedTileId: null });
+        edit((doc) => (saysTab ? state : keepOpenTab(state, doc)));
+        set(pick([]));
       },
 
       resetLayout: () => {
         edit(() => makeDefault());
-        set({ selectedTileId: null });
+        set(pick([]));
       },
 
       undo: () => {
@@ -402,17 +478,8 @@ export function createDashboardStore({
         keepSelectionValid();
       },
 
-      saveSnapshot: (name, doc = get().history.present) => {
-        const stamp = new Date(now());
-        const snapshot: LayoutSnapshot = {
-          id: uid(),
-          name: name.trim() || `Snapshot ${stamp.toLocaleString()}`,
-          createdAt: stamp.toISOString(),
-          state: structuredClone(doc),
-        };
-        set({ snapshots: [snapshot, ...get().snapshots] });
-        return snapshot;
-      },
+      saveSnapshot: (name, doc = get().history.present) =>
+        keepSnapshot(uid(), name.trim() || `Snapshot ${new Date(now()).toLocaleString()}`, doc),
 
       restoreSnapshot: (id) => {
         const snap = get().snapshots.find((s) => s.id === id);
@@ -428,7 +495,7 @@ export function createDashboardStore({
       // other device's change, so an undo here would quietly take that change
       // out again.
       replaceDocument: (doc) => {
-        const next = keepOpenTab(doc, get().history.present.activeTabId);
+        const next = keepOpenTab(doc, get().history.present);
         set({ history: createHistory(next) });
         keepSelectionValid();
       },
@@ -440,8 +507,7 @@ export function createDashboardStore({
       history: createHistory(initial.state),
       snapshots: initial.snapshots,
       isEditing: false,
-      selectedTileId: null,
-      focusTileId: null,
+      ...pick([]),
       actions,
     };
   });
@@ -458,6 +524,7 @@ export function createDashboardStore({
     storage.saveState(initial.state);
     storage.saveSnapshots(initial.snapshots);
   }
+  if (initial.repaired) onRepaired?.(initial.repaired.moved, initial.repaired.snapshot);
 
   return store;
 }

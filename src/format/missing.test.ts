@@ -29,7 +29,7 @@ describe('describeMissing, the seven kinds', () => {
       pill: 'Not found',
       status: 'idle',
       line: 'sensor.outdoor_humidity is missing',
-      action: 'Remap',
+      action: 'Replace',
       entityId: 'sensor.outdoor_humidity',
     });
   });
@@ -87,8 +87,8 @@ describe('describeMissing, the seven kinds', () => {
       kind: 'demo',
       pill: 'Demo',
       status: 'idle',
-      line: 'Sample data. Choose a device.',
-      action: 'Remap',
+      line: 'Sample data',
+      action: 'Replace',
     });
   });
 });

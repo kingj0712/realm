@@ -1,0 +1,539 @@
+/* The canvas of edit mode (visual-language.md 9.2 to 9.4). Notes to self:
+   - Accent and neutrals. "No room" is neutral on purpose: amber and red are for the house.
+   - Two boxes per pane. The grid places .grid-tile, a drag moves .grid-tile__lift
+     (edit/canvas/lift.ts), and it says so in data-lifted: held, sized, or on its way down.
+   - The order from bottom to top: columns, panes, places (10), what is held (20), the
+     frame of a new size (25), the action bar (30). */
+
+.canvas-stage {
+  /* Steps aside for the panel. */
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.overview--editing .canvas-stage {
+  flex: 1;
+}
+/* What stands over the canvas goes along with it beside a panel that stays (Canvas.tsx). */
+.overview > :is(.tab-bar, .alarm-chips, .start-offer) {
+  transform: translateX(var(--aside, 0));
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.dashboard-canvas {
+  position: relative;
+}
+.dashboard-canvas--editing {
+  isolation: isolate;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.dashboard-canvas .react-grid-item {
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* Nothing on it yet: twelve places of a small pane, the first one to press. */
+.empty-page {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 104px;
+  gap: var(--grid-gutter);
+}
+.empty-page.is-away {
+  visibility: hidden;
+}
+.empty-page__place {
+  background: var(--bg-pane);
+  border: 1px solid var(--line-edge);
+  border-radius: var(--radius-md);
+}
+/* It goes on, and nobody has to fill all of it. */
+.empty-page__place:nth-child(n + 5) {
+  opacity: 0.6;
+}
+.empty-page__place:nth-child(n + 9) {
+  opacity: 0.3;
+}
+.empty-page__first {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  background: var(--accent-bg);
+  border: 2px solid var(--edit);
+  border-radius: var(--radius-md);
+  color: var(--on-surface);
+  font: var(--type-body);
+  cursor: pointer;
+}
+.empty-page__first > svg {
+  color: var(--edit);
+}
+@media (hover: hover) {
+  .empty-page__first:hover {
+    background: color-mix(in srgb, var(--accent-bg), var(--edit) 8%);
+  }
+}
+@media (max-width: 899px) {
+  .empty-page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .empty-page__first {
+    grid-column: 1 / -1;
+  }
+  .empty-page__place:nth-child(n + 8) {
+    display: none;
+  }
+}
+/* What is brought into view stops short of the bar at the top and the dock. */
+.dashboard-canvas--editing .grid-tile,
+.section-frame {
+  scroll-margin: calc(var(--topbar-h) + var(--space-7)) 0 80px;
+}
+
+/* ---- a pane ---- */
+
+.pane-over {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: grab;
+  /* A finger scrolls until it has rested. */
+  touch-action: pan-y;
+}
+/* The frame. Inside the pane, so two neighbors never fight over the gutter; the focus ring
+   is outside, so both can show. */
+.pane-over::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+@media (hover: hover) {
+  .pane-over:hover::before {
+    border-color: color-mix(in srgb, var(--edit) 50%, transparent);
+  }
+}
+.grid-tile--selected .pane-over::before,
+.grid-tile[data-lifted='held'] .pane-over::before {
+  border: 2px solid var(--edit);
+}
+/* A header has no box of its own. Its frame starts where its title does, and when it is
+   selected the frame is the one around its section. */
+.pane-over--header::before {
+  top: 16px;
+}
+.grid-tile--selected .pane-over--header::before {
+  border-color: transparent;
+}
+
+/* The grips. The corner is on every pane, and what can only be found by hovering cannot be
+   found with a finger, so it always shows. */
+.pane-grip {
+  position: absolute;
+  touch-action: none;
+}
+.pane-grip::after {
+  content: '';
+  position: absolute;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.pane-grip--se {
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+}
+.pane-grip--se::after {
+  right: 4px;
+  bottom: 4px;
+  width: 12px;
+  height: 12px;
+  border: solid var(--edit);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 2px;
+  opacity: 0.4;
+}
+/* The two edges, on the selected pane: 8px of the gutter and 16px of the pane. */
+.pane-grip--e {
+  top: 24px;
+  right: -8px;
+  bottom: 24px;
+  width: 24px;
+  cursor: ew-resize;
+}
+.pane-grip--s {
+  right: 24px;
+  bottom: -8px;
+  left: 24px;
+  height: 24px;
+  cursor: ns-resize;
+}
+.pane-grip--e::after,
+.pane-grip--s::after {
+  background: var(--edit);
+  border-radius: 2px;
+}
+.pane-grip--e::after {
+  top: calc(50% - 12px);
+  right: 7px;
+  width: 4px;
+  height: 24px;
+}
+.pane-grip--s::after {
+  bottom: 7px;
+  left: calc(50% - 12px);
+  width: 24px;
+  height: 4px;
+}
+.grid-tile--selected .pane-grip--se::after {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .grid-tile--editing:hover .pane-grip--se::after {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  .pane-grip--se {
+    width: 48px;
+    height: 48px;
+  }
+  .pane-grip--se::after {
+    opacity: 1;
+  }
+  .pane-grip--e {
+    width: 48px;
+  }
+  .pane-grip--s {
+    height: 48px;
+  }
+}
+
+/* Choosing a partner to trade places with. */
+.pane-over.is-partner {
+  cursor: pointer;
+}
+.pane-over.is-partner::before {
+  border: 2px solid color-mix(in srgb, var(--edit) 50%, transparent);
+}
+@media (hover: hover) {
+  .pane-over.is-partner:hover::before {
+    border-color: var(--edit);
+    background: var(--accent-bg);
+  }
+}
+.pane-over.is-out {
+  background: color-mix(in srgb, var(--bg-page) 65%, transparent);
+  cursor: default;
+}
+.pane-over.is-waiting::before {
+  border: 2px solid var(--edit);
+}
+
+/* ---- held ---- */
+
+.grid-tile[data-lifted] {
+  z-index: 20;
+  /* The grid must not glide what the hand is moving. */
+  transition: none;
+}
+.grid-tile[data-lifted='held'] .grid-tile__lift {
+  /* Mirrored by UP in lift.ts. */
+  scale: 1.02;
+  opacity: 0.92;
+  transition:
+    scale var(--motion-fast) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-standard);
+}
+.grid-tile[data-lifted='held'] .grid-tile__lift > .pane > .tile {
+  background-color: var(--bg-control-hover);
+}
+.grid-tile[data-lifted] .pane-over {
+  cursor: grabbing;
+  /* The frame says it already. */
+  outline: none;
+}
+/* While it is sized the frame of the size it will get is the one to look at. */
+.grid-tile[data-lifted='sized'] .pane-over::before {
+  border: 1px solid var(--line-required);
+}
+/* The panes of a section whose header is held. */
+.grid-tile[data-along] .grid-tile__lift {
+  opacity: 0.35;
+}
+.grid-tile[data-lifted='held'] .pane-grip {
+  display: none;
+}
+/* The time is written by lift.ts: 120ms to settle, 200ms to go home. */
+.grid-tile[data-lifted='down'] .grid-tile__lift {
+  transition-property: transform, scale, opacity, width, height;
+  transition-timing-function: var(--ease-standard);
+}
+/* While something is held nothing else answers the pointer. */
+.dashboard-canvas:has(.canvas-layer--busy) .pane-over::before {
+  transition: none;
+}
+.dashboard-canvas:has(.canvas-layer--busy) .grid-tile:not([data-lifted]) .pane-over:hover::before {
+  border-color: transparent;
+}
+
+/* What happens when it is let go here. It rides on the pane, because the place under it
+   cannot be seen. */
+.pane-says {
+  position: absolute;
+  bottom: calc(100% + var(--space-1h));
+  left: 0;
+  display: inline-flex;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  white-space: pre;
+  background: var(--accent);
+  border-radius: var(--radius-sm);
+  color: var(--accent-on);
+  font: var(--weight-label) var(--fs-label) / 24px var(--font-display);
+  pointer-events: none;
+}
+/* A key that could not do what it does: neutral, and gone in a moment. */
+.pane-says--no {
+  background: var(--bg-overlay-control);
+  color: var(--on-surface);
+}
+/* A header is a line of text, and what is held needs a body. */
+.grid-tile[data-lifted='held'] .grid-tile__lift:has(> .pane-over--header) {
+  background: var(--bg-control-hover);
+  border-radius: var(--radius-md);
+}
+.grid-tile[data-lifted='held'] .pane-over--header::before {
+  top: 0;
+  border-color: var(--edit);
+}
+
+/* ---- the layer over the panes ---- */
+
+.canvas-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* The twelve columns, where no pane covers them. */
+.canvas-layer--busy::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -200px;
+  z-index: -1;
+  background: repeating-linear-gradient(
+    to right,
+    var(--line-divider) 0 calc(var(--col-step) - var(--grid-gutter)),
+    transparent calc(var(--col-step) - var(--grid-gutter)) var(--col-step)
+  );
+  opacity: 0.5;
+}
+
+.landing {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+}
+.landing--ghost {
+  border: 1px dashed var(--line-required);
+}
+.landing--free,
+.landing--swap,
+.landing--use {
+  background: var(--accent-bg);
+  border: 2px solid var(--edit);
+}
+.landing__word,
+.landing__px {
+  color: var(--on-surface);
+  font: var(--type-label);
+}
+.landing__px {
+  font: var(--type-stamp);
+}
+/* The sizes a pane can get, and the one it gets now. */
+.landing--size {
+  border: 1px dashed color-mix(in srgb, var(--edit) 45%, transparent);
+}
+.landing--next {
+  z-index: 25;
+  background: var(--accent-bg);
+  border: 2px solid var(--edit);
+}
+
+/* A new row, or a section between two others. */
+.landing-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 11;
+  height: 2px;
+  margin-top: -1px;
+  background: color-mix(in srgb, var(--edit) 40%, transparent);
+  border-radius: 1px;
+}
+.landing-line--part,
+.landing-line--section {
+  right: auto;
+  height: 4px;
+  margin-top: -2px;
+  background: var(--edit);
+  border-radius: 2px;
+}
+.landing-line--section {
+  right: 0;
+}
+.landing--row {
+  background: linear-gradient(var(--accent-bg), transparent);
+}
+
+.size-badge {
+  position: absolute;
+  top: calc(var(--sized-bottom) + var(--space-2));
+  left: var(--sized-right);
+  z-index: 30;
+  padding: 0 var(--space-2);
+  transform: translateX(-100%);
+  white-space: nowrap;
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+  font: var(--type-stamp);
+  line-height: 24px;
+}
+@media (pointer: coarse) {
+  /* Not under the finger. */
+  .size-badge {
+    top: calc(var(--sized-bottom) - 80px);
+    left: calc(var(--sized-right) - 32px);
+  }
+}
+
+.mark-box {
+  position: absolute;
+  z-index: 40;
+  background: var(--accent-bg);
+  border: 1px solid var(--edit);
+  border-radius: var(--radius-sm);
+}
+/* What belongs to the header that is selected. */
+.section-frame {
+  position: absolute;
+  z-index: 5;
+  margin: -4px;
+  padding: 4px;
+  box-sizing: content-box;
+  border: 2px solid var(--edit);
+  border-radius: var(--radius-lg);
+}
+
+/* ---- the action bar ---- */
+
+/* As high as the pane, so the bar inside it can stay on screen while the pane is. */
+.pane-bar-place {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+.pane-bar-place--inside {
+  padding-right: var(--space-2);
+}
+.pane-bar-place--header {
+  align-items: center;
+}
+/* With a finger the bar is wider than a small pane. In the first column it goes on to the
+   right then, and not over the edge of the screen. */
+.pane-bar-place--first {
+  justify-content: safe flex-end;
+}
+.pane-bar {
+  position: sticky;
+  top: calc(var(--notch-top) + var(--topbar-h) + var(--space-2));
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  flex: none;
+  padding: 3px;
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+  pointer-events: auto;
+  animation: ed-in var(--motion-fast) var(--ease-enter);
+}
+.pane-bar__what {
+  max-width: 128px;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+
+/* ---- something from outside ---- */
+
+/* On anything beginExternalDrag is called from. */
+.drag-source {
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.drag-chip {
+  position: fixed;
+  top: 12px;
+  left: 14px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-width: 280px;
+  padding: var(--space-1h) var(--space-3);
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+  pointer-events: none;
+}
+.drag-chip__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+.drag-chip__words {
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+@media (pointer: coarse) {
+  .drag-chip {
+    top: -72px;
+    left: -40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-stage,
+  .overview > :is(.tab-bar, .alarm-chips, .start-offer),
+  .dashboard-canvas .react-grid-layout,
+  .dashboard-canvas .react-grid-item,
+  .grid-tile[data-lifted] .grid-tile__lift {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,471 @@
+/* The windows of edit mode and the toasts, on the overlay tone (visual-language.md 5.4,
+   7.6). Notes to self:
+   - Buttons are the .btn of the panes (pane.css). Sentences keep their case, buttons are
+     in capitals.
+   - No amber and no red, also where something is deleted or went wrong: those say that
+     something is the matter with the house. A sign and plain words do it here. */
+
+/* The frame: title and cross, what it is about, the buttons. 24px from the edge all
+   around, and no line but the one over the buttons. */
+.ed-window {
+  --inset: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  width: 600px;
+  max-width: 100%;
+  max-height: 85vh;
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  color: var(--on-surface);
+  overflow: hidden;
+}
+.ed-window:focus {
+  outline: none;
+}
+.ed-window--sm {
+  width: 440px;
+}
+.ed-window--lg {
+  width: 800px;
+}
+.ed-window--page {
+  width: 1360px;
+  height: min(920px, 100%);
+  max-height: none;
+}
+.ed-window-place--page {
+  padding: var(--space-5);
+}
+.ed-window__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  /* The cross ends where everything else does. */
+  padding: var(--space-2) calc(var(--inset) - (var(--touch-always) - 20px) / 2) 0 var(--inset);
+}
+/* Some of these ask what every device should show, on whatever screen is at hand: 44px
+   also where the pointer says fine (see --touch-always). */
+.ed-window__head .ed-icon-btn {
+  width: var(--touch-always);
+  height: var(--touch-always);
+}
+.ed-window__titles {
+  flex: 1;
+  min-width: 0;
+}
+.ed-window__title {
+  margin: 0;
+  font: var(--type-display);
+}
+.ed-window__subtitle {
+  margin: 0;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+.ed-window__body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-2) var(--inset) var(--inset);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ed-window--page .ed-window__body {
+  padding: 0;
+  overflow: hidden;
+}
+.ed-window__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--inset);
+  border-top: 1px solid var(--line-control);
+}
+/* A question is a sentence and two answers. */
+.ed-window--sm .ed-window__foot {
+  padding-top: 0;
+  padding-bottom: var(--inset);
+  border-top: 0;
+}
+.ed-window__foot .btn {
+  flex: none;
+  height: var(--touch-always);
+  min-width: 96px;
+}
+.ed-window__says {
+  flex: 1;
+  margin: 0;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+@media (max-width: 899px) {
+  .ed-window-place--page {
+    padding: 0;
+  }
+  .ed-window--page {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .ed-window--page .ed-window__head {
+    padding-top: calc(var(--space-3) + var(--safe-area-inset-top, 0px));
+  }
+  .ed-window--page .ed-window__foot {
+    padding-bottom: calc(var(--space-3) + var(--safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 600px) {
+  .ed-window {
+    --inset: var(--space-4);
+  }
+  .ed-window__foot {
+    flex-wrap: wrap;
+  }
+  .ed-window__foot .btn {
+    flex: 1;
+    max-width: none;
+  }
+  .ed-window__says {
+    flex: 1 0 100%;
+  }
+  .snap-save .btn {
+    /* As wide as its words, or under the field. */
+    flex: 1 0 auto;
+    max-width: none;
+  }
+}
+
+.ed-note {
+  margin: 0 0 var(--space-4);
+  max-width: 68ch;
+  text-wrap: pretty;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.ed-group {
+  margin: 0 0 var(--space-2);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.ed-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  background: var(--bg-well);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+  font: var(--type-body);
+}
+.ed-input::placeholder {
+  color: var(--on-surface-muted);
+}
+.ed-empty {
+  padding: var(--space-5) 0;
+  font: var(--type-body);
+  color: var(--on-surface-muted);
+  text-align: center;
+}
+@media (pointer: coarse) {
+  .ed-input {
+    height: 48px;
+    font-size: 16px;
+  }
+}
+
+/* A list in a window: rows with a line between them, no boxes in the box. */
+.ed-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ed-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line-divider);
+}
+.ed-row:last-child {
+  border-bottom: 1px solid var(--line-divider);
+}
+.ed-row__text {
+  flex: 1;
+  min-width: 0;
+}
+.ed-row__title {
+  font: var(--type-body);
+  font-weight: var(--weight-strong);
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+.ed-row__meta {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+
+/* ---- snapshots ---- */
+
+.snap-save > *,
+.snap-row :is(.btn, .ed-input, .ed-icon-btn) {
+  height: var(--touch-always);
+}
+.snap-row .ed-icon-btn {
+  width: var(--touch-always);
+}
+.snap-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.snap-row {
+  flex-wrap: wrap;
+}
+.snap-row .ed-row__text {
+  flex-basis: 140px;
+}
+.snap-row .ed-input {
+  width: 100%;
+}
+.snap-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+}
+.snap-row__confirm-text {
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+.snap-copies {
+  margin-top: var(--space-5);
+}
+
+/* ---- replace devices ---- */
+.swap-row > .ed-row__text,
+.swap-row > .ent-field,
+.swap-whole {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.swap-row .ent--empty {
+  min-height: 48px;
+}
+.swap-row__arrow {
+  flex: none;
+  color: var(--on-surface-muted);
+}
+.swap-others {
+  margin-top: var(--space-5);
+}
+.swap-whole {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  font: var(--type-body);
+  cursor: pointer;
+}
+.swap-nothing {
+  margin: 0;
+  padding: var(--space-3) 0;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+@media (max-width: 600px) {
+  .swap-row {
+    flex-wrap: wrap;
+  }
+  .swap-row > .ed-row__text {
+    flex-basis: 100%;
+  }
+}
+
+/* ---- two versions ---- */
+.conflict-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.conflict-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: var(--touch-always);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-control);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-md);
+  color: var(--on-surface);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+@media (hover: hover) {
+  .conflict-choice:hover:not(:disabled) {
+    background: var(--accent-bg);
+  }
+}
+.conflict-choice:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.conflict-choice__title {
+  font: var(--type-title);
+}
+.conflict-choice__text {
+  color: var(--on-surface-variant);
+}
+@media (max-width: 600px) {
+  .conflict-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- shortcuts ---- */
+.key-sheet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5) var(--space-6);
+}
+.keys {
+  margin: 0;
+}
+.keys__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 28px;
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+.keys__row dd {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin: 0;
+}
+.keys-off {
+  opacity: 0.4;
+}
+.key-sheet .switch-field {
+  margin-top: var(--space-3);
+}
+@media (max-width: 700px) {
+  .key-sheet {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- toasts ---- */
+
+.toast-host {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  max-width: calc(100vw - 2 * var(--space-4));
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 360px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+  pointer-events: auto;
+  animation: toast-in var(--motion-base) var(--ease-enter);
+}
+.toast__sign {
+  flex: none;
+  color: var(--on-surface-variant);
+}
+.toast--error .toast__sign,
+.toast--warn .toast__sign {
+  color: var(--on-surface);
+}
+.toast__body {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1h) 0;
+}
+.toast__title {
+  font: var(--type-body);
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+.toast__detail {
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.toast__action {
+  flex: none;
+  min-width: 0;
+  height: var(--touch-min);
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+/* Over the dock of edit mode where there is no room beside it, and beside the panel: at
+   the foot of that stands what was just added. The width is that of the screen, and the
+   sidebar of Home Assistant takes 256 of it: 1400 without it. */
+@media (max-width: 1656px) {
+  #realm-root:has(.edit-dock) ~ #realm-modal-root .toast-host {
+    bottom: 80px;
+  }
+}
+@media (min-width: 900px) {
+  #realm-root:has(.panel-place:not(.is-shut)) ~ #realm-modal-root .toast-host {
+    right: calc(440px + var(--space-4));
+    bottom: 80px;
+  }
+}
+@media (max-width: 700px) {
+  .toast-host {
+    right: var(--space-3);
+    left: var(--space-3);
+    align-items: center;
+    max-width: none;
+  }
+  .toast {
+    width: 100%;
+    max-width: 440px;
+  }
+  #realm-root:has(.edit-dock) ~ #realm-modal-root .toast-host {
+    bottom: 104px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .ed-popover,
+  .pane-bar {
+    animation: none;
+  }
+}

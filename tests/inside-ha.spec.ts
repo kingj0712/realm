@@ -67,6 +67,74 @@ test('the menu button is there when the sidebar is not, and asks Home Assistant 
   await phone.close();
 });
 
+// The screen is 256px wider than what the dock is centered in. A test for each width: five
+// pages in one is more than a busy machine loads in 30 seconds.
+for (const width of [1366, 1600, 1920, 2400]) {
+  test(`a notice of edit mode never lies on the dock, also beside a sidebar (${width}px)`, async ({
+    browser,
+  }) => {
+    const desk = await openDevice(browser, { width, height: 900 });
+    const { page } = desk;
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('home-assistant')!.style.cssText =
+        'display: block; box-sizing: border-box; padding-left: 256px';
+    });
+    await desk.edit();
+    const areApart = async () => {
+      const notice = await page.locator('.toast').first().boundingBox();
+      const dock = await page.locator('.edit-dock').boundingBox();
+      if (!notice || !dock) return false;
+      return notice.x >= dock.x + dock.width || notice.y + notice.height <= dock.y;
+    };
+    await page.locator('.pane-over').first().click();
+    await page.keyboard.press('Delete');
+    // The dock comes back a moment after a pane is gone, and moves over for the panel.
+    await expect.poll(areApart).toBe(true);
+    await page.locator('[data-testid="edit-add-tile"]').click();
+    await expect(page.locator('.panel--add')).toBeVisible();
+    await expect.poll(areApart).toBe(true);
+    await desk.close();
+  });
+}
+
+// What another device did is said over the dock. On a small laptop its button lay under the
+// panel, and it is the only way to the question which of two versions to keep.
+for (const [width, height] of [
+  [1024, 768],
+  [1180, 820],
+  [1280, 720],
+]) {
+  test(`the notice of a conflict can be read and pressed beside the panel (${width}px)`, async ({
+    browser,
+  }) => {
+    const desk = await openDevice(browser, { width, height });
+    const { page } = desk;
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('home-assistant')!.style.cssText =
+        'display: block; box-sizing: border-box; padding-left: 256px';
+    });
+    await desk.edit();
+    await desk.disconnect();
+    await desk.renameOpenTab('Mine');
+    await page.locator('[data-testid="edit-add-tile"]').click();
+    await expect(page.locator('.panel--add')).toBeVisible();
+    desk.server.storeFromElsewhere(dashboard(['Theirs']));
+    await desk.reconnect();
+    await expect(desk.bar).toContainText('Your changes are not saved yet');
+    const panel = (await page.locator('.panel--add').boundingBox())!;
+    for (const what of [desk.bar, desk.dock]) {
+      const box = (await what.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(256);
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x);
+      // Nothing in it hangs out of it.
+      expect(await what.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    await desk.bar.getByRole('button', { name: 'Choose' }).click();
+    await expect(desk.dialog).toBeVisible();
+    await desk.close();
+  });
+}
+
 test('pressing Realm in the sidebar goes back to the dashboard', async ({ browser }) => {
   const desk = await openDevice(browser);
   const { page } = desk;
@@ -112,7 +180,7 @@ test('E is for editing, and every other key is still for Home Assistant', async 
   });
   await desk.expectTabs(['Home']);
   await page.keyboard.press('e');
-  await expect(page.locator('[data-testid="edit-banner"]')).toBeVisible();
+  await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
   await page.keyboard.press('c');
   expect(await heard()).toEqual(['c']);
 
@@ -125,7 +193,7 @@ test('E is for editing, and every other key is still for Home Assistant', async 
   });
   await page.keyboard.press('e');
   expect(await heard()).toEqual(['c', 'e']);
-  await expect(page.locator('[data-testid="edit-banner"]')).toBeVisible();
+  await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
   await desk.close();
 });
 
@@ -157,7 +225,7 @@ test('a notch costs no extra height, and shows no strip of another color', async
   expect((await page.locator('.shell__header').boundingBox())!.y).toBe(47);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(844);
 
-  // The toolbar stops under the notch, not behind it.
+  // The top bar with Done stays, under the notch and not behind it.
   await phone.edit();
   await page.evaluate(() => {
     document.querySelector<HTMLElement>('home-assistant')!.style.height = '3000px';
@@ -166,8 +234,9 @@ test('a notch costs no extra height, and shows no strip of another color', async
       .shadowRoot!.querySelector<HTMLElement>('.overview')!.style.minHeight = '2000px';
     window.scrollTo(0, 600);
   });
-  await expect
-    .poll(async () => Math.round((await page.locator('[data-testid="edit-banner"]').boundingBox())!.y))
-    .toBe(47);
+  // Neither the bar nor the dock goes under the notch or the strip at the bottom.
+  await expect.poll(async () => Math.round((await page.locator('.shell__header').boundingBox())!.y)).toBe(47);
+  const add = (await page.locator('[data-testid="edit-add-tile"]').boundingBox())!;
+  expect(add.y + add.height).toBeLessThanOrEqual(844 - 34);
   await phone.close();
 });

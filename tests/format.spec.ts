@@ -291,29 +291,30 @@ test.describe('Realm dashboard, formats and missing states', () => {
     expect(block.y + block.height, 'ghost block is not cut').toBeLessThanOrEqual(slot.y + slot.height + 0.5);
   });
 
-  test('the action shows in edit mode only, and the pane opens the Inspector', async ({ page }) => {
+  test('the action shows in edit mode only, and the pane opens its settings', async ({ page }) => {
     await openSeeded(page);
     const gone = tile(page, 'value-gone');
     const action = gone.locator('.missing-state__action');
-    await expect(action).toHaveText('Remap');
+    await expect(action).toHaveText('Replace');
     await expect(action).toBeHidden();
     await expect(tile(page, 'value-empty').locator('.missing-state__action')).toBeHidden();
 
-    await page.locator('.shell__edit-toggle').click();
-    await expect(page.locator('[data-testid="edit-banner"]')).toBeVisible();
+    await page.locator('[data-testid="edit-start"]').click();
+    await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
     await expect(action).toBeVisible();
     await expect(tile(page, 'value-empty').locator('.missing-state__action')).toHaveText('Choose device');
     await expect(tile(page, 'value-empty').locator('.missing-state__action')).toBeVisible();
 
     // The cue is not a button. The click lands on the pane, which selects it
-    // and opens the Inspector, where the device is chosen.
+    // and opens its settings, where the device is chosen.
     await gone.click({ position: { x: 20, y: 40 } });
-    await expect(page.locator('.inspector')).toBeVisible();
-    await expect(page.locator('.inspector__title')).toHaveText('Value');
+    const settings = page.locator('[data-testid="pane-panel"]');
+    await expect(settings).toBeVisible();
+    await expect(settings.getByRole('button', { name: /^What it shows/ })).toBeVisible();
 
-    // Leave edit mode with Done: the open Inspector covers the pencil button.
+    // Done is above the settings, so it can always be pressed.
     await page.locator('[data-testid="edit-done"]').click();
-    await expect(page.locator('[data-testid="edit-banner"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
     await expect(action).toBeHidden();
   });
 
@@ -355,15 +356,15 @@ test.describe('Realm dashboard, formats and missing states', () => {
         },
         locale: { language: 'en', time_format: '24', number_format: 'language' },
         entities: {
-          'sensor.outdoor_temperature': { entity_id: 'sensor.outdoor_temperature', display_precision: 2 },
+          'sensor.outdoor_temperature': { entity_id: 'sensor.outdoor_temperature', display_precision: 0 },
         },
       };
     });
 
     // hass.locale.time_format is 24: the pane that follows the dashboard flips.
     await expect(tile(page, 'clock-auto').locator('.clock-tile__time')).toHaveText('20:47');
-    // hass.entities display_precision wins over the unit table.
-    await expect(tile(page, 'value-ok').locator('.hero__num')).toHaveText('54.36');
+    // hass.entities display_precision is never exceeded.
+    await expect(tile(page, 'value-ok').locator('.hero__num')).toHaveText('54');
 
     // An offline smoke detector is a warning with the time it dropped, never
     // the green CLEAR it used to be.

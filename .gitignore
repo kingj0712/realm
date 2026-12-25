@@ -22,3 +22,6 @@ __pycache__
 .pytest_cache
 .ruff_cache
 .venv
+
+# From tsc -b, which nothing here needs
+*.tsbuildinfo

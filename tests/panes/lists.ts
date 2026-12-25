@@ -80,6 +80,16 @@ export const lists: PaneCase[] = [
       ],
     },
   ],
+  // The longest word there is with a number in front of it: "2 UNLOCK..." on a phone.
+  [
+    'status-unlocked',
+    'StatusListTile',
+    {
+      label: 'Locks',
+      icon: 'mdiLockOutline',
+      entries: DOORS.map((door) => ({ ...door, stateLabels: { on: 'Unlocked', off: 'Locked' } })),
+    },
+  ],
   ['status-one', 'StatusListTile', { label: 'Doors', icon: 'mdiDoor', entries: [DOORS[0]] }],
   // The old way of writing one, a sensor that is gone, and a leak.
   [

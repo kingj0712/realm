@@ -1,15 +1,6 @@
-// Three roles, intentionally distinct:
-//   1. welcomeLayout: first-run guidance only, zero entity dependencies.
-//      Pure HeaderTiles. New installs land here so the dashboard never opens
-//      to a wall of "unavailable" tiles.
-//   2. showcaseLayout: curated example of what a finished Realm dashboard
-//      looks like. Seven named sections. Loads as the "Showcase" tab on fresh
-//      installs and via the TEMPLATES picker.
-//   3. The Components page (`/components`): exhaustive catalog of every
-//      tile variant. NOT this file. Lives in `src/pages/ComponentsDemo.tsx`.
-//
-// Smart Home Starter and Homestead Ops are middle ground samples that load
-// via the TEMPLATES picker only.
+// The three templates: finished pages full of samples. In a real house they get its
+// devices first (sections/fitTemplate.ts, start/fitted.ts). The Showcase is also the second
+// tab of a new installation. Every pane there is, is on the Components page.
 //
 // The three curated templates are written in the layout grammar of
 // docs/design/pane-evaluation.md (rules R16 to R22, section 5.2). See the
@@ -20,120 +11,12 @@ import { SIZE, type LayoutItem, type SizeClass } from './types';
 import { TILE_BY_TYPE } from './tileRegistry';
 import { uid } from '../hass/uid';
 
-// Free-form spec for pack(). Only the Welcome layout still uses it: its
-// HeaderTile "cards" are not in the grammar (they get rebuilt as real cards
-// later), so they keep their hand-picked w and h.
-interface TileSpec {
-  type: string;
-  w?: number;
-  h?: number;
-  props?: Record<string, unknown>;
-}
-
-// Pack a list of tiles into the 12-col grid in reading order, wrapping rows.
-// Each row's Y is anchored to the tallest tile in that row to avoid overlap.
-function pack(specs: TileSpec[], cols = 12): LayoutItem[] {
-  const items: LayoutItem[] = [];
-  let x = 0,
-    y = 0,
-    rowMaxH = 0;
-  for (const spec of specs) {
-    const meta = TILE_BY_TYPE[spec.type];
-    if (!meta) continue;
-    const w = Math.min(cols, spec.w ?? meta.defaultColSpan);
-    const h = spec.h ?? meta.defaultRowSpan ?? 7;
-    if (x + w > cols) {
-      x = 0;
-      y += rowMaxH;
-      rowMaxH = 0;
-    }
-    items.push({
-      id: uid(),
-      type: spec.type,
-      x,
-      y,
-      w,
-      h,
-      props: { ...meta.defaultProps, ...(spec.props ?? {}) },
-    });
-    x += w;
-    rowMaxH = Math.max(rowMaxH, h);
-  }
-  return items;
-}
-
-// Catalog entry for SampleBrowser. `build` returns fresh LayoutItems each
-// call (with fresh uids) so the user can load the same sample twice.
+// `build` gives fresh ids with every call, so a template can be used twice.
 export interface SampleLayout {
   id: string;
   name: string;
   description: string;
   build: () => LayoutItem[];
-}
-
-// First-run welcome layout: zero entity dependencies, all HeaderTiles, so a
-// brand-new install looks intentional regardless of what HA entities exist.
-export function welcomeLayout(): LayoutItem[] {
-  return pack([
-    {
-      type: 'HeaderTile',
-      w: 12,
-      h: 4,
-      props: {
-        text: 'REALM',
-        subtitle: 'A custom dashboard for Home Assistant: tiles, tabs, alarms, all yours.',
-        accent: 'info',
-      },
-    },
-    {
-      type: 'HeaderTile',
-      w: 12,
-      h: 2,
-      props: {
-        text: 'GET STARTED',
-        subtitle: 'Click the pencil in the top-right (or press E) to enter EDIT MODE.',
-      },
-    },
-    {
-      type: 'HeaderTile',
-      w: 4,
-      h: 5,
-      props: {
-        text: '+ ADD TILE',
-        subtitle: 'Searchable palette with 60 tile types: values, gauges, plots, controls, scenes, and more.',
-        accent: 'ok',
-      },
-    },
-    {
-      type: 'HeaderTile',
-      w: 4,
-      h: 5,
-      props: {
-        text: 'TEMPLATES',
-        subtitle: 'Load a starter layout (Smart Home, Homestead, full Showcase) into a brand-new tab.',
-        accent: 'info',
-      },
-    },
-    {
-      type: 'HeaderTile',
-      w: 4,
-      h: 5,
-      props: {
-        text: '+ NEW TAB',
-        subtitle: 'Build multiple dashboards. Per-tab alarm chips appear only when something fires.',
-        accent: 'warn',
-      },
-    },
-    {
-      type: 'HeaderTile',
-      w: 12,
-      h: 2,
-      props: {
-        text: 'EVERYTHING SAVES AUTOMATICALLY',
-        subtitle: 'Hit DONE to exit edit mode. RESET clears just the active tab if you want to start over.',
-      },
-    },
-  ]);
 }
 
 // ---- Layout grammar ----------------------------------------------------------
@@ -567,31 +450,21 @@ export function showcaseLayout(): LayoutItem[] {
 
 export const SAMPLE_LAYOUTS: SampleLayout[] = [
   {
-    id: 'welcome',
-    name: 'Welcome',
-    description:
-      'First-run intro screen. It needs no entities, only instruction tiles. Re-add any time you want a reminder of what each control does.',
-    build: welcomeLayout,
-  },
-  {
     id: 'smart-home',
     name: 'Smart Home Starter',
-    description:
-      'Compact four-section dashboard for a typical install: House Status, Home, Comfort, Systems. Alarms and doors first, then weather, calendar and presence, room controls, and network gear. Fork from here for everyday rooms.',
+    description: 'The everyday house: doors and alarms, weather and calendar, climate, network.',
     build: smartHomeStarterLayout,
   },
   {
     id: 'homestead',
     name: 'Homestead Ops',
-    description:
-      'Operations board for property, utility and homestead monitoring: water alarms, tanks and generator first, then the weekly brief and weather, irrigation, hive and chores, trend charts, and network gear.',
+    description: 'A place with land: water and tanks, generator, garden, hives, and how it all develops.',
     build: homesteadOpsLayout,
   },
   {
     id: 'showcase',
     name: 'Showcase',
-    description:
-      'Curated example of a finished dashboard in seven sections: House Status, Environment, Household, Comfort, Energy, Homestead, Systems. The /components page is the exhaustive tile catalog.',
+    description: 'A bit of everything, in seven sections.',
     build: showcaseLayout,
   },
 ];

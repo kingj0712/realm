@@ -14,6 +14,7 @@ import {
   evaluateThresholds,
   hasTrend,
   limitsOf,
+  LOW_MARKS,
   minSpanFor,
   rangeOf,
   readingOf,
@@ -22,6 +23,7 @@ import {
   usePaneSize,
   usePaneValue,
   Ring,
+  type Thresholds,
 } from '../pane';
 import { DIAL_MAX } from '../pane/dialGeometry';
 
@@ -30,9 +32,9 @@ interface DonutTileProps {
   label?: string;
   icon?: ReactNode;
   precision?: number;
-  // Defaults assume percentages where low = bad.
-  warnBelow?: number;
-  alarmBelow?: number;
+  // Left out, the marks of something that runs out. Null is none at all: a humidity.
+  warnBelow?: number | null;
+  alarmBelow?: number | null;
 }
 
 const BUCKETS = 96;
@@ -47,8 +49,8 @@ export const DonutTile: FC<DonutTileProps> = ({
   label,
   icon,
   precision,
-  warnBelow = 25,
-  alarmBelow = 10,
+  warnBelow = LOW_MARKS.warn,
+  alarmBelow = LOW_MARKS.alarm,
 }) => {
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
@@ -77,7 +79,11 @@ export const DonutTile: FC<DonutTileProps> = ({
   const friendly = label ?? (entity.attributes.friendly_name as string | undefined) ?? entityId;
 
   // At or under, not under: a battery that reads exactly 25 is low.
-  const thresholds = { warn: { lt: warnBelow }, alarm: { lt: alarmBelow }, inclusive: true };
+  const thresholds: Thresholds = {
+    warn: { lt: warnBelow ?? undefined },
+    alarm: { lt: alarmBelow ?? undefined },
+    inclusive: true,
+  };
   const status = evaluateThresholds(reading.value, thresholds);
   const ring = { value: reading.value, status, limits: limitsOf(thresholds), format: reading.formatLimit };
   const figures = cls === 'XL' || (cls === 'W' && listed);

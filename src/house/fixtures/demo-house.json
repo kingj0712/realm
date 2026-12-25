@@ -1,0 +1,2853 @@
+{
+  "about": "The registries of a real Home Assistant 2026.12.3 (demo, kitchen_sink, local_todo, local_calendar, helpers) as its frontend holds them in hass, and the names that frontend gives. Recorded 2026-12-25.",
+  "floors": {
+    "first_floor": {
+      "floor_id": "first_floor",
+      "name": "First floor",
+      "level": 1,
+      "icon": "mdi:home-floor-1"
+    },
+    "ground_floor": {
+      "floor_id": "ground_floor",
+      "name": "Ground floor",
+      "level": 0,
+      "icon": "mdi:home-floor-g"
+    },
+    "basement": { "floor_id": "basement", "name": "Basement", "level": -1 }
+  },
+  "areas": {
+    "living_room": {
+      "area_id": "living_room",
+      "name": "Living room",
+      "floor_id": "ground_floor",
+      "icon": "mdi:sofa"
+    },
+    "kitchen": {
+      "area_id": "kitchen",
+      "name": "Kitchen",
+      "floor_id": "ground_floor",
+      "icon": "mdi:silverware-fork-knife"
+    },
+    "entrance": { "area_id": "entrance", "name": "Entrance", "floor_id": "ground_floor" },
+    "garage": { "area_id": "garage", "name": "Garage", "floor_id": "ground_floor", "icon": "mdi:garage" },
+    "bedroom": { "area_id": "bedroom", "name": "Bedroom", "floor_id": "first_floor", "icon": "mdi:bed" },
+    "office": { "area_id": "office", "name": "Office", "floor_id": "first_floor" },
+    "cellar": {
+      "area_id": "cellar",
+      "name": "Cellar",
+      "floor_id": "basement",
+      "humidity_entity_id": "sensor.basement_humidity"
+    },
+    "garden": { "area_id": "garden", "name": "Garden", "icon": "mdi:flower" },
+    "attic": { "area_id": "attic", "name": "Attic", "floor_id": "first_floor" }
+  },
+  "devices": {
+    "3110f23ea06f6d0ef174e86e976bbf6c": {
+      "id": "3110f23ea06f6d0ef174e86e976bbf6c",
+      "name": "Sun",
+      "entry_type": "service"
+    },
+    "9a1622c827ef67ae179ddbee7c2a0751": {
+      "id": "9a1622c827ef67ae179ddbee7c2a0751",
+      "name": "Basement Floor Wet",
+      "area_id": "cellar",
+      "next_name_part": "area"
+    },
+    "6d0f7d9ae691dc8d25c709927b2423cd": {
+      "id": "6d0f7d9ae691dc8d25c709927b2423cd",
+      "name": "Movement Backyard",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "f409330d7e1e9f648673dae0de9d881f": {
+      "id": "f409330d7e1e9f648673dae0de9d881f",
+      "name": "Outside Temperature",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "aea7ae5ffd9e8a0727ae8de831e6cb86": {
+      "id": "aea7ae5ffd9e8a0727ae8de831e6cb86",
+      "name": "Push",
+      "area_id": "entrance",
+      "next_name_part": "area"
+    },
+    "7eaad9cc86a166e6e5a7668d1ed7d27a": {
+      "id": "7eaad9cc86a166e6e5a7668d1ed7d27a",
+      "name": "HeatPump",
+      "area_id": "cellar",
+      "next_name_part": "area"
+    },
+    "70ebfee1af844b481b6255fe4b18ef46": {
+      "id": "70ebfee1af844b481b6255fe4b18ef46",
+      "name": "Hvac",
+      "area_id": "bedroom",
+      "next_name_part": "area"
+    },
+    "99ebb34d625a049115cf6d8a00d8e665": {
+      "id": "99ebb34d625a049115cf6d8a00d8e665",
+      "name": "Ecobee",
+      "area_id": "living_room",
+      "next_name_part": "area"
+    },
+    "19c83c80edba63bfbf0910e021e6e187": {
+      "id": "19c83c80edba63bfbf0910e021e6e187",
+      "name": "Kitchen Window",
+      "area_id": "kitchen",
+      "next_name_part": "area"
+    },
+    "c1a020f1c6eab1805fee4faa8c296ac7": {
+      "id": "c1a020f1c6eab1805fee4faa8c296ac7",
+      "name": "Hall Window",
+      "area_id": "entrance",
+      "next_name_part": "area"
+    },
+    "af254ffdeca2aa341313ed677bd7ead0": {
+      "id": "af254ffdeca2aa341313ed677bd7ead0",
+      "name": "Living Room Window",
+      "area_id": "living_room",
+      "next_name_part": "area"
+    },
+    "b4dc73287cbc12310140f402623e6bcc": {
+      "id": "b4dc73287cbc12310140f402623e6bcc",
+      "name": "Garage Door",
+      "area_id": "garage",
+      "next_name_part": "area"
+    },
+    "fb0a80b3cca29919a3b280ae58bb3055": {
+      "id": "fb0a80b3cca29919a3b280ae58bb3055",
+      "name": "Pergola Roof",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "d316954ab0b8527add37e27084e5eb86": {
+      "id": "d316954ab0b8527add37e27084e5eb86",
+      "name": "Bedroom Curtains",
+      "area_id": "bedroom",
+      "next_name_part": "area"
+    },
+    "9fe89430e2def4faca735392fd573772": {
+      "id": "9fe89430e2def4faca735392fd573772",
+      "name": "Front Gate",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "deb9fc2eeb69e4667102476724d37988": {
+      "id": "deb9fc2eeb69e4667102476724d37988",
+      "name": "Office Blind",
+      "area_id": "office",
+      "next_name_part": "area"
+    },
+    "388313370803220a14de30b8c0f6bb06": { "id": "388313370803220a14de30b8c0f6bb06", "name": "Date" },
+    "75b2382227e996a81d37c3629e7eab01": { "id": "75b2382227e996a81d37c3629e7eab01", "name": "Date and Time" },
+    "e8d796e9d1ea0ba63751b4445eac5675": {
+      "id": "e8d796e9d1ea0ba63751b4445eac5675",
+      "name": "My Lawn Mower",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "d7d048338ea835af36f8842daad6b03c": {
+      "id": "d7d048338ea835af36f8842daad6b03c",
+      "name": "Bed Light",
+      "area_id": "bedroom",
+      "next_name_part": "area"
+    },
+    "eafc7878cdce71d02d2808578b84b859": {
+      "id": "eafc7878cdce71d02d2808578b84b859",
+      "name": "Ceiling Lights",
+      "area_id": "living_room",
+      "next_name_part": "area"
+    },
+    "81205b0e064d93b407645ccb5ba6b29a": {
+      "id": "81205b0e064d93b407645ccb5ba6b29a",
+      "name": "Kitchen Lights",
+      "area_id": "kitchen",
+      "next_name_part": "area"
+    },
+    "bde0ef416948ab8f6341cb32aaf5e0b6": {
+      "id": "bde0ef416948ab8f6341cb32aaf5e0b6",
+      "name": "Office RGBW Lights",
+      "area_id": "office",
+      "next_name_part": "area"
+    },
+    "4354d70b628ecb27977e3f986954bb4e": {
+      "id": "4354d70b628ecb27977e3f986954bb4e",
+      "name": "Living Room RGBWW Lights",
+      "area_id": "living_room",
+      "next_name_part": "area"
+    },
+    "51198d6a368db332b81a917c3d43289d": {
+      "id": "51198d6a368db332b81a917c3d43289d",
+      "name": "Entrance Color + White Lights",
+      "area_id": "entrance",
+      "next_name_part": "area"
+    },
+    "881f67297e574641ec2818e470ff2c1e": { "id": "881f67297e574641ec2818e470ff2c1e", "name": "Notifier" },
+    "9e0a8c0b382feb88c7dd584859681b0a": { "id": "9e0a8c0b382feb88c7dd584859681b0a", "name": "volume" },
+    "55ed4b4194573ede455595bd414080c3": { "id": "55ed4b4194573ede455595bd414080c3", "name": "PWM 1" },
+    "1a05466815f67e49185fd7d9a6774a25": { "id": "1a05466815f67e49185fd7d9a6774a25", "name": "Large Range" },
+    "67a2d26cc9e10995dd648fc759780fb7": { "id": "67a2d26cc9e10995dd648fc759780fb7", "name": "Small Range" },
+    "564e316f820de5508a7d4caca05cd0ba": {
+      "id": "564e316f820de5508a7d4caca05cd0ba",
+      "name": "Temperature setting"
+    },
+    "3d04c56fe8ca4d80c2ee7b3c95004f99": { "id": "3d04c56fe8ca4d80c2ee7b3c95004f99", "name": "Speed" },
+    "747f95397378a5f6dfea898d47be255c": {
+      "id": "747f95397378a5f6dfea898d47be255c",
+      "name": "Outside Humidity",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "759e94438ecae036e8e4cd348cedc081": {
+      "id": "759e94438ecae036e8e4cd348cedc081",
+      "name": "Carbon monoxide",
+      "area_id": "kitchen",
+      "next_name_part": "area"
+    },
+    "7c704ac3ac8363a6c381488a85284c51": {
+      "id": "7c704ac3ac8363a6c381488a85284c51",
+      "name": "Carbon dioxide",
+      "area_id": "bedroom",
+      "next_name_part": "area"
+    },
+    "47edde24b3d3180b2a92efcd035bc1c2": {
+      "id": "47edde24b3d3180b2a92efcd035bc1c2",
+      "name": "Power consumption",
+      "area_id": "cellar",
+      "next_name_part": "area"
+    },
+    "7f1df1b855485900b614c28669035ae8": {
+      "id": "7f1df1b855485900b614c28669035ae8",
+      "name": "Total energy 1",
+      "area_id": "cellar",
+      "next_name_part": "area"
+    },
+    "39ab69d60bee19bf7ac7161c18299271": {
+      "id": "39ab69d60bee19bf7ac7161c18299271",
+      "name": "Total energy 2"
+    },
+    "7fdf69c16270d2f2ea5f407851c9016e": {
+      "id": "7fdf69c16270d2f2ea5f407851c9016e",
+      "name": "Total gas 1",
+      "area_id": "cellar",
+      "next_name_part": "area"
+    },
+    "63f3dbeb1c033bac94150b2637df0503": { "id": "63f3dbeb1c033bac94150b2637df0503", "name": "Total gas 2" },
+    "abc070db9607d4b6d223cb8e834c0990": { "id": "abc070db9607d4b6d223cb8e834c0990", "name": "Thermostat" },
+    "ef90fe1847f9bb04b701f2647087048c": {
+      "id": "ef90fe1847f9bb04b701f2647087048c",
+      "name": "Decorative Lights",
+      "area_id": "living_room",
+      "next_name_part": "area"
+    },
+    "4ef501798d0cbef9b4fad6466c0ccca6": {
+      "id": "4ef501798d0cbef9b4fad6466c0ccca6",
+      "name": "AC",
+      "area_id": "garage",
+      "next_name_part": "area"
+    },
+    "39d1c2cd05792110f16182918a1c69a4": { "id": "39d1c2cd05792110f16182918a1c69a4", "name": "Text" },
+    "207196568e435fd6217d6276d70c1ffc": { "id": "207196568e435fd6217d6276d70c1ffc", "name": "Password" },
+    "ebc1aeaf36665fddcfe8a79883e3e0f0": {
+      "id": "ebc1aeaf36665fddcfe8a79883e3e0f0",
+      "name": "Text with 1 to 5 characters"
+    },
+    "d0492bf93eedbeb858506beda398002a": {
+      "id": "d0492bf93eedbeb858506beda398002a",
+      "name": "Text with only lower case characters"
+    },
+    "9d4ec415b1e8abd050f95eaca1ecc0a9": { "id": "9d4ec415b1e8abd050f95eaca1ecc0a9", "name": "Time" },
+    "a43ba0890f1cafec7f734ba28a59c55f": {
+      "id": "a43ba0890f1cafec7f734ba28a59c55f",
+      "name": "Demo Update No Install"
+    },
+    "855b2c07e8333f94bf4faba56e5c47af": {
+      "id": "855b2c07e8333f94bf4faba56e5c47af",
+      "name": "Demo No Update"
+    },
+    "b0f6405cee66415c1772970a0e1ff35c": { "id": "b0f6405cee66415c1772970a0e1ff35c", "name": "Demo add-on" },
+    "34352440f7b46e6556a58a8b42cbb636": {
+      "id": "34352440f7b46e6556a58a8b42cbb636",
+      "name": "Demo Living Room Bulb Update"
+    },
+    "310684d113c57d8099c0691bbe2f77e9": {
+      "id": "310684d113c57d8099c0691bbe2f77e9",
+      "name": "Demo Update with Progress"
+    },
+    "e7bc9699c96b6b40a6c1070e71a8e840": {
+      "id": "e7bc9699c96b6b40a6c1070e71a8e840",
+      "name": "Demo Update with Decimal Progress"
+    },
+    "6a90a62315d8670dc2e3d1464b6cc7a1": {
+      "id": "6a90a62315d8670dc2e3d1464b6cc7a1",
+      "name": "Demo vacuum 0 ground floor",
+      "name_by_user": "Dusty",
+      "area_id": "living_room",
+      "next_name_part": "area"
+    },
+    "1ba008c5c7bf03854780b1f007ca651f": {
+      "id": "1ba008c5c7bf03854780b1f007ca651f",
+      "name": "Demo vacuum 1 first floor",
+      "area_id": "bedroom",
+      "next_name_part": "area"
+    },
+    "6c8a55526c2467c3f9ffee1cd430d93c": {
+      "id": "6c8a55526c2467c3f9ffee1cd430d93c",
+      "name": "Demo vacuum 2 second floor"
+    },
+    "ec0e7620d0e4fb12e7d70e7e7abd552b": {
+      "id": "ec0e7620d0e4fb12e7d70e7e7abd552b",
+      "name": "Demo vacuum 3 third floor"
+    },
+    "e5246b1d02f56e1cf67f8289f6a2f817": {
+      "id": "e5246b1d02f56e1cf67f8289f6a2f817",
+      "name": "Demo vacuum 4 fourth floor"
+    },
+    "1cd8321d977a5f0be37e31102d166301": {
+      "id": "1cd8321d977a5f0be37e31102d166301",
+      "name": "Front Garden",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "432c7a2052a43b4ef1ec7f234684d58f": {
+      "id": "432c7a2052a43b4ef1ec7f234684d58f",
+      "name": "Orchard",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "d23ef61ca31363c8b7fffffe0e7bc958": {
+      "id": "d23ef61ca31363c8b7fffffe0e7bc958",
+      "name": "Back Garden",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "cfb1608b702949c9d8f8224444bfa2fb": {
+      "id": "cfb1608b702949c9d8f8224444bfa2fb",
+      "name": "Trees",
+      "area_id": "garden",
+      "next_name_part": "area"
+    },
+    "0544b9dcf9695c9fe9aa0d85725d1625": {
+      "id": "0544b9dcf9695c9fe9aa0d85725d1625",
+      "name": "Backup",
+      "entry_type": "service",
+      "manufacturer": "Home Assistant",
+      "model": "Home Assistant Backup"
+    },
+    "512d88295563426f7715627644124685": {
+      "id": "512d88295563426f7715627644124685",
+      "name": "Power strip with 2 sockets",
+      "area_id": "office",
+      "next_name_part": "area"
+    },
+    "0a225e06c4e70d79e8088a8d9f936b24": { "id": "0a225e06c4e70d79e8088a8d9f936b24", "name": "IR Blaster" },
+    "2a93cab27a6808e531ab7cfa03d3f6af": { "id": "2a93cab27a6808e531ab7cfa03d3f6af", "name": "MyBox" },
+    "1384e65240aa93029baf4aade713937b": { "id": "1384e65240aa93029baf4aade713937b", "name": "MyBox" },
+    "d995def4e083abe79308d6237d358349": { "id": "d995def4e083abe79308d6237d358349", "name": "RF Blaster" },
+    "243dce674d66015301aea5fcadfc7c8f": {
+      "id": "243dce674d66015301aea5fcadfc7c8f",
+      "name": "Statistics issues"
+    },
+    "2817c5adb187ca9557b82166da4bf05d": { "id": "2817c5adb187ca9557b82166da4bf05d", "name": "Hub" },
+    "2dda9e544452232d03afbda43ed39668": {
+      "id": "2dda9e544452232d03afbda43ed39668",
+      "name": "Power strip hub"
+    },
+    "bc30b57e698d467a4f2ffec3a58b9648": {
+      "id": "bc30b57e698d467a4f2ffec3a58b9648",
+      "name": "Power strip with 2 sockets"
+    },
+    "ff48e0c58bedc83048ff9de79c7c7543": {
+      "id": "ff48e0c58bedc83048ff9de79c7c7543",
+      "name": "Hub switch",
+      "area_id": "garage",
+      "next_name_part": "area"
+    },
+    "b449875a506f7d8c17a45c7e2e465dbc": {
+      "id": "b449875a506f7d8c17a45c7e2e465dbc",
+      "name": "Outlet 1",
+      "parent_device_id": "512d88295563426f7715627644124685",
+      "next_name_part": "parent_device"
+    },
+    "392f97b3c369b56e7de891ead5421d4f": {
+      "id": "392f97b3c369b56e7de891ead5421d4f",
+      "name": "Outlet 2",
+      "area_id": "bedroom",
+      "parent_device_id": "512d88295563426f7715627644124685",
+      "next_name_part": "area"
+    },
+    "899d1fbf36f81db096ed909602e8bd18": {
+      "id": "899d1fbf36f81db096ed909602e8bd18",
+      "name": "Outlet 3",
+      "parent_device_id": "bc30b57e698d467a4f2ffec3a58b9648",
+      "next_name_part": "parent_device"
+    },
+    "242026f052834bba5bec93c39f7ccf1e": {
+      "id": "242026f052834bba5bec93c39f7ccf1e",
+      "name": "Outlet 4",
+      "parent_device_id": "bc30b57e698d467a4f2ffec3a58b9648",
+      "next_name_part": "parent_device"
+    }
+  },
+  "entities": {
+    "sensor.sun_next_dawn": {
+      "entity_id": "sensor.sun_next_dawn",
+      "name": "Next dawn",
+      "device_id": "3110f23ea06f6d0ef174e86e976bbf6c",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "sun",
+      "translation_key": "next_dawn"
+    },
+    "sensor.sun_next_dusk": {
+      "entity_id": "sensor.sun_next_dusk",
+      "name": "Next dusk",
+      "device_id": "3110f23ea06f6d0ef174e86e976bbf6c",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "sun",
+      "translation_key": "next_dusk"
+    },
+    "sensor.sun_next_midnight": {
+      "entity_id": "sensor.sun_next_midnight",
+      "name": "Next midnight",
+      "device_id": "3110f23ea06f6d0ef174e86e976bbf6c",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "sun",
+      "translation_key": "next_midnight"
+    },
+    "sensor.sun_next_noon": {
+      "entity_id": "sensor.sun_next_noon",
+      "name": "Next noon",
+      "device_id": "3110f23ea06f6d0ef174e86e976bbf6c",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "sun",
+      "translation_key": "next_noon"
+    },
+    "sensor.sun_next_rising": {
+      "entity_id": "sensor.sun_next_rising",
+      "name": "Next rising",
+      "device_id": "3110f23ea06f6d0ef174e86e976bbf6c",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "sun",
+      "translation_key": "next_rising"
+    },
+    "sensor.sun_next_setting": {
+      "entity_id": "sensor.sun_next_setting",
+      "name": "Next setting",
+      "device_id": "3110f23ea06f6d0ef174e86e976bbf6c",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "sun",
+      "translation_key": "next_setting"
+    },
+    "person.test_admin": { "entity_id": "person.test_admin", "name": "Test Admin", "platform": "person" },
+    "alarm_control_panel.security": {
+      "entity_id": "alarm_control_panel.security",
+      "name": "Security",
+      "area_id": "entrance",
+      "next_name_part": "area",
+      "platform": "demo"
+    },
+    "binary_sensor.basement_floor_wet": {
+      "entity_id": "binary_sensor.basement_floor_wet",
+      "device_id": "9a1622c827ef67ae179ddbee7c2a0751",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "binary_sensor.movement_backyard": {
+      "entity_id": "binary_sensor.movement_backyard",
+      "device_id": "6d0f7d9ae691dc8d25c709927b2423cd",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "binary_sensor.outside_temperature_battery_charging": {
+      "entity_id": "binary_sensor.outside_temperature_battery_charging",
+      "name": "Battery Charging",
+      "device_id": "f409330d7e1e9f648673dae0de9d881f",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "demo"
+    },
+    "button.push": {
+      "entity_id": "button.push",
+      "device_id": "aea7ae5ffd9e8a0727ae8de831e6cb86",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "climate.heatpump": {
+      "entity_id": "climate.heatpump",
+      "device_id": "7eaad9cc86a166e6e5a7668d1ed7d27a",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "ubercool"
+    },
+    "climate.hvac": {
+      "entity_id": "climate.hvac",
+      "device_id": "70ebfee1af844b481b6255fe4b18ef46",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "ubercool"
+    },
+    "climate.ecobee": {
+      "entity_id": "climate.ecobee",
+      "device_id": "99ebb34d625a049115cf6d8a00d8e665",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "ubercool"
+    },
+    "cover.kitchen_window": {
+      "entity_id": "cover.kitchen_window",
+      "device_id": "19c83c80edba63bfbf0910e021e6e187",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "cover.hall_window": {
+      "entity_id": "cover.hall_window",
+      "device_id": "c1a020f1c6eab1805fee4faa8c296ac7",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "cover.living_room_window": {
+      "entity_id": "cover.living_room_window",
+      "device_id": "af254ffdeca2aa341313ed677bd7ead0",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "living_room_window"
+    },
+    "cover.garage_door": {
+      "entity_id": "cover.garage_door",
+      "device_id": "b4dc73287cbc12310140f402623e6bcc",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "cover.pergola_roof": {
+      "entity_id": "cover.pergola_roof",
+      "device_id": "fb0a80b3cca29919a3b280ae58bb3055",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "cover.bedroom_curtains": {
+      "entity_id": "cover.bedroom_curtains",
+      "device_id": "d316954ab0b8527add37e27084e5eb86",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "cover.front_gate": {
+      "entity_id": "cover.front_gate",
+      "device_id": "9fe89430e2def4faca735392fd573772",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "cover.office_blind": {
+      "entity_id": "cover.office_blind",
+      "device_id": "deb9fc2eeb69e4667102476724d37988",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "date.date": {
+      "entity_id": "date.date",
+      "device_id": "388313370803220a14de30b8c0f6bb06",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "datetime.date_and_time": {
+      "entity_id": "datetime.date_and_time",
+      "device_id": "75b2382227e996a81d37c3629e7eab01",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "event.push_button_press": {
+      "entity_id": "event.push_button_press",
+      "name": "Button press",
+      "device_id": "aea7ae5ffd9e8a0727ae8de831e6cb86",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "push"
+    },
+    "fan.living_room_fan": {
+      "entity_id": "fan.living_room_fan",
+      "name": "Living Room Fan",
+      "area_id": "living_room",
+      "next_name_part": "area",
+      "platform": "demo",
+      "translation_key": "demo"
+    },
+    "fan.ceiling_fan": {
+      "entity_id": "fan.ceiling_fan",
+      "name": "Ceiling Fan",
+      "area_id": "bedroom",
+      "next_name_part": "area",
+      "platform": "demo",
+      "translation_key": "demo"
+    },
+    "fan.percentage_full_fan": {
+      "entity_id": "fan.percentage_full_fan",
+      "name": "Percentage Full Fan",
+      "platform": "demo",
+      "translation_key": "demo"
+    },
+    "fan.percentage_limited_fan": {
+      "entity_id": "fan.percentage_limited_fan",
+      "name": "Percentage Limited Fan",
+      "platform": "demo",
+      "translation_key": "demo"
+    },
+    "fan.preset_only_limited_fan": {
+      "entity_id": "fan.preset_only_limited_fan",
+      "name": "Preset Only Limited Fan",
+      "platform": "demo",
+      "translation_key": "demo"
+    },
+    "lawn_mower.my_lawn_mower": {
+      "entity_id": "lawn_mower.my_lawn_mower",
+      "device_id": "e8d796e9d1ea0ba63751b4445eac5675",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "light.bed_light": {
+      "entity_id": "light.bed_light",
+      "device_id": "d7d048338ea835af36f8842daad6b03c",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "bed_light"
+    },
+    "light.ceiling_lights": {
+      "entity_id": "light.ceiling_lights",
+      "device_id": "eafc7878cdce71d02d2808578b84b859",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "light.kitchen_lights": {
+      "entity_id": "light.kitchen_lights",
+      "device_id": "81205b0e064d93b407645ccb5ba6b29a",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "light.office_rgbw_lights": {
+      "entity_id": "light.office_rgbw_lights",
+      "device_id": "bde0ef416948ab8f6341cb32aaf5e0b6",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "light.living_room_rgbww_lights": {
+      "entity_id": "light.living_room_rgbww_lights",
+      "device_id": "4354d70b628ecb27977e3f986954bb4e",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "light.entrance_color_white_lights": {
+      "entity_id": "light.entrance_color_white_lights",
+      "device_id": "51198d6a368db332b81a917c3d43289d",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "notify.notifier": {
+      "entity_id": "notify.notifier",
+      "device_id": "881f67297e574641ec2818e470ff2c1e",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "number.volume": {
+      "entity_id": "number.volume",
+      "device_id": "9e0a8c0b382feb88c7dd584859681b0a",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "volume"
+    },
+    "number.pwm_1": {
+      "entity_id": "number.pwm_1",
+      "device_id": "55ed4b4194573ede455595bd414080c3",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "pwm"
+    },
+    "number.large_range": {
+      "entity_id": "number.large_range",
+      "device_id": "1a05466815f67e49185fd7d9a6774a25",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "range"
+    },
+    "number.small_range": {
+      "entity_id": "number.small_range",
+      "device_id": "67a2d26cc9e10995dd648fc759780fb7",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "range"
+    },
+    "number.temperature_setting": {
+      "entity_id": "number.temperature_setting",
+      "device_id": "564e316f820de5508a7d4caca05cd0ba",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "select.speed": {
+      "entity_id": "select.speed",
+      "device_id": "3d04c56fe8ca4d80c2ee7b3c95004f99",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "speed"
+    },
+    "sensor.outside_temperature": {
+      "entity_id": "sensor.outside_temperature",
+      "device_id": "f409330d7e1e9f648673dae0de9d881f",
+      "next_name_part": "device",
+      "platform": "demo",
+      "display_precision": 1
+    },
+    "sensor.outside_temperature_battery": {
+      "entity_id": "sensor.outside_temperature_battery",
+      "name": "Battery",
+      "device_id": "f409330d7e1e9f648673dae0de9d881f",
+      "area_id": "garage",
+      "next_name_part": "area",
+      "entity_category": "diagnostic",
+      "platform": "demo"
+    },
+    "sensor.outside_humidity": {
+      "entity_id": "sensor.outside_humidity",
+      "device_id": "747f95397378a5f6dfea898d47be255c",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "sensor.carbon_monoxide": {
+      "entity_id": "sensor.carbon_monoxide",
+      "device_id": "759e94438ecae036e8e4cd348cedc081",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "sensor.carbon_dioxide": {
+      "entity_id": "sensor.carbon_dioxide",
+      "name": "Air",
+      "device_id": "7c704ac3ac8363a6c381488a85284c51",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "sensor.carbon_dioxide_battery": {
+      "entity_id": "sensor.carbon_dioxide_battery",
+      "name": "Battery",
+      "device_id": "7c704ac3ac8363a6c381488a85284c51",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "demo"
+    },
+    "sensor.power_consumption": {
+      "entity_id": "sensor.power_consumption",
+      "device_id": "47edde24b3d3180b2a92efcd035bc1c2",
+      "next_name_part": "device",
+      "platform": "demo",
+      "display_precision": 0
+    },
+    "sensor.total_energy_kwh": {
+      "entity_id": "sensor.total_energy_kwh",
+      "device_id": "7f1df1b855485900b614c28669035ae8",
+      "next_name_part": "device",
+      "platform": "demo",
+      "display_precision": 2
+    },
+    "sensor.total_energy_mwh": {
+      "entity_id": "sensor.total_energy_mwh",
+      "device_id": "39ab69d60bee19bf7ac7161c18299271",
+      "next_name_part": "device",
+      "platform": "demo",
+      "display_precision": 2
+    },
+    "sensor.total_gas_m3": {
+      "entity_id": "sensor.total_gas_m3",
+      "device_id": "7fdf69c16270d2f2ea5f407851c9016e",
+      "next_name_part": "device",
+      "platform": "demo",
+      "display_precision": 2
+    },
+    "sensor.total_gas_ft3": {
+      "entity_id": "sensor.total_gas_ft3",
+      "device_id": "63f3dbeb1c033bac94150b2637df0503",
+      "next_name_part": "device",
+      "platform": "demo",
+      "display_precision": 2
+    },
+    "sensor.thermostat": {
+      "entity_id": "sensor.thermostat",
+      "device_id": "abc070db9607d4b6d223cb8e834c0990",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "thermostat_mode"
+    },
+    "switch.decorative_lights": {
+      "entity_id": "switch.decorative_lights",
+      "device_id": "ef90fe1847f9bb04b701f2647087048c",
+      "next_name_part": "device",
+      "hidden": true,
+      "platform": "demo"
+    },
+    "switch.ac": {
+      "entity_id": "switch.ac",
+      "device_id": "4ef501798d0cbef9b4fad6466c0ccca6",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "air_conditioner"
+    },
+    "text.text": {
+      "entity_id": "text.text",
+      "device_id": "39d1c2cd05792110f16182918a1c69a4",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "text.password": {
+      "entity_id": "text.password",
+      "device_id": "207196568e435fd6217d6276d70c1ffc",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "text.text_with_1_to_5_characters": {
+      "entity_id": "text.text_with_1_to_5_characters",
+      "device_id": "ebc1aeaf36665fddcfe8a79883e3e0f0",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "text.text_with_only_lower_case_characters": {
+      "entity_id": "text.text_with_only_lower_case_characters",
+      "device_id": "d0492bf93eedbeb858506beda398002a",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "time.time": {
+      "entity_id": "time.time",
+      "device_id": "9d4ec415b1e8abd050f95eaca1ecc0a9",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "update.demo_update_no_install": {
+      "entity_id": "update.demo_update_no_install",
+      "device_id": "a43ba0890f1cafec7f734ba28a59c55f",
+      "next_name_part": "device",
+      "entity_category": "diagnostic",
+      "platform": "demo"
+    },
+    "update.demo_no_update": {
+      "entity_id": "update.demo_no_update",
+      "device_id": "855b2c07e8333f94bf4faba56e5c47af",
+      "next_name_part": "device",
+      "entity_category": "config",
+      "platform": "demo"
+    },
+    "update.demo_add_on": {
+      "entity_id": "update.demo_add_on",
+      "device_id": "b0f6405cee66415c1772970a0e1ff35c",
+      "next_name_part": "device",
+      "entity_category": "config",
+      "platform": "demo"
+    },
+    "update.demo_living_room_bulb_update": {
+      "entity_id": "update.demo_living_room_bulb_update",
+      "device_id": "34352440f7b46e6556a58a8b42cbb636",
+      "next_name_part": "device",
+      "entity_category": "config",
+      "platform": "demo"
+    },
+    "update.demo_update_with_progress": {
+      "entity_id": "update.demo_update_with_progress",
+      "device_id": "310684d113c57d8099c0691bbe2f77e9",
+      "next_name_part": "device",
+      "entity_category": "config",
+      "platform": "demo"
+    },
+    "update.demo_update_with_decimal_progress": {
+      "entity_id": "update.demo_update_with_decimal_progress",
+      "device_id": "e7bc9699c96b6b40a6c1070e71a8e840",
+      "next_name_part": "device",
+      "entity_category": "config",
+      "platform": "demo"
+    },
+    "vacuum.demo_vacuum_0_ground_floor": {
+      "entity_id": "vacuum.demo_vacuum_0_ground_floor",
+      "device_id": "6a90a62315d8670dc2e3d1464b6cc7a1",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "model_s"
+    },
+    "vacuum.demo_vacuum_1_first_floor": {
+      "entity_id": "vacuum.demo_vacuum_1_first_floor",
+      "device_id": "1ba008c5c7bf03854780b1f007ca651f",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "model_s"
+    },
+    "vacuum.demo_vacuum_2_second_floor": {
+      "entity_id": "vacuum.demo_vacuum_2_second_floor",
+      "device_id": "6c8a55526c2467c3f9ffee1cd430d93c",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "model_s"
+    },
+    "vacuum.demo_vacuum_3_third_floor": {
+      "entity_id": "vacuum.demo_vacuum_3_third_floor",
+      "device_id": "ec0e7620d0e4fb12e7d70e7e7abd552b",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "model_s"
+    },
+    "vacuum.demo_vacuum_4_fourth_floor": {
+      "entity_id": "vacuum.demo_vacuum_4_fourth_floor",
+      "device_id": "e5246b1d02f56e1cf67f8289f6a2f817",
+      "next_name_part": "device",
+      "platform": "demo",
+      "translation_key": "model_s"
+    },
+    "valve.front_garden": {
+      "entity_id": "valve.front_garden",
+      "device_id": "1cd8321d977a5f0be37e31102d166301",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "valve.orchard": {
+      "entity_id": "valve.orchard",
+      "device_id": "432c7a2052a43b4ef1ec7f234684d58f",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "valve.back_garden": {
+      "entity_id": "valve.back_garden",
+      "device_id": "d23ef61ca31363c8b7fffffe0e7bc958",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "valve.trees": {
+      "entity_id": "valve.trees",
+      "device_id": "cfb1608b702949c9d8f8224444bfa2fb",
+      "next_name_part": "device",
+      "platform": "demo"
+    },
+    "water_heater.demo_water_heater": {
+      "entity_id": "water_heater.demo_water_heater",
+      "name": "Demo Water Heater",
+      "platform": "demo"
+    },
+    "water_heater.demo_water_heater_celsius": {
+      "entity_id": "water_heater.demo_water_heater_celsius",
+      "name": "Demo Water Heater Celsius",
+      "area_id": "cellar",
+      "next_name_part": "area",
+      "platform": "demo"
+    },
+    "weather.demo_weather_south": {
+      "entity_id": "weather.demo_weather_south",
+      "name": "Demo Weather South",
+      "platform": "demo"
+    },
+    "weather.demo_weather_north": {
+      "entity_id": "weather.demo_weather_north",
+      "name": "Demo Weather North",
+      "platform": "demo"
+    },
+    "event.backup_automatic_backup": {
+      "entity_id": "event.backup_automatic_backup",
+      "name": "Automatic backup",
+      "device_id": "0544b9dcf9695c9fe9aa0d85725d1625",
+      "next_name_part": "device",
+      "platform": "backup",
+      "translation_key": "automatic_backup_event"
+    },
+    "sensor.backup_backup_manager_state": {
+      "entity_id": "sensor.backup_backup_manager_state",
+      "name": "Backup Manager state",
+      "device_id": "0544b9dcf9695c9fe9aa0d85725d1625",
+      "next_name_part": "device",
+      "platform": "backup",
+      "translation_key": "backup_manager_state"
+    },
+    "sensor.backup_next_scheduled_automatic_backup": {
+      "entity_id": "sensor.backup_next_scheduled_automatic_backup",
+      "name": "Next scheduled automatic backup",
+      "device_id": "0544b9dcf9695c9fe9aa0d85725d1625",
+      "next_name_part": "device",
+      "platform": "backup",
+      "translation_key": "next_scheduled_automatic_backup"
+    },
+    "sensor.backup_last_successful_automatic_backup": {
+      "entity_id": "sensor.backup_last_successful_automatic_backup",
+      "name": "Last successful automatic backup",
+      "device_id": "0544b9dcf9695c9fe9aa0d85725d1625",
+      "next_name_part": "device",
+      "platform": "backup",
+      "translation_key": "last_successful_automatic_backup"
+    },
+    "sensor.backup_last_attempted_automatic_backup": {
+      "entity_id": "sensor.backup_last_attempted_automatic_backup",
+      "name": "Last attempted automatic backup",
+      "device_id": "0544b9dcf9695c9fe9aa0d85725d1625",
+      "next_name_part": "device",
+      "platform": "backup",
+      "translation_key": "last_attempted_automatic_backup"
+    },
+    "sensor.backup_last_successful_automatic_backup_size": {
+      "entity_id": "sensor.backup_last_successful_automatic_backup_size",
+      "name": "Last successful automatic backup size",
+      "device_id": "0544b9dcf9695c9fe9aa0d85725d1625",
+      "next_name_part": "device",
+      "platform": "backup",
+      "translation_key": "last_successful_automatic_backup_size",
+      "display_precision": 0
+    },
+    "todo.groceries": { "entity_id": "todo.groceries", "name": "Groceries", "platform": "local_todo" },
+    "calendar.family": { "entity_id": "calendar.family", "name": "Family", "platform": "local_calendar" },
+    "script.bedtime": { "entity_id": "script.bedtime", "name": "Bedtime", "platform": "script" },
+    "input_select.house_mode": {
+      "entity_id": "input_select.house_mode",
+      "name": "House mode",
+      "platform": "input_select"
+    },
+    "counter.visitors": { "entity_id": "counter.visitors", "name": "Visitors", "platform": "counter" },
+    "input_number.target_moisture": {
+      "entity_id": "input_number.target_moisture",
+      "name": "Target moisture",
+      "platform": "input_number"
+    },
+    "input_button.ring_bell": {
+      "entity_id": "input_button.ring_bell",
+      "name": "Ring bell",
+      "platform": "input_button"
+    },
+    "input_boolean.guest_mode": {
+      "entity_id": "input_boolean.guest_mode",
+      "name": "Guest mode",
+      "platform": "input_boolean"
+    },
+    "timer.tea": { "entity_id": "timer.tea", "name": "Tea", "platform": "timer" },
+    "sensor.basement_humidity": {
+      "entity_id": "sensor.basement_humidity",
+      "name": "Basement humidity",
+      "area_id": "cellar",
+      "next_name_part": "area",
+      "platform": "template"
+    },
+    "sensor.never_reported": {
+      "entity_id": "sensor.never_reported",
+      "name": "Never reported",
+      "platform": "template",
+      "display_precision": 1
+    },
+    "binary_sensor.front_door": {
+      "entity_id": "binary_sensor.front_door",
+      "name": "Front door",
+      "area_id": "entrance",
+      "next_name_part": "area",
+      "platform": "template"
+    },
+    "button.power_strip_with_2_sockets_restart": {
+      "entity_id": "button.power_strip_with_2_sockets_restart",
+      "name": "Restart",
+      "device_id": "512d88295563426f7715627644124685",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "device_tracker.demo_tracker": {
+      "entity_id": "device_tracker.demo_tracker",
+      "name": "Demo tracker",
+      "entity_category": "diagnostic",
+      "platform": "kitchen_sink"
+    },
+    "device_tracker.demo_scanner": {
+      "entity_id": "device_tracker.demo_scanner",
+      "name": "Demo scanner",
+      "entity_category": "diagnostic",
+      "platform": "kitchen_sink"
+    },
+    "image.qr_code": { "entity_id": "image.qr_code", "name": "QR Code", "platform": "kitchen_sink" },
+    "infrared.ir_blaster_infrared_emitter": {
+      "entity_id": "infrared.ir_blaster_infrared_emitter",
+      "name": "Infrared Emitter",
+      "device_id": "0a225e06c4e70d79e8088a8d9f936b24",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "infrared.ir_blaster_infrared_receiver": {
+      "entity_id": "infrared.ir_blaster_infrared_receiver",
+      "name": "Infrared Receiver",
+      "device_id": "0a225e06c4e70d79e8088a8d9f936b24",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "lawn_mower.mower_can_mow": {
+      "entity_id": "lawn_mower.mower_can_mow",
+      "name": "Mower can mow",
+      "platform": "kitchen_sink"
+    },
+    "lawn_mower.mower_can_return": {
+      "entity_id": "lawn_mower.mower_can_return",
+      "name": "Mower can return",
+      "platform": "kitchen_sink"
+    },
+    "lawn_mower.mower_can_dock": {
+      "entity_id": "lawn_mower.mower_can_dock",
+      "name": "Mower can dock",
+      "platform": "kitchen_sink"
+    },
+    "lawn_mower.mower_can_pause": {
+      "entity_id": "lawn_mower.mower_can_pause",
+      "name": "Mower can pause",
+      "platform": "kitchen_sink"
+    },
+    "lawn_mower.mower_can_do_all": {
+      "entity_id": "lawn_mower.mower_can_do_all",
+      "name": "Mower can do all",
+      "platform": "kitchen_sink"
+    },
+    "lawn_mower.mower_is_paused": {
+      "entity_id": "lawn_mower.mower_is_paused",
+      "name": "Mower is paused",
+      "platform": "kitchen_sink"
+    },
+    "lawn_mower.mower_can_stop": {
+      "entity_id": "lawn_mower.mower_can_stop",
+      "name": "Mower can stop",
+      "platform": "kitchen_sink"
+    },
+    "lock.openable_lock": {
+      "entity_id": "lock.openable_lock",
+      "name": "Openable lock",
+      "platform": "kitchen_sink"
+    },
+    "lock.another_openable_lock": {
+      "entity_id": "lock.another_openable_lock",
+      "name": "Another openable lock",
+      "platform": "kitchen_sink"
+    },
+    "lock.basic_lock": { "entity_id": "lock.basic_lock", "name": "Basic lock", "platform": "kitchen_sink" },
+    "lock.another_basic_lock": {
+      "entity_id": "lock.another_basic_lock",
+      "name": "Another basic lock",
+      "platform": "kitchen_sink"
+    },
+    "notify.mybox_personal_notifier": {
+      "entity_id": "notify.mybox_personal_notifier",
+      "name": "Personal notifier",
+      "device_id": "2a93cab27a6808e531ab7cfa03d3f6af",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "notify.mybox_personal_notifier_with_title": {
+      "entity_id": "notify.mybox_personal_notifier_with_title",
+      "name": "Personal notifier with title",
+      "device_id": "1384e65240aa93029baf4aade713937b",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "radio_frequency.rf_blaster_radio_frequency_transmitter": {
+      "entity_id": "radio_frequency.rf_blaster_radio_frequency_transmitter",
+      "name": "Radio Frequency Transmitter",
+      "device_id": "d995def4e083abe79308d6237d358349",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "sensor.power_strip_with_2_sockets_outlet_1_power": {
+      "entity_id": "sensor.power_strip_with_2_sockets_outlet_1_power",
+      "name": "Power",
+      "device_id": "b449875a506f7d8c17a45c7e2e465dbc",
+      "next_name_part": "device",
+      "platform": "kitchen_sink",
+      "display_precision": 0
+    },
+    "sensor.power_strip_with_2_sockets_outlet_2_power": {
+      "entity_id": "sensor.power_strip_with_2_sockets_outlet_2_power",
+      "name": "Power",
+      "device_id": "392f97b3c369b56e7de891ead5421d4f",
+      "next_name_part": "device",
+      "platform": "kitchen_sink",
+      "display_precision": 0
+    },
+    "sensor.statistics_issues_issue_1": {
+      "entity_id": "sensor.statistics_issues_issue_1",
+      "name": "Issue 1",
+      "device_id": "243dce674d66015301aea5fcadfc7c8f",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "sensor.statistics_issues_issue_2": {
+      "entity_id": "sensor.statistics_issues_issue_2",
+      "name": "Issue 2",
+      "device_id": "243dce674d66015301aea5fcadfc7c8f",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "sensor.statistics_issues_issue_3": {
+      "entity_id": "sensor.statistics_issues_issue_3",
+      "name": "Issue 3",
+      "device_id": "243dce674d66015301aea5fcadfc7c8f",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "sensor.statistics_issues_issue_5": {
+      "entity_id": "sensor.statistics_issues_issue_5",
+      "name": "Issue 5",
+      "device_id": "243dce674d66015301aea5fcadfc7c8f",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "switch.power_strip_with_2_sockets_outlet_1": {
+      "entity_id": "switch.power_strip_with_2_sockets_outlet_1",
+      "device_id": "b449875a506f7d8c17a45c7e2e465dbc",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "switch.power_strip_with_2_sockets_outlet_2": {
+      "entity_id": "switch.power_strip_with_2_sockets_outlet_2",
+      "device_id": "392f97b3c369b56e7de891ead5421d4f",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "switch.hub_switch": {
+      "entity_id": "switch.hub_switch",
+      "device_id": "ff48e0c58bedc83048ff9de79c7c7543",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "switch.power_strip_with_2_sockets_outlet_3": {
+      "entity_id": "switch.power_strip_with_2_sockets_outlet_3",
+      "device_id": "899d1fbf36f81db096ed909602e8bd18",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "switch.power_strip_with_2_sockets_outlet_4": {
+      "entity_id": "switch.power_strip_with_2_sockets_outlet_4",
+      "device_id": "242026f052834bba5bec93c39f7ccf1e",
+      "next_name_part": "device",
+      "platform": "kitchen_sink"
+    },
+    "weather.test_weather_legacy_daily_weather": {
+      "entity_id": "weather.test_weather_legacy_daily_weather",
+      "name": "Test Weather Legacy + daily weather",
+      "platform": "kitchen_sink"
+    },
+    "weather.test_weather_daily_hourly_weather": {
+      "entity_id": "weather.test_weather_daily_hourly_weather",
+      "name": "Test Weather Daily + hourly weather",
+      "platform": "kitchen_sink"
+    },
+    "weather.test_weather_daily_bi_daily_hourly_weather": {
+      "entity_id": "weather.test_weather_daily_bi_daily_hourly_weather",
+      "name": "Test Weather Daily + bi-daily + hourly weather",
+      "platform": "kitchen_sink"
+    },
+    "weather.test_weather_hourly_bi_daily_weather": {
+      "entity_id": "weather.test_weather_hourly_bi_daily_weather",
+      "name": "Test Weather Hourly + bi-daily weather",
+      "platform": "kitchen_sink"
+    },
+    "weather.test_weather_daily_broken_bi_daily_weather": {
+      "entity_id": "weather.test_weather_daily_broken_bi_daily_weather",
+      "name": "Test Weather Daily + broken bi-daily weather",
+      "platform": "kitchen_sink"
+    }
+  },
+  "states": {
+    "scene.movie_night": {
+      "state": "unknown",
+      "attributes": { "entity_id": ["light.bed_light"], "friendly_name": "Movie night" }
+    },
+    "script.bedtime": { "state": "off", "attributes": { "current": 0, "friendly_name": "Bedtime" } },
+    "input_select.house_mode": {
+      "state": "Home",
+      "attributes": { "options": ["Home", "Away", "Night"], "friendly_name": "House mode" }
+    },
+    "counter.visitors": { "state": "0", "attributes": { "friendly_name": "Visitors" } },
+    "input_number.target_moisture": {
+      "state": "0.0",
+      "attributes": {
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "unit_of_measurement": "%",
+        "friendly_name": "Target moisture"
+      }
+    },
+    "input_button.ring_bell": { "state": "unknown", "attributes": { "friendly_name": "Ring bell" } },
+    "input_boolean.guest_mode": { "state": "off", "attributes": { "friendly_name": "Guest mode" } },
+    "timer.tea": { "state": "idle", "attributes": { "duration": "0:04:00", "friendly_name": "Tea" } },
+    "sensor.basement_humidity": {
+      "state": "58.0",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "%",
+        "device_class": "humidity",
+        "friendly_name": "Basement humidity"
+      }
+    },
+    "sensor.never_reported": {
+      "state": "unknown",
+      "attributes": {
+        "unit_of_measurement": "°C",
+        "device_class": "temperature",
+        "friendly_name": "Never reported"
+      }
+    },
+    "binary_sensor.front_door": {
+      "state": "off",
+      "attributes": { "device_class": "door", "friendly_name": "Front door" }
+    },
+    "zone.work": {
+      "state": "0",
+      "attributes": { "persons": [], "device_trackers": [], "friendly_name": "Work" }
+    },
+    "zone.home": {
+      "state": "0",
+      "attributes": {
+        "persons": [],
+        "device_trackers": ["device_tracker.demo_scanner", "device_tracker.demo_tracker"],
+        "icon": "mdi:home",
+        "friendly_name": "Test house"
+      }
+    },
+    "person.test_admin": {
+      "state": "unknown",
+      "attributes": { "device_trackers": [], "friendly_name": "Test Admin" }
+    },
+    "device_tracker.demo_paulus": {
+      "state": "not_home",
+      "attributes": { "battery": 38, "friendly_name": "Paulus" }
+    },
+    "device_tracker.demo_anne_therese": {
+      "state": "not_home",
+      "attributes": { "battery": 30, "friendly_name": "Anne Therese" }
+    },
+    "device_tracker.demo_home_boy": {
+      "state": "home",
+      "attributes": { "battery": 53, "friendly_name": "Home Boy" }
+    },
+    "sun.sun": {
+      "state": "below_horizon",
+      "attributes": {
+        "next_rising": "2026-12-25T13:49:54.407787+00:00",
+        "next_setting": "2026-12-25T23:18:31.696296+00:00",
+        "rising": true,
+        "friendly_name": "Sun"
+      }
+    },
+    "sensor.sun_next_dawn": {
+      "state": "2026-12-25T13:19:33+00:00",
+      "attributes": { "device_class": "timestamp", "friendly_name": "Sun Next dawn" }
+    },
+    "sensor.sun_next_dusk": {
+      "state": "2026-12-25T23:48:52+00:00",
+      "attributes": { "device_class": "timestamp", "friendly_name": "Sun Next dusk" }
+    },
+    "sensor.sun_next_midnight": {
+      "state": "2026-12-26T06:34:41+00:00",
+      "attributes": { "device_class": "timestamp", "friendly_name": "Sun Next midnight" }
+    },
+    "sensor.sun_next_noon": {
+      "state": "2026-12-25T18:33:48+00:00",
+      "attributes": { "device_class": "timestamp", "friendly_name": "Sun Next noon" }
+    },
+    "sensor.sun_next_rising": {
+      "state": "2026-12-25T13:49:54+00:00",
+      "attributes": { "device_class": "timestamp", "friendly_name": "Sun Next rising" }
+    },
+    "sensor.sun_next_setting": {
+      "state": "2026-12-25T23:18:31+00:00",
+      "attributes": { "device_class": "timestamp", "friendly_name": "Sun Next setting" }
+    },
+    "button.power_strip_with_2_sockets_restart": {
+      "state": "unknown",
+      "attributes": { "friendly_name": "Power strip with 2 sockets Restart" }
+    },
+    "device_tracker.demo_tracker": {
+      "state": "home",
+      "attributes": { "tracking_type": "position", "friendly_name": "Demo tracker" }
+    },
+    "device_tracker.demo_scanner": {
+      "state": "home",
+      "attributes": { "tracking_type": "connection", "friendly_name": "Demo scanner" }
+    },
+    "image.qr_code": {
+      "state": "2026-12-25T07:19:05.496382+00:00",
+      "attributes": { "friendly_name": "QR Code" }
+    },
+    "infrared.ir_blaster_infrared_emitter": {
+      "state": "unknown",
+      "attributes": { "device_class": "emitter", "friendly_name": "IR Blaster Infrared Emitter" }
+    },
+    "infrared.ir_blaster_infrared_receiver": {
+      "state": "unknown",
+      "attributes": { "device_class": "receiver", "friendly_name": "IR Blaster Infrared Receiver" }
+    },
+    "lawn_mower.mower_can_mow": {
+      "state": "docked",
+      "attributes": { "friendly_name": "Mower can mow", "supported_features": 1 }
+    },
+    "lawn_mower.mower_can_return": {
+      "state": "returning",
+      "attributes": { "friendly_name": "Mower can return", "supported_features": 7 }
+    },
+    "lawn_mower.mower_can_dock": {
+      "state": "mowing",
+      "attributes": { "friendly_name": "Mower can dock", "supported_features": 5 }
+    },
+    "lawn_mower.mower_can_pause": {
+      "state": "docked",
+      "attributes": { "friendly_name": "Mower can pause", "supported_features": 3 }
+    },
+    "lawn_mower.mower_can_do_all": {
+      "state": "docked",
+      "attributes": { "friendly_name": "Mower can do all", "supported_features": 15 }
+    },
+    "lawn_mower.mower_is_paused": {
+      "state": "paused",
+      "attributes": { "friendly_name": "Mower is paused", "supported_features": 7 }
+    },
+    "lawn_mower.mower_can_stop": {
+      "state": "mowing",
+      "attributes": { "friendly_name": "Mower can stop", "supported_features": 9 }
+    },
+    "lock.openable_lock": {
+      "state": "locked",
+      "attributes": { "friendly_name": "Openable lock", "supported_features": 1 }
+    },
+    "lock.another_openable_lock": {
+      "state": "unlocked",
+      "attributes": { "friendly_name": "Another openable lock", "supported_features": 1 }
+    },
+    "lock.basic_lock": {
+      "state": "locked",
+      "attributes": { "friendly_name": "Basic lock", "supported_features": 0 }
+    },
+    "lock.another_basic_lock": {
+      "state": "unlocked",
+      "attributes": { "friendly_name": "Another basic lock", "supported_features": 0 }
+    },
+    "notify.mybox_personal_notifier": {
+      "state": "unknown",
+      "attributes": { "friendly_name": "MyBox Personal notifier", "supported_features": 0 }
+    },
+    "notify.mybox_personal_notifier_with_title": {
+      "state": "unknown",
+      "attributes": { "friendly_name": "MyBox Personal notifier with title", "supported_features": 1 }
+    },
+    "radio_frequency.rf_blaster_radio_frequency_transmitter": {
+      "state": "unknown",
+      "attributes": {
+        "device_class": "transmitter",
+        "friendly_name": "RF Blaster Radio Frequency Transmitter"
+      }
+    },
+    "sensor.power_strip_with_2_sockets_outlet_1_power": {
+      "state": "50",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "W",
+        "device_class": "power",
+        "friendly_name": "Outlet 1 Power"
+      }
+    },
+    "sensor.power_strip_with_2_sockets_outlet_2_power": {
+      "state": "1500",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "W",
+        "device_class": "power",
+        "friendly_name": "Outlet 2 Power"
+      }
+    },
+    "sensor.statistics_issues_issue_1": {
+      "state": "100",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "W",
+        "friendly_name": "Statistics issues Issue 1"
+      }
+    },
+    "sensor.statistics_issues_issue_2": {
+      "state": "100",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "dogs",
+        "friendly_name": "Statistics issues Issue 2"
+      }
+    },
+    "sensor.statistics_issues_issue_3": {
+      "state": "100",
+      "attributes": { "unit_of_measurement": "W", "friendly_name": "Statistics issues Issue 3" }
+    },
+    "sensor.statistics_issues_issue_5": {
+      "state": "100",
+      "attributes": {
+        "state_class": "measurement_angle",
+        "unit_of_measurement": "°",
+        "device_class": "wind_direction",
+        "friendly_name": "Statistics issues Issue 5"
+      }
+    },
+    "switch.power_strip_with_2_sockets_outlet_1": {
+      "state": "off",
+      "attributes": { "friendly_name": "Outlet 1" }
+    },
+    "switch.power_strip_with_2_sockets_outlet_2": {
+      "state": "on",
+      "attributes": { "friendly_name": "Outlet 2" }
+    },
+    "switch.hub_switch": { "state": "off", "attributes": { "friendly_name": "Hub switch" } },
+    "switch.power_strip_with_2_sockets_outlet_3": {
+      "state": "off",
+      "attributes": { "friendly_name": "Outlet 3" }
+    },
+    "switch.power_strip_with_2_sockets_outlet_4": {
+      "state": "on",
+      "attributes": { "friendly_name": "Outlet 4" }
+    },
+    "weather.test_weather_legacy_daily_weather": {
+      "state": "sunny",
+      "attributes": {
+        "temperature_unit": "°C",
+        "pressure_unit": "hPa",
+        "wind_speed_unit": "km/h",
+        "visibility_unit": "km",
+        "precipitation_unit": "mm",
+        "temperature": 21.6,
+        "humidity": 92,
+        "pressure": 1099,
+        "wind_speed": 1.8,
+        "friendly_name": "Test Weather Legacy + daily weather",
+        "supported_features": 1
+      }
+    },
+    "weather.test_weather_daily_hourly_weather": {
+      "state": "rainy",
+      "attributes": {
+        "temperature_unit": "°C",
+        "pressure_unit": "hPa",
+        "wind_speed_unit": "km/h",
+        "visibility_unit": "km",
+        "precipitation_unit": "mm",
+        "temperature": -24.4,
+        "humidity": 54,
+        "pressure": 33423.66,
+        "wind_speed": 7.72,
+        "friendly_name": "Test Weather Daily + hourly weather",
+        "supported_features": 3
+      }
+    },
+    "weather.test_weather_daily_bi_daily_hourly_weather": {
+      "state": "sunny",
+      "attributes": {
+        "temperature_unit": "°C",
+        "pressure_unit": "hPa",
+        "wind_speed_unit": "km/h",
+        "visibility_unit": "km",
+        "precipitation_unit": "mm",
+        "temperature": 21.6,
+        "humidity": 92,
+        "pressure": 1099,
+        "wind_speed": 1.8,
+        "friendly_name": "Test Weather Daily + bi-daily + hourly weather",
+        "supported_features": 7
+      }
+    },
+    "weather.test_weather_hourly_bi_daily_weather": {
+      "state": "sunny",
+      "attributes": {
+        "temperature_unit": "°C",
+        "pressure_unit": "hPa",
+        "wind_speed_unit": "km/h",
+        "visibility_unit": "km",
+        "precipitation_unit": "mm",
+        "temperature": 21.6,
+        "humidity": 92,
+        "pressure": 1099,
+        "wind_speed": 1.8,
+        "friendly_name": "Test Weather Hourly + bi-daily weather",
+        "supported_features": 6
+      }
+    },
+    "weather.test_weather_daily_broken_bi_daily_weather": {
+      "state": "sunny",
+      "attributes": {
+        "temperature_unit": "°C",
+        "pressure_unit": "hPa",
+        "wind_speed_unit": "km/h",
+        "visibility_unit": "km",
+        "precipitation_unit": "mm",
+        "temperature": 21.6,
+        "humidity": 92,
+        "pressure": 1099,
+        "wind_speed": 1.8,
+        "friendly_name": "Test Weather Daily + broken bi-daily weather",
+        "supported_features": 5
+      }
+    },
+    "conversation.home_assistant": {
+      "state": "unknown",
+      "attributes": { "friendly_name": "Home Assistant", "supported_features": 1 }
+    },
+    "event.backup_automatic_backup": {
+      "state": "unknown",
+      "attributes": { "friendly_name": "Backup Automatic backup" }
+    },
+    "sensor.backup_backup_manager_state": {
+      "state": "idle",
+      "attributes": {
+        "options": ["idle", "create_backup", "blocked", "receive_backup", "restore_backup"],
+        "device_class": "enum",
+        "friendly_name": "Backup Backup Manager state"
+      }
+    },
+    "sensor.backup_next_scheduled_automatic_backup": {
+      "state": "unknown",
+      "attributes": { "device_class": "timestamp", "friendly_name": "Backup Next scheduled automatic backup" }
+    },
+    "sensor.backup_last_successful_automatic_backup": {
+      "state": "unknown",
+      "attributes": {
+        "device_class": "timestamp",
+        "friendly_name": "Backup Last successful automatic backup"
+      }
+    },
+    "sensor.backup_last_attempted_automatic_backup": {
+      "state": "unknown",
+      "attributes": { "device_class": "timestamp", "friendly_name": "Backup Last attempted automatic backup" }
+    },
+    "sensor.backup_last_successful_automatic_backup_size": {
+      "state": "unknown",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "MiB",
+        "device_class": "data_size",
+        "friendly_name": "Backup Last successful automatic backup size"
+      }
+    },
+    "calendar.family": {
+      "state": "off",
+      "attributes": { "friendly_name": "Family", "supported_features": 7 }
+    },
+    "todo.groceries": {
+      "state": "0",
+      "attributes": { "friendly_name": "Groceries", "supported_features": 127 }
+    },
+    "air_quality.demo_air_quality_home": {
+      "state": "14",
+      "attributes": {
+        "nitrogen_oxide": 100,
+        "particulate_matter_10": 23,
+        "particulate_matter_2_5": 14,
+        "unit_of_measurement": "μg/m³",
+        "friendly_name": "Demo Air Quality Home"
+      }
+    },
+    "air_quality.demo_air_quality_office": {
+      "state": "4",
+      "attributes": {
+        "particulate_matter_10": 16,
+        "particulate_matter_2_5": 4,
+        "unit_of_measurement": "μg/m³",
+        "friendly_name": "Demo Air Quality Office"
+      }
+    },
+    "alarm_control_panel.security": {
+      "state": "disarmed",
+      "attributes": { "code_format": "number", "friendly_name": "Security", "supported_features": 63 }
+    },
+    "binary_sensor.basement_floor_wet": {
+      "state": "off",
+      "attributes": { "device_class": "moisture", "friendly_name": "Basement Floor Wet" }
+    },
+    "binary_sensor.movement_backyard": {
+      "state": "on",
+      "attributes": { "device_class": "motion", "friendly_name": "Movement Backyard" }
+    },
+    "binary_sensor.outside_temperature_battery_charging": {
+      "state": "off",
+      "attributes": {
+        "device_class": "battery_charging",
+        "friendly_name": "Outside Temperature Battery Charging"
+      }
+    },
+    "button.push": { "state": "unknown", "attributes": { "friendly_name": "Push" } },
+    "camera.demo_camera": {
+      "state": "streaming",
+      "attributes": { "friendly_name": "Demo camera", "supported_features": 3 }
+    },
+    "camera.demo_camera_png": {
+      "state": "streaming",
+      "attributes": { "friendly_name": "Demo camera png", "supported_features": 3 }
+    },
+    "camera.demo_camera_without_stream": {
+      "state": "streaming",
+      "attributes": { "friendly_name": "Demo camera without stream", "supported_features": 1 }
+    },
+    "calendar.calendar_1": {
+      "state": "off",
+      "attributes": {
+        "message": "Future Event",
+        "all_day": false,
+        "start_time": "2026-12-25 02:49:06",
+        "end_time": "2026-12-25 03:49:06",
+        "location": "Future Location",
+        "description": "Future Description",
+        "friendly_name": "Calendar 1"
+      }
+    },
+    "calendar.calendar_2": {
+      "state": "on",
+      "attributes": {
+        "message": "Current Event",
+        "all_day": false,
+        "start_time": "2026-12-25 01:49:06",
+        "end_time": "2026-12-25 02:49:06",
+        "location": "",
+        "description": "",
+        "friendly_name": "Calendar 2"
+      }
+    },
+    "climate.heatpump": {
+      "state": "heat",
+      "attributes": {
+        "hvac_modes": ["heat", "off"],
+        "temperature_unit": "°C",
+        "min_temp": 7,
+        "max_temp": 35,
+        "current_temperature": 25,
+        "temperature": 20,
+        "hvac_action": "heating",
+        "friendly_name": "HeatPump",
+        "supported_features": 385
+      }
+    },
+    "climate.hvac": {
+      "state": "cool",
+      "attributes": {
+        "hvac_modes": ["off", "heat", "cool", "auto", "dry", "fan_only"],
+        "temperature_unit": "°C",
+        "min_temp": 7,
+        "max_temp": 35,
+        "min_humidity": 30,
+        "max_humidity": 99,
+        "target_humidity_step": 5,
+        "fan_modes": ["on_low", "on_high", "auto_low", "auto_high", "off"],
+        "swing_modes": ["auto", "1", "2", "3", "off"],
+        "swing_horizontal_modes": ["auto", "rangefull", "off"],
+        "current_temperature": 22,
+        "temperature": 21,
+        "current_humidity": 54.2,
+        "humidity": 67.4,
+        "fan_mode": "on_high",
+        "hvac_action": "cooling",
+        "swing_mode": "off",
+        "swing_horizontal_mode": "auto",
+        "friendly_name": "Hvac",
+        "supported_features": 943
+      }
+    },
+    "climate.ecobee": {
+      "state": "heat_cool",
+      "attributes": {
+        "hvac_modes": ["off", "cool", "heat_cool", "auto", "dry", "fan_only"],
+        "temperature_unit": "°C",
+        "min_temp": 7,
+        "max_temp": 35,
+        "fan_modes": ["on_low", "on_high", "auto_low", "auto_high", "off"],
+        "preset_modes": ["home", "eco", "away"],
+        "swing_modes": ["auto", "1", "2", "3", "off"],
+        "current_temperature": 23,
+        "target_temp_high": 24,
+        "target_temp_low": 21,
+        "fan_mode": "auto_low",
+        "preset_mode": "home",
+        "swing_mode": "auto",
+        "friendly_name": "Ecobee",
+        "supported_features": 442
+      }
+    },
+    "cover.kitchen_window": {
+      "state": "closed",
+      "attributes": { "is_closed": true, "friendly_name": "Kitchen Window", "supported_features": 11 }
+    },
+    "cover.hall_window": {
+      "state": "open",
+      "attributes": {
+        "is_closed": false,
+        "current_position": 10,
+        "device_class": "shutter",
+        "friendly_name": "Hall Window",
+        "supported_features": 15
+      }
+    },
+    "cover.living_room_window": {
+      "state": "open",
+      "attributes": {
+        "supported_speeds": ["slow", "fast"],
+        "open_tilt_position": 100,
+        "closed_tilt_positions": [0],
+        "is_closed": false,
+        "current_position": 70,
+        "current_tilt_position": 50,
+        "device_class": "blind",
+        "friendly_name": "Living Room Window",
+        "supported_features": 511
+      }
+    },
+    "cover.garage_door": {
+      "state": "closed",
+      "attributes": {
+        "is_closed": true,
+        "device_class": "garage",
+        "friendly_name": "Garage Door",
+        "supported_features": 3
+      }
+    },
+    "cover.pergola_roof": {
+      "state": "open",
+      "attributes": {
+        "open_tilt_position": 60,
+        "closed_tilt_positions": [0],
+        "tilt_start_angle": -90,
+        "tilt_end_angle": 60,
+        "is_closed": false,
+        "current_tilt_position": 60,
+        "device_class": "awning",
+        "friendly_name": "Pergola Roof",
+        "supported_features": 240
+      }
+    },
+    "cover.bedroom_curtains": {
+      "state": "open",
+      "attributes": {
+        "is_closed": false,
+        "current_position": 40,
+        "device_class": "curtain",
+        "friendly_name": "Bedroom Curtains",
+        "supported_features": 15
+      }
+    },
+    "cover.front_gate": {
+      "state": "closed",
+      "attributes": {
+        "is_closed": true,
+        "device_class": "gate",
+        "friendly_name": "Front Gate",
+        "supported_features": 11
+      }
+    },
+    "cover.office_blind": {
+      "state": "open",
+      "attributes": {
+        "open_tilt_position": 50,
+        "closed_tilt_positions": [0, 100],
+        "tilt_start_angle": -90,
+        "tilt_end_angle": 90,
+        "is_closed": false,
+        "current_position": 100,
+        "current_tilt_position": 100,
+        "device_class": "blind",
+        "friendly_name": "Office Blind",
+        "supported_features": 255
+      }
+    },
+    "date.date": { "state": "2020-01-01", "attributes": { "icon": "mdi:calendar", "friendly_name": "Date" } },
+    "datetime.date_and_time": {
+      "state": "2020-01-01T12:00:00+00:00",
+      "attributes": { "icon": "mdi:calendar-clock", "friendly_name": "Date and Time" }
+    },
+    "event.push_button_press": {
+      "state": "unknown",
+      "attributes": { "device_class": "button", "friendly_name": "Push Button press" }
+    },
+    "fan.living_room_fan": {
+      "state": "off",
+      "attributes": {
+        "preset_modes": ["auto", "smart", "sleep", "on"],
+        "direction": "forward",
+        "oscillating": false,
+        "percentage_step": 33.333333333333336,
+        "friendly_name": "Living Room Fan",
+        "supported_features": 55
+      }
+    },
+    "fan.ceiling_fan": {
+      "state": "off",
+      "attributes": {
+        "percentage_step": 33.333333333333336,
+        "friendly_name": "Ceiling Fan",
+        "supported_features": 49
+      }
+    },
+    "fan.percentage_full_fan": {
+      "state": "off",
+      "attributes": {
+        "preset_modes": ["auto", "smart", "sleep", "on"],
+        "direction": "forward",
+        "oscillating": false,
+        "percentage_step": 33.333333333333336,
+        "friendly_name": "Percentage Full Fan",
+        "supported_features": 55
+      }
+    },
+    "fan.percentage_limited_fan": {
+      "state": "off",
+      "attributes": {
+        "preset_modes": ["auto", "smart", "sleep", "on"],
+        "percentage_step": 33.333333333333336,
+        "friendly_name": "Percentage Limited Fan",
+        "supported_features": 49
+      }
+    },
+    "fan.preset_only_limited_fan": {
+      "state": "off",
+      "attributes": {
+        "preset_modes": ["auto", "smart", "sleep", "on"],
+        "friendly_name": "Preset Only Limited Fan",
+        "supported_features": 56
+      }
+    },
+    "geo_location.hazard_reduction": {
+      "state": "26.2",
+      "attributes": {
+        "source": "demo",
+        "unit_of_measurement": "km",
+        "icon": "mdi:alarm-light",
+        "friendly_name": "Hazard Reduction"
+      }
+    },
+    "geo_location.earthquake": {
+      "state": "49.3",
+      "attributes": {
+        "source": "demo",
+        "unit_of_measurement": "km",
+        "icon": "mdi:earth",
+        "friendly_name": "Earthquake"
+      }
+    },
+    "humidifier.humidifier": {
+      "state": "on",
+      "attributes": {
+        "min_humidity": 0,
+        "max_humidity": 100,
+        "target_humidity_step": 5,
+        "action": "humidifying",
+        "current_humidity": 45,
+        "humidity": 65,
+        "device_class": "humidifier",
+        "friendly_name": "Humidifier",
+        "supported_features": 0
+      }
+    },
+    "humidifier.dehumidifier": {
+      "state": "on",
+      "attributes": {
+        "min_humidity": 0,
+        "max_humidity": 100,
+        "action": "drying",
+        "current_humidity": 59.4,
+        "humidity": 54.2,
+        "device_class": "dehumidifier",
+        "friendly_name": "Dehumidifier",
+        "supported_features": 0
+      }
+    },
+    "humidifier.hygrostat": {
+      "state": "on",
+      "attributes": {
+        "min_humidity": 0,
+        "max_humidity": 100,
+        "available_modes": ["home", "eco"],
+        "humidity": 50,
+        "friendly_name": "Hygrostat",
+        "supported_features": 1
+      }
+    },
+    "lawn_mower.my_lawn_mower": {
+      "state": "docked",
+      "attributes": { "friendly_name": "My Lawn Mower", "supported_features": 15 }
+    },
+    "light.bed_light": {
+      "state": "off",
+      "attributes": {
+        "min_color_temp_kelvin": 2000,
+        "max_color_temp_kelvin": 6535,
+        "supported_color_modes": ["color_temp", "hs"],
+        "friendly_name": "Bed Light",
+        "supported_features": 4
+      }
+    },
+    "light.ceiling_lights": {
+      "state": "on",
+      "attributes": {
+        "min_color_temp_kelvin": 2000,
+        "max_color_temp_kelvin": 6535,
+        "supported_color_modes": ["color_temp", "hs"],
+        "color_mode": "color_temp",
+        "brightness": 180,
+        "color_temp_kelvin": 2631,
+        "hs_color": [28.55, 67.974],
+        "rgb_color": [255, 164, 82],
+        "friendly_name": "Ceiling Lights",
+        "supported_features": 0
+      }
+    },
+    "light.kitchen_lights": {
+      "state": "on",
+      "attributes": {
+        "min_color_temp_kelvin": 2000,
+        "max_color_temp_kelvin": 6535,
+        "supported_color_modes": ["color_temp", "hs"],
+        "color_mode": "hs",
+        "brightness": 180,
+        "hs_color": [345, 75],
+        "rgb_color": [255, 64, 112],
+        "friendly_name": "Kitchen Lights",
+        "supported_features": 0
+      }
+    },
+    "light.office_rgbw_lights": {
+      "state": "on",
+      "attributes": {
+        "supported_color_modes": ["rgbw"],
+        "color_mode": "rgbw",
+        "brightness": 180,
+        "hs_color": [0, 49.804],
+        "rgb_color": [255, 128, 128],
+        "friendly_name": "Office RGBW Lights",
+        "supported_features": 0
+      }
+    },
+    "light.living_room_rgbww_lights": {
+      "state": "on",
+      "attributes": {
+        "supported_color_modes": ["rgbww"],
+        "color_mode": "rgbww",
+        "brightness": 180,
+        "hs_color": [0.923, 50.98],
+        "rgb_color": [255, 127, 125],
+        "friendly_name": "Living Room RGBWW Lights",
+        "supported_features": 0
+      }
+    },
+    "light.entrance_color_white_lights": {
+      "state": "on",
+      "attributes": {
+        "supported_color_modes": ["hs", "white"],
+        "color_mode": "hs",
+        "brightness": 180,
+        "hs_color": [345, 75],
+        "rgb_color": [255, 64, 112],
+        "friendly_name": "Entrance Color + White Lights",
+        "supported_features": 0
+      }
+    },
+    "lock.front_door": {
+      "state": "locked",
+      "attributes": { "friendly_name": "Front Door", "supported_features": 0 }
+    },
+    "lock.kitchen_door": {
+      "state": "unlocked",
+      "attributes": { "friendly_name": "Kitchen Door", "supported_features": 0 }
+    },
+    "lock.poorly_installed_door": {
+      "state": "unlocked",
+      "attributes": { "friendly_name": "Poorly Installed Door", "supported_features": 0 }
+    },
+    "lock.openable_lock_2": {
+      "state": "locked",
+      "attributes": { "friendly_name": "Openable Lock", "supported_features": 1 }
+    },
+    "media_player.living_room": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 1,
+        "is_volume_muted": false,
+        "media_duration": 300,
+        "media_position": 45,
+        "media_title": "♥♥ The Best Fireplace Video (3 hours)",
+        "friendly_name": "Living Room",
+        "supported_features": 119695
+      }
+    },
+    "media_player.bedroom": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 1,
+        "is_volume_muted": false,
+        "media_duration": 360000,
+        "media_position": 54000,
+        "media_title": "Epic sax guy 10 hours",
+        "friendly_name": "Bedroom",
+        "supported_features": 119695
+      }
+    },
+    "media_player.walkman": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 1,
+        "is_volume_muted": false,
+        "media_duration": 213,
+        "media_title": "I Wanna Be A Hippy (Flamman & Abraxas Radio Mix)",
+        "media_artist": "Technohead",
+        "media_album_name": "Bounzz",
+        "media_track": 1,
+        "friendly_name": "Walkman",
+        "supported_features": 914877
+      }
+    },
+    "media_player.kitchen": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 1,
+        "is_volume_muted": false,
+        "media_duration": 213,
+        "media_title": "I Wanna Be A Hippy (Flamman & Abraxas Radio Mix)",
+        "media_artist": "Technohead",
+        "media_album_name": "Bounzz",
+        "media_track": 1,
+        "friendly_name": "Kitchen",
+        "supported_features": 914877
+      }
+    },
+    "media_player.lounge_room": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 1,
+        "is_volume_muted": false,
+        "media_duration": 3600,
+        "media_title": "Chapter 1",
+        "media_series_title": "House of Cards",
+        "media_season": "1",
+        "media_episode": "1",
+        "source": "dvd",
+        "device_class": "tv",
+        "friendly_name": "Lounge room",
+        "supported_features": 121265
+      }
+    },
+    "media_player.browse": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 1,
+        "is_volume_muted": false,
+        "friendly_name": "Browse",
+        "supported_features": 4325376
+      }
+    },
+    "media_player.group": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 1,
+        "is_volume_muted": false,
+        "friendly_name": "Group",
+        "supported_features": 643983
+      }
+    },
+    "media_player.search": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 1,
+        "is_volume_muted": false,
+        "friendly_name": "Search",
+        "supported_features": 4194304
+      }
+    },
+    "notify.notifier": {
+      "state": "unknown",
+      "attributes": { "friendly_name": "Notifier", "supported_features": 1 }
+    },
+    "number.volume": {
+      "state": "42.0",
+      "attributes": { "min": 0, "max": 100, "step": 1, "friendly_name": "volume" }
+    },
+    "number.pwm_1": {
+      "state": "0.42",
+      "attributes": { "min": 0, "max": 1, "step": 0.01, "friendly_name": "PWM 1" }
+    },
+    "number.large_range": {
+      "state": "500",
+      "attributes": { "min": 1, "max": 1000, "step": 1, "friendly_name": "Large Range" }
+    },
+    "number.small_range": {
+      "state": "128",
+      "attributes": { "min": 1, "max": 255, "step": 1, "friendly_name": "Small Range" }
+    },
+    "number.temperature_setting": {
+      "state": "22",
+      "attributes": {
+        "min": 15,
+        "max": 35,
+        "step": 1,
+        "unit_of_measurement": "°C",
+        "device_class": "temperature",
+        "friendly_name": "Temperature setting"
+      }
+    },
+    "remote.remote_one": {
+      "state": "off",
+      "attributes": { "friendly_name": "Remote One", "supported_features": 0 }
+    },
+    "remote.remote_two": {
+      "state": "on",
+      "attributes": { "friendly_name": "Remote Two", "supported_features": 0 }
+    },
+    "select.speed": {
+      "state": "ridiculous_speed",
+      "attributes": {
+        "options": ["light_speed", "ridiculous_speed", "ludicrous_speed"],
+        "friendly_name": "Speed"
+      }
+    },
+    "sensor.outside_temperature": {
+      "state": "15.6",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "°C",
+        "device_class": "temperature",
+        "friendly_name": "Outside Temperature"
+      }
+    },
+    "sensor.outside_temperature_battery": {
+      "state": "12",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "%",
+        "device_class": "battery",
+        "friendly_name": "Outside Temperature Battery"
+      }
+    },
+    "sensor.outside_humidity": {
+      "state": "54",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "%",
+        "device_class": "humidity",
+        "friendly_name": "Outside Humidity"
+      }
+    },
+    "sensor.carbon_monoxide": {
+      "state": "54",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "ppm",
+        "device_class": "carbon_monoxide",
+        "friendly_name": "Carbon monoxide"
+      }
+    },
+    "sensor.carbon_dioxide": {
+      "state": "54",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "ppm",
+        "device_class": "carbon_dioxide",
+        "friendly_name": "Carbon dioxide Air"
+      }
+    },
+    "sensor.carbon_dioxide_battery": {
+      "state": "99",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "%",
+        "device_class": "battery",
+        "friendly_name": "Carbon dioxide Battery"
+      }
+    },
+    "sensor.power_consumption": {
+      "state": "100",
+      "attributes": {
+        "state_class": "measurement",
+        "unit_of_measurement": "W",
+        "device_class": "power",
+        "friendly_name": "Power consumption"
+      }
+    },
+    "sensor.total_energy_kwh": {
+      "state": "0",
+      "attributes": {
+        "state_class": "total",
+        "unit_of_measurement": "kWh",
+        "device_class": "energy",
+        "friendly_name": "Total energy 1"
+      }
+    },
+    "sensor.total_energy_mwh": {
+      "state": "0",
+      "attributes": {
+        "state_class": "total",
+        "unit_of_measurement": "MWh",
+        "device_class": "energy",
+        "friendly_name": "Total energy 2"
+      }
+    },
+    "sensor.total_gas_m3": {
+      "state": "0",
+      "attributes": {
+        "state_class": "total",
+        "unit_of_measurement": "m³",
+        "device_class": "gas",
+        "friendly_name": "Total gas 1"
+      }
+    },
+    "sensor.total_gas_ft3": {
+      "state": "0.0",
+      "attributes": {
+        "state_class": "total",
+        "unit_of_measurement": "m³",
+        "device_class": "gas",
+        "friendly_name": "Total gas 2"
+      }
+    },
+    "sensor.thermostat": {
+      "state": "eco",
+      "attributes": {
+        "options": ["away", "comfort", "eco", "sleep"],
+        "device_class": "enum",
+        "friendly_name": "Thermostat"
+      }
+    },
+    "siren.siren": { "state": "on", "attributes": { "friendly_name": "Siren", "supported_features": 3 } },
+    "siren.siren_with_all_features": {
+      "state": "on",
+      "attributes": {
+        "available_tones": ["fire", "alarm"],
+        "friendly_name": "Siren with all features",
+        "supported_features": 31
+      }
+    },
+    "stt.demo_stt": { "state": "unknown", "attributes": { "friendly_name": "Demo STT" } },
+    "switch.decorative_lights": {
+      "state": "on",
+      "attributes": { "assumed_state": true, "friendly_name": "Decorative Lights" }
+    },
+    "switch.ac": { "state": "off", "attributes": { "device_class": "outlet", "friendly_name": "AC" } },
+    "text.text": { "state": "Hello world", "attributes": { "friendly_name": "Text" } },
+    "text.password": { "state": "Hello world", "attributes": { "friendly_name": "Password" } },
+    "text.text_with_1_to_5_characters": {
+      "state": "Hello",
+      "attributes": { "friendly_name": "Text with 1 to 5 characters" }
+    },
+    "text.text_with_only_lower_case_characters": {
+      "state": "world",
+      "attributes": { "friendly_name": "Text with only lower case characters" }
+    },
+    "time.time": { "state": "12:00:00", "attributes": { "friendly_name": "Time" } },
+    "tts.demo_tts": { "state": "unknown", "attributes": { "friendly_name": "Demo TTS" } },
+    "update.demo_update_no_install": {
+      "state": "on",
+      "attributes": {
+        "display_precision": 0,
+        "installed_version": "1.0.0",
+        "in_progress": false,
+        "latest_version": "1.0.1",
+        "friendly_name": "Demo Update No Install",
+        "supported_features": 0
+      }
+    },
+    "update.demo_no_update": {
+      "state": "off",
+      "attributes": {
+        "display_precision": 0,
+        "installed_version": "1.0.0",
+        "in_progress": false,
+        "latest_version": "1.0.0",
+        "friendly_name": "Demo No Update",
+        "supported_features": 11
+      }
+    },
+    "update.demo_add_on": {
+      "state": "on",
+      "attributes": {
+        "display_precision": 0,
+        "installed_version": "1.0.0",
+        "in_progress": false,
+        "latest_version": "1.0.1",
+        "friendly_name": "Demo add-on",
+        "supported_features": 11
+      }
+    },
+    "update.demo_living_room_bulb_update": {
+      "state": "on",
+      "attributes": {
+        "display_precision": 0,
+        "installed_version": "1.93.3",
+        "in_progress": false,
+        "latest_version": "1.94.2",
+        "device_class": "firmware",
+        "friendly_name": "Demo Living Room Bulb Update",
+        "supported_features": 11
+      }
+    },
+    "update.demo_update_with_progress": {
+      "state": "on",
+      "attributes": {
+        "display_precision": 0,
+        "installed_version": "1.93.3",
+        "in_progress": false,
+        "latest_version": "1.94.2",
+        "device_class": "firmware",
+        "friendly_name": "Demo Update with Progress",
+        "supported_features": 31
+      }
+    },
+    "update.demo_update_with_decimal_progress": {
+      "state": "on",
+      "attributes": {
+        "display_precision": 2,
+        "installed_version": "1.93.3",
+        "in_progress": false,
+        "latest_version": "1.94.2",
+        "device_class": "firmware",
+        "friendly_name": "Demo Update with Decimal Progress",
+        "supported_features": 31
+      }
+    },
+    "vacuum.demo_vacuum_0_ground_floor": {
+      "state": "docked",
+      "attributes": {
+        "fan_speed_list": ["min", "medium", "high", "max"],
+        "fan_speed": "medium",
+        "cleaned_area": 0,
+        "friendly_name": "Dusty",
+        "supported_features": 32700
+      }
+    },
+    "vacuum.demo_vacuum_1_first_floor": {
+      "state": "docked",
+      "attributes": {
+        "fan_speed_list": ["min", "medium", "high", "max"],
+        "fan_speed": "medium",
+        "cleaned_area": 0,
+        "friendly_name": "Demo vacuum 1 first floor",
+        "supported_features": 12348
+      }
+    },
+    "vacuum.demo_vacuum_2_second_floor": {
+      "state": "docked",
+      "attributes": {
+        "cleaned_area": 0,
+        "friendly_name": "Demo vacuum 2 second floor",
+        "supported_features": 12296
+      }
+    },
+    "vacuum.demo_vacuum_3_third_floor": {
+      "state": "docked",
+      "attributes": {
+        "cleaned_area": 0,
+        "friendly_name": "Demo vacuum 3 third floor",
+        "supported_features": 3
+      }
+    },
+    "vacuum.demo_vacuum_4_fourth_floor": {
+      "state": "docked",
+      "attributes": {
+        "cleaned_area": 0,
+        "friendly_name": "Demo vacuum 4 fourth floor",
+        "supported_features": 0
+      }
+    },
+    "valve.front_garden": {
+      "state": "open",
+      "attributes": { "is_closed": false, "friendly_name": "Front Garden", "supported_features": 3 }
+    },
+    "valve.orchard": {
+      "state": "closed",
+      "attributes": { "is_closed": true, "friendly_name": "Orchard", "supported_features": 3 }
+    },
+    "valve.back_garden": {
+      "state": "open",
+      "attributes": {
+        "is_closed": false,
+        "current_position": 70,
+        "friendly_name": "Back Garden",
+        "supported_features": 15
+      }
+    },
+    "valve.trees": {
+      "state": "open",
+      "attributes": {
+        "is_closed": false,
+        "current_position": 30,
+        "friendly_name": "Trees",
+        "supported_features": 15
+      }
+    },
+    "water_heater.demo_water_heater": {
+      "state": "eco",
+      "attributes": {
+        "min_temp": 43.3,
+        "max_temp": 60,
+        "temperature_unit": "°C",
+        "target_temp_step": 1,
+        "operation_list": ["eco", "electric", "performance", "high_demand", "heat_pump", "gas", "off"],
+        "temperature": 48.3,
+        "operation_mode": "eco",
+        "away_mode": "off",
+        "friendly_name": "Demo Water Heater",
+        "supported_features": 15
+      }
+    },
+    "water_heater.demo_water_heater_celsius": {
+      "state": "eco",
+      "attributes": {
+        "min_temp": 43.3,
+        "max_temp": 60,
+        "temperature_unit": "°C",
+        "target_temp_step": 1,
+        "operation_list": ["eco", "electric", "performance", "high_demand", "heat_pump", "gas", "off"],
+        "temperature": 45,
+        "operation_mode": "eco",
+        "away_mode": "on",
+        "friendly_name": "Demo Water Heater Celsius",
+        "supported_features": 15
+      }
+    },
+    "weather.demo_weather_south": {
+      "state": "sunny",
+      "attributes": {
+        "temperature_unit": "°C",
+        "pressure_unit": "hPa",
+        "wind_speed_unit": "km/h",
+        "visibility_unit": "km",
+        "precipitation_unit": "mm",
+        "temperature": 21.6,
+        "humidity": 92,
+        "pressure": 1099,
+        "wind_speed": 1.8,
+        "friendly_name": "Demo Weather South",
+        "supported_features": 1
+      }
+    },
+    "weather.demo_weather_north": {
+      "state": "rainy",
+      "attributes": {
+        "temperature_unit": "°C",
+        "pressure_unit": "hPa",
+        "wind_speed_unit": "km/h",
+        "visibility_unit": "km",
+        "precipitation_unit": "mm",
+        "temperature": -24.4,
+        "humidity": 54,
+        "pressure": 33423.66,
+        "wind_speed": 7.72,
+        "friendly_name": "Demo Weather North",
+        "supported_features": 7
+      }
+    },
+    "image_processing.demo_face": {
+      "state": "Hans",
+      "attributes": {
+        "faces": [
+          {
+            "confidence": 98.34,
+            "name": "Hans",
+            "age": 16,
+            "gender": "male",
+            "entity_id": "image_processing.demo_face"
+          },
+          { "name": "Helena", "age": 28, "gender": "female", "entity_id": "image_processing.demo_face" },
+          { "confidence": 62.53, "name": "Luna" }
+        ],
+        "total_faces": 4,
+        "device_class": "face",
+        "friendly_name": "Demo Face"
+      }
+    }
+  },
+  "names": {
+    "scene.movie_night": { "entity": "Movie night" },
+    "script.bedtime": { "entity": "Bedtime" },
+    "input_select.house_mode": { "entity": "House mode" },
+    "counter.visitors": { "entity": "Visitors" },
+    "input_number.target_moisture": { "entity": "Target moisture" },
+    "input_button.ring_bell": { "entity": "Ring bell" },
+    "input_boolean.guest_mode": { "entity": "Guest mode" },
+    "timer.tea": { "entity": "Tea" },
+    "sensor.basement_humidity": { "entity": "Basement humidity", "area": "Cellar" },
+    "sensor.never_reported": { "entity": "Never reported" },
+    "binary_sensor.front_door": { "entity": "Front door", "area": "Entrance" },
+    "zone.work": { "entity": "Work" },
+    "zone.home": { "entity": "Test house" },
+    "person.test_admin": { "entity": "Test Admin" },
+    "device_tracker.demo_paulus": { "entity": "Paulus" },
+    "device_tracker.demo_anne_therese": { "entity": "Anne Therese" },
+    "device_tracker.demo_home_boy": { "entity": "Home Boy" },
+    "sun.sun": { "entity": "Sun" },
+    "sensor.sun_next_dawn": { "entity": "Next dawn", "device": "Sun" },
+    "sensor.sun_next_dusk": { "entity": "Next dusk", "device": "Sun" },
+    "sensor.sun_next_midnight": { "entity": "Next midnight", "device": "Sun" },
+    "sensor.sun_next_noon": { "entity": "Next noon", "device": "Sun" },
+    "sensor.sun_next_rising": { "entity": "Next rising", "device": "Sun" },
+    "sensor.sun_next_setting": { "entity": "Next setting", "device": "Sun" },
+    "button.power_strip_with_2_sockets_restart": {
+      "entity": "Restart",
+      "device": "Power strip with 2 sockets",
+      "area": "Office"
+    },
+    "device_tracker.demo_tracker": { "entity": "Demo tracker" },
+    "device_tracker.demo_scanner": { "entity": "Demo scanner" },
+    "image.qr_code": { "entity": "QR Code" },
+    "infrared.ir_blaster_infrared_emitter": { "entity": "Infrared Emitter", "device": "IR Blaster" },
+    "infrared.ir_blaster_infrared_receiver": { "entity": "Infrared Receiver", "device": "IR Blaster" },
+    "lawn_mower.mower_can_mow": { "entity": "Mower can mow" },
+    "lawn_mower.mower_can_return": { "entity": "Mower can return" },
+    "lawn_mower.mower_can_dock": { "entity": "Mower can dock" },
+    "lawn_mower.mower_can_pause": { "entity": "Mower can pause" },
+    "lawn_mower.mower_can_do_all": { "entity": "Mower can do all" },
+    "lawn_mower.mower_is_paused": { "entity": "Mower is paused" },
+    "lawn_mower.mower_can_stop": { "entity": "Mower can stop" },
+    "lock.openable_lock": { "entity": "Openable lock" },
+    "lock.another_openable_lock": { "entity": "Another openable lock" },
+    "lock.basic_lock": { "entity": "Basic lock" },
+    "lock.another_basic_lock": { "entity": "Another basic lock" },
+    "notify.mybox_personal_notifier": { "entity": "Personal notifier", "device": "MyBox" },
+    "notify.mybox_personal_notifier_with_title": {
+      "entity": "Personal notifier with title",
+      "device": "MyBox"
+    },
+    "radio_frequency.rf_blaster_radio_frequency_transmitter": {
+      "entity": "Radio Frequency Transmitter",
+      "device": "RF Blaster"
+    },
+    "sensor.power_strip_with_2_sockets_outlet_1_power": {
+      "entity": "Power",
+      "device": "Outlet 1",
+      "area": "Office"
+    },
+    "sensor.power_strip_with_2_sockets_outlet_2_power": {
+      "entity": "Power",
+      "device": "Outlet 2",
+      "area": "Bedroom"
+    },
+    "sensor.statistics_issues_issue_1": { "entity": "Issue 1", "device": "Statistics issues" },
+    "sensor.statistics_issues_issue_2": { "entity": "Issue 2", "device": "Statistics issues" },
+    "sensor.statistics_issues_issue_3": { "entity": "Issue 3", "device": "Statistics issues" },
+    "sensor.statistics_issues_issue_5": { "entity": "Issue 5", "device": "Statistics issues" },
+    "switch.power_strip_with_2_sockets_outlet_1": {
+      "entity": "Outlet 1",
+      "device": "Outlet 1",
+      "area": "Office"
+    },
+    "switch.power_strip_with_2_sockets_outlet_2": {
+      "entity": "Outlet 2",
+      "device": "Outlet 2",
+      "area": "Bedroom"
+    },
+    "switch.hub_switch": { "entity": "Hub switch", "device": "Hub switch", "area": "Garage" },
+    "switch.power_strip_with_2_sockets_outlet_3": { "entity": "Outlet 3", "device": "Outlet 3" },
+    "switch.power_strip_with_2_sockets_outlet_4": { "entity": "Outlet 4", "device": "Outlet 4" },
+    "weather.test_weather_legacy_daily_weather": { "entity": "Test Weather Legacy + daily weather" },
+    "weather.test_weather_daily_hourly_weather": { "entity": "Test Weather Daily + hourly weather" },
+    "weather.test_weather_daily_bi_daily_hourly_weather": {
+      "entity": "Test Weather Daily + bi-daily + hourly weather"
+    },
+    "weather.test_weather_hourly_bi_daily_weather": { "entity": "Test Weather Hourly + bi-daily weather" },
+    "weather.test_weather_daily_broken_bi_daily_weather": {
+      "entity": "Test Weather Daily + broken bi-daily weather"
+    },
+    "conversation.home_assistant": { "entity": "Home Assistant" },
+    "event.backup_automatic_backup": { "entity": "Automatic backup", "device": "Backup" },
+    "sensor.backup_backup_manager_state": { "entity": "Backup Manager state", "device": "Backup" },
+    "sensor.backup_next_scheduled_automatic_backup": {
+      "entity": "Next scheduled automatic backup",
+      "device": "Backup"
+    },
+    "sensor.backup_last_successful_automatic_backup": {
+      "entity": "Last successful automatic backup",
+      "device": "Backup"
+    },
+    "sensor.backup_last_attempted_automatic_backup": {
+      "entity": "Last attempted automatic backup",
+      "device": "Backup"
+    },
+    "sensor.backup_last_successful_automatic_backup_size": {
+      "entity": "Last successful automatic backup size",
+      "device": "Backup"
+    },
+    "calendar.family": { "entity": "Family" },
+    "todo.groceries": { "entity": "Groceries" },
+    "air_quality.demo_air_quality_home": { "entity": "Demo Air Quality Home" },
+    "air_quality.demo_air_quality_office": { "entity": "Demo Air Quality Office" },
+    "alarm_control_panel.security": { "entity": "Security", "area": "Entrance" },
+    "binary_sensor.basement_floor_wet": {
+      "entity": "Basement Floor Wet",
+      "device": "Basement Floor Wet",
+      "area": "Cellar"
+    },
+    "binary_sensor.movement_backyard": {
+      "entity": "Movement Backyard",
+      "device": "Movement Backyard",
+      "area": "Garden"
+    },
+    "binary_sensor.outside_temperature_battery_charging": {
+      "entity": "Battery Charging",
+      "device": "Outside Temperature",
+      "area": "Garden"
+    },
+    "button.push": { "entity": "Push", "device": "Push", "area": "Entrance" },
+    "camera.demo_camera": { "entity": "Demo camera" },
+    "camera.demo_camera_png": { "entity": "Demo camera png" },
+    "camera.demo_camera_without_stream": { "entity": "Demo camera without stream" },
+    "calendar.calendar_1": { "entity": "Calendar 1" },
+    "calendar.calendar_2": { "entity": "Calendar 2" },
+    "climate.heatpump": { "entity": "HeatPump", "device": "HeatPump", "area": "Cellar" },
+    "climate.hvac": { "entity": "Hvac", "device": "Hvac", "area": "Bedroom" },
+    "climate.ecobee": { "entity": "Ecobee", "device": "Ecobee", "area": "Living room" },
+    "cover.kitchen_window": { "entity": "Kitchen Window", "device": "Kitchen Window", "area": "Kitchen" },
+    "cover.hall_window": { "entity": "Hall Window", "device": "Hall Window", "area": "Entrance" },
+    "cover.living_room_window": {
+      "entity": "Living Room Window",
+      "device": "Living Room Window",
+      "area": "Living room"
+    },
+    "cover.garage_door": { "entity": "Garage Door", "device": "Garage Door", "area": "Garage" },
+    "cover.pergola_roof": { "entity": "Pergola Roof", "device": "Pergola Roof", "area": "Garden" },
+    "cover.bedroom_curtains": {
+      "entity": "Bedroom Curtains",
+      "device": "Bedroom Curtains",
+      "area": "Bedroom"
+    },
+    "cover.front_gate": { "entity": "Front Gate", "device": "Front Gate", "area": "Garden" },
+    "cover.office_blind": { "entity": "Office Blind", "device": "Office Blind", "area": "Office" },
+    "date.date": { "entity": "Date", "device": "Date" },
+    "datetime.date_and_time": { "entity": "Date and Time", "device": "Date and Time" },
+    "event.push_button_press": { "entity": "Button press", "device": "Push", "area": "Entrance" },
+    "fan.living_room_fan": { "entity": "Living Room Fan", "area": "Living room" },
+    "fan.ceiling_fan": { "entity": "Ceiling Fan", "area": "Bedroom" },
+    "fan.percentage_full_fan": { "entity": "Percentage Full Fan" },
+    "fan.percentage_limited_fan": { "entity": "Percentage Limited Fan" },
+    "fan.preset_only_limited_fan": { "entity": "Preset Only Limited Fan" },
+    "geo_location.hazard_reduction": { "entity": "Hazard Reduction" },
+    "geo_location.earthquake": { "entity": "Earthquake" },
+    "humidifier.humidifier": { "entity": "Humidifier" },
+    "humidifier.dehumidifier": { "entity": "Dehumidifier" },
+    "humidifier.hygrostat": { "entity": "Hygrostat" },
+    "lawn_mower.my_lawn_mower": { "entity": "My Lawn Mower", "device": "My Lawn Mower", "area": "Garden" },
+    "light.bed_light": { "entity": "Bed Light", "device": "Bed Light", "area": "Bedroom" },
+    "light.ceiling_lights": { "entity": "Ceiling Lights", "device": "Ceiling Lights", "area": "Living room" },
+    "light.kitchen_lights": { "entity": "Kitchen Lights", "device": "Kitchen Lights", "area": "Kitchen" },
+    "light.office_rgbw_lights": {
+      "entity": "Office RGBW Lights",
+      "device": "Office RGBW Lights",
+      "area": "Office"
+    },
+    "light.living_room_rgbww_lights": {
+      "entity": "Living Room RGBWW Lights",
+      "device": "Living Room RGBWW Lights",
+      "area": "Living room"
+    },
+    "light.entrance_color_white_lights": {
+      "entity": "Entrance Color + White Lights",
+      "device": "Entrance Color + White Lights",
+      "area": "Entrance"
+    },
+    "lock.front_door": { "entity": "Front Door" },
+    "lock.kitchen_door": { "entity": "Kitchen Door" },
+    "lock.poorly_installed_door": { "entity": "Poorly Installed Door" },
+    "lock.openable_lock_2": { "entity": "Openable Lock" },
+    "media_player.living_room": { "entity": "Living Room" },
+    "media_player.bedroom": { "entity": "Bedroom" },
+    "media_player.walkman": { "entity": "Walkman" },
+    "media_player.kitchen": { "entity": "Kitchen" },
+    "media_player.lounge_room": { "entity": "Lounge room" },
+    "media_player.browse": { "entity": "Browse" },
+    "media_player.group": { "entity": "Group" },
+    "media_player.search": { "entity": "Search" },
+    "notify.notifier": { "entity": "Notifier", "device": "Notifier" },
+    "number.volume": { "entity": "volume", "device": "volume" },
+    "number.pwm_1": { "entity": "PWM 1", "device": "PWM 1" },
+    "number.large_range": { "entity": "Large Range", "device": "Large Range" },
+    "number.small_range": { "entity": "Small Range", "device": "Small Range" },
+    "number.temperature_setting": { "entity": "Temperature setting", "device": "Temperature setting" },
+    "remote.remote_one": { "entity": "Remote One" },
+    "remote.remote_two": { "entity": "Remote Two" },
+    "select.speed": { "entity": "Speed", "device": "Speed" },
+    "sensor.outside_temperature": {
+      "entity": "Outside Temperature",
+      "device": "Outside Temperature",
+      "area": "Garden"
+    },
+    "sensor.outside_temperature_battery": {
+      "entity": "Battery",
+      "device": "Outside Temperature",
+      "area": "Garage"
+    },
+    "sensor.outside_humidity": {
+      "entity": "Outside Humidity",
+      "device": "Outside Humidity",
+      "area": "Garden"
+    },
+    "sensor.carbon_monoxide": { "entity": "Carbon monoxide", "device": "Carbon monoxide", "area": "Kitchen" },
+    "sensor.carbon_dioxide": { "entity": "Air", "device": "Carbon dioxide", "area": "Bedroom" },
+    "sensor.carbon_dioxide_battery": { "entity": "Battery", "device": "Carbon dioxide", "area": "Bedroom" },
+    "sensor.power_consumption": {
+      "entity": "Power consumption",
+      "device": "Power consumption",
+      "area": "Cellar"
+    },
+    "sensor.total_energy_kwh": { "entity": "Total energy 1", "device": "Total energy 1", "area": "Cellar" },
+    "sensor.total_energy_mwh": { "entity": "Total energy 2", "device": "Total energy 2" },
+    "sensor.total_gas_m3": { "entity": "Total gas 1", "device": "Total gas 1", "area": "Cellar" },
+    "sensor.total_gas_ft3": { "entity": "Total gas 2", "device": "Total gas 2" },
+    "sensor.thermostat": { "entity": "Thermostat", "device": "Thermostat" },
+    "siren.siren": { "entity": "Siren" },
+    "siren.siren_with_all_features": { "entity": "Siren with all features" },
+    "stt.demo_stt": { "entity": "Demo STT" },
+    "switch.decorative_lights": {
+      "entity": "Decorative Lights",
+      "device": "Decorative Lights",
+      "area": "Living room"
+    },
+    "switch.ac": { "entity": "AC", "device": "AC", "area": "Garage" },
+    "text.text": { "entity": "Text", "device": "Text" },
+    "text.password": { "entity": "Password", "device": "Password" },
+    "text.text_with_1_to_5_characters": {
+      "entity": "Text with 1 to 5 characters",
+      "device": "Text with 1 to 5 characters"
+    },
+    "text.text_with_only_lower_case_characters": {
+      "entity": "Text with only lower case characters",
+      "device": "Text with only lower case characters"
+    },
+    "time.time": { "entity": "Time", "device": "Time" },
+    "tts.demo_tts": { "entity": "Demo TTS" },
+    "update.demo_update_no_install": {
+      "entity": "Demo Update No Install",
+      "device": "Demo Update No Install"
+    },
+    "update.demo_no_update": { "entity": "Demo No Update", "device": "Demo No Update" },
+    "update.demo_add_on": { "entity": "Demo add-on", "device": "Demo add-on" },
+    "update.demo_living_room_bulb_update": {
+      "entity": "Demo Living Room Bulb Update",
+      "device": "Demo Living Room Bulb Update"
+    },
+    "update.demo_update_with_progress": {
+      "entity": "Demo Update with Progress",
+      "device": "Demo Update with Progress"
+    },
+    "update.demo_update_with_decimal_progress": {
+      "entity": "Demo Update with Decimal Progress",
+      "device": "Demo Update with Decimal Progress"
+    },
+    "vacuum.demo_vacuum_0_ground_floor": { "entity": "Dusty", "device": "Dusty", "area": "Living room" },
+    "vacuum.demo_vacuum_1_first_floor": {
+      "entity": "Demo vacuum 1 first floor",
+      "device": "Demo vacuum 1 first floor",
+      "area": "Bedroom"
+    },
+    "vacuum.demo_vacuum_2_second_floor": {
+      "entity": "Demo vacuum 2 second floor",
+      "device": "Demo vacuum 2 second floor"
+    },
+    "vacuum.demo_vacuum_3_third_floor": {
+      "entity": "Demo vacuum 3 third floor",
+      "device": "Demo vacuum 3 third floor"
+    },
+    "vacuum.demo_vacuum_4_fourth_floor": {
+      "entity": "Demo vacuum 4 fourth floor",
+      "device": "Demo vacuum 4 fourth floor"
+    },
+    "valve.front_garden": { "entity": "Front Garden", "device": "Front Garden", "area": "Garden" },
+    "valve.orchard": { "entity": "Orchard", "device": "Orchard", "area": "Garden" },
+    "valve.back_garden": { "entity": "Back Garden", "device": "Back Garden", "area": "Garden" },
+    "valve.trees": { "entity": "Trees", "device": "Trees", "area": "Garden" },
+    "water_heater.demo_water_heater": { "entity": "Demo Water Heater" },
+    "water_heater.demo_water_heater_celsius": { "entity": "Demo Water Heater Celsius", "area": "Cellar" },
+    "weather.demo_weather_south": { "entity": "Demo Weather South" },
+    "weather.demo_weather_north": { "entity": "Demo Weather North" },
+    "image_processing.demo_face": { "entity": "Demo Face" }
+  }
+}

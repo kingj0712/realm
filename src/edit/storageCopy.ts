@@ -3,6 +3,7 @@
 
 import type { ToastRequest } from '../components/toasts';
 import type { SyncNotice, SyncProblem, SyncState } from '../state/sync/engine';
+import type { Question } from './ui/ask';
 
 export interface SaveStatus {
   kind: 'saved' | 'busy' | 'problem' | 'view-only';
@@ -11,7 +12,7 @@ export interface SaveStatus {
   detail?: string;
 }
 
-// For the status line in the toolbar. It is one line of about 245px, and what
+// For the status line in the dock. It is one line of about 245px, and what
 // does not fit is cut off at the end, which is the half that helps. So these are
 // short. tests/storage.spec.ts measures every one of them.
 const REASONS: Record<SyncProblem, string> = {
@@ -37,7 +38,7 @@ const LONG_REASONS: Record<SyncProblem, string> = {
 // The same document would only be refused again.
 const FINAL: ReadonlySet<SyncProblem> = new Set(['too-large', 'invalid']);
 
-// What the edit toolbar says. Null when the dashboard lives in this browser:
+// What the dock says. Null when the dashboard lives in this browser:
 // that is how Realm has always worked, and it has nothing to report.
 export function saveStatus(state: SyncState): SaveStatus | null {
   const { phase, unsaved, problem, keepsEdits } = state;
@@ -144,7 +145,7 @@ export function storageMessage(state: SyncState, isEditing: boolean): StorageMes
       button: 'Reload',
     };
   }
-  // In edit mode the toolbar says it. After Done nothing else would, and the new
+  // In edit mode the dock says it. After Done nothing else would, and the new
   // version is on screen as if it were everybody's.
   if (!isEditing && state.unsaved && problem) {
     const reason = LONG_REASONS[problem];
@@ -170,40 +171,68 @@ export function storageMessage(state: SyncState, isEditing: boolean): StorageMes
 const EVERY_DEVICE = 'This replaces the dashboard on every device.';
 
 export function restoreQuestion(shared: boolean): string {
-  return shared ? `Restore? ${EVERY_DEVICE}` : 'Restore? Current layout will be replaced.';
+  return shared ? `Restore? ${EVERY_DEVICE}` : 'Restore? The dashboard you have now is replaced.';
 }
 
 export interface Replacement {
   // Null: not asked. An import into this browser alone never was, picking the
-  // file is enough of an answer.
-  question: string | null;
-  // The snapshot that is saved first. Only for a shared dashboard: there it is
-  // somebody else's work too.
-  snapshot: string | null;
+  // file is enough of an answer. A snapshot asks in its own row (restoreQuestion).
+  question: Question | null;
+  // The snapshot that is saved first.
+  snapshot: string;
   done: ToastRequest;
 }
 
-export function replacement(what: 'reset' | 'import', shared: boolean): Replacement {
-  const question =
-    what === 'reset' ? 'Reset to the tabs Realm comes with?' : 'Import the dashboard from this file?';
-  const snapshot = what === 'reset' ? 'Before reset' : 'Before import';
-  const title = what === 'reset' ? 'Dashboard reset' : 'Dashboard imported';
-  // Longer than after a deleted tile. There is more to look at before anyone
-  // knows whether they wanted this.
-  const durationMs = 12_000;
-  if (!shared) {
-    return {
-      question: what === 'reset' ? question : null,
-      snapshot: null,
-      done: { kind: 'info', title, durationMs },
-    };
-  }
+// `now`: what is there to lose, in the words of a person who is about to.
+export function replacement(
+  what: 'reset' | 'import' | 'restore',
+  shared: boolean,
+  now: { tabs: number; panes: number },
+): Replacement {
+  const some = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const snapshot = `Before ${what}`;
+  const title = {
+    reset: 'Dashboard reset',
+    import: 'Dashboard imported',
+    restore: 'Snapshot restored',
+  }[what];
+  const here = `${some(now.tabs, 'tab')} with ${some(now.panes, 'pane')}`;
+  const kept = 'A snapshot of the current one is saved first.';
+  const question: Question =
+    what === 'reset'
+      ? {
+          title: 'Reset the dashboard?',
+          text: `It goes back to the tabs Realm comes with. What is here now goes: ${here}. ${shared ? `${EVERY_DEVICE} ` : ''}${kept}`,
+          yes: 'Reset dashboard',
+          no: 'Keep mine',
+        }
+      : {
+          title: 'Import this file?',
+          text: `What is here now goes: ${here}. ${EVERY_DEVICE} ${kept}`,
+          yes: 'Import',
+          no: 'Keep mine',
+        };
   return {
-    question: `${question} ${EVERY_DEVICE} A snapshot of the current one is saved first.`,
+    question: what === 'restore' || (what === 'import' && !shared) ? null : question,
     snapshot,
-    done: { kind: 'info', title, detail: `The one before is in Snapshots: "${snapshot}".`, durationMs },
+    done: {
+      kind: 'info',
+      title,
+      detail: `The one before is in Snapshots: "${snapshot}".`,
+      // Longer than after a deleted pane. There is more to look at before anyone
+      // knows whether they wanted this.
+      durationMs: 12_000,
+    },
   };
 }
+
+// A page that is not the way somebody left it says why, and how to get the other one back.
+export const repairedToast = (moved: number, snapshot: string): ToastRequest => ({
+  kind: 'info',
+  title: `${moved === 1 ? '1 pane was' : `${moved} panes were`} moved`,
+  detail: `Panes lay over each other, or off the page. The dashboard as it was is in Snapshots: "${snapshot}".`,
+  durationMs: 15_000,
+});
 
 const CODE_REASONS: Partial<Record<string, string>> = {
   offline: 'There is no connection to Home Assistant.',

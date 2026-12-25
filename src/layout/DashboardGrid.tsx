@@ -1,83 +1,74 @@
-import { memo, useEffect, useMemo, useRef, type FC, type ReactNode } from 'react';
-import { GridLayout, useContainerWidth, noCompactor, type Layout } from 'react-grid-layout';
+import { memo, useMemo, type FC, type PointerEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { GridLayout, useContainerWidth, noCompactor } from 'react-grid-layout';
 import {
   CANONICAL_COLS,
   GRID_MARGIN,
+  LIST_BELOW,
   ROW_HEIGHT,
   breakpointForWidth,
   reflow,
   type Breakpoint,
   type GridItem,
-  type LayoutChange,
+  type GridMetrics,
 } from './grid';
 import { Pane } from './PaneContext';
 import { gridPaneBox, type PaneBox } from './paneSize';
-
-// Fixed-slot behavior: tiles stay where they are dropped (no gravity), and a
-// drop onto an occupied cell snaps back instead of shoving neighbors around.
-const fixedSlotCompactor = { ...noCompactor, preventCollision: true };
+import { layoutOn } from './phoneOrder';
 
 export interface GridTile extends GridItem {
   type: string;
   layouts?: Partial<Record<Breakpoint, { x: number; y: number; w: number; h: number }>>;
 }
 
-// Lives in grid.ts so the store can use it without importing a component.
-export type { LayoutChange } from './grid';
+// What edit mode puts on the grid. The grid itself knows nothing about editing: it says
+// where the panes are, and edit/canvas/ does the rest.
+export interface GridEditor {
+  selectedIds: readonly string[];
+  // On top of one pane, inside the box that is lifted with it.
+  over: (item: GridTile) => ReactNode;
+  // Over the whole grid, in the same px.
+  layer: (metrics: GridMetrics) => ReactNode;
+  // In the place of the grid where that is too narrow to edit.
+  list: (width: number) => ReactNode;
+  onPointerDown: (e: PointerEvent<HTMLElement>) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
+}
 
 interface DashboardGridProps {
   items: readonly GridTile[];
-  isEditing: boolean;
-  selectedId: string | null;
-  // Tile to scroll into view and briefly highlight (e.g. just added).
-  focusId?: string | null;
-  onSelect: (id: string) => void;
-  // Only called when the user finishes a drag or resize. Never called for
-  // automatic re-layouts, so viewing on a narrow screen can't rewrite the
-  // saved desktop layout (the old onLayoutChange bug).
-  onCommit: (changes: LayoutChange[]) => void;
-  onDuplicate: (id: string) => void;
-  onRemove: (id: string) => void;
+  editor?: GridEditor | null;
   renderTile: (item: GridTile) => ReactNode;
-  tileName: (type: string) => string | undefined;
 }
 
 // Picks the layout to display:
 //  - Editing: always the canonical 12-col layout, whatever the width, so you
 //    are always editing the thing that gets saved.
 //  - Viewing at desktop width: canonical.
-//  - Viewing narrower: hand-made per-breakpoint layout if every tile has one,
-//    otherwise an automatic reflow (reading order, no overlaps).
+//  - Viewing narrower: the order somebody gave this breakpoint, or the layout
+//    they made for it, otherwise an automatic reflow (reading order, no overlaps).
+// Looking never writes: a phone cannot rewrite the saved desktop layout.
 function displayLayout(items: readonly GridTile[], width: number, isEditing: boolean) {
   const { bp, cols } = breakpointForWidth(width);
   if (isEditing || cols >= CANONICAL_COLS) {
     return { cols: CANONICAL_COLS, layout: items.map(({ id, x, y, w, h }) => ({ i: id, x, y, w, h })) };
   }
-  const manual = items.every((it) => it.layouts?.[bp]);
-  const placed = manual
-    ? items.map((it) => ({ id: it.id, ...it.layouts![bp]! }))
-    : reflow(
-        items.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })),
-        cols,
-      );
+  const placed: readonly GridItem[] =
+    layoutOn(items, bp) ??
+    reflow(
+      items.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })),
+      cols,
+    );
   return { cols, layout: placed.map(({ id, x, y, w, h }) => ({ i: id, x, y, w, h })) };
 }
 
-function diff(items: readonly GridTile[], next: Layout): LayoutChange[] {
-  const byId = new Map(next.map((n) => [n.i, n] as const));
-  const out: LayoutChange[] = [];
-  for (const it of items) {
-    const n = byId.get(it.id);
-    if (n && (n.x !== it.x || n.y !== it.y || n.w !== it.w || n.h !== it.h)) {
-      out.push({ id: it.id, x: n.x, y: n.y, w: n.w, h: n.h });
-    }
-  }
-  return out;
-}
+// At once: from the end of a long page it would take a moment to come up.
+const NO_HEIGHT = { height: 0, transition: 'none' };
 
 interface GridPaneProps {
   item: GridTile;
   box: PaneBox | undefined;
+  // In edit mode nothing in a pane can be pressed or reached with Tab.
+  isInert: boolean;
   renderTile: (item: GridTile) => ReactNode;
 }
 
@@ -88,123 +79,79 @@ interface GridPaneProps {
 // render reads it. Do not "fix" that by adding it: it changes on every frame.
 // For the memo to work the caller has to pass a stable renderTile.
 const GridPane = memo<GridPaneProps>(
-  ({ item, box, renderTile }) => <Pane initial={box}>{renderTile(item)}</Pane>,
-  (prev, next) => prev.item === next.item && prev.renderTile === next.renderTile,
+  ({ item, box, isInert, renderTile }) => (
+    <Pane initial={box} inert={isInert}>
+      {renderTile(item)}
+    </Pane>
+  ),
+  (prev, next) =>
+    prev.item === next.item && prev.isInert === next.isInert && prev.renderTile === next.renderTile,
 );
 GridPane.displayName = 'GridPane';
 
-export const DashboardGrid: FC<DashboardGridProps> = ({
-  items,
-  isEditing,
-  selectedId,
-  focusId,
-  onSelect,
-  onCommit,
-  onDuplicate,
-  onRemove,
-  renderTile,
-  tileName,
-}) => {
+// The panes of a tab in their places. react-grid-layout only places them. Dragging and
+// resizing are our own (edit/canvas/): it can neither trade two panes nor say why a drop
+// was refused, and it wants to be the only one that moves anything.
+export const DashboardGrid: FC<DashboardGridProps> = ({ items, editor, renderTile }) => {
   // measureBeforeMount: without it the grid is first drawn at a made-up 1280px
   // and corrected a moment later, so a phone built (and animated out of) the
   // whole desktop layout on every load, with every pane at the wrong size.
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
+  const isEditing = editor != null;
   const { cols, layout } = useMemo(() => displayLayout(items, width, isEditing), [items, width, isEditing]);
-  const gridRef = useRef<HTMLDivElement | null>(null);
   // Each pane's box from the DISPLAYED layout (after reflow), for its first
   // render only. From then on the pane measures itself.
   const boxes = useMemo(
     () => new Map(layout.map((l) => [l.i, gridPaneBox(l, cols, width)])),
     [layout, cols, width],
   );
-
-  // Scroll a freshly added/duplicated tile into view and flash it so the user
-  // sees where it landed instead of hunting at the bottom of the page.
-  useEffect(() => {
-    if (!focusId || !gridRef.current) return;
-    const el = gridRef.current.querySelector<HTMLElement>(`[data-tile-id="${focusId}"]`);
-    if (!el) return;
-    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    el.classList.add('grid-tile--flash');
-    const t = window.setTimeout(() => el.classList.remove('grid-tile--flash'), 1400);
-    return () => window.clearTimeout(t);
-  }, [focusId, items]);
-
-  const commit = (next: Layout) => {
-    const changes = diff(items, next);
-    if (changes.length) onCommit(changes);
-  };
+  const isList = isEditing && width < LIST_BELOW;
 
   return (
     <div ref={containerRef} className="dashboard-grid-container">
-      {mounted && (
-        <GridLayout
-          className={`dashboard-grid${isEditing ? ' dashboard-grid--editing' : ''}`}
-          innerRef={gridRef}
-          width={width}
-          layout={layout}
-          gridConfig={{ cols, rowHeight: ROW_HEIGHT, margin: GRID_MARGIN, containerPadding: [0, 0] }}
-          compactor={fixedSlotCompactor}
-          dragConfig={{
-            enabled: isEditing,
-            // Whole tile is the drag surface; only the action buttons and the
-            // resize handle opt out. 4px threshold keeps clicks as clicks.
-            cancel: '.grid-tile__actions, .react-resizable-handle',
-            threshold: 4,
-          }}
-          resizeConfig={{ enabled: isEditing, handles: ['se'] }}
-          onDragStop={(next) => commit(next)}
-          onResizeStop={(next) => commit(next)}
+      {mounted && isList && editor.list(width)}
+      {mounted && !isList && (
+        <div
+          className={`dashboard-canvas${isEditing ? ' dashboard-canvas--editing' : ''}`}
+          onPointerDown={editor?.onPointerDown}
+          onKeyDown={editor?.onKeyDown}
         >
-          {items.map((item) => {
-            const selected = selectedId === item.id;
-            const cls = ['grid-tile', isEditing && 'grid-tile--editing', selected && 'grid-tile--selected']
-              .filter(Boolean)
-              .join(' ');
-            return (
-              <div key={item.id} className={cls} data-tile-id={item.id}>
-                <GridPane item={item} box={boxes.get(item.id)} renderTile={renderTile} />
-                {isEditing && (
-                  <div
-                    className="grid-tile__overlay"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelect(item.id);
-                    }}
-                  >
-                    <div className="grid-tile__actions">
-                      <button
-                        type="button"
-                        className="grid-tile__action"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDuplicate(item.id);
-                        }}
-                        aria-label="Duplicate tile"
-                        title="Duplicate"
-                      >
-                        ⎘
-                      </button>
-                      <button
-                        type="button"
-                        className="grid-tile__action grid-tile__action--danger"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemove(item.id);
-                        }}
-                        aria-label="Delete tile"
-                        title="Delete"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    <div className="grid-tile__name">{tileName(item.type) ?? item.type}</div>
+          <GridLayout
+            className="dashboard-grid"
+            width={width}
+            layout={layout}
+            // The height it works out for no panes is -8px, which is no height to the browser,
+            // so it kept the one of the tab before: "Add the first pane" stood 3,000px down on
+            // a black page. Left out altogether, the first panes of a page come a good deal
+            // later on a tablet.
+            style={items.length === 0 ? NO_HEIGHT : undefined}
+            gridConfig={{ cols, rowHeight: ROW_HEIGHT, margin: GRID_MARGIN, containerPadding: [0, 0] }}
+            compactor={noCompactor}
+            dragConfig={{ enabled: false }}
+            resizeConfig={{ enabled: false }}
+          >
+            {items.map((item) => {
+              const cls = ['grid-tile'];
+              if (isEditing) cls.push('grid-tile--editing');
+              if (editor?.selectedIds.includes(item.id)) cls.push('grid-tile--selected');
+              return (
+                <div key={item.id} className={cls.join(' ')} data-tile-id={item.id}>
+                  {/* Two boxes: the grid moves the outer one, a drag the inner one. */}
+                  <div className="grid-tile__lift">
+                    <GridPane
+                      item={item}
+                      box={boxes.get(item.id)}
+                      isInert={isEditing}
+                      renderTile={renderTile}
+                    />
+                    {editor?.over(item)}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </GridLayout>
+                </div>
+              );
+            })}
+          </GridLayout>
+          {editor?.layer({ width, cols })}
+        </div>
       )}
     </div>
   );

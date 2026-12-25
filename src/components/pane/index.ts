@@ -62,6 +62,7 @@ export {
   bandOf,
   evaluateThresholds,
   limitsOf,
+  LOW_MARKS,
   type Band,
   type Limit,
   type Thresholds,
@@ -84,6 +85,7 @@ export {
 } from './spells';
 export { DAYS_MIN, PLOT_MIN, SLIDER_MIN, TREND_MIN, WELL_MIN } from './fit';
 export {
+  useSliderBesideLamp,
   buttonsWidth,
   useListsFigures,
   useRoomAfter,

@@ -20,7 +20,7 @@ Two halves, built against this file:
    switches tabs at a desk. The open tab is never sent to Home Assistant.
 4. **Only administrators change the dashboard.** Same rule as Home Assistant's own dashboards. The
    server enforces it. The panel does not offer editing to anyone else.
-5. **No flash.** A reload never shows the Welcome tab, or this browser's dashboard from before the
+5. **No flash.** A reload never shows the start page, or this browser's dashboard from before the
    move, for a moment first. What it may show for a moment is the last known shared one.
 
 ## Websocket commands
@@ -110,10 +110,23 @@ as the dashboard. An older `version` is fine in a snapshot.
 - **A conflict** asks: use theirs, or keep mine. Whichever loses is kept as a snapshot, before
   anything is replaced. While someone is editing, the question waits behind a button in a notice;
   it asks by itself after Done. A version that comes in during the answer gets its own question.
-  The question says what is different: tabs and tiles, against the version both started from.
+  The question says what is different: tabs, sections that went to another tab, panes, the order on a
+  phone and alarms, against the version both started from. A side is never without a line, and where
+  both say the same the amount tells them apart.
+- **Two versions in which only the ids are different** (two people pressed Create on the same house)
+  are one dashboard: nobody is asked. Theirs is taken once nobody is editing, with the tab of the same
+  name open. The next edit before that makes it a question.
+- **A version with the content this device started from** is still a question when something is unsaved
+  here. Somebody may have taken out what this device saved without ever hearing that it had arrived.
 - **Reset, Import and restoring a snapshot** are ordinary edits, so on a shared dashboard they reach
-  every device. All three ask first, in the same words. Reset and Import keep a snapshot ("Before
-  reset", "Before import") and offer Undo in a toast, because a phone has no Ctrl+Z.
+  every device. All three ask first, in the same words, keep a snapshot of what was there ("Before
+  reset", "Before import", "Before restore") and offer Undo in a toast, because a phone has no
+  Ctrl+Z.
+- **The snapshot "Before edit"** is made by the panel itself, with the first change after edit mode
+  starts. The newest five are kept. It is known by its id (`before-edit-...`), so one that somebody
+  gave the same name is theirs and stays, and so does an automatic one that got another name. The
+  oldest goes before the new one is sent, or with 50 in the list the new one would be refused. Nobody
+  asked for it, so nothing is said when any of that fails.
 - **Offline** edits stay on the device, survive a reload, and are sent when the link is back. When the
   browser's storage is full or blocked they are only in memory. The panel says so, and the browser
   asks before it closes the page.

@@ -1,5 +1,13 @@
 import { useEffect, useState, type FC } from 'react';
+import {
+  mdiAlertCircleOutline,
+  mdiCheck,
+  mdiClose,
+  mdiCloseOctagonOutline,
+  mdiInformationOutline,
+} from '@mdi/js';
 import { useHass } from '../hass';
+import { Icon } from './Icon';
 import { ModalPortal } from './ModalPortal';
 import { answeredByPane } from './pane/command';
 import type { ServiceEvent } from '../hass/HassStore';
@@ -25,6 +33,15 @@ const DURATION_MS: Record<ToastKind, number> = {
 };
 
 const MAX_VISIBLE = 4;
+
+// Told apart by shape. Red and amber say that something is the matter with the house, and
+// a message about a command or a file is not that.
+const SIGNS: Record<ToastKind, string> = {
+  success: mdiCheck,
+  info: mdiInformationOutline,
+  warn: mdiAlertCircleOutline,
+  error: mdiCloseOctagonOutline,
+};
 
 // Render a friendly, short title for a ServiceEvent. Tile callers don't have
 // to construct their own messages; the central host turns each event into UI.
@@ -114,6 +131,9 @@ export const ToastHost: FC = () => {
       <div className="toast-host" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast toast--${t.kind}`}>
+            <span className="toast__sign">
+              <Icon path={SIGNS[t.kind]} size={20} />
+            </span>
             <div className="toast__body">
               <div className="toast__title">{t.title}</div>
               {t.detail && <div className="toast__detail">{t.detail}</div>}
@@ -121,7 +141,7 @@ export const ToastHost: FC = () => {
             {t.action && (
               <button
                 type="button"
-                className="toast__action"
+                className="btn toast__action"
                 onClick={() => {
                   t.action?.run();
                   dismiss(t.id);
@@ -130,8 +150,8 @@ export const ToastHost: FC = () => {
                 {t.action.label}
               </button>
             )}
-            <button type="button" className="toast__close" onClick={() => dismiss(t.id)} aria-label="dismiss">
-              ✕
+            <button type="button" className="ed-icon-btn" onClick={() => dismiss(t.id)} aria-label="dismiss">
+              <Icon path={mdiClose} size={18} />
             </button>
           </div>
         ))}

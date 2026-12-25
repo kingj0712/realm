@@ -10,7 +10,7 @@ const Tile: FC = () => {
 };
 const settings = { entityId: 'calendar.home' };
 const tile = (now: object = settings) => (
-  <TileErrorBoundary tileType="CalendarTile" isEditing={false} settings={now}>
+  <TileErrorBoundary tileType="CalendarTile" settings={now}>
     <Tile />
   </TileErrorBoundary>
 );

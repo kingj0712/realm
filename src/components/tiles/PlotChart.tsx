@@ -189,14 +189,18 @@ export const PlotChart: FC<PlotChartProps> = ({
 
     // One color per stretch between two limits. The status of a stretch is the
     // status of a reading in the middle of it.
+    // The first and the last stretch end somewhere far outside of the plot and not
+    // nowhere: with one limit and two open stretches ECharts (6.1) finds no color at all
+    // and throws, and a pane with a single limit was a pane that failed.
     const cuts = [...new Set(limitsOf(thresholds).map((l) => l.value))].sort((a, b) => a - b);
-    const pieces = [null, ...cuts].map((from, i) => {
-      const to = cuts[i] ?? null;
-      const inside = from == null ? to! - 1 : to == null ? from + 1 : (from + to) / 2;
-      const verdict = evaluateThresholds(inside, thresholds);
+    const far = 10 * (y.max - y.min);
+    const ends = [Math.min(y.min, ...cuts) - far, ...cuts, Math.max(y.max, ...cuts) + far];
+    const pieces = ends.slice(0, -1).map((from, i) => {
+      const to = ends[i + 1];
+      const verdict = evaluateThresholds((from + to) / 2, thresholds);
       return {
-        ...(from == null ? {} : { gte: from }),
-        ...(to == null ? {} : { lt: to }),
+        gte: from,
+        lt: to,
         color: verdict === 'warn' || verdict === 'alarm' ? tones[verdict] : tones.plain,
       };
     });

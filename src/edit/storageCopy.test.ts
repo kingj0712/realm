@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SyncNotice, SyncPhase, SyncProblem, SyncState } from '../state/sync/engine';
-import { noticeToast, saveStatus, storageMessage } from './storageCopy';
+import { noticeToast, replacement, saveStatus, storageMessage } from './storageCopy';
 
 const state = (phase: SyncPhase, rest: Partial<SyncState> = {}): SyncState => ({
   phase,
@@ -111,6 +111,23 @@ describe('the bar', () => {
       canDismiss: true,
     });
   });
+});
+
+it('keeps what is there under a name that says why, whatever takes its place', () => {
+  const now = { tabs: 2, panes: 4 };
+  const of = (what: 'reset' | 'import' | 'restore', shared: boolean) => replacement(what, shared, now);
+  expect(['reset', 'import', 'restore'].map((what) => of(what as 'reset', true).snapshot)).toEqual([
+    'Before reset',
+    'Before import',
+    'Before restore',
+  ]);
+  expect(of('restore', true).done).toMatchObject({
+    title: 'Snapshot restored',
+    detail: 'The one before is in Snapshots: "Before restore".',
+  });
+  // Asked in the row of the snapshot, and not a second time.
+  expect(of('restore', true).question).toBeNull();
+  expect(of('reset', false).question).not.toBeNull();
 });
 
 it('keeps to short, plain words', () => {

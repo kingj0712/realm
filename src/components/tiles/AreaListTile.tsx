@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
+import { rowName } from './rowName';
 import { MissingTile } from './MissingTile';
 import { TileModal } from './TileModal';
 import { useQuestion } from './useQuestion';
@@ -113,7 +114,10 @@ function useTable(rows: readonly AreaRow[]): Table {
     const on = !isRestState(entity.state);
     return { ...known, active: on, status: on ? 'info' : 'idle', switches: canSwitch(entity, !on) };
   };
-  return tableOf(rows.map((r) => ({ name: r.label, cells: (r.cells ?? []).map(read) })));
+  // A row without a name is called after the first thing in it.
+  const nameOf = ({ label, cells: [first] = [] }: AreaRow) =>
+    first ? rowName(label, byId.get(first.entityId), first.entityId) : (label ?? '');
+  return tableOf(rows.map((r) => ({ name: nameOf(r), cells: (r.cells ?? []).map(read) })));
 }
 
 // What a room's switch has to say: that it is being turned off, or why it was not. It

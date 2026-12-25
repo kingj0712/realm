@@ -337,7 +337,7 @@ describe('two devices', () => {
     desk.actions.updateTile(id, { w: 3 });
     await world.pass(1500);
     expect(wall.store.getState().selectedTileId).toBe('a');
-    desk.actions.removeTile('a');
+    desk.actions.changeItems((items) => items.filter((it) => it.id !== 'a'));
     await world.pass(1500);
     expect(wall.store.getState().selectedTileId).toBeNull();
   });
@@ -472,7 +472,8 @@ describe('two windows on one device', () => {
     const { world, area, first, second } = await windows();
     first.wire.drop();
     const mine = first.actions.addTile(extra);
-    const theirs = second.actions.addTile(extra);
+    // Another one: two of the same are no question.
+    const theirs = second.actions.addTile({ ...extra, props: { label: 'Other' } });
     await world.pass(3000);
     expect(world.server.revision).toBe(2);
     world.closeAll();
@@ -712,7 +713,10 @@ async function shake(seed: number, start: (world: World) => Page[]): Promise<voi
     } else if (roll < 0.5) {
       await world.clock.pass(Math.floor(next() * 1500));
     } else if (roll < 0.68) {
-      if (open) added.push(page.actions.addTile({ type: 'value', w: 1, h: 2, props: {} }));
+      // Each about something of its own. Two dashboards in which only the ids are different
+      // are the same one, and then one of them is enough.
+      const props = { label: `${added.length}` };
+      if (open) added.push(page.actions.addTile({ type: 'value', w: 1, h: 2, props }));
     } else if (roll < 0.76) {
       if (open) page.actions.setEditing(!page.store.getState().isEditing);
     } else if (roll < 0.8) {

@@ -19,13 +19,14 @@
 // this device has nothing unsaved, or after the losing version was kept.
 
 import type { DashboardState, LayoutSnapshot } from '../model';
-import { parseSnapshots } from '../model';
+import { isAutomatic, parseSnapshots } from '../model';
 import { uid } from '../../hass/uid';
 import {
   contentOf,
   fingerprint,
   readDocument,
   sameContent,
+  shapeFingerprint,
   sizeInBytes,
   wellFormed,
   type DashboardContent,
@@ -192,6 +193,8 @@ interface Version {
   // Null: this device knows the revision its edits build on, but no longer
   // what was in it. Everything counts as unsaved then.
   doc: DashboardState | null;
+  // The fingerprint of what was in it, for when only that is left.
+  print?: string;
 }
 
 interface Flight {
@@ -280,20 +283,32 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   const isUnsaved = (): boolean =>
     place === 'shared' && current !== null && (known.doc === null || !sameContent(current, known.doc));
 
+  // Two people pressed Create on the same house at the same moment. Every pane is the same
+  // and only the ids are not, so there is nothing to choose between.
+  //
+  // Notes to self: whoever is editing hears nothing about it, and gets the other ids after Done.
+  // Until then the version waits like any other, and the next edit makes it a question. I had it
+  // count as stored at once, and Undo then took the other person's dashboard out for everybody.
+  const isTwin = (doc: DashboardState): boolean =>
+    place === 'shared' &&
+    current !== null &&
+    current.tabs.length === doc.tabs.length &&
+    shapeFingerprint(current) === shapeFingerprint(doc);
+
   // Only this browser has it, and Home Assistant has room for it. Also true
   // when Home Assistant lost a dashboard this device still remembers.
   const canMove = (): boolean =>
     nothingStored && mayEdit && (place === 'browser' || (place === 'shared' && known.revision > 0));
 
-  function phaseOf(): SyncPhase {
+  function phaseOf(unsaved: boolean): SyncPhase {
     if (place === 'unknown') return 'connecting';
     if (!mayEdit || unreadable) return 'view-only';
     if (place === 'browser' || canMove()) return 'local';
-    if (theirs && !flight && isUnsaved()) return 'conflict';
+    if (theirs && !flight && unsaved) return 'conflict';
     if (feed === 'down' || feed === 'absent') return 'offline';
     if (flight) return 'saving';
     if (feed === 'connecting') return 'connecting';
-    return isUnsaved() ? 'dirty' : 'saved';
+    return unsaved ? 'dirty' : 'saved';
   }
 
   function problemOf(): SyncProblem | null {
@@ -305,11 +320,14 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     return trouble;
   }
 
-  const snapshotState = (): SyncState => ({
-    phase: phaseOf(),
+  // What is said about it. A twin that waits is this dashboard, and it is stored.
+  const saysUnsaved = (): boolean => isUnsaved() && !(theirs && isTwin(theirs.doc));
+
+  const snapshotState = (unsaved = saysUnsaved()): SyncState => ({
+    phase: phaseOf(unsaved),
     ready: place !== 'unknown',
     shared: place === 'shared',
-    unsaved: isUnsaved(),
+    unsaved,
     keepsEdits: deviceStores,
     canEdit: mayEdit && !unreadable,
     canMove: canMove() && !moving,
@@ -341,7 +359,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   function rememberUnsent(): void {
     if (current && isUnsaved()) {
-      deviceStores = cache.saveUnsent({ base: known.revision, doc: current, sent });
+      // Once for each version, and not for every letter somebody types.
+      if (known.doc) known.print ??= fingerprint(known.doc);
+      const basePrint = known.print;
+      deviceStores = cache.saveUnsent({ base: known.revision, basePrint, doc: current, sent });
     } else cache.clearUnsent();
   }
 
@@ -353,7 +374,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         known = theirs;
         theirs = null;
         remember();
-      } else if (!editing && !isUnsaved()) {
+      } else if (!editing && (!isUnsaved() || isTwin(theirs.doc))) {
         adopt(theirs);
       }
     }
@@ -769,8 +790,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     // Compared for being different, not for being higher: a restored backup
     // brings an older revision back. The same number with other content means
     // the count started over.
-    const isNews =
-      seen.revision !== known.revision || (known.doc !== null && !sameContent(seen.doc, known.doc));
+    // Another number with the same content is news as well, and stays a question when there is
+    // something unsaved here. It looks as if nobody had done anything. But a save of this page
+    // whose answer was lost may have been stored in between, and somebody took it out again.
+    const isOther = known.doc
+      ? !sameContent(seen.doc, known.doc)
+      : known.print !== undefined && fingerprint(seen.doc) !== known.print;
+    const isNews = seen.revision !== known.revision || isOther;
     if (isNews) {
       const isNext = !wasLost && seen.revision >= known.revision;
       if (!isNext && !isUnsaved() && !sameContent(seen.doc, current!)) keepLost(wasLost);
@@ -833,7 +859,11 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return 'shared';
     } catch (error) {
       if (!cache.keepCopy(snapshot)) return null;
-      deps.notify({ type: 'snapshot-kept-here', code: errorCode(error) });
+      // Nobody asked for the one that is made before an edit, so nobody is told where it
+      // went. That the edit itself is not saved is said already.
+      if (!isAutomatic(snapshot)) {
+        deps.notify({ type: 'snapshot-kept-here', code: errorCode(error) });
+      }
       return 'browser';
     }
   }
@@ -871,7 +901,11 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
           place = 'shared';
           current = unsent.doc;
           sent = unsent.sent;
-          known = saved?.revision === unsent.base ? saved : { revision: unsent.base, doc: null };
+          // Another window can have written a dashboard with the same number and other content.
+          const print = unsent.basePrint;
+          const isBase =
+            saved?.revision === unsent.base && (print === undefined || fingerprint(saved.doc) === print);
+          known = isBase ? saved : { revision: unsent.base, doc: null, print };
         } else if (saved) {
           place = 'shared';
           current = saved.doc;
@@ -933,22 +967,35 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         resetSnapshots();
         deps.notify({ type: 'snapshot-unchanged', code: errorCode(error) });
       };
+      const add = async (snapshot: LayoutSnapshot): Promise<void> => {
+        const where = await keep(snapshot);
+        if (where === null && !isAutomatic(snapshot)) {
+          deps.notify({ type: 'snapshot-unchanged', code: 'no-room' });
+        }
+        // Not in Home Assistant's list, so not in this one either.
+        if (where !== 'shared') resetSnapshots();
+      };
+      const gone = before.filter((old) => !next.some((s) => s.id === old.id));
+      const fresh = next.filter((snapshot) => !before.some((s) => s.id === snapshot.id));
+      // An automatic one goes because a newer one comes. Nobody asked for either, so nobody
+      // hears about it when that fails: another device may have taken it out first. And it
+      // goes first, or with 50 in the list the new one is refused and the old one is lost.
+      const making = gone
+        .filter((old) => isAutomatic(old) && fresh.some(isAutomatic))
+        .map((old) => request((to) => to.deleteSnapshot(old.id)).catch(() => {}));
+      for (const snapshot of fresh) {
+        if (making.length === 0) void add(snapshot);
+        else void Promise.all(making).then(() => add(snapshot));
+      }
       for (const snapshot of next) {
         const old = before.find((s) => s.id === snapshot.id);
-        if (!old) {
-          void keep(snapshot).then((where) => {
-            if (where === null) deps.notify({ type: 'snapshot-unchanged', code: 'no-room' });
-            // Not in Home Assistant's list, so not in this one either.
-            if (where !== 'shared') resetSnapshots();
-          });
-        } else if (old.name !== snapshot.name) {
+        if (old && old.name !== snapshot.name) {
           request((to) => to.renameSnapshot(snapshot.id, wellFormed(snapshot.name))).catch(failedToChange);
         }
       }
-      for (const old of before) {
-        if (!next.some((s) => s.id === old.id)) {
-          request((to) => to.deleteSnapshot(old.id)).catch(failedToChange);
-        }
+      for (const old of gone) {
+        if (isAutomatic(old) && fresh.some(isAutomatic)) continue;
+        request((to) => to.deleteSnapshot(old.id)).catch(failedToChange);
       }
     },
 
@@ -989,7 +1036,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     },
 
     resolveConflict: async (use) => {
-      if (phaseOf() !== 'conflict' || !theirs || !current || resolving) return;
+      if (phaseOf(saysUnsaved()) !== 'conflict' || !theirs || !current || resolving) return;
       const other = theirs;
       const mine = current;
       resolving = true;

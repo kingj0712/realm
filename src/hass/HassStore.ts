@@ -4,6 +4,7 @@ import type {
   HassFormatEntityState,
   HassLike,
   HassLocale,
+  HassRegistries,
   ServiceTarget,
 } from '../types';
 import {
@@ -98,6 +99,22 @@ function isAnotherUnit(before: HassEntity, now: HassEntity): boolean {
   return typeof was === 'string' && typeof is === 'string' && was !== is;
 }
 
+// What a device is, as opposed to what it says. Only these are in the house the editor
+// reads (src/house), so nothing else has to make it read it again. Not the icon: many
+// change it with every state, a battery with its level, and one somebody chose themselves
+// is in the registry.
+const DESCRIBES = [
+  'friendly_name',
+  'device_class',
+  'state_class',
+  'unit_of_measurement',
+  'supported_features',
+] as const;
+const isSilent = (state: string) => state === 'unknown' || state === 'unavailable';
+const isDescribedAnew = (before: HassEntity, now: HassEntity): boolean =>
+  isSilent(before.state) !== isSilent(now.state) ||
+  DESCRIBES.some((key) => before.attributes[key] !== now.attributes?.[key]);
+
 // Per-entity pub/sub keyed by entity_id. Designed to back useSyncExternalStore:
 // each subscriber gets called when its entity_id changes, so React re-renders
 // only the components whose entity actually moved.
@@ -130,6 +147,9 @@ export class HassStore {
   readonly liveData = new SharedLive(this.link, this);
   private env: HassEnv = EMPTY_ENV;
   private envListeners = new Set<() => void>();
+  private registries: HassRegistries = {};
+  private houseVersion = 0;
+  private houseListeners = new Set<() => void>();
 
   constructor(initialStates: Record<string, HassEntity> = {}) {
     this.states = { ...initialStates };
@@ -200,6 +220,43 @@ export class HassStore {
     };
   };
 
+  // ---- the house (floors, areas, devices, and which entities there are) ---
+  // Like setEnv: main.tsx calls it on every update of `hass`, and Home Assistant hands
+  // over the same four objects until one of them really changed.
+  setRegistries({ floors, areas, devices, entities }: HassRegistries): void {
+    const prev = this.registries;
+    if (
+      prev.floors === floors &&
+      prev.areas === areas &&
+      prev.devices === devices &&
+      prev.entities === entities
+    ) {
+      return;
+    }
+    this.registries = { floors, areas, devices, entities };
+    this.houseChanged();
+  }
+
+  getRegistries(): HassRegistries {
+    return this.registries;
+  }
+
+  // Goes up with every change that src/house has to look at. Counting is all that
+  // happens here: outside the editor nobody reads the house.
+  getHouseVersion = (): number => this.houseVersion;
+
+  subscribeHouse = (listener: () => void): (() => void) => {
+    this.houseListeners.add(listener);
+    return () => {
+      this.houseListeners.delete(listener);
+    };
+  };
+
+  private houseChanged(): void {
+    this.houseVersion += 1;
+    this.houseListeners.forEach((l) => l());
+  }
+
   // Merge `partial` into the entity and notify subscribers.
   // last_changed only advances when `state` actually changes (matches HA semantics).
   setEntity(entityId: string, partial: Partial<HassEntity>): void {
@@ -220,6 +277,7 @@ export class HassStore {
     // and refetched on every change).
     if (stateChanged) this.history.record(entityId, nowMs, next.state);
     this.listeners.get(entityId)?.forEach((l) => l(next));
+    if (!prev) this.houseChanged();
   }
 
   subscribe(entityId: string, listener: EntityListener): () => void {
@@ -397,6 +455,7 @@ export class HassStore {
     // house without devices.
     if (ids.length === 0) return;
     let isOtherHouse = !this.live;
+    let isDescribed = false;
     for (const id of ids) {
       const live = liveStates[id];
       // An empty text is a state: a text helper somebody has cleared.
@@ -422,6 +481,7 @@ export class HassStore {
       ) {
         continue;
       }
+      if (prev && isDescribedAnew(prev, live)) isDescribed = true;
       const now = new Date().toISOString();
       this.states[id] = {
         entity_id: id,
@@ -451,5 +511,6 @@ export class HassStore {
     }
     this.live = true;
     if (isOtherHouse) this.envListeners.forEach((l) => l());
+    if (isOtherHouse || isDescribed) this.houseChanged();
   }
 }

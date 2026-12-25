@@ -1,0 +1,1121 @@
+3D printer (bambu_lab)
+  => Appliance M of Print status (finish: End time) | Readings, Table, Number, Status, Status list, Toggle, Camera, Countdown, Trend, Light and fan, Ring, Dial, Chart, Bar, Button
+    fan "Aux fan"                                                  Toggle S | Light and fan, Status
+    camera "Camera"                                                Camera M
+    light "Chamber light"                                          Toggle S | Light and fan, Status
+    sensor "Bed temperature" temperature °C                        Number S | Trend, Dial, Chart, Bar
+    sensor "Current layer"                                         Number S | Trend, Dial, Chart, Bar
+    sensor "End time" timestamp                                    Countdown S | Number, Appliance
+    sensor "Nozzle temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    button "Pause printing"                                        Button S
+    sensor "Print progress" %                                      Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Print status" enum                                     Appliance M (finish: End time) | Status
+    sensor "Remaining time" duration min                           Number S | Trend, Dial, Chart, Bar
+    button "Stop printing"                                         Button S
+
+adguard and 8 like it (proxmoxve)
+  => Server S of CPU usage (memory: Memory usage, disk: Disk usage) | Readings, Status, Number, NAS, Trend, Bar, Ring, Dial, Chart
+    sensor "CPU usage" %                                           Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Disk usage" %                                          Number S | NAS, Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Memory usage" %                                        Number S | Server, Trend, Bar, Ring, Dial, Chart
+    binary_sensor "Status" running                                 Status S
+    button "Restart" restart config                                Button S
+    button "Start" config                                          Button S
+    button "Stop" config                                           Button S
+
+Alarm (alarmo)
+  => Button S | Status
+    alarm_control_panel ""                                         Button S | Status
+
+Anna's iPhone (mobile_app)
+  => Number S of Battery level | Status, Ring, Trend, Bar, Dial, Chart
+    sensor "Activity"                                              Status S
+    device_tracker ""                                              Status S
+    sensor "Battery level" battery %                               Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Battery state" enum                                    Status S
+    sensor "Connection type"                                       Status S
+    sensor "Distance" distance m                                   Number S | Trend, Dial, Chart, Bar
+    sensor "Floors ascended" floors                                Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Focus"                                          Status S
+    sensor "Geocoded location"                                     Status S
+    sensor "SSID"                                                  Status S
+    sensor "Steps" steps                                           Number S | Trend, Dial, Chart, Bar
+    sensor "Storage" %                                             Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "App version" diagnostic                                Status S
+    sensor "Last update trigger" diagnostic                        Status S
+
+AP First floor and 3 like it (unifi)
+  => Status S of State | Number, Trend, Bar, Button, Server, Ring, Dial, Chart, Countdown, Toggle
+    update "" firmware config                                      Button S | Status
+    light "LED" config                                             Toggle S | Status
+    button "Restart" restart config                                Button S
+    sensor "Clients" diagnostic                                    Number S | Trend, Dial, Chart, Bar
+    sensor "CPU utilization" % diagnostic                          Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Memory utilization" % diagnostic                       Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "State" enum diagnostic                                 Status S
+    sensor "Uptime" timestamp diagnostic                           Number S | Countdown
+
+Apple TV (apple_tv)
+  => Player M | Toggle, Status
+    media_player ""                                                Player M | Status
+    remote ""                                                      Toggle S | Status
+
+Aquarium (esphome)
+  => Table M ([Filter, Heater, Light]) | Number, Status list, Toggle, Trend, Alarm, Dial, Chart, Bar, Button, Status
+    switch "Filter"                                                Toggle S | Button, Status
+    switch "Heater"                                                Toggle S | Button, Status
+    switch "Light"                                                 Toggle S | Button, Status
+    binary_sensor "Water low" problem                              Status S | Alarm
+    sensor "Water temperature" temperature °C                      Number S | Trend, Dial, Chart, Bar
+
+Backup (backup)
+  => Number S of Last successful automatic backup | Countdown
+    event "Automatic backup"                                       Number S
+    sensor "Last successful automatic backup" timestamp            Number S | Countdown
+    sensor "Next scheduled automatic backup" timestamp             Countdown S | Number
+    sensor "Manager state" enum diagnostic                         Status S
+
+Bath leak and 3 like it (mqtt)
+  => Alarm S of Water leak | Status
+    binary_sensor "Water leak" moisture                            Alarm S | Status
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    binary_sensor "Battery low" battery diagnostic                 Status S
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage mV diagnostic                         Number S | Trend, Dial, Chart, Bar
+
+Bathroom and 7 like it (sonos)
+  => Player M | Status list, Status
+    media_player "" speaker                                        Player M | Status
+    number "Balance" config                                        Number S | Trend, Dial, Chart, Bar
+    number "Bass" config                                           Number S | Trend, Dial, Chart, Bar
+    switch "Crossfade" config                                      Toggle S | Button, Status
+    switch "Loudness" config                                       Toggle S | Button, Status
+    number "Treble" config                                         Number S | Trend, Dial, Chart, Bar
+    sensor "Audio input format" diagnostic                         Status S
+    binary_sensor "Microphone" diagnostic                          Status S
+
+Bathroom ceiling and 9 like it (hue)
+  => Color M | Slider, Toggle, Status
+    light "Ceiling"                                                Color M | Slider, Toggle, Status
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Zigbee connectivity" enum diagnostic                   Status S
+
+Bathroom climate and 13 like it (mqtt)
+  => Readings S ([Temperature, Humidity]) | Number, Trend, Ring, Dial, Chart, Bar
+    sensor "Humidity" humidity %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Pressure" atmospheric_pressure hPa                     Number S | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage mV diagnostic                         Number S | Trend, Dial, Chart, Bar
+
+Bathroom motion and 6 like it (mqtt)
+  => Status S of Occupancy | Number, Trend, Dial, Chart, Bar
+    sensor "Illuminance" illuminance lx                            Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Occupancy" occupancy                            Status S
+    update "Firmware" firmware config                              Button S | Status
+    select "Motion sensitivity" config                             Status S
+    number "Occupancy timeout" s config                            Number S | Trend, Dial, Chart, Bar
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage mV diagnostic                         Number S | Trend, Dial, Chart, Bar
+
+Bathroom radiator and 10 like it (mqtt)
+  => Thermostat M (temperature: Temperature) | Setpoint, Number, Trend, Bar, Ring, Dial, Chart, Status
+    climate "Radiator"                                             Thermostat M (temperature: Temperature) | Setpoint, Status
+    sensor "PI heating demand" %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    binary_sensor "Window open" window                             Status S
+    lock "Child lock" config                                       Button S | Status
+    update "Firmware" firmware config                              Button S | Status
+    number "Local temperature calibration" temperature °C config   Number S | Trend, Dial, Chart, Bar
+    switch "Window detection" config                               Toggle S | Button, Status
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage mV diagnostic                         Number S | Trend, Dial, Chart, Bar
+
+Bathroom window and 12 like it (mqtt)
+  => Status S of Window
+    binary_sensor "Window" window                                  Status S
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage mV diagnostic                         Number S | Trend, Dial, Chart, Bar
+
+Bedroom and 3 like it (hue)
+  => Color M | Slider, Toggle, Scene, Button, Status
+    light ""                                                       Color M | Slider, Toggle, Status
+    scene "Energize"                                               Scene S | Button
+    scene "Nightlight"                                             Scene S | Button
+    scene "Relax"                                                  Scene S | Button
+
+Bedroom AC (daikin)
+  => Thermostat M (temperature: Inside temperature) | Readings, Setpoint, Number, Daily bars, Toggle, Calendar map, Trend, Dial, Chart, Bar, Button, Status
+    climate "AC"                                                   Thermostat M (temperature: Inside temperature) | Setpoint, Status
+    switch "Streamer"                                              Toggle S | Button, Status
+    sensor "Energy consumption" energy kWh                         Daily bars M | Number, Calendar map
+    sensor "Inside temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    sensor "Outside temperature" temperature °C                    Number S | Trend, Dial, Chart, Bar
+
+Bedroom air and 3 like it (esphome)
+  => Readings W ([Temperature, CO2, Humidity, PM2.5]) | Status, Number, Trend, Ring, Dial, Chart, Bar
+    sensor "CO2" carbon_dioxide ppm                                Number S | Trend, Dial, Chart, Bar
+    sensor "Humidity" humidity %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "PM1" pm1 µg/m³                                         Number S | Trend, Dial, Chart, Bar
+    sensor "PM2.5" pm25 µg/m³                                      Number S | Trend, Dial, Chart, Bar
+    sensor "PM10" pm10 µg/m³                                       Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Presence" occupancy                             Status S
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+    sensor "VOC index" aqi                                         Number S | Trend, Dial, Chart, Bar
+    button "Restart" restart config                                Button S
+    binary_sensor "Status" connectivity diagnostic                 Status S
+    sensor "Uptime" duration s diagnostic                          Number S | Trend, Dial, Chart, Bar
+    sensor "WiFi signal" signal_strength dBm diagnostic            Number S | Trend, Dial, Chart, Bar
+
+Bedroom ceiling and 12 like it (hue)
+  => Slider S | Toggle, Status
+    light "Ceiling"                                                Slider S | Toggle, Status
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Zigbee connectivity" enum diagnostic                   Status S
+
+Bedroom curtains (switchbot)
+  => Curtain M | Blinds, Number, Button, Trend, Dial, Chart, Bar, Status
+    cover "Curtains" curtain                                       Curtain M | Blinds, Button, Status
+    sensor "Light level" Level                                     Number S | Trend, Dial, Chart, Bar
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    binary_sensor "Calibration" diagnostic                         Status S
+
+Bedroom dimmer and 2 like it (hue)
+  => Number S of Button 1
+    event "Button 1" button                                        Number S
+    event "Button 2" button                                        Number S
+    event "Button 3" button                                        Number S
+    event "Button 4" button                                        Number S
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+
+Bedroom fan (bond)
+  => Light and fan M (light: Light) | Toggle, Slider, Table, Status list, Status
+    fan "Fan"                                                      Light and fan M (light: Light) | Toggle, Status
+    light "Light"                                                  Slider S | Toggle, Light and fan, Status
+
+Bedroom purifier (mqtt)
+  => Air purifier M (pm25: PM25) | Toggle, Readings, Number, Status list, Trend, Alarm, Dial, Chart, Bar, Status
+    fan "Purifier"                                                 Air purifier M (pm25: PM25) | Toggle, Status
+    sensor "Filter age" duration min                               Number S | Trend, Dial, Chart, Bar
+    sensor "PM25" pm25 µg/m³                                       Number S | Air purifier, Trend, Dial, Chart, Bar
+    binary_sensor "Replace filter" problem                         Status S | Alarm
+    update "Firmware" firmware config                              Button S | Status
+    switch "LED enable" config                                     Toggle S | Button, Status
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+
+Bedroom shutter and 7 like it (shelly)
+  => Blinds M | Readings, Daily bars, Number, Curtain, Button, Calendar map, Trend, Dial, Chart, Bar, Status
+    cover "Shutter" shutter                                        Blinds M | Curtain, Button, Status
+    sensor "Energy" energy kWh                                     Daily bars M | Number, Calendar map
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+    button "Restart" restart config                                Button S
+    sensor "RSSI" signal_strength dBm diagnostic                   Number S | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C diagnostic                 Number S | Trend, Dial, Chart, Bar
+
+Bedroom smoke detector and 4 like it (zwave_js)
+  => Alarm S of Smoke detected | Status, Status list
+    binary_sensor "Carbon monoxide detected" carbon_monoxide       Alarm S | Status
+    binary_sensor "Smoke detected" smoke                           Alarm S | Status
+    button "Ping" config                                           Button S
+    sensor "Battery level" battery % diagnostic                    Number S | Ring, Trend, Bar, Dial, Chart
+    binary_sensor "Low battery level" battery diagnostic           Status S
+    sensor "Node status" diagnostic                                Status S
+
+Bedside right and 12 like it (hue)
+  => Slider S | Toggle, Color, Status
+    light ""                                                       Slider S | Toggle, Color, Status
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Zigbee connectivity" enum diagnostic                   Status S
+
+Ben's Pixel (mobile_app)
+  => Number S of Battery level | Status, Ring, Trend, Bar, Dial, Chart
+    sensor "Activity"                                              Status S
+    sensor "Battery level" battery %                               Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Battery state" enum                                    Status S
+    device_tracker ""                                              Status S
+    sensor "Connection type"                                       Status S
+    sensor "Distance" distance m                                   Number S | Trend, Dial, Chart, Bar
+    sensor "Floors ascended" floors                                Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Focus"                                          Status S
+    sensor "Geocoded location"                                     Status S
+    sensor "SSID"                                                  Status S
+    sensor "Steps" steps                                           Number S | Trend, Dial, Chart, Bar
+    sensor "Storage" %                                             Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "App version" diagnostic                                Status S
+    sensor "Last update trigger" diagnostic                        Status S
+
+Boiler (esphome)
+  => Readings W ([Flow, Hot water, Return, System pressure]) | Number, Status list, Toggle, Trend, Alarm, Ring, Dial, Chart, Bar, Button, Status
+    switch "Hot water boost"                                       Toggle S | Button, Status
+    binary_sensor "Burner" heat                                    Status S | Alarm
+    sensor "Burner modulation" %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    binary_sensor "Circulation pump" running                       Status S
+    binary_sensor "Fault" problem                                  Status S | Alarm
+    sensor "Flow temperature" temperature °C                       Number S | Trend, Dial, Chart, Bar
+    sensor "Hot water temperature" temperature °C                  Number S | Trend, Dial, Chart, Bar
+    sensor "Outdoor temperature" temperature °C                    Number S | Trend, Dial, Chart, Bar
+    sensor "Return temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    sensor "System pressure" pressure bar                          Number S | Trend, Dial, Chart, Bar
+    number "Flow setpoint" temperature °C config                   Number S | Trend, Dial, Chart, Bar
+    sensor "WiFi signal" signal_strength dBm diagnostic            Number S | Trend, Dial, Chart, Bar
+
+Card 1 and 44 like it (hacs)
+  => Button S of Update | Status, Toggle
+    switch "Pre-release" config                                    Toggle S | Button, Status
+    update "Update" config                                         Button S | Status
+
+Cellar dehumidifier (tuya)
+  => Toggle S | Number, Trend, Bar, Alarm, Ring, Dial, Chart, Status
+    humidifier "" dehumidifier                                     Toggle S | Status
+    sensor "Humidity" humidity %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    binary_sensor "Tank full" problem                              Status S | Alarm
+    select "Countdown" config                                      Status S
+
+Chest freezer (govee_ble)
+  => Number S of Temperature | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+
+Chest freezer plug and 8 like it (mqtt)
+  => Toggle S | Readings, Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar, Button, Status
+    switch "" outlet                                               Toggle S | Button, Status
+    sensor "Current" current A                                     Number S | Trend, Dial, Chart, Bar
+    sensor "Energy" energy kWh                                     Daily bars M | Number, Calendar map
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage V                                     Number S | Trend, Dial, Chart, Bar
+    update "Firmware" firmware config                              Button S | Status
+    select "Power outage memory" config                            Status S
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+
+Client 1 and 77 like it (unifi)
+  => Status S
+    device_tracker ""                                              Status S
+
+Client 4 and 25 like it (unifi)
+  => Status S
+    device_tracker ""                                              Status S
+    switch "Block" switch config                                   Toggle S | Button, Status
+
+Delta 2 (mqtt)
+  => Readings S ([Main battery level, Total in power]) | Number, Ring, Trend, Bar, Dial, Chart
+    sensor "Main battery level" battery %                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Total in power" power W                                Number S | Trend, Dial, Chart, Bar
+
+Dishwasher (home_connect)
+  => Appliance M of Operation state (finish: Program finish time) | Number, Status, Status list, Toggle, Countdown, Trend, Bar, Ring, Dial, Chart, Button
+    switch "Power" switch                                          Toggle S | Button, Status
+    select "Active program"                                        Status S
+    binary_sensor "Door" door                                      Status S
+    sensor "Operation state" enum                                  Appliance M (finish: Program finish time) | Status
+    sensor "Program finish time" timestamp                         Countdown S | Number, Appliance
+    sensor "Program progress" %                                    Number S | Trend, Bar, Ring, Dial, Chart
+    button "Stop program"                                          Button S
+    switch "Child lock" config                                     Toggle S | Button, Status
+    binary_sensor "Connectivity" connectivity diagnostic           Status S
+
+Dishwasher circuit and 11 like it (emporia_vue)
+  => Readings W ([Power, Energy today, Energy this month]) | Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Energy this month" energy kWh                          Daily bars M | Number, Calendar map
+    sensor "Energy today" energy kWh                               Daily bars M | Number, Calendar map
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+
+DiskStation (synology_dsm)
+  => Server S of CPU utilization (total) (memory: Memory usage (real)) | Readings, Number, Trend, Ring, Dial, Chart, Bar
+    sensor "CPU utilization (total)" %                             Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Download throughput" data_rate kB/s                    Number S | Trend, Dial, Chart, Bar
+    sensor "Memory usage (real)" %                                 Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Upload throughput" data_rate kB/s                      Number S | Trend, Dial, Chart, Bar
+    update "DSM update" config                                     Button S | Status
+    button "Restart" restart config                                Button S
+    button "Shutdown" config                                       Button S
+    sensor "Last boot" timestamp diagnostic                        Number S | Countdown
+    binary_sensor "Security status" safety diagnostic              Status S
+    sensor "Temperature" temperature °C diagnostic                 Number S | Trend, Dial, Chart, Bar
+
+DiskStation (Drive 1) and 3 like it (synology_dsm)
+  => Status S of Status | Number, Status list, Trend, Dial, Chart, Bar
+    binary_sensor "Below min remaining life" safety diagnostic     Status S
+    binary_sensor "Exceeded max bad sectors" safety diagnostic     Status S
+    sensor "Status" diagnostic                                     Status S
+    sensor "Temperature" temperature °C diagnostic                 Number S | Trend, Dial, Chart, Bar
+
+DiskStation (Volume 1) (synology_dsm)
+  => NAS M of Volume used | Readings, Number, Status, Trend, Bar, Ring, Dial, Chart
+    sensor "Status"                                                Status S
+    sensor "Used space" data_size TB                               Number S | Trend, Dial, Chart, Bar
+    sensor "Volume used" %                                         NAS M | Number, Trend, Bar, Ring, Dial, Chart
+    sensor "Average disk temp" temperature °C diagnostic           Number S | Trend, Dial, Chart, Bar
+
+Doorbell and 5 like it (frigate)
+  => Camera M | Status, Number, Status list, Trend, Dial, Chart, Bar
+    camera ""                                                      Camera M
+    sensor "All count" objects                                     Number S | Trend, Dial, Chart, Bar
+    sensor "Car count" objects                                     Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Car occupancy" occupancy                        Status S
+    binary_sensor "Motion" motion                                  Status S
+    image "Person"                                                 Camera M
+    sensor "Person count" objects                                  Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Person occupancy" occupancy                     Status S
+    number "Contour area" config                                   Number S | Trend, Dial, Chart, Bar
+    switch "Detect" config                                         Toggle S | Button, Status
+    switch "Improve contrast" config                               Toggle S | Button, Status
+    switch "Motion detection" config                               Toggle S | Button, Status
+    switch "Recordings" config                                     Toggle S | Button, Status
+    switch "Snapshots" config                                      Toggle S | Button, Status
+    number "Threshold" config                                      Number S | Trend, Dial, Chart, Bar
+    sensor "Camera FPS" fps diagnostic                             Number S | Trend, Dial, Chart, Bar
+    sensor "Detection FPS" fps diagnostic                          Number S | Trend, Dial, Chart, Bar
+    sensor "Skipped FPS" fps diagnostic                            Number S | Trend, Dial, Chart, Bar
+
+Dream Machine (unifi)
+  => Gateway M of State (download: WAN download, upload: WAN upload, cpu: CPU utilization, memory: Memory utilization) | Internet, Number, Trend, Server, Dial, Chart, Bar
+    sensor "WAN download" data_rate Mbit/s                         Number S | Internet, Gateway, Trend, Dial, Chart, Bar
+    sensor "WAN upload" data_rate Mbit/s                           Number S | Internet, Gateway, Trend, Dial, Chart, Bar
+    update "" firmware config                                      Button S | Status
+    light "LED" config                                             Toggle S | Status
+    button "Restart" restart config                                Button S
+    sensor "Clients" diagnostic                                    Number S | Trend, Dial, Chart, Bar
+    sensor "CPU temperature" temperature °C diagnostic             Number S | Trend, Dial, Chart, Bar
+    sensor "CPU utilization" % diagnostic                          Number S | Server, Gateway, Trend, Bar, Ring, Dial, Chart
+    sensor "Google WAN latency" duration ms diagnostic             Number S | Internet, Trend, Dial, Chart, Bar
+    sensor "Memory utilization" % diagnostic                       Number S | Gateway, Server, Trend, Bar, Ring, Dial, Chart
+    sensor "State" enum diagnostic                                 Gateway M (download: WAN download, upload: WAN upload, cpu: CPU utilization, memory: Memory utilization) | Internet, Status
+    sensor "Uptime" timestamp diagnostic                           Number S | Countdown
+
+Driveway gate (shelly)
+  => Button S | Status
+    cover "Gate" gate                                              Button S | Status
+    binary_sensor "Input" power diagnostic                         Status S
+
+Driveway heating and 8 like it (shelly)
+  => Toggle S | Readings, Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar, Button, Status
+    switch "Heating"                                               Toggle S | Button, Status
+    sensor "Energy" energy kWh                                     Daily bars M | Number, Calendar map
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+    update "Firmware" firmware config                              Button S | Status
+    button "Restart" restart config                                Button S
+    sensor "Current" current A diagnostic                          Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Overheating" problem diagnostic                 Status S | Alarm
+    sensor "Temperature" temperature °C diagnostic                 Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage V diagnostic                          Number S | Trend, Dial, Chart, Bar
+
+Emma cube (mqtt)
+  => Status S of Action | Number
+    sensor "Action"                                                Status S
+    event "Action"                                                 Number S
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage mV diagnostic                         Number S | Trend, Dial, Chart, Bar
+
+Emma's iPhone (mobile_app)
+  => Number S of Battery level | Status, Ring, Trend, Bar, Dial, Chart
+    sensor "Activity"                                              Status S
+    sensor "Battery level" battery %                               Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Battery state" enum                                    Status S
+    sensor "Connection type"                                       Status S
+    sensor "Distance" distance m                                   Number S | Trend, Dial, Chart, Bar
+    device_tracker ""                                              Status S
+    sensor "Floors ascended" floors                                Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Focus"                                          Status S
+    sensor "Geocoded location"                                     Status S
+    sensor "SSID"                                                  Status S
+    sensor "Steps" steps                                           Number S | Trend, Dial, Chart, Bar
+    sensor "Storage" %                                             Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "App version" diagnostic                                Status S
+    sensor "Last update trigger" diagnostic                        Status S
+
+Encharge 122302 (enphase_envoy)
+  => Readings S ([Temperature, Battery]) | Number, Ring, Trend, Dial, Chart, Bar
+    sensor "Battery" battery %                                     Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+
+ESPHome Device Builder and 9 like it (hassio)
+  => Server S of CPU percent (memory: Memory percent) | Readings, Number, Status, Status list, Trend, Bar, Button, Ring, Dial, Chart, Toggle
+    switch "Start on boot" config                                  Toggle S | Button, Status
+    update "Update" config                                         Button S | Status
+    sensor "CPU percent" % diagnostic                              Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Memory percent" % diagnostic                           Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Newest version" diagnostic                             Status S
+    binary_sensor "Running" running diagnostic                     Status S
+    sensor "Version" diagnostic                                    Status S
+
+Forecast (met)
+  => Weather L
+    weather ""                                                     Weather L
+
+Fridge (govee_ble)
+  => Readings S ([Temperature, Humidity]) | Number, Trend, Ring, Dial, Chart, Bar
+    sensor "Humidity" humidity %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+
+Fridge freezer (home_connect)
+  => Readings S ([Freezer, Fridge]) | Number, Trend, Dial, Chart, Bar
+    sensor "Freezer temperature" temperature °C                    Number S | Trend, Dial, Chart, Bar
+    sensor "Fridge temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+
+Frigate (frigate)
+  => Server S of CPU usage (memory: Memory usage) | Readings, Status, Number, Trend, Bar, Button, Ring, Dial, Chart
+    sensor "Coral inference speed" ms diagnostic                   Number S | Trend, Dial, Chart, Bar
+    sensor "CPU usage" % diagnostic                                Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Detection FPS" fps diagnostic                          Number S | Trend, Dial, Chart, Bar
+    sensor "Memory usage" % diagnostic                             Number S | Server, Trend, Bar, Ring, Dial, Chart
+    update "Server" diagnostic                                     Button S | Status
+    sensor "Status" diagnostic                                     Status S
+    sensor "Uptime" duration s diagnostic                          Number S | Trend, Dial, Chart, Bar
+
+FRITZ!Box 7590 (fritz)
+  => Internet M of Connection (download: Download throughput, upload: Upload throughput) | Readings, Daily bars, Number, Status list, Status, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Download throughput" data_rate kB/s                    Number S | Internet, Trend, Dial, Chart, Bar
+    sensor "External IP"                                           Status S
+    sensor "GB received" data_size GB                              Daily bars M | Number, Calendar map
+    sensor "Upload throughput" data_rate kB/s                      Number S | Internet, Trend, Dial, Chart, Bar
+    switch "Wi-Fi" config                                          Toggle S | Button, Status
+    switch "Wi-Fi guest" config                                    Toggle S | Button, Status
+    binary_sensor "Connection" connectivity diagnostic             Internet M (download: Download throughput, upload: Upload throughput) | Status
+    sensor "Last restart" timestamp diagnostic                     Number S | Countdown
+    binary_sensor "Link" plug diagnostic                           Status S
+
+Front door and 5 like it (mqtt)
+  => Status S of Door
+    binary_sensor "Door" door                                      Status S
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage mV diagnostic                         Number S | Trend, Dial, Chart, Bar
+
+Front door lock and 2 like it (zwave_js)
+  => Button S | Status
+    lock ""                                                        Button S | Status
+    button "Ping" config                                           Button S
+    sensor "Battery level" battery % diagnostic                    Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Last user" diagnostic                                  Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Tampering" tamper diagnostic                    Status S | Alarm
+
+Furnace (mqtt)
+  => Readings S ([Supply, Temperature]) | Number, Trend, Dial, Chart, Bar
+    sensor "Supply temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+
+Garage door (esphome)
+  => Button S | Toggle, Status list, Alarm, Status
+    cover "Door" garage                                            Button S | Status
+    light "Light"                                                  Toggle S | Status
+    binary_sensor "Motion" motion                                  Status S
+    binary_sensor "Obstruction" problem                            Status S | Alarm
+    lock "Lock remotes" config                                     Button S | Status
+    sensor "Openings" diagnostic                                   Daily bars M | Number, Calendar map
+
+Garden motion and 2 like it (hue)
+  => Status S of Motion | Readings, Number, Trend, Dial, Chart, Bar
+    sensor "Illuminance" illuminance lx                            Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Motion" motion                                  Status S
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+    switch "Light sensor enabled" config                           Toggle S | Button, Status
+    switch "Motion sensor enabled" config                          Toggle S | Button, Status
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+
+Gas detector (mqtt)
+  => Alarm S of Gas | Status
+    binary_sensor "Gas" gas                                        Alarm S | Status
+    update "Firmware" firmware config                              Button S | Status
+    sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
+
+Generator (genmon)
+  => Generator S of Status | Tank, Readings, Number, Daily bars, Status, Calendar map, Trend, Bar, Alarm, Ring, Dial, Chart, Countdown, Button
+    binary_sensor "Alarm" problem                                  Status S | Alarm
+    sensor "Battery voltage" voltage V                             Number S | Trend, Dial, Chart, Bar
+    sensor "Fuel level" %                                          Tank M | Number, Trend, Bar, Ring, Dial, Chart
+    sensor "Last run" timestamp                                    Number S | Countdown
+    sensor "Next exercise" timestamp                               Countdown S | Number
+    sensor "Output voltage" voltage V                              Number S | Trend, Dial, Chart, Bar
+    sensor "Run hours" duration h                                  Daily bars M | Number, Calendar map
+    button "Start"                                                 Button S
+    sensor "Status"                                                Generator S | Status
+    button "Stop"                                                  Button S
+    sensor "Switch state"                                          Status S
+
+Hall thermostat (ecobee)
+  => Thermostat M (temperature: Temperature) | Readings, Setpoint, Number, Trend, Ring, Dial, Chart, Bar, Status
+    climate ""                                                     Thermostat M (temperature: Temperature) | Setpoint, Status
+    sensor "Humidity" humidity %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    binary_sensor "Occupancy" occupancy                            Status S
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+    switch "Auxiliary heat only" config                            Toggle S | Button, Status
+    number "Fan minimum on time" duration min config               Number S | Trend, Dial, Chart, Bar
+
+Heat pump boiler (ariston)
+  => Button S | Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar, Status
+    water_heater ""                                                Button S | Status
+    sensor "Average showers"                                       Number S | Trend, Dial, Chart, Bar
+    sensor "Energy" energy kWh                                     Daily bars M | Number, Calendar map
+
+Hive 1 and 2 like it (esphome)
+  => Beehive M of Weight (temperature: Brood temperature, humidity: Humidity) | Readings, Number, Trend, Ring, Dial, Chart, Bar
+    sensor "Brood temperature" temperature °C                      Number S | Beehive, Trend, Dial, Chart, Bar
+    sensor "Humidity" humidity %                                   Number S | Beehive, Trend, Bar, Ring, Dial, Chart
+    sensor "Weight" weight kg                                      Beehive M (temperature: Brood temperature, humidity: Humidity) | Number, Trend, Dial, Chart, Bar
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+
+Home battery (tesla_fleet)
+  => Energy L | Readings, Number, Status, Ring, Toggle, Trend, Dial, Chart, Bar, Button
+    switch "Storm watch"                                           Toggle S | Button, Status
+    number "Backup reserve" battery %                              Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Battery power" power kW                                Number S | Trend, Dial, Chart, Bar
+    sensor "Energy left" energy_storage kWh                        Number S | Trend, Dial, Chart, Bar
+    sensor "Grid power" power kW                                   Number S | Trend, Dial, Chart, Bar
+    sensor "Grid status" enum                                      Status S
+    sensor "Load power" power kW                                   Number S | Trend, Dial, Chart, Bar
+    select "Operation mode"                                        Status S
+    sensor "Percentage charged" battery %                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Solar power" power kW                                  Number S | Trend, Dial, Chart, Bar
+    sensor "Version" diagnostic                                    Status S
+
+House meter (shelly)
+  => Readings W ([Power, Energy, Energy returned]) | Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Energy" energy kWh                                     Daily bars M | Number, Calendar map
+    sensor "Energy returned" energy kWh                            Daily bars M | Number, Calendar map
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+    update "Firmware" firmware config                              Button S | Status
+    sensor "RSSI" signal_strength dBm diagnostic                   Number S | Trend, Dial, Chart, Bar
+
+Inverter 121 and 17 like it (enphase_envoy)
+  => Number S | Trend, Dial, Chart, Bar
+    sensor "" power W                                              Number S | Trend, Dial, Chart, Bar
+    sensor "Last reported" timestamp diagnostic                    Number S | Countdown
+
+iPad and 1 like it (mobile_app)
+  => Number S of Battery level | Status, Ring, Trend, Bar, Dial, Chart
+    sensor "Activity"                                              Status S
+    sensor "Battery level" battery %                               Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Battery state" enum                                    Status S
+    sensor "Connection type"                                       Status S
+    sensor "Distance" distance m                                   Number S | Trend, Dial, Chart, Bar
+    sensor "Floors ascended" floors                                Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Focus"                                          Status S
+    sensor "Geocoded location"                                     Status S
+    device_tracker ""                                              Status S
+    sensor "SSID"                                                  Status S
+    sensor "Steps" steps                                           Number S | Trend, Dial, Chart, Bar
+    sensor "Storage" %                                             Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "App version" diagnostic                                Status S
+    sensor "Last update trigger" diagnostic                        Status S
+
+Irrigation (opensprinkler)
+  => Irrigation L ([Back lawn, Front lawn, Greenhouse, Hedge, Roses, Vegetables], left: Time left) | Table, Status list, Number, Toggle, Countdown, Trend, Bar, Ring, Dial, Chart, Tank, Button, Status
+    switch "Back lawn"                                             Toggle S | Button, Status
+    switch "Front lawn"                                            Toggle S | Button, Status
+    switch "Greenhouse"                                            Toggle S | Button, Status
+    switch "Hedge"                                                 Toggle S | Button, Status
+    switch "Roses"                                                 Toggle S | Button, Status
+    switch "Vegetables"                                            Toggle S | Button, Status
+    binary_sensor "Rain delay active"                              Status S
+    sensor "Time left" timestamp                                   Countdown S | Number
+    sensor "Water level" %                                         Number S | Trend, Bar, Ring, Dial, Chart, Tank
+    switch "Enabled" config                                        Toggle S | Button, Status
+
+Lawn soil and 2 like it (ecowitt)
+  => Number S of Soil moisture | Trend, Bar, Ring, Dial, Chart
+    sensor "Soil moisture" moisture %                              Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Battery" voltage V diagnostic                          Number S | Trend, Dial, Chart, Bar
+
+Living room purifier (vesync)
+  => Air purifier M (pm25: PM2.5, filter: Filter lifetime) | Toggle, Number, Trend, Dial, Chart, Bar, Status
+    fan "Purifier"                                                 Air purifier M (pm25: PM2.5, filter: Filter lifetime) | Toggle, Status
+    sensor "Air quality"                                           Status S
+    sensor "PM2.5" pm25 µg/m³                                      Number S | Air purifier, Trend, Dial, Chart, Bar
+    lock "Child lock" config                                       Button S | Status
+    switch "Display" config                                        Toggle S | Button, Status
+    sensor "Filter lifetime" % diagnostic                          Number S | Air purifier, Trend, Bar, Ring, Dial, Chart
+
+Living room TV (webostv)
+  => Player M | Status
+    media_player "TV" tv                                           Player M | Status
+
+Loft fan (bond)
+  => Light and fan M (light: Light) | Toggle, Table, Status list, Status
+    fan "Fan"                                                      Light and fan M (light: Light) | Toggle, Status
+    light "Light"                                                  Toggle S | Light and fan, Status
+
+Mail and packages (mail_and_packages)
+  => Mail S of Packages delivered | Readings, Number, Camera, Trend, Dial, Chart, Bar
+    camera "Mail camera"                                           Camera M
+    sensor "Packages delivered" package(s)                         Mail S | Number, Trend, Dial, Chart, Bar
+    sensor "Packages in transit" package(s)                        Mail S | Number, Trend, Dial, Chart, Bar
+    sensor "USPS mail" piece(s)                                    Mail S | Number, Trend, Dial, Chart, Bar
+    sensor "Mail updated" timestamp diagnostic                     Number S | Countdown
+
+Model Y (tesla_fleet)
+  => Vehicle M of Battery level (range: Battery range, charging: Charging, lock: Lock, climate: Climate, odometer: Odometer, tires: Tire pressure front left, start: Keyless driving) | Thermostat, Readings, Setpoint, Table, Status list, Number, Daily bars, Status, Button, Blinds, Curtain, Ring, Toggle, Calendar map, Countdown, Trend, Player, Dial, Chart, Bar
+    switch "Charge" switch                                         Toggle S | Button, Status
+    lock "Charge cable lock"                                       Button S | Status
+    cover "Charge port door" door                                  Button S | Status
+    climate "Climate"                                              Thermostat M (temperature: Inside temperature) | Setpoint, Vehicle, Status
+    cover "Frunk" door                                             Button S | Status
+    lock "Lock"                                                    Button S | Vehicle, Status
+    media_player "Media player" speaker                            Player M | Status
+    switch "Sentry mode" switch                                    Toggle S | Button, Status
+    cover "Trunk" door                                             Button S | Status
+    cover "Vent windows" window                                    Button S | Blinds, Curtain, Status
+    sensor "Battery level" battery %                               Number S | Vehicle, Ring, Trend, Bar, Dial, Chart
+    sensor "Battery range" distance km                             Number S | Vehicle, Trend, Dial, Chart, Bar
+    binary_sensor "Charge cable" connectivity                      Status S
+    number "Charge current" current A                              Number S | Trend, Dial, Chart, Bar
+    number "Charge limit" battery %                                Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Charge rate" speed km/h                                Number S | Trend, Dial, Chart, Bar
+    sensor "Charger power" power kW                                Number S | Trend, Dial, Chart, Bar
+    sensor "Charging" enum                                         Status S | Vehicle
+    sensor "Destination"                                           Status S
+    button "Flash lights"                                          Button S
+    binary_sensor "Front driver door" door                         Status S
+    binary_sensor "Front driver window" window                     Status S
+    binary_sensor "Front passenger door" door                      Status S
+    binary_sensor "Front passenger window" window                  Status S
+    button "HomeLink"                                              Button S
+    button "Honk horn"                                             Button S
+    sensor "Inside temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    button "Keyless driving"                                       Button S | Vehicle
+    device_tracker "Location"                                      Status S
+    sensor "Odometer" distance km                                  Daily bars M | Number, Calendar map, Vehicle
+    sensor "Outside temperature" temperature °C                    Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Rear driver door" door                          Status S
+    binary_sensor "Rear passenger door" door                       Status S
+    select "Seat heater front left"                                Status S
+    select "Seat heater front right"                               Status S
+    sensor "Shift state" enum                                      Status S
+    sensor "Speed" speed km/h                                      Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Status" connectivity                            Status S
+    sensor "Time to full charge" timestamp                         Countdown S | Number
+    sensor "Tire pressure front left" pressure bar                 Number S | Vehicle, Trend, Dial, Chart, Bar
+    sensor "Tire pressure front right" pressure bar                Number S | Trend, Dial, Chart, Bar
+    sensor "Tire pressure rear left" pressure bar                  Number S | Trend, Dial, Chart, Bar
+    sensor "Tire pressure rear right" pressure bar                 Number S | Trend, Dial, Chart, Bar
+    update "Update"                                                Button S | Status
+    sensor "Usable battery level" battery %                        Number S | Ring, Trend, Bar, Dial, Chart
+    binary_sensor "User present" presence                          Status S
+    button "Wake"                                                  Button S
+    binary_sensor "Tire pressure warning front left" problem diagnostic Status S | Alarm
+
+Moon (moon)
+  => Status S of Phase
+    sensor "Phase" enum                                            Status S
+
+Mower (husqvarna_automower)
+  => Button S | Number, Status list, Ring, Toggle, Countdown, Trend, Bar, Dial, Chart, Status
+    switch "Enable schedule"                                       Toggle S | Button, Status
+    lawn_mower ""                                                  Button S | Status
+    sensor "Battery" battery %                                     Number S | Ring, Trend, Bar, Dial, Chart
+    binary_sensor "Charging" battery_charging                      Status S
+    sensor "Error" enum                                            Status S
+    sensor "Mode" enum                                             Status S
+    sensor "Next start" timestamp                                  Countdown S | Number
+    device_tracker "Position"                                      Status S
+    number "Cutting height" config                                 Number S | Trend, Dial, Chart, Bar
+    sensor "Total cutting time" duration h diagnostic              Daily bars M | Number, Calendar map
+
+NAS (mqtt)
+  => Readings S ([Disk, Temperature]) | Number, Trend, Dial, Chart, Bar
+    sensor "Disk temperature" temperature °C                       Number S | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+
+Noah's iPhone (icloud)
+  => Number S of Battery | Status, Ring, Trend, Bar, Dial, Chart
+    sensor "Battery" battery %                                     Number S | Ring, Trend, Bar, Dial, Chart
+    device_tracker ""                                              Status S
+
+Oil tank (esphome)
+  => Tank M of Level | Readings, Number, Trend, Bar, Ring, Dial, Chart
+    sensor "Level" %                                               Tank M | Number, Trend, Bar, Ring, Dial, Chart
+    sensor "Volume" volume_storage L                               Number S | Trend, Dial, Chart, Bar
+    sensor "Distance" distance cm diagnostic                       Number S | Trend, Dial, Chart, Bar
+    sensor "WiFi signal" signal_strength dBm diagnostic            Number S | Trend, Dial, Chart, Bar
+
+Oven (miele)
+  => Appliance M (finish: Finish) | Readings, Number, Daily bars, Status, Status list, Toggle, Calendar map, Countdown, Trend, Dial, Chart, Bar, Button
+    switch "Power" switch                                          Toggle S | Button, Status
+    binary_sensor "Door" door                                      Status S
+    sensor "Energy consumption" energy kWh                         Daily bars M | Number, Calendar map
+    sensor "Finish" timestamp                                      Countdown S | Number, Appliance
+    sensor "" enum                                                 Appliance M (finish: Finish) | Status
+    sensor "Program"                                               Status S
+    sensor "Remaining time" duration min                           Number S | Trend, Dial, Chart, Bar
+    button "Start"                                                 Button S
+    sensor "Start in" duration min                                 Number S | Trend, Dial, Chart, Bar
+    button "Stop"                                                  Button S
+    sensor "Target temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+    sensor "Water consumption" water L                             Daily bars M | Number, Calendar map
+    sensor "Elapsed time" duration min diagnostic                  Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Failure" problem diagnostic                     Status S | Alarm
+    binary_sensor "Info" problem diagnostic                        Status S | Alarm
+    sensor "Program phase" enum diagnostic                         Status S
+    sensor "Program type" enum diagnostic                          Status S
+    binary_sensor "Remote control" diagnostic                      Status S
+
+Phase A and 2 like it (shelly)
+  => Readings S ([Power, Energy]) | Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Current" current A                                     Number S | Trend, Dial, Chart, Bar
+    sensor "Energy" energy kWh                                     Daily bars M | Number, Calendar map
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+    sensor "Power factor" power_factor                             Number S | Trend, Dial, Chart, Bar
+    sensor "Voltage" voltage V                                     Number S | Trend, Dial, Chart, Bar
+
+Pool heat pump (mqtt)
+  => Thermostat M | Readings, Setpoint, Number, Trend, Dial, Chart, Bar, Status
+    climate "Heat pump"                                            Thermostat M | Setpoint, Status
+    sensor "ORP" mV                                                Number S | Trend, Dial, Chart, Bar
+    sensor "pH" ph                                                 Number S | Trend, Dial, Chart, Bar
+    sensor "Salt" g/L                                              Number S | Trend, Dial, Chart, Bar
+    sensor "Water temperature" temperature °C                      Number S | Trend, Dial, Chart, Bar
+
+Printer (brother)
+  => Readings W ([Black, Cyan, Magenta, Yellow]) | Status, Number, Trend, Bar, Ring, Dial, Chart, Countdown
+    sensor "Black toner remaining" % diagnostic                    Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Cyan toner remaining" % diagnostic                     Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Last restart" timestamp diagnostic                     Number S | Countdown
+    sensor "Magenta toner remaining" % diagnostic                  Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Page counter" pages diagnostic                         Number S | Trend, Dial, Chart, Bar
+    sensor "Status" enum diagnostic                                Status S
+    sensor "Yellow toner remaining" % diagnostic                   Number S | Trend, Bar, Ring, Dial, Chart
+
+Propane tank (mopeka)
+  => Tank M of Tank level | Readings, Number, Trend, Ring, Dial, Chart, Bar
+    sensor "Tank level" %                                          Tank M | Number, Trend, Bar, Ring, Dial, Chart
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Reading quality" % diagnostic                          Number S | Trend, Bar, Ring, Dial, Chart
+
+pve1 and 2 like it (proxmoxve)
+  => Server S of CPU usage (memory: Memory usage, disk: Disk usage) | Readings, Status, Number, NAS, Trend, Bar, Ring, Dial, Chart
+    sensor "CPU usage" %                                           Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Disk usage" %                                          Number S | NAS, Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Memory usage" %                                        Number S | Server, Trend, Bar, Ring, Dial, Chart
+    binary_sensor "Status" running                                 Status S
+    button "Reboot" restart config                                 Button S
+    button "Shutdown" config                                       Button S
+    sensor "Uptime" timestamp diagnostic                           Number S | Countdown
+
+Rainwater cistern (esphome)
+  => Tank M of Fill level | Status, Readings, Number, Trend, Bar, Ring, Dial, Chart
+    sensor "Fill level" %                                          Tank M | Number, Trend, Bar, Ring, Dial, Chart
+    binary_sensor "Pump" running                                   Status S
+    sensor "Volume" volume_storage L                               Number S | Trend, Dial, Chart, Bar
+
+Refrigerator (smartthings)
+  => Readings W ([Freezer, Fridge, Power, Energy]) | Table, Number, Daily bars, Status list, Toggle, Calendar map, Trend, Dial, Chart, Bar, Button, Status
+    switch "Ice maker"                                             Toggle S | Button, Status
+    switch "Power cool"                                            Toggle S | Button, Status
+    sensor "Energy" energy kWh                                     Daily bars M | Number, Calendar map
+    binary_sensor "Freezer door" door                              Status S
+    sensor "Freezer temperature" temperature °C                    Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Fridge door" door                               Status S
+    sensor "Fridge temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    number "Fridge temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+
+Robot (roborock)
+  => Robot M (battery: Battery) | Status list, Status, Button, Camera
+    vacuum ""                                                      Robot M (battery: Battery) | Status, Button
+    image "Ground floor"                                           Camera M
+    switch "Child lock" config                                     Toggle S | Button, Status
+    switch "Do not disturb" config                                 Toggle S | Button, Status
+    time "Do not disturb begin" config                             Status S
+    select "Mop intensity" config                                  Status S
+    select "Mop mode" config                                       Status S
+    button "Reset main brush consumable" config                    Button S
+    number "Volume" % config                                       Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Robot, Trend, Bar, Dial, Chart
+    binary_sensor "Charging" battery_charging diagnostic           Status S
+    sensor "Cleaning area" area m² diagnostic                      Number S | Trend, Dial, Chart, Bar
+    sensor "Cleaning time" duration min diagnostic                 Number S | Trend, Dial, Chart, Bar
+    sensor "Filter time left" duration h diagnostic                Number S | Trend, Dial, Chart, Bar
+    sensor "Last clean begin" timestamp diagnostic                 Number S | Countdown
+    sensor "Last clean end" timestamp diagnostic                   Number S | Countdown
+    sensor "Main brush time left" duration h diagnostic            Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Mop attached" connectivity diagnostic           Status S
+    sensor "Sensor time left" duration h diagnostic                Number S | Trend, Dial, Chart, Bar
+    sensor "Side brush time left" duration h diagnostic            Number S | Trend, Dial, Chart, Bar
+    sensor "Status" enum diagnostic                                Status S
+    sensor "Total cleaning time" duration h diagnostic             Daily bars M | Number, Calendar map
+    sensor "Vacuum error" enum diagnostic                          Status S
+    binary_sensor "Water shortage" problem diagnostic              Status S | Alarm
+
+Smart meter (dsmr)
+  => Readings W ([Power consumption, Power production, Energy consumption (tarif 1), Gas consumption]) | Daily bars, Number, Status, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Active tariff"                                         Status S
+    sensor "Energy consumption (tarif 1)" energy kWh               Daily bars M | Number, Calendar map
+    sensor "Energy consumption (tarif 2)" energy kWh               Daily bars M | Number, Calendar map
+    sensor "Energy production (tarif 1)" energy kWh                Daily bars M | Number, Calendar map
+    sensor "Gas consumption" gas m³                                Daily bars M | Number, Calendar map
+    sensor "Power consumption" power kW                            Number S | Trend, Dial, Chart, Bar
+    sensor "Power production" power kW                             Number S | Trend, Dial, Chart, Bar
+    sensor "Long power failure count" diagnostic                   Number S | Trend, Dial, Chart, Bar
+    sensor "Short power failure count" diagnostic                  Number S | Trend, Dial, Chart, Bar
+
+Solar inverter (enphase_envoy)
+  => Readings W ([Current power consumption, Current power production, Energy production today, Energy production last seven days]) | Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Current power consumption" power kW                    Number S | Trend, Dial, Chart, Bar
+    sensor "Current power production" power kW                     Number S | Trend, Dial, Chart, Bar
+    sensor "Energy production last seven days" energy kWh          Daily bars M | Number, Calendar map
+    sensor "Energy production today" energy kWh                    Daily bars M | Number, Calendar map
+    sensor "Lifetime energy consumption" energy MWh                Daily bars M | Number, Calendar map
+    sensor "Lifetime energy production" energy MWh                 Daily bars M | Number, Calendar map
+
+SolarEdge I1 (solaredge_modbus_multi)
+  => Readings S ([Battery 1 power, Battery 1 state of energy]) | Number, Ring, Trend, Dial, Chart, Bar
+    sensor "Battery 1 power" power W                               Number S | Trend, Dial, Chart, Bar
+    sensor "Battery 1 state of energy" battery %                   Number S | Ring, Trend, Bar, Dial, Chart
+
+SpeedTest (speedtestdotnet)
+  => Speed test M of Download (download: Download, upload: Upload, ping: Ping) | Readings, Number, Trend, Dial, Chart, Bar
+    sensor "Download" data_rate Mbit/s                             Number S | Speed test, Trend, Dial, Chart, Bar
+    sensor "Ping" duration ms                                      Number S | Speed test, Trend, Dial, Chart, Bar
+    sensor "Upload" data_rate Mbit/s                               Number S | Speed test, Trend, Dial, Chart, Bar
+
+Starlink (starlink)
+  => Starlink M of Connection (download: Downlink throughput, upload: Uplink throughput, ping: Ping) | Internet, Readings, Number, Toggle, Trend, Ring, Dial, Chart, Bar, Button, Status
+    switch "Stowed" switch                                         Toggle S | Button, Status
+    sensor "Downlink throughput" data_rate Mbit/s                  Number S | Internet, Starlink, Trend, Dial, Chart, Bar
+    sensor "Ping" duration ms                                      Number S | Internet, Starlink, Trend, Dial, Chart, Bar
+    sensor "Ping drop rate" %                                      Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Uplink throughput" data_rate Mbit/s                    Number S | Internet, Starlink, Trend, Dial, Chart, Bar
+    sensor "Azimuth" ° diagnostic                                  Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Connection" connectivity diagnostic             Starlink M (download: Downlink throughput, upload: Uplink throughput, ping: Ping) | Internet, Status
+    device_tracker "Device location" diagnostic                    Status S
+    sensor "Elevation" ° diagnostic                                Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Obstructed" problem diagnostic                  Status S | Alarm
+    button "Restart" restart diagnostic                            Button S
+    binary_sensor "Roaming mode" diagnostic                        Status S
+    binary_sensor "Update" update diagnostic                       Status S
+
+Sump pump (esphome)
+  => Alarm S of High water | Readings, Number, Status, Daily bars, Status list, Ring, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Backup battery" battery %                              Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Cycles today" cycles                                   Daily bars M | Number, Calendar map
+    binary_sensor "High water" moisture                            Alarm S | Status
+    sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Pump" running                                   Status S
+    sensor "Water level" distance cm                               Number S | Trend, Dial, Chart, Bar
+    sensor "WiFi signal" signal_strength dBm diagnostic            Number S | Trend, Dial, Chart, Bar
+
+Sun (sun)
+  => Number S of Next dawn | Countdown
+    sensor "Next dawn" timestamp diagnostic                        Countdown S | Number
+    sensor "Next dusk" timestamp diagnostic                        Countdown S | Number
+    sensor "Next rising" timestamp diagnostic                      Countdown S | Number
+    sensor "Next setting" timestamp diagnostic                     Countdown S | Number
+
+Switch 24 PoE (unifi)
+  => Status S of State | Number, Trend, Bar, Button, Server, Ring, Dial, Chart, Countdown, Toggle
+    light "LED" config                                             Toggle S | Status
+    button "Restart" restart config                                Button S
+    update "" firmware config                                      Button S | Status
+    sensor "Clients" diagnostic                                    Number S | Trend, Dial, Chart, Bar
+    sensor "CPU utilization" % diagnostic                          Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Memory utilization" % diagnostic                       Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "State" enum diagnostic                                 Status S
+    sensor "Uptime" timestamp diagnostic                           Number S | Countdown
+
+System Monitor (systemmonitor)
+  => Server S of Processor use (memory: Memory usage, disk: Disk usage /) | Readings, Number, Trend, Ring, Dial, Chart, Bar, Countdown
+    sensor "Disk usage /" % diagnostic                             Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Last boot" timestamp diagnostic                        Number S | Countdown
+    sensor "Memory usage" % diagnostic                             Number S | Server, Trend, Bar, Ring, Dial, Chart
+    sensor "Processor temperature" temperature °C diagnostic       Number S | Trend, Dial, Chart, Bar
+    sensor "Processor use" % diagnostic                            Number S | Server, Trend, Bar, Ring, Dial, Chart
+
+Terrace awning (mqtt)
+  => Blinds M | Curtain, Status list, Button, Alarm, Status
+    cover "Awning" awning                                          Blinds M | Curtain, Button, Status
+    binary_sensor "Wind alarm" problem                             Status S | Alarm
+
+Tumble dryer (miele)
+  => Appliance M (finish: Finish) | Readings, Daily bars, Status, Number, Status list, Toggle, Calendar map, Countdown, Trend, Dial, Chart, Bar, Button
+    switch "Power" switch                                          Toggle S | Button, Status
+    binary_sensor "Door" door                                      Status S
+    sensor "Energy consumption" energy kWh                         Daily bars M | Number, Calendar map
+    sensor "Finish" timestamp                                      Countdown S | Number, Appliance
+    sensor "Program"                                               Status S
+    sensor "Remaining time" duration min                           Number S | Trend, Dial, Chart, Bar
+    button "Start"                                                 Button S
+    sensor "Start in" duration min                                 Number S | Trend, Dial, Chart, Bar
+    button "Stop"                                                  Button S
+    sensor "" enum                                                 Appliance M (finish: Finish) | Status
+    sensor "Water consumption" water L                             Daily bars M | Number, Calendar map
+    sensor "Elapsed time" duration min diagnostic                  Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Failure" problem diagnostic                     Status S | Alarm
+    binary_sensor "Info" problem diagnostic                        Status S | Alarm
+    sensor "Program phase" enum diagnostic                         Status S
+    sensor "Program type" enum diagnostic                          Status S
+    binary_sensor "Remote control" diagnostic                      Status S
+
+UPS (nut)
+  => Readings W ([Load, Battery charge, Battery runtime]) | Number, Status, Trend, Bar, Ring, Dial, Chart
+    sensor "Battery charge" battery %                              Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Battery runtime" duration s                            Number S | Trend, Dial, Chart, Bar
+    sensor "Load" %                                                Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Status"                                                Status S
+    sensor "Input voltage" voltage V diagnostic                    Number S | Trend, Dial, Chart, Bar
+    sensor "Status data" diagnostic                                Status S
+
+Wall tablet (mobile_app)
+  => Number S of Battery level | Status, Ring, Trend, Bar, Dial, Chart
+    sensor "Activity"                                              Status S
+    sensor "Battery level" battery %                               Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Battery state" enum                                    Status S
+    sensor "Connection type"                                       Status S
+    sensor "Distance" distance m                                   Number S | Trend, Dial, Chart, Bar
+    sensor "Floors ascended" floors                                Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Focus"                                          Status S
+    sensor "Geocoded location"                                     Status S
+    sensor "SSID"                                                  Status S
+    sensor "Steps" steps                                           Number S | Trend, Dial, Chart, Bar
+    sensor "Storage" %                                             Number S | Trend, Bar, Ring, Dial, Chart
+    device_tracker ""                                              Status S
+    sensor "App version" diagnostic                                Status S
+    sensor "Last update trigger" diagnostic                        Status S
+
+Wallbox (easee)
+  => Appliance M of Status (power: Power) | Readings, Daily bars, Number, Status, Calendar map, Trend, Dial, Chart, Bar
+    binary_sensor "Cable locked" lock                              Status S
+    sensor "Lifetime energy" energy kWh                            Daily bars M | Number, Calendar map
+    sensor "Power" power kW                                        Number S | Appliance, Trend, Dial, Chart, Bar
+    sensor "Session energy" energy kWh                             Daily bars M | Number, Calendar map
+    sensor "Status" enum                                           Appliance M (power: Power) | Status
+    switch "Charger enabled" config                                Toggle S | Button, Status
+    number "Dynamic charger limit" current A config                Number S | Trend, Dial, Chart, Bar
+    switch "Smart charging" config                                 Toggle S | Button, Status
+    binary_sensor "Online" connectivity diagnostic                 Status S
+
+Washing machine (miele)
+  => Appliance M (finish: Finish) | Readings, Laundry, Daily bars, Status, Number, Status list, Toggle, Calendar map, Countdown, Trend, Dial, Chart, Bar, Button
+    switch "Power" switch                                          Toggle S | Button, Status
+    binary_sensor "Door" door                                      Status S
+    sensor "Energy consumption" energy kWh                         Daily bars M | Number, Calendar map
+    sensor "Finish" timestamp                                      Countdown S | Number, Laundry, Appliance
+    sensor "Program"                                               Status S
+    sensor "Remaining time" duration min                           Number S | Trend, Dial, Chart, Bar
+    sensor "Spin speed" rpm                                        Number S | Trend, Dial, Chart, Bar
+    button "Start"                                                 Button S
+    sensor "Start in" duration min                                 Number S | Trend, Dial, Chart, Bar
+    button "Stop"                                                  Button S
+    sensor "" enum                                                 Appliance M (finish: Finish) | Laundry, Status
+    sensor "Water consumption" water L                             Daily bars M | Number, Calendar map
+    sensor "Elapsed time" duration min diagnostic                  Number S | Trend, Dial, Chart, Bar
+    binary_sensor "Failure" problem diagnostic                     Status S | Alarm
+    binary_sensor "Info" problem diagnostic                        Status S | Alarm
+    sensor "Program phase" enum diagnostic                         Status S
+    sensor "Program type" enum diagnostic                          Status S
+    binary_sensor "Remote control" diagnostic                      Status S
+
+Waste collection (waste_collection_schedule)
+  => Trash pickup S of Organic waste | Number, Countdown
+    sensor "Organic waste" date                                    Trash pickup S | Number, Countdown
+    sensor "Paper" date                                            Trash pickup S | Number, Countdown
+    sensor "Residual waste" date                                   Trash pickup S | Number, Countdown
+
+Water meter (homewizard)
+  => Readings S ([Water usage, Total water usage]) | Number, Daily bars, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Total water usage" water m³                            Daily bars M | Number, Calendar map
+    sensor "Water usage" volume_flow_rate L/min                    Number S | Trend, Dial, Chart, Bar
+    sensor "Wi-Fi strength" % diagnostic                           Number S | Trend, Bar, Ring, Dial, Chart
+
+Water softener (esphome)
+  => Tank M of Salt level | Number, Trend, Bar, Ring, Dial, Chart
+    sensor "Days left" duration d                                  Number S | Trend, Dial, Chart, Bar
+    sensor "Salt level" %                                          Tank M | Number, Trend, Bar, Ring, Dial, Chart
+
+Weather station (ecowitt)
+  => Readings W ([Outdoor temperature, Humidity, Wind speed, Daily rain]) | Wind, Daily bars, Number, Calendar map, Trend, Ring, Dial, Chart, Bar
+    sensor "Absolute pressure" atmospheric_pressure hPa            Number S | Trend, Dial, Chart, Bar
+    sensor "Daily rain" precipitation mm                           Daily bars M | Number, Calendar map
+    sensor "Dewpoint" temperature °C                               Number S | Trend, Dial, Chart, Bar
+    sensor "Feels like temperature" temperature °C                 Number S | Trend, Dial, Chart, Bar
+    sensor "Humidity" humidity %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Outdoor temperature" temperature °C                    Number S | Trend, Dial, Chart, Bar
+    sensor "Rain rate" precipitation_intensity mm/h                Number S | Trend, Dial, Chart, Bar
+    sensor "Relative pressure" atmospheric_pressure hPa            Number S | Trend, Dial, Chart, Bar
+    sensor "Solar radiation" irradiance W/m²                       Number S | Trend, Dial, Chart, Bar
+    sensor "UV index"                                              Number S | Trend, Dial, Chart, Bar
+    sensor "Wind direction" wind_direction °                       Number S | Wind, Trend, Dial, Chart, Bar
+    sensor "Wind gust" wind_speed km/h                             Number S | Wind, Trend, Dial, Chart, Bar
+    sensor "Wind speed" wind_speed km/h                            Wind M (direction: Wind direction, gust: Wind gust) | Number, Trend, Dial, Chart, Bar
+
+X5 (bmw_connected_drive)
+  => Vehicle M of Remaining battery percent (range: Remaining range total, charging: Charging status, lock: Lock, odometer: Mileage) | Readings, Number, Daily bars, Status list, Button, Status, Calendar map, Countdown, Trend, Alarm, Ring, Dial, Chart, Bar, Tank, Camera
+    lock "Lock"                                                    Button S | Vehicle, Status
+    button "Activate air conditioning"                             Button S
+    sensor "Charging end time" timestamp                           Countdown S | Number
+    sensor "Charging status" enum                                  Status S | Vehicle
+    binary_sensor "Condition based services" problem               Status S | Alarm
+    binary_sensor "Door lock state" lock                           Status S
+    button "Find vehicle"                                          Button S
+    button "Flash lights"                                          Button S
+    image "Front view"                                             Camera M
+    binary_sensor "Lids" opening                                   Status S
+    sensor "Mileage" distance km                                   Daily bars M | Number, Calendar map, Vehicle
+    sensor "Remaining battery percent" battery %                   Number S | Vehicle, Ring, Trend, Bar, Dial, Chart
+    sensor "Remaining fuel" volume_storage L                       Number S | Trend, Dial, Chart, Bar
+    sensor "Remaining fuel percent" %                              Number S | Vehicle, Trend, Bar, Ring, Dial, Chart, Tank
+    sensor "Remaining range electric" distance km                  Number S | Trend, Dial, Chart, Bar
+    sensor "Remaining range total" distance km                     Number S | Vehicle, Trend, Dial, Chart, Bar
+    binary_sensor "Windows" opening                                Status S
+    device_tracker ""                                              Status S
+
+Without a device: People
+    Anna, Ben and 2 more                               person                                   Person S | Status
+
+Without a device: Scenes
+    All off, Christmas and 8 more                      scene                                    Scene S | Button
+
+Without a device: Scripts
+    Announce dinner, Arrive home and 8 more            script                                   Button S | Status
+
+Without a device: Automations
+    Automation 1, Automation 2 and 108 more            automation                               Toggle S | Status
+
+Without a device: Calendars and lists
+    Birthdays, Family and 4 more                       calendar                                 Calendar M
+    Chores, Garden jobs and 2 more                     todo                                     To-do list M
+
+Without a device: Weather and sun
+    Home                                               weather                                  Weather L
+    Sun                                                sun                                      Sun and moon M (moon: Phase)
+
+Without a device: Lights and switches
+    All lights                                         group                                    Toggle S | Status
+
+Without a device: Sensors
+    Anna's iPhone distance to Bathroom, Anna's iPhone distance to Bedroom and 118 more sensor distance m                        Number S | Trend, Dial, Chart, Bar
+    Average indoor temperature                         sensor temperature °C                    Number S | Trend, Dial, Chart, Bar
+    Electricity price                                  sensor monetary €/kWh                    Number S | Trend, Dial, Chart, Bar
+    Energy cost today                                  sensor monetary €                        Number S | Trend, Dial, Chart, Bar
+    Everyone asleep, Freezing outside and 2 more       binary_sensor                            Status S
+    Heating degree days                                sensor Kd                                Number S | Trend, Dial, Chart, Bar
+    Holiday countdown                                  sensor date                              Countdown S | Number
+    Lights on                                          sensor lights                            Number S | Trend, Dial, Chart, Bar
+    Low batteries                                      sensor devices                           Number S | Trend, Dial, Chart, Bar
+    Old sensor 1, Old sensor 2 and 38 more             sensor                                   Status S
+    Self consumption                                   sensor %                                 Number S | Trend, Bar, Ring, Dial, Chart
+    Windows open                                       sensor windows                           Number S | Trend, Dial, Chart, Bar
+
+Without a device: Helpers
+    Alarm test, Guest mode and 5 more                  input_boolean                            Toggle S | Status
+    Days without rain                                  counter                                  Number S | Trend, Dial, Chart, Bar
+    Heating plan, House mode and 1 more                input_select                             Status S
+    Heating schedule                                   schedule                                 Status S
+    Last watering, Wake up time                        input_datetime                           Status S
+    Laundry reminder, Pizza and 1 more                 timer                                    Timer M | Status
+    Morning brightness, Night temperature and 2 more   input_number %                           Number S | Trend, Bar, Ring, Dial, Chart
+    Note on the fridge                                 input_text                               Status S
+    Ring the bell                                      input_button                             Button S
+
+Without a device: Garden
+    All garden lights                                  light                                    Toggle S | Status
+    Garden temperature average                         sensor temperature °C                    Number S | Trend, Dial, Chart, Bar

@@ -1,0 +1,540 @@
+[
+  {
+    "id": "p0",
+    "type": "HeaderTile",
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 2,
+    "props": { "text": "ENVIRONMENT", "accent": "info" }
+  },
+  {
+    "id": "p1",
+    "type": "WeatherTile",
+    "x": 0,
+    "y": 2,
+    "w": 6,
+    "h": 11,
+    "props": { "entityId": "weather.home", "icon": "mdiWeatherPartlyCloudy" }
+  },
+  {
+    "id": "p2",
+    "type": "PresenceListTile",
+    "x": 6,
+    "y": 2,
+    "w": 3,
+    "h": 11,
+    "props": {
+      "label": "PRESENCE",
+      "icon": "mdiAccountGroup",
+      "personIds": ["person.user_1", "person.user_2", "person.guest"]
+    }
+  },
+  {
+    "id": "p3",
+    "type": "NotificationFeedTile",
+    "x": 9,
+    "y": 2,
+    "w": 3,
+    "h": 11,
+    "props": { "entityId": "sensor.notifications", "icon": "mdiBell", "max": 6 }
+  },
+  {
+    "id": "p4",
+    "type": "SunMoonTile",
+    "x": 0,
+    "y": 13,
+    "w": 3,
+    "h": 9,
+    "props": { "icon": "mdiWeatherSunny", "sunEntityId": "sun.sun", "moonEntityId": "sensor.moon_phase" }
+  },
+  {
+    "id": "p5",
+    "type": "WindCompassTile",
+    "x": 3,
+    "y": 13,
+    "w": 3,
+    "h": 9,
+    "props": {
+      "icon": "mdiCompass",
+      "speedEntityId": "sensor.wind_speed",
+      "directionEntityId": "sensor.wind_direction"
+    }
+  },
+  {
+    "id": "p6",
+    "type": "ValueTile",
+    "x": 6,
+    "y": 13,
+    "w": 3,
+    "h": 5,
+    "props": {
+      "entityId": "sensor.outdoor_temperature",
+      "precision": 0,
+      "icon": "mdiThermometer",
+      "label": "OUTDOOR TEMP"
+    }
+  },
+  {
+    "id": "p7",
+    "type": "ValueTile",
+    "x": 9,
+    "y": 13,
+    "w": 3,
+    "h": 5,
+    "props": {
+      "entityId": "sensor.outdoor_humidity",
+      "precision": 0,
+      "icon": "mdiWaterPercent",
+      "label": "HUMIDITY"
+    }
+  },
+  {
+    "id": "p8",
+    "type": "ClockTile",
+    "x": 6,
+    "y": 18,
+    "w": 6,
+    "h": 4,
+    "props": { "icon": "mdiClock", "showSeconds": false, "hour12": false }
+  },
+  {
+    "id": "p9",
+    "type": "HeaderTile",
+    "x": 0,
+    "y": 22,
+    "w": 12,
+    "h": 2,
+    "props": { "text": "HOUSE STATUS", "accent": "warn" }
+  },
+  {
+    "id": "p10",
+    "type": "StatusListTile",
+    "x": 0,
+    "y": 24,
+    "w": 4,
+    "h": 8,
+    "props": {
+      "label": "ENTRY POINTS",
+      "icon": "mdiDoor",
+      "entries": [
+        {
+          "entityId": "binary_sensor.front_door",
+          "label": "FRONT",
+          "stateLabels": { "on": "OPEN", "off": "CLOSED" },
+          "activeStatus": "warn"
+        },
+        {
+          "entityId": "binary_sensor.back_door",
+          "label": "BACK",
+          "stateLabels": { "on": "OPEN", "off": "CLOSED" },
+          "activeStatus": "warn"
+        },
+        {
+          "entityId": "binary_sensor.patio_door",
+          "label": "PATIO",
+          "stateLabels": { "on": "OPEN", "off": "CLOSED" },
+          "activeStatus": "warn"
+        },
+        {
+          "entityId": "binary_sensor.garage_door",
+          "label": "GARAGE",
+          "stateLabels": { "on": "OPEN", "off": "CLOSED" },
+          "activeStatus": "warn"
+        }
+      ]
+    }
+  },
+  {
+    "id": "p11",
+    "type": "AlarmTile",
+    "x": 4,
+    "y": 24,
+    "w": 2,
+    "h": 8,
+    "props": {
+      "entityId": "binary_sensor.water_leak_basement",
+      "icon": "mdiWaterAlert",
+      "label": "WATER LEAK"
+    }
+  },
+  {
+    "id": "p12",
+    "type": "AlarmTile",
+    "x": 6,
+    "y": 24,
+    "w": 2,
+    "h": 8,
+    "props": { "entityId": "binary_sensor.sump_high_water", "icon": "mdiWaterAlert", "label": "SUMP HIGH" }
+  },
+  {
+    "id": "p13",
+    "type": "MailboxTile",
+    "x": 8,
+    "y": 24,
+    "w": 2,
+    "h": 8,
+    "props": { "entityId": "sensor.mailbox", "icon": "mdiMailbox" }
+  },
+  {
+    "id": "p14",
+    "type": "TrashScheduleTile",
+    "x": 10,
+    "y": 24,
+    "w": 2,
+    "h": 8,
+    "props": { "entityId": "sensor.trash_pickup", "icon": "mdiTrashCan" }
+  },
+  {
+    "id": "p15",
+    "type": "HeaderTile",
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 2,
+    "props": { "text": "ENERGY", "accent": "ok" }
+  },
+  {
+    "id": "p16",
+    "type": "EnergyFlowTile",
+    "x": 0,
+    "y": 34,
+    "w": 6,
+    "h": 12,
+    "props": {
+      "icon": "mdiFlashTriangle",
+      "gridEntityId": "sensor.grid_power",
+      "solarEntityId": "sensor.solar_power",
+      "batteryEntityId": "sensor.battery_power",
+      "homeEntityId": "sensor.home_consumption"
+    }
+  },
+  {
+    "id": "p17",
+    "type": "SankeyTile",
+    "x": 6,
+    "y": 34,
+    "w": 6,
+    "h": 12,
+    "props": {
+      "label": "POWER FLOW",
+      "icon": "mdiTransmissionTower",
+      "sources": [
+        { "entityId": "sensor.grid_power", "label": "GRID" },
+        { "entityId": "sensor.solar_power", "label": "SOLAR" }
+      ],
+      "consumers": [
+        { "entityId": "sensor.home_consumption", "label": "HOME" },
+        { "entityId": "sensor.power_consumption", "label": "CIRCUITS" }
+      ]
+    }
+  },
+  {
+    "id": "p18",
+    "type": "TankTile",
+    "x": 0,
+    "y": 46,
+    "w": 3,
+    "h": 10,
+    "props": {
+      "entityId": "sensor.fuel_oil_level",
+      "icon": "mdiBarrel",
+      "capacity": "275 GAL",
+      "warnBelow": 25,
+      "alarmBelow": 10
+    }
+  },
+  {
+    "id": "p19",
+    "type": "TankTile",
+    "x": 3,
+    "y": 46,
+    "w": 3,
+    "h": 10,
+    "props": {
+      "entityId": "sensor.propane_level",
+      "icon": "mdiBarrel",
+      "capacity": "500 GAL",
+      "warnBelow": 25,
+      "alarmBelow": 10
+    }
+  },
+  {
+    "id": "p20",
+    "type": "GaugeTile",
+    "x": 6,
+    "y": 46,
+    "w": 3,
+    "h": 10,
+    "props": { "entityId": "sensor.boiler_pressure", "icon": "mdiGauge", "min": 0, "max": 30, "precision": 1 }
+  },
+  {
+    "id": "p21",
+    "type": "DonutTile",
+    "x": 9,
+    "y": 46,
+    "w": 3,
+    "h": 10,
+    "props": { "entityId": "sensor.ups_battery", "icon": "mdiBatteryHigh" }
+  },
+  {
+    "id": "p22",
+    "type": "HeaderTile",
+    "x": 0,
+    "y": 56,
+    "w": 12,
+    "h": 2,
+    "props": { "text": "COMFORT", "accent": "info" }
+  },
+  {
+    "id": "p23",
+    "type": "ClimateThermostatTile",
+    "x": 0,
+    "y": 58,
+    "w": 4,
+    "h": 13,
+    "props": {
+      "entityId": "climate.thermostat_main",
+      "icon": "mdiHomeThermometer",
+      "showModeButtons": true,
+      "showFanButtons": true,
+      "showPresetButtons": true,
+      "showHumidity": true,
+      "showAction": true
+    }
+  },
+  {
+    "id": "p24",
+    "type": "AirPurifierTile",
+    "x": 4,
+    "y": 58,
+    "w": 4,
+    "h": 13,
+    "props": {
+      "label": "AIR PURIFIER",
+      "icon": "mdiFan",
+      "fanEntityId": "fan.living_room_purifier",
+      "pm1EntityId": "sensor.air_pm1",
+      "pm25EntityId": "sensor.air_pm25",
+      "pm10EntityId": "sensor.air_pm10",
+      "filterLifeEntityId": "sensor.air_filter_life"
+    }
+  },
+  {
+    "id": "p25",
+    "type": "HVACScheduleTile",
+    "x": 8,
+    "y": 58,
+    "w": 4,
+    "h": 13,
+    "props": { "entityId": "sensor.hvac_schedule_living_room", "icon": "mdiCalendarClock" }
+  },
+  {
+    "id": "p26",
+    "type": "HeaderTile",
+    "x": 0,
+    "y": 71,
+    "w": 12,
+    "h": 2,
+    "props": { "text": "SECURITY", "accent": "warn" }
+  },
+  {
+    "id": "p27",
+    "type": "CameraTile",
+    "x": 0,
+    "y": 73,
+    "w": 5,
+    "h": 11,
+    "props": { "entityId": "camera.front_porch", "icon": "mdiCamera", "placeholderLabel": "DRIVEWAY FEED" }
+  },
+  {
+    "id": "p28",
+    "type": "CameraTile",
+    "x": 5,
+    "y": 73,
+    "w": 5,
+    "h": 11,
+    "props": { "entityId": "camera.backyard", "icon": "mdiCamera", "placeholderLabel": "BACKYARD FEED" }
+  },
+  {
+    "id": "p29",
+    "type": "ButtonTile",
+    "x": 10,
+    "y": 73,
+    "w": 2,
+    "h": 4,
+    "props": {
+      "entityId": "cover.garage_door",
+      "icon": "mdiGarage",
+      "buttonText": "OPERATE",
+      "states": {
+        "open": { "pill": "OPEN", "status": "warn", "buttonText": "CLOSE" },
+        "closed": { "pill": "CLOSED", "status": "ok", "buttonText": "OPEN" }
+      },
+      "confirmBeforeAction": true,
+      "confirmMessage": "Operate the garage door?"
+    }
+  },
+  {
+    "id": "p30",
+    "type": "BlindsTile",
+    "x": 10,
+    "y": 77,
+    "w": 2,
+    "h": 7,
+    "props": { "entityId": "cover.bedroom_blinds", "icon": "mdiWindowOpen" }
+  },
+  {
+    "id": "p31",
+    "type": "HeaderTile",
+    "x": 0,
+    "y": 84,
+    "w": 12,
+    "h": 2,
+    "props": { "text": "SYSTEMS", "accent": "info" }
+  },
+  {
+    "id": "p32",
+    "type": "NetworkTile",
+    "x": 0,
+    "y": 86,
+    "w": 3,
+    "h": 8,
+    "props": { "entityId": "sensor.internet_status", "icon": "mdiWifi" }
+  },
+  {
+    "id": "p33",
+    "type": "SpeedTestTile",
+    "x": 3,
+    "y": 86,
+    "w": 3,
+    "h": 8,
+    "props": { "entityId": "sensor.speedtest", "icon": "mdiTrendingUp" }
+  },
+  {
+    "id": "p34",
+    "type": "NASTile",
+    "x": 6,
+    "y": 86,
+    "w": 3,
+    "h": 8,
+    "props": { "entityId": "sensor.nas_storage", "icon": "mdiServerNetwork" }
+  },
+  {
+    "id": "p35",
+    "type": "HomelabTile",
+    "x": 9,
+    "y": 86,
+    "w": 3,
+    "h": 8,
+    "props": {
+      "label": "HOMELAB",
+      "icon": "mdiServerNetwork",
+      "hosts": [
+        { "name": "HA", "cpuEntityId": "sensor.ha_cpu", "memoryEntityId": "sensor.ha_memory" },
+        { "name": "NAS", "cpuEntityId": "sensor.nas_cpu", "memoryEntityId": "sensor.nas_memory" },
+        {
+          "name": "DOCKER",
+          "cpuEntityId": "sensor.docker_host_cpu",
+          "memoryEntityId": "sensor.docker_host_memory"
+        }
+      ]
+    }
+  },
+  {
+    "id": "p36",
+    "type": "HeaderTile",
+    "x": 0,
+    "y": 94,
+    "w": 12,
+    "h": 2,
+    "props": { "text": "HOUSEHOLD", "accent": "ok" }
+  },
+  {
+    "id": "p37",
+    "type": "LaundryTile",
+    "x": 0,
+    "y": 96,
+    "w": 4,
+    "h": 10,
+    "props": {
+      "label": "LAUNDRY",
+      "icon": "mdiWrench",
+      "washerEntityId": "sensor.washing_machine",
+      "dryerEntityId": "sensor.dryer",
+      "washerExtras": [],
+      "dryerExtras": []
+    }
+  },
+  {
+    "id": "p38",
+    "type": "VehicleTile",
+    "x": 4,
+    "y": 96,
+    "w": 4,
+    "h": 10,
+    "props": {
+      "entityId": "sensor.tesla_model3",
+      "icon": "mdiHome",
+      "lockEntityId": "lock.tesla_model3_lock",
+      "climateEntityId": "climate.tesla_model3_climate"
+    }
+  },
+  {
+    "id": "p39",
+    "type": "CalendarTile",
+    "x": 8,
+    "y": 96,
+    "w": 4,
+    "h": 10,
+    "props": { "entityId": "calendar.home", "icon": "mdiCalendarMonth", "max": 4 }
+  },
+  {
+    "id": "p40",
+    "type": "HeaderTile",
+    "x": 0,
+    "y": 106,
+    "w": 12,
+    "h": 2,
+    "props": { "text": "HOMESTEAD", "accent": "info" }
+  },
+  {
+    "id": "p41",
+    "type": "WeeklyDigestTile",
+    "x": 0,
+    "y": 108,
+    "w": 4,
+    "h": 10,
+    "props": {
+      "label": "WEEKLY DIGEST",
+      "icon": "mdiViewDashboard",
+      "url": "",
+      "refreshMinutes": 60,
+      "demo": true
+    }
+  },
+  {
+    "id": "p42",
+    "type": "BeehiveTile",
+    "x": 4,
+    "y": 108,
+    "w": 4,
+    "h": 10,
+    "props": {
+      "label": "HIVE",
+      "icon": "mdiBeehiveOutline",
+      "weightEntityId": "sensor.beehive_weight",
+      "tempEntityId": "sensor.beehive_temp",
+      "humidityEntityId": "sensor.beehive_humidity"
+    }
+  },
+  {
+    "id": "p43",
+    "type": "GeneratorTile",
+    "x": 8,
+    "y": 108,
+    "w": 4,
+    "h": 10,
+    "props": { "entityId": "sensor.generator", "icon": "mdiEngine" }
+  }
+]

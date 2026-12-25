@@ -17,6 +17,7 @@ import {
   evaluateThresholds,
   hasTrend,
   limitsOf,
+  LOW_MARKS,
   projectDepletion,
   readingOf,
   useMicroFits,
@@ -26,6 +27,7 @@ import {
   amountStat,
   type Reading,
   type Stat,
+  type Thresholds,
 } from '../pane';
 import { parseCapacity, percentFactor } from './capacity';
 
@@ -37,9 +39,11 @@ interface TankTileProps {
   // the pane works out how much is left. A sensor that reports gallons and not
   // percent needs it.
   capacity?: string;
-  // Level thresholds (in %). Defaults assume tanks where low = bad.
-  warnBelow?: number;
-  alarmBelow?: number;
+  // Level thresholds (in %). Left out, the marks of a tank that has to be filled. Null is
+  // none at all: nobody orders rain. Where the sensor has gallons and nobody has said how
+  // much a full one holds there is no percent, and they are gallons.
+  warnBelow?: number | null;
+  alarmBelow?: number | null;
 }
 
 // A month, four samples a day: long enough to see a delivery.
@@ -54,9 +58,11 @@ export const TankTile: FC<TankTileProps> = ({
   label,
   icon,
   capacity,
-  warnBelow = 25,
-  alarmBelow = 10,
+  warnBelow: ownWarn,
+  alarmBelow: ownAlarm,
 }) => {
+  const warnBelow = ownWarn === undefined ? LOW_MARKS.warn : ownWarn;
+  const alarmBelow = ownAlarm === undefined ? LOW_MARKS.alarm : ownAlarm;
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
   const { cls, h, w } = usePaneSize();
@@ -108,12 +114,21 @@ export const TankTile: FC<TankTileProps> = ({
 
   if (level == null) {
     // 129 gallons in a tank nobody told us the size of. True, but not a level.
+    // Notes to self: the limits somebody gave are about that number, and it was an alarm
+    // that went quiet when they were not checked. The usual marks are percent, so they say
+    // nothing about it.
+    const limits: Thresholds = {
+      warn: { lt: ownWarn ?? undefined },
+      alarm: { lt: ownAlarm ?? undefined },
+      inclusive: true,
+    };
     return (
       <>
         <BaseTile
           {...frame}
+          status={evaluateThresholds(raw.value, limits)}
           primary={<Hero value={raw.text} shorter={raw.shorter} unit={raw.unit} />}
-          context={<NumberContext entity={entity} reading={raw} />}
+          context={<NumberContext entity={entity} reading={raw} thresholds={limits} />}
         />
         {modal()}
       </>
@@ -131,7 +146,11 @@ export const TankTile: FC<TankTileProps> = ({
     formatLimit: (v) => formatNumber(v, Number.isInteger(v) ? 0 : 1, env.locale),
   };
   // At or under, not under: a tank that reads exactly 25 is low.
-  const thresholds = { warn: { lt: warnBelow }, alarm: { lt: alarmBelow }, inclusive: true };
+  const thresholds: Thresholds = {
+    warn: { lt: warnBelow ?? undefined },
+    alarm: { lt: alarmBelow ?? undefined },
+    inclusive: true,
+  };
   const verdict = evaluateThresholds(level, thresholds);
 
   // Whole units for a tank of a hundred or more, a decimal for a small one and
@@ -179,7 +198,9 @@ export const TankTile: FC<TankTileProps> = ({
   // The line under the number, for the window, which has none.
   const lasts = left ? [amountStat('Lasts', daysLeftText(left.days))] : [];
   const lowIn =
-    left && level > warnBelow ? amountStat('Low in', daysLeftText((level - warnBelow) / left.perDay)) : null;
+    left && warnBelow != null && level > warnBelow
+      ? amountStat('Low in', daysLeftText((level - warnBelow) / left.perDay))
+      : null;
   const empty: Stat | null =
     left && left.days < 365
       ? {

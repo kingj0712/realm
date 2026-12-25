@@ -1,13 +1,25 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
+import { rowName } from './rowName';
 import { MissingTile } from './MissingTile';
 import { RowAxis } from './RowAxis';
 import { TileModal } from './TileModal';
-import { OPEN_GRACE_MS, planList, readPlan, rollUp, whichOnes, type ListItem } from './statusList';
+import {
+  COLUMN_PX,
+  OPEN_GRACE_MS,
+  STRIP_COLUMN_PX,
+  agesFit,
+  planList,
+  readPlan,
+  rollUp,
+  stripHolds,
+  type ListItem,
+  whichOnes,
+} from './statusList';
 import { DAY_MS, MINUTE_MS, useEntities, useClassifier, useHassEnv, useStateHistories } from '../../hass';
 import type { StateSegment } from '../../hass';
 import { describeMissing } from '../../format/missing';
-import { INSET_X } from '../pane/fit';
+import { INSET_X, nameWidth } from '../pane/fit';
 import { ownWord, stateText } from '../../format/stateText';
 import { formatSince } from '../../format/time';
 import {
@@ -35,7 +47,7 @@ import {
 
 interface StatusListEntry {
   entityId: string;
-  label: string;
+  label?: string;
   // Which entity state means "active" / "tripped" / "open". Default: 'on'.
   // Everything a lock says but Locked counts as on, and a cover that is not closed.
   activeWhen?: 'on' | 'off';
@@ -121,7 +133,8 @@ function useLines(entries: readonly StatusListEntry[]): Line[] {
               : activeStatus === 'alarm'
                 ? 'alarm'
                 : 'active';
-      const base = { id: `${i}|${entityId}`, name: label, words, segments, tone };
+      const name = rowName(label, entity, entityId);
+      const base = { id: `${i}|${entityId}`, name, words, segments, tone };
       if (missing || !entity) {
         return {
           ...base,
@@ -170,11 +183,21 @@ export const StatusListTile: FC<StatusListTileProps> = ({ label, icon, pill, ent
   const [open, setOpen] = useState(false);
   const lines = useLines(entries);
   const history = lines.some((line) => hasStateHistory(line.segments));
-  const { hero, context, rowPx, strip } = readPlan(
+  const { hero, context, rowPx, strip, columns } = readPlan(
     usePaneValue((box) => planList(box, entries.length, history)),
   );
 
+  const hasAges = usePaneValue((box) => agesFit(lines, box, columns)) || strip === 'middle';
   const named = usePaneValue((box) => whichOnes(lines, box.w - 2 * INSET_X));
+
+  const wordPx = rowWords(lines.flatMap((l) => [l.word, l.words.active, l.words.rest]));
+  // As much as the longest name asks for, within what leaves the strips a day to draw.
+  const longest = Math.max(0, ...lines.map((l) => nameWidth(l.name)));
+  const namePx = Math.min(cls === 'XL' ? 200 : 144, Math.max(112, longest));
+  // In a strip there is no time beside them. The names in full, unless rows would go for
+  // that.
+  const fullPx = Math.min(COLUMN_PX, Math.max(STRIP_COLUMN_PX, 24 + longest + 8 + wordPx));
+  const isRoomy = usePaneValue((box) => stripHolds(box, lines.length, fullPx));
 
   if (entries.length === 0) {
     return (
@@ -191,7 +214,6 @@ export const StatusListTile: FC<StatusListTileProps> = ({ label, icon, pill, ent
   const worst = lines.find((l) => l.glyph === 'alarm') ?? lines.find((l) => l.glyph === 'warn');
   const status: TileStatus =
     worst?.glyph === 'alarm' ? 'alarm' : worst ? 'warn' : summary.active ? 'info' : 'idle';
-  const wordPx = rowWords(lines.flatMap((l) => [l.word, l.words.active, l.words.rest]));
   const row = (line: Line) => (
     <Row
       key={line.id}
@@ -200,7 +222,7 @@ export const StatusListTile: FC<StatusListTileProps> = ({ label, icon, pill, ent
       active={line.active}
       glyph={line.glyph}
       wordPx={wordPx}
-      aside={cls === 'W' ? undefined : line.held}
+      aside={cls === 'W' || !hasAges ? undefined : line.held}
       middle={strip === 'middle' ? <Strip line={line} /> : undefined}
       below={strip === 'below' ? <Strip line={line} /> : undefined}
     />
@@ -262,7 +284,10 @@ export const StatusListTile: FC<StatusListTileProps> = ({ label, icon, pill, ent
               render={row}
               rowPx={rowPx || 20}
               first={(l) => l.active || l.unknown}
-              columnPx={cls === 'W' || (cls === 'L' && strip === 'none') ? 180 : undefined}
+              columnPx={
+                cls === 'W' ? (isRoomy ? fullPx : STRIP_COLUMN_PX) : columns > 1 ? COLUMN_PX : undefined
+              }
+              namePx={strip === 'middle' ? namePx : undefined}
               foot={strip === 'none' ? undefined : <RowAxis middle={strip === 'middle'} wordPx={wordPx} />}
             />
           )

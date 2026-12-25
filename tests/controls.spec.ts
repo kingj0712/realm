@@ -7,8 +7,13 @@ import { test, expect, type Page } from '@playwright/test';
 type Pane = [id: string, type: string, w: number, h: number, props: Record<string, unknown>];
 
 async function open(page: Page, panes: Pane[]) {
-  let x = 0;
-  const items = panes.map(([id, type, w, h, props]) => ({ id, type, x: (x += w) - w, y: 0, w, h, props }));
+  // In rows, or Realm moves the ones off the page on opening, and says so over the last one.
+  let [x, y] = [0, 0];
+  const items = panes.map(([id, type, w, h, props]) => {
+    if (x + w > 12) [x, y] = [0, y + 12];
+    x += w;
+    return { id, type, x: x - w, y, w, h, props };
+  });
   await page.addInitScript((list) => {
     window.localStorage.clear();
     window.localStorage.setItem(
@@ -205,6 +210,34 @@ test.describe('on a touch screen', () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await swipe(page, await center(), 40, 4);
     await expect(level).not.toHaveText('50');
+    await expect(page.locator('.tile-modal')).toHaveCount(0);
+  });
+
+  test('a short light can be dimmed too, with the handle beside the lamp', async ({ page }) => {
+    // A wall tablet: a quarter of 1280px.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, [
+      ['short', 'SliderTile', 3, 4, { entityId: 'light.living_room_dimmer', label: 'Counter lights' }],
+    ]);
+    const light = pane(page, 'short');
+    const says = light.locator('.tile__word');
+    await expect(says).toHaveText('50%');
+    const cap = light.getByRole('slider', { name: 'Counter lights brightness' });
+    const at = async () => (await cap.boundingBox())!;
+    const b = await at();
+    // The lamp is a press of its own, also a little beside it. Before the swipe: a finger of
+    // the test ends in a fling, and Chromium takes the next tap for stopping that.
+    const lamp = (await light.locator('.lamp').boundingBox())!;
+    const tap = () => page.touchscreen.tap(lamp.x - 4, lamp.y + lamp.height + 6);
+    await tap();
+    await expect(says).toHaveText('Off');
+    await tap();
+    await expect(says).toHaveText('50%');
+
+    // The handle glides back to where it was, and a finger has to land on it.
+    await expect.poll(async () => Math.abs((await at()).x - b.x)).toBeLessThan(1);
+    await swipe(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, 40, 2);
+    await expect(says).toHaveText(/^(6|7)\d%$/);
     await expect(page.locator('.tile-modal')).toHaveCount(0);
   });
 

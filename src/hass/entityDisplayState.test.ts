@@ -80,7 +80,7 @@ describe('getEntityDisplayState, nothing to show', () => {
       status: 'idle',
       line: 'sensor.outdoor_humidity is missing',
       entityId: 'sensor.outdoor_humidity',
-      action: 'Remap',
+      action: 'Replace',
     });
     expect(display.entity).toBeNull();
   });

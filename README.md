@@ -12,23 +12,24 @@ The four pillars guiding every change:
 
 1. **Easy to navigate** — every action discoverable in ≤2 clicks.
 2. **Intuitive** — gestures match expectations (iOS-home-screen drag, Notion-block config, click-to-activate / click-to-configure).
-3. **Extremely customizable** — rich per-tile Inspector, themes, per-breakpoint layouts, tile templates.
+3. **Extremely customizable**: settings in plain words for every pane, themes, per-breakpoint layouts, templates.
 4. **Fun** — animations serve the data; personality tiles invited; tiles that delight.
 
-> **Current state (v0.14.4):** Realm is actively evolving from "the author's personal dashboard" toward "fork-and-customize for anyone." Fresh installs land on a **Welcome tab** with zero entity dependencies, plus a curated **Showcase tab** demonstrating a polished dashboard across seven named sections (House Status / Environment / Household / Comfort / Energy / Homestead / Systems). The exhaustive tile catalog lives on the `/components` page. Edit mode bundles four flows to make a dashboard yours: **TEMPLATES** drops in a Smart Home / Homestead / Showcase layout as a new tab, **BUILD FROM HA** scans your live entities and proposes a starter, **REMAP** bulk-swaps demo entity IDs to real HA entities across the active tab, and **SNAPSHOTS** keeps named rollbacks of any layout. Roadmap in [`WIKI.md`](./WIKI.md) section 1.5.
+> **Current state (v0.14.6):** Realm is actively evolving from "the author's personal dashboard" toward "fork-and-customize for anyone." A new installation asks **how you want to start** and shows three ways. **Build from my home** makes a page for the whole house, a tab per floor and a section per room out of what Home Assistant already knows, with a live picture of it before anything is made. **From a template** puts your devices into a finished page. Or you start with an empty one. The **Showcase**, an example of a finished dashboard, is one of the templates, and the `/components` page has every pane there is. **Replace devices** fits a dashboard from another house to yours, and **Snapshots** keep named versions to go back to. Roadmap in [`WIKI.md`](./WIKI.md) section 1.5.
 
 ## What's in here
 
 - **Config-driven dashboard with explicit `(x, y, w, h)` tile placement** via [react-grid-layout v2](https://github.com/react-grid-layout/react-grid-layout). Drop tiles wherever, deliberate gaps allowed (iOS-home-screen style).
-- **Edit mode** with a per-tile Inspector, searchable Palette to add tiles, drag-rearrange, drag-resize, duplicate, and per-tab layouts (multiple dashboard pages).
+- **An editor that starts from your house**: Home Assistant already knows your floors, rooms and devices. Drag a sensor, a device or a whole room onto the page and it becomes a pane, a filled pane or a finished section. Do not like how it looks? Every look that fits is there as a live picture of that very pane. No entity ids, no YAML, no JSON.
+- **Edit mode that does not move the page**: drag panes to a free place, onto each other to swap, or between two rows; resize them to the sizes they are good at; move whole sections by their header. Every drag also works by a press and by the keyboard, and phones get a list with an order of their own. Several tabs, undo, copy and paste, and a snapshot before every edit.
 - **Per-tab alarm chips** — a pulsing strip at the top of each tab showing whichever entities you've designated as alarm-watch.
 - **Live HA plus demo data store** that mirrors HA's `hass.states` shape. Inside Home Assistant, live entities overlay the demo pool and live service calls route to HA. In local dev, the same demo pool keeps every tile interactive.
 - **Live history for live entities** in detail charts, with generated demo history still available for demo-only entities.
 - **Command feedback on the pane itself**: what was asked for shows at once in the accent color, then a mark when the device reports it, or the reason it failed with a Retry. Moving a garage door, unlocking and starting a car ask first.
-- **Entity remapping helper** — REMAP button bulk-swaps demo entity IDs on the active tab to real HA entities, filtering the picker by domain.
+- **Replace devices**: fits a dashboard from another house to yours. What is not here gets the best device you have beside it, all in one list and one press.
 - **One dashboard on every device**: with the integration it is stored in Home Assistant. Edits appear on the other screens by themselves, wait on the device while there is no connection, and when two people change it at once Realm asks which version to keep.
 - **Named snapshots** and **file export/import**: snapshots are for a quick "save before I experiment" and are kept where the dashboard is kept. A file is for another Home Assistant.
-- **Per-tile error boundaries** — a misconfigured tile shows an inline "Render error" placeholder instead of blanking the dashboard.
+- **One bad pane does not take the page down**: it says what is wrong in its own place and tries again by itself.
 - **Deep-dive routes** at `/entity/:entityId` and `/room/:roomId` (scaffold; full per-entity history and controls land in a future round).
 - **Shadow DOM isolation** — Realm fully owns its styling and doesn't leak into HA's chrome.
 - **60+ tile types** covering most home-automation use cases. See `WIKI.md` section 3 for the full catalog.
@@ -61,7 +62,7 @@ Realm is a Home Assistant integration: it puts the panel in the sidebar and keep
 1. Download `realm.zip` from the [latest release](https://github.com/kingj0712/realm/releases/latest) and unpack it into `/config/custom_components/realm`, so that `manifest.json` is directly in that folder. Restart Home Assistant.
 2. _Settings_, _Devices & services_, _Add integration_, Realm.
 
-Releases up to 0.14.6 are from before the integration and have no `realm.zip`.
+Releases up to 0.14.6 are from before the integration and have no `realm.zip`. Coming from one of those, or going back to one: [`docs/UPGRADE.md`](./docs/UPGRADE.md).
 
 Removing the integration does not delete the dashboard. It stays in `/config/.storage/realm`, and adding Realm again finds it.
 
@@ -130,20 +131,19 @@ Realm ships with a companion HA theme (`themes/realm_dark.yaml` in the author's 
 
 ## Status
 
-Active development. The author posts incremental rounds of work. See `WIKI.md` section 9.0 for the changelog. The latest round (15) rebuilt all 60 tiles on one set of size-aware panes and shared controls. Rounds 7 to 14: react-grid-layout v2, multi-tab system, alarm chips, Inspector readability pass, ECharts plots, detail modals, first-run Welcome layout, sample dashboard library, live HA entity overlay, modal portal fixes, live/demo entity picker labels, live HA history, layout export/import, and the round-14 fork-and-customize pivot (REMAP, BUILD FROM HA, SNAPSHOTS, service toasts, error boundaries, composite modals, command-safety confirmations, per-breakpoint layout scaffold, deep-dive routes).
+Active development. The author posts incremental rounds of work. See `WIKI.md` section 9.0 for the changelog. The latest round (16) is a new editor: a canvas, a panel that starts from the house, and three ways to start. Round 15 rebuilt all 60 tiles on one set of size-aware panes and shared controls. Rounds 7 to 14: react-grid-layout v2, multi-tab system, alarm chips, Inspector readability pass, ECharts plots, detail modals, first-run Welcome layout, sample dashboard library, live HA entity overlay, modal portal fixes, live/demo entity picker labels, live HA history, layout export/import, and the round-14 fork-and-customize pivot (REMAP, BUILD FROM HA, SNAPSHOTS, service toasts, error boundaries, composite modals, command-safety confirmations, per-breakpoint layout scaffold, deep-dive routes).
 
 ## Keyboard shortcuts
 
-- `E` — toggle edit mode
-- `/` — open the tile palette (autofocuses its search box)
-- `Esc` — deselect the active tile (modals own their own Esc)
+- `E`: start and stop editing
+- `/`: add a pane (the search over your home has the focus)
+- `?`: all of them. Everything edit mode can do with the mouse it can do with the keyboard as well.
 
-Shortcuts are skipped while typing in any input.
+The ones that are a single key can be turned off per device, in the list behind `?`. None of them does anything while you type.
 
 ## Not done yet
 
 - Adding or editing tasks and calendar events. Realm shows them, and ticks tasks off.
-- Per-breakpoint editing UI — the data model is in place (`LayoutItem.layouts`) but Inspector still edits canonical only.
 - Tile clicks navigating to `/entity/:entityId` deep-dive routes instead of modals (routes exist; switchover is incremental).
 - Tab drag-to-reorder.
 - Floorplans route.

@@ -1,0 +1,234 @@
+/* The dock of edit mode (visual-language.md 9.1). Notes to self:
+   - It lies over the canvas and never moves it. The room it takes is after the last pane,
+     so at the end of the page it covers nothing.
+   - Sticky and not fixed: beside the sidebar of Home Assistant the middle of the screen is
+     not the middle of the page.
+   - One filled accent button, Add pane. The rest is plain, and the dock itself is the
+     line around them. */
+.overview--editing {
+  display: flex;
+  flex-direction: column;
+  /* A short page is as long as the screen, or the dock would stand under the last pane. */
+  min-height: calc(100vh - var(--notch-top) - var(--topbar-h) - var(--page-margin) - var(--space-6));
+}
+/* A pane that is held over the edge of the page must not make the page wider. Not hidden:
+   that would make a box that scrolls, and nothing in it would stick to the screen. */
+.shell:has(.overview--editing) {
+  overflow-x: clip;
+}
+.edit-dock-place {
+  position: sticky;
+  bottom: calc(var(--space-4) + var(--notch-bottom));
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  /* The page ends 32px under its content; the dock stands 16px above the edge. */
+  margin: var(--space-6) 0 calc(-1 * var(--space-4));
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+/* Something is held, and the page has to scroll where the dock lies. */
+.edit-dock-place.is-away {
+  opacity: 0;
+}
+.edit-dock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 48px;
+  padding: 3px;
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+  pointer-events: auto;
+}
+.edit-dock:has(.save-status) {
+  width: 640px;
+}
+.is-away .edit-dock {
+  pointer-events: none;
+}
+/* The status stands between the commands and the question mark. */
+.edit-dock__commands {
+  display: contents;
+}
+.edit-dock .save-status {
+  order: 1;
+}
+.dock-btn--help {
+  order: 2;
+}
+.edit-dock__asks {
+  flex: 1;
+  padding: 0 var(--space-3);
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1h);
+  flex: none;
+  height: 40px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--on-surface);
+  font: var(--type-control);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.dock-btn--icon {
+  width: 40px;
+  padding: 0;
+}
+.dock-btn--help {
+  font: var(--type-title);
+  color: var(--on-surface-variant);
+}
+.dock-btn--primary {
+  margin: 0 var(--space-1);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  background: var(--accent);
+  color: var(--accent-on);
+}
+.dock-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (hover: hover) {
+  .dock-btn:enabled:hover {
+    background: var(--bg-overlay-control);
+  }
+  .dock-btn--primary:enabled:hover {
+    background: color-mix(in srgb, var(--accent) 88%, #fff);
+  }
+}
+.dock-btn:enabled:active {
+  background: var(--bg-overlay-control);
+}
+.dock-btn--primary:enabled:active {
+  background: var(--accent);
+}
+@media (pointer: coarse) {
+  .dock-btn {
+    height: 48px;
+  }
+  .dock-btn--icon {
+    width: 48px;
+  }
+}
+
+/* ---- the status ---- */
+
+/* It takes the room that is left and asks for none: a longer reason is cut off, it does
+   not push the buttons around. */
+.save-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1h);
+  flex: 1;
+  min-width: 0;
+  height: var(--lh-20);
+  padding: 0 var(--space-1);
+  color: var(--on-surface-variant);
+}
+.save-status__text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--type-meta);
+}
+.save-status--problem .save-status__label,
+.save-status--view-only .save-status__label {
+  color: var(--on-surface);
+}
+.edit-dock > .save-status:only-of-type {
+  padding: 0 var(--space-3);
+}
+
+/* What needs a decision stands on the dock, in what the panel and the sidebar of Home
+   Assistant leave of the page. Notes to self: of the page and not of the screen. It was as
+   wide as the screen allows, so on a small laptop its button lay under the panel, and that
+   button is the only way to the question which of two versions to keep. */
+.edit-dock-place {
+  container-type: inline-size;
+}
+.storage-bar--dock {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  left: 50%;
+  width: min(640px, 100cqw);
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-overlay);
+}
+
+/* Between a sidebar and the panel a small laptop leaves it as much as a phone. */
+@container (max-width: 440px) {
+  .edit-dock:has(.save-status) {
+    flex-wrap: wrap;
+  }
+  .edit-dock .save-status {
+    order: -1;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    height: var(--lh-24);
+  }
+  .dock-btn--primary {
+    flex: 1;
+  }
+  .dock-btn--help {
+    display: none;
+  }
+}
+
+/* A phone: the whole width, down to the edge, with the status in a line of its own over
+   the commands. That line is there from the start, so the dock stands still when the
+   words change. */
+@media (max-width: 700px) {
+  .edit-dock-place {
+    bottom: 0;
+    margin: var(--space-6) calc(-1 * var(--page-margin)) calc(-1 * var(--space-6));
+  }
+  .edit-dock,
+  .edit-dock:has(.save-status) {
+    flex-wrap: wrap;
+    width: 100%;
+    padding: var(--space-1) var(--space-2) calc(var(--space-1) + var(--notch-bottom));
+    border-width: 1px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .edit-dock .save-status {
+    order: -1;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    height: var(--lh-24);
+    padding: 0 var(--space-1);
+  }
+  .storage-bar--dock {
+    width: calc(100cqw - 2 * var(--page-margin));
+  }
+  .dock-btn--primary {
+    flex: 1;
+  }
+  .edit-dock__asks {
+    padding: var(--space-2) var(--space-1);
+  }
+  /* A list of keys, on a phone. */
+  @media (pointer: coarse) {
+    .dock-btn--help {
+      display: none;
+    }
+  }
+}

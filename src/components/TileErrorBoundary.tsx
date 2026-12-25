@@ -2,11 +2,8 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 interface Props {
   tileType: string;
-  isEditing: boolean;
   // The pane's settings. When they change, whatever was wrong may be put right.
   settings?: unknown;
-  onSelect?: () => void;
-  onDelete?: () => void;
   children: ReactNode;
 }
 
@@ -14,13 +11,12 @@ interface State {
   error: Error | null;
 }
 
-// Per-tile error boundary. A misconfigured tile (bad entity, malformed
-// thresholds, missing attribute) should NOT blank the whole Overview. We
-// catch the throw, render a SCADA-styled "render error" placeholder, and
-// surface a Select/Delete action when edit mode is on.
+// A pane that cannot be drawn (a limit without a number, an attribute that is missing) does
+// not take the page down with it. It says so in its own place. What can be done about it is
+// where it is for every pane: its settings and Delete.
 // It also tries again by itself. The cause is as often one bad push from Home
 // Assistant (a null in a list of events), and on a wall screen there is nobody to
-// press RETRY when the next one is fine.
+// press the button when the next one is fine.
 const RETRY_MS = 30_000;
 
 export class TileErrorBoundary extends Component<Props, State> {
@@ -57,36 +53,19 @@ export class TileErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
 
     return (
-      // Dashed like every pane that waits for its owner. Not tile--alarm: red
-      // means "act now" about the house, and this is about the dashboard.
-      <div className={`tile tile--setup tile-error${this.props.isEditing ? ' tile-error--editing' : ''}`}>
+      // Dashed like every pane that waits for its owner. Not red: that means "act now"
+      // about the house, and this is about the dashboard.
+      <div className="tile tile--setup tile-error">
         <div className="tile__header">
           <span className="tile__label-group">
-            <span className="tile__label">RENDER ERROR</span>
+            <span className="tile__label">Cannot be shown</span>
           </span>
-          <span className="tile__meta">{this.props.tileType}</span>
         </div>
         <div className="tile__body">
-          <div className="tile-error__msg">{error.message || 'Unknown error.'}</div>
-          <div className="tile-error__actions">
-            <button type="button" className="tile-error__btn" onClick={this.reset}>
-              RETRY
-            </button>
-            {this.props.isEditing && this.props.onSelect && (
-              <button type="button" className="tile-error__btn" onClick={this.props.onSelect}>
-                EDIT PROPS
-              </button>
-            )}
-            {this.props.isEditing && this.props.onDelete && (
-              <button
-                type="button"
-                className="tile-error__btn tile-error__btn--danger"
-                onClick={this.props.onDelete}
-              >
-                DELETE
-              </button>
-            )}
-          </div>
+          <p className="tile-error__msg">{error.message || 'Unknown error'}</p>
+          <button type="button" className="btn" onClick={this.reset}>
+            Try again
+          </button>
         </div>
       </div>
     );

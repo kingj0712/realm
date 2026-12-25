@@ -120,11 +120,69 @@ describe('parseNumber', () => {
 
 describe('resolveDecimals, order of precedence', () => {
   it('uses the HA display precision before anything else', () => {
-    // % says 0 and the device class says 0, but the owner asked HA for 2.
+    // % says 0 and the device class says 0, and this one measures finer.
     expect(
-      resolveDecimals({ key: 's', unit: '%', deviceClass: 'humidity', displayPrecision: 2, reference: 40 }),
-    ).toBe(2);
+      resolveDecimals({ key: 's', unit: '%', deviceClass: 'humidity', displayPrecision: 2, reference: 40.4 }),
+    ).toBe(1);
     expect(resolveDecimals({ key: 's', unit: 'kW', displayPrecision: 0 })).toBe(0);
+  });
+
+  // What Home Assistant sends when nobody has said anything.
+  it.each<[text: string, state: string, unit: string, deviceClass: string | null, decimals: number]>([
+    ['34 min', '34', 'min', 'duration', 0],
+    ['46.2 psi', '46.2', 'psi', 'pressure', 1],
+    ['46.0 psi', '46', 'psi', 'pressure', 1],
+    ['87.4 lb', '87.4', 'lb', 'weight', 1],
+    ['4 gal/min', '4', 'gal/min', 'volume_flow_rate', 0],
+    ['4.25 gal/min', '4.25', 'gal/min', 'volume_flow_rate', 2],
+    ['1204 L', '1204.38', 'L', 'volume', 0],
+    ['3.12 kWh', '3.12', 'kWh', 'energy', 2],
+    ['0.04 in', '0.04', 'in', 'precipitation', 2],
+    ['21.4 °C', '21.37', '°C', 'temperature', 1],
+    ['12.50 €', '12.5', '€', 'monetary', 2],
+  ])('takes two decimals of Home Assistant for a limit: %s', (_, state, unit, deviceClass, decimals) => {
+    const entity = sensor('sensor.x', state, { unit_of_measurement: unit, device_class: deviceClass });
+    expect(decimalsFor(entity, { displayPrecision: 2 })).toBe(decimals);
+    // Fewer are fewer.
+    expect(decimalsFor(entity, { displayPrecision: 0 })).toBe(0);
+  });
+
+  it.each<[text: string, state: string, unit: string, deviceClass: string | null, set: number]>([
+    ['0.0004', '0.0004', 'gal/min', 'volume_flow_rate', 4],
+    ['1.012', '1.012', 'SG', null, 3],
+    ['0.1234', '0.1234', 'USD/kWh', null, 4],
+    ['1,204.4', '1204.383', 'kWh', 'energy', 3],
+    ['12.06', '12.06', 'V', 'voltage', 2],
+    ['50.02', '50.02', 'Hz', 'frequency', 2],
+    ['120.4', '120.41', 'V', 'voltage', 2],
+    // A price, also without the class for it. And three letters that are none.
+    ['123.45', '123.45', 'USD', null, 2],
+    ['12.50', '12.5', 'EUR', null, 2],
+    ['12.50', '12.5', '$', null, 2],
+    ['1,250', '1250.4', 'RPM', null, 2],
+  ])('shows what somebody has set a finer precision for: %s', (text, state, unit, deviceClass, set) => {
+    const entity = sensor('sensor.fine', state, { unit_of_measurement: unit, device_class: deviceClass });
+    const decimals = decimalsFor(entity, { displayPrecision: set });
+    expect(formatNumber(Number(state), decimals, { language: 'en', number_format: 'comma_decimal' })).toBe(
+      text,
+    );
+  });
+
+  it('is no zero after midnight for a meter that was large the day before', () => {
+    const at = (state: string, set: number | undefined) =>
+      decimalsFor(sensor(`sensor.day${set}`, state, { unit_of_measurement: 'gal' }), {
+        displayPrecision: set,
+      });
+    expect(['132.5', '0', '0.42', '1.5', '14.25', '132.5'].map((s) => at(s, 2))).toEqual([0, 0, 2, 2, 1, 1]);
+    expect(['132.5', '0', '0.42', '1.5'].map((s) => at(s, undefined))).toEqual([0, 0, 2, 2]);
+    // And reads as it did the day before when it is as large again.
+    expect(['14.25', '140.5', '1204.5', '99.8'].map((s) => at(s, undefined))).toEqual([1, 0, 0, 0]);
+  });
+
+  it('does not jitter, neither with the size nor with a zero at the end', () => {
+    const at = (state: string) =>
+      decimalsFor(sensor('sensor.y', state, { unit_of_measurement: 'L' }), { displayPrecision: 2 });
+    expect(['34', '34.5', '34', '120.5', '0'].map(at)).toEqual([0, 1, 1, 1, 1]);
   });
 
   it('ignores a display precision that is null or not a number', () => {

@@ -11,12 +11,12 @@ const ICONS: Record<Status['kind'], string> = {
   'view-only': mdiEyeOutline,
 };
 
-// Whether the edits have arrived, in the edit toolbar. It takes one line of a
-// fixed height and never sets the width of anything, so the toolbar does not
-// move when the words change.
+// Whether the edits have arrived, in the dock. It takes one line of a fixed
+// height and never sets the width of anything, so the dock does not move when
+// the words change.
 export const SaveStatus: FC = () => {
   const status = saveStatus(useSyncState((s) => s));
-  // The bar under the toolbar reads out the same thing then, and more of it.
+  // The bar on top of the dock reads out the same thing then, and more of it.
   const isSaidElsewhere = useSyncState((s) => s.phase === 'conflict');
   if (!status) return null;
   const { kind, label, detail } = status;

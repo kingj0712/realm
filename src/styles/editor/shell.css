@@ -1,0 +1,196 @@
+/* Edit mode in the top bar and the tab row (visual-language.md 9.1). Notes to self:
+   - Nothing here may move anything. Edit and Done are one button, as wide with either
+     word; the tools of the tab row stand after the tabs.
+   - The bar is the cue that is hard to miss: what is dragged now is saved. Accent only. */
+
+/* Stays on screen while editing: Done is in it. */
+.shell__header:has(.shell__editing) {
+  position: sticky;
+  top: var(--notch-top);
+  z-index: 60;
+  background: var(--bg-overlay);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-page));
+}
+/* The strip under a notch scrolls away with the page, so the bar covers it itself. */
+.shell__header:has(.shell__editing)::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--notch-top)) 0 100%;
+  background: inherit;
+}
+.shell__editing {
+  flex: none;
+  padding: 0 var(--space-1h);
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg);
+  font: var(--type-tag);
+  letter-spacing: var(--track-caps-sm);
+  text-transform: uppercase;
+  color: var(--edit);
+}
+
+.shell__edit-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1h);
+  flex: none;
+  /* Edit and Done do not have the same length. */
+  width: 88px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+  font: var(--type-control);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.shell__edit-toggle--active {
+  border-color: var(--edit);
+  color: var(--edit);
+}
+@media (hover: hover) {
+  .shell__edit-toggle:hover {
+    background: var(--bg-control-hover);
+  }
+  .shell__edit-toggle--active:hover {
+    background: var(--accent-bg);
+  }
+}
+@media (max-width: 600px) {
+  .shell__edit-toggle {
+    width: 48px;
+  }
+  .shell__edit-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* No room for both. Which page this is does not matter now, that it is being edited does. */
+@media (max-width: 480px) {
+  .shell__header:has(.shell__editing) .shell__nav-link {
+    display: none;
+  }
+}
+
+/* ---- the tabs ---- */
+
+/* Dashboard tabs (spec 3.4 nav role, 5.5 selected option). Notes to self:
+   - No bottom border: a section rule usually follows and two hairlines a few
+     px apart read as a tramline (4.9).
+   - The first label starts on the pane content edge (x = 12), like the section
+     titles under it.
+   - Selected is the 2px accent bar plus the bright label. No fill, no accent
+     text: cyan text would read as a link.
+   - One row, always. Too many tabs scroll sideways, because a second row would come and
+     go with the tools and take the panes along. */
+.tab-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* As high as its tools, also without them. */
+  min-height: var(--touch-min);
+  margin-bottom: var(--grid-gutter);
+}
+.tab-bar__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-bar__row::-webkit-scrollbar {
+  display: none;
+}
+.tab-bar__tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.tab-bar__label {
+  position: relative;
+  background: transparent;
+  border: none;
+  color: var(--on-surface-muted);
+  font: var(--type-nav);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: var(--space-1h) var(--space-3);
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+/* The row scrolls, so it cuts what hangs out of it. */
+.tab-bar__label:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+@media (hover: hover) {
+  .tab-bar__label:hover {
+    color: var(--on-surface-variant);
+  }
+}
+.tab-bar__tab--active .tab-bar__label,
+.tab-bar__tab--active .tab-bar__label:hover {
+  color: var(--on-surface);
+}
+.tab-bar__tab--active .tab-bar__label::after {
+  content: '';
+  position: absolute;
+  left: var(--space-3);
+  right: calc(var(--space-3) + var(--track-caps-wide));
+  bottom: 0;
+  height: var(--select-bar-w);
+  background: var(--accent);
+}
+@media (forced-colors: active) {
+  .tab-bar__tab--active .tab-bar__label::after {
+    background: Highlight;
+  }
+}
+.tab-bar__tools {
+  display: flex;
+  flex: none;
+  gap: var(--space-half);
+}
+.tab-bar__rename {
+  width: 160px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  margin: 0 var(--space-1);
+  background: var(--bg-well);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+  font: var(--type-body);
+}
+.tab-bar__rename:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+@media (pointer: coarse) {
+  /* As high as the bar it is in. */
+  .shell__edit-toggle {
+    position: relative;
+  }
+  .shell__edit-toggle::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+  .tab-bar__label {
+    min-height: 48px;
+    padding-block: var(--space-3);
+  }
+  /* Under 16px Safari zooms the page in. */
+  .tab-bar__rename {
+    height: 40px;
+    font-size: 16px;
+  }
+}

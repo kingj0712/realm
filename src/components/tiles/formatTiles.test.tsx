@@ -73,15 +73,15 @@ describe('ValueTile', () => {
     expect(q('.hero__num')?.textContent).toBe('54.4');
   });
 
-  it('uses the HA display precision from the entity registry', () => {
+  it('takes the display precision of the entity registry for a limit', () => {
     const env: HassEnv = {
       ...EN_24,
       entities: {
-        'sensor.outdoor_temperature': { entity_id: 'sensor.outdoor_temperature', display_precision: 2 },
+        'sensor.outdoor_temperature': { entity_id: 'sensor.outdoor_temperature', display_precision: 0 },
       },
     };
     const { q } = mount(<ValueTile entityId="sensor.outdoor_temperature" />, [temp('54.36')], env);
-    expect(q('.hero__num')?.textContent).toBe('54.36');
+    expect(q('.hero__num')?.textContent).toBe('54');
   });
 
   it('keeps the pane precision above the registry precision', () => {
@@ -165,7 +165,7 @@ describe('ValueTile', () => {
     expect(q('.tile__label')?.textContent).toBe('Humidity');
     expect(q('.tile__word')?.textContent).toBe('Not found');
     expect(q('.missing-state__line')?.textContent).toBe('sensor.outdoor_humidity is missing');
-    expect(q('.missing-state__action')?.textContent).toBe('Remap');
+    expect(q('.missing-state__action')?.textContent).toBe('Replace');
     expect(q('.hero__num')).toBeNull();
     // Not clickable: there is no reading to open.
     expect(q('.tile')?.getAttribute('role')).toBeNull();

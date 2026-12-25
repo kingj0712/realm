@@ -23,7 +23,7 @@
 //   wrote them is still open. So it moves them to a key of its own, and removes
 //   the other key only while that still says exactly what was moved.
 
-import { parseSnapshots, type DashboardState, type LayoutSnapshot } from '../model';
+import { parseSnapshots, withoutOldEdits, type DashboardState, type LayoutSnapshot } from '../model';
 import { contentOf, readDocument } from './content';
 
 export interface KnownDashboard {
@@ -32,8 +32,10 @@ export interface KnownDashboard {
 }
 
 export interface UnsentEdits {
-  // The revision these edits were made on.
+  // The revision these edits were made on, and the fingerprint of what was in it. The number
+  // alone is not enough: Home Assistant can lose the dashboard and count from one again.
   base: number;
+  basePrint?: string;
   doc: DashboardState;
   // Fingerprints of saves that went out but were never answered. If one of
   // them turns up as the stored dashboard, it was ours.
@@ -156,13 +158,16 @@ export function createDeviceCache(area: () => StorageArea, pageId: string, now =
   };
 
   const readSlot = (key: string): Slot | null => {
-    const slot = read(key) as Partial<Record<'base' | 'at' | 'dashboard' | 'sent', unknown>> | null;
+    const slot = read(key) as Partial<
+      Record<'base' | 'basePrint' | 'at' | 'dashboard' | 'sent', unknown>
+    > | null;
     const doc = readDocument(slot?.dashboard);
     if (!slot || !doc || typeof slot.base !== 'number') return null;
     return {
       key,
       text: readText(key) ?? '',
       base: slot.base,
+      basePrint: typeof slot.basePrint === 'string' ? slot.basePrint : undefined,
       at: typeof slot.at === 'number' ? slot.at : 0,
       doc,
       sent: textsIn(slot.sent),
@@ -205,10 +210,10 @@ export function createDeviceCache(area: () => StorageArea, pageId: string, now =
         source = { key: newest.key, text: newest.text };
         writeOwn(newest.text);
       }
-      return { base: newest.base, doc: newest.doc, sent: newest.sent };
+      return { base: newest.base, basePrint: newest.basePrint, doc: newest.doc, sent: newest.sent };
     },
-    saveUnsent: ({ base, doc, sent }) =>
-      writeOwn(JSON.stringify({ base, at: now(), dashboard: contentOf(doc), sent })),
+    saveUnsent: ({ base, basePrint, doc, sent }) =>
+      writeOwn(JSON.stringify({ base, basePrint, at: now(), dashboard: contentOf(doc), sent })),
     clearUnsent: () => {
       remove(ownKey);
       dropSource();
@@ -239,7 +244,7 @@ export function createDeviceCache(area: () => StorageArea, pageId: string, now =
       write(TAB_KEY, id);
     },
 
-    keepCopy: (copy) => write(COPIES_KEY, [copy, ...parseSnapshots(read(COPIES_KEY))]),
+    keepCopy: (copy) => write(COPIES_KEY, withoutOldEdits([copy, ...parseSnapshots(read(COPIES_KEY))])),
     loadCopies: () => [
       ...slots()
         .filter((slot) => slot.key !== ownKey)

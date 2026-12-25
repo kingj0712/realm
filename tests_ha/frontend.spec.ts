@@ -121,21 +121,20 @@ test('it fills Home Assistant’s frame, scrolls, and keeps its toolbar in sight
   await fold.click();
   await expect.poll(() => shell.boundingBox()).toEqual(docked);
 
-  // A long one scrolls, and the edit toolbar stays.
+  // A long one scrolls. The top bar with Done stays, and so does the dock.
   await desk.edit();
-  await page.locator('[data-testid="edit-templates"]').click();
-  await page
-    .locator('.tile-modal')
-    .getByRole('button')
-    .filter({ hasText: /add|use|load/i })
-    .last()
-    .click();
-  await expect(page.locator('.tile-modal')).toHaveCount(0);
-  await expect.poll(async () => (await page100()).tooTall).toBeGreaterThan(300);
+  await desk.more('build-from-ha');
+  await page.locator('[data-testid="start-create"]').click();
+  await expect(page.locator('.ed-window--page')).toHaveCount(0);
+  // Everything this house has, by kind.
+  await desk.tab('Devices').click();
+  await expect.poll(async () => (await page100()).tooTall).toBeGreaterThan(500);
   await page.mouse.move(900, 600);
   await page.mouse.wheel(0, 500);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(500);
-  expect((await page.locator('[data-testid="edit-banner"]').boundingBox())!.y).toBe(0);
+  expect((await page.locator('.shell__header').boundingBox())!.y).toBe(0);
+  const dock = (await desk.dock.boundingBox())!;
+  expect(dock.y + dock.height).toBe(900 - 16);
   expect((await page100()).tooWide).toBe(0);
   await desk.shot('13-long-dashboard-editing');
 });
@@ -178,16 +177,16 @@ test('two pages in one: keys and addresses go to the right one', async ({ open }
   const search = page.locator('ha-quick-bar input');
   // Home Assistant has a use for E as well.
   await page.keyboard.press('e');
-  await expect(page.locator('[data-testid="edit-banner"]')).toBeVisible();
+  await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
   await expect(search).toHaveCount(0);
   await page.keyboard.press('e');
-  await expect(page.locator('[data-testid="edit-banner"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
   // The rest of its keys still work, and in its search box E is a letter.
   await page.keyboard.press('c');
   await expect(search).toBeVisible();
   await page.keyboard.press('e');
   await page.waitForTimeout(300);
-  await expect(page.locator('[data-testid="edit-banner"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(search).toBeHidden();
 

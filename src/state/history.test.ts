@@ -34,6 +34,24 @@ describe('history', () => {
     expect(undo(h).present).toBe('');
   });
 
+  it('is no step when it ends where it began', () => {
+    const same = (a: { v: string }, b: { v: string }) => a.v === b.v;
+    const start = { v: 'a' };
+    let h = record(createHistory(start), { v: 'ab' }, 'name', 0, same);
+    h = record(h, { v: 'a' }, 'name', 300, same);
+    expect(h.past).toEqual([]);
+    expect(h.present).toBe(start);
+    // The next letter is a step of its own, and does not go into the one before.
+    h = record(h, { v: 'b' }, null, 400, same);
+    h = record(h, { v: 'bc' }, 'name', 500, same);
+    h = record(h, { v: 'b' }, 'name', 600, same);
+    h = record(h, { v: 'bd' }, 'name', 700, same);
+    expect(h.past.map(({ v }) => v)).toEqual(['a', 'b']);
+    // After the window it is one: somebody has looked at it in between.
+    h = record(h, { v: 'b' }, 'name', 700 + COALESCE_MS, same);
+    expect(h.past.map(({ v }) => v)).toEqual(['a', 'b', 'bd']);
+  });
+
   it('does not coalesce different keys or edits after the window', () => {
     let h = createHistory(0);
     h = record(h, 1, 'a', 0);

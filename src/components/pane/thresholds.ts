@@ -4,8 +4,10 @@
 // - No thresholds means the reading was not checked against anything. That is
 //   'idle', never 'ok': ok says "looked at and fine", and the instruments draw
 //   it green (--fill-in-band).
-// - The owner types these as JSON in the Inspector, so anything can be in
-//   here. Everything that is not a finite number is treated as not set.
+// - Before there were fields for them they were typed as JSON, so anything can be in
+//   here. Everything that is not a finite number is treated as not set. "4" is one: it was
+//   an alarm for years, because JavaScript compares it as a number, and an alarm must not go
+//   quiet with an update.
 import type { TileStatus } from '../tiles/BaseTile';
 
 export interface ThresholdSide {
@@ -20,6 +22,10 @@ export interface Thresholds {
   inclusive?: boolean;
 }
 
+// Where a tank and a ring are low when nobody says anything. The panel shows these numbers
+// and a switch of the look writes them down, so there is one place for them.
+export const LOW_MARKS = { warn: 25, alarm: 10 } as const;
+
 // The range where nothing is wrong. An open side is null.
 export interface Band {
   lo: number | null;
@@ -33,13 +39,16 @@ export interface Limit {
   side: 'lo' | 'hi';
 }
 
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+export function limitIn(value: unknown): number | null {
+  const v = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
 
 export function limitsOf(t: Thresholds | null | undefined): Limit[] {
   const out: Limit[] = [];
   for (const status of ['warn', 'alarm'] as const) {
-    const lt = num(t?.[status]?.lt);
-    const gt = num(t?.[status]?.gt);
+    const lt = limitIn(t?.[status]?.lt);
+    const gt = limitIn(t?.[status]?.gt);
     if (lt != null) out.push({ value: lt, status, side: 'lo' });
     if (gt != null) out.push({ value: gt, status, side: 'hi' });
   }

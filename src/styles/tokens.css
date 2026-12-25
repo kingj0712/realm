@@ -40,6 +40,11 @@
   --bg-control-pressed: var(--surface-container-highest);
   --bg-overlay: var(--surface-container-high);
   --bg-overlay-control: var(--surface-container-highest);
+  --bg-overlay-hover: color-mix(
+    in srgb,
+    var(--on-surface) 6%,
+    var(--bg-overlay-control)
+  ); /* one more step up: a control there, pointed at or pressed */
 
   /* Foreground on surface (slate scale, matches SCADA card). Three text tones
      (6.6): --on-surface for live values and active things, -variant for resting
@@ -398,7 +403,7 @@
      overlays; nothing depends on it. */
   --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
   --scrim: rgba(0, 0, 0, 0.6);
-  --z-menu: 5; /* in the modal root: over a detail window (1), under the toasts (10) */
+  --z-menu: 11; /* in the modal root: over a window (1) and over the toasts (10) */
 
   /* Motion (8.1). Notes to self: chrome gets productive motion only: short, no
      overshoot, no springs. Animate transform and opacity only (wall tablets are

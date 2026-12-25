@@ -80,6 +80,9 @@ export function lineWidth(text: string): number {
   return px;
 }
 
+// Px of a name in a row: 14px of the text face, in the weight of a row that matters.
+export const nameWidth = (text: string): number => Math.ceil(lineWidth(text) * 1.34);
+
 // The biggest step at or under the pane's own that fits in `room` px. The
 // floor is the answer when nothing does: the text then ends in an ellipsis.
 export function fitNumeral(chars: number, unit: string, room: number, height: PaneHeight): Rung {
@@ -107,9 +110,10 @@ export function fitForms(
 export function fitWords(words: readonly string[], room: number, from: Rung): Rung {
   const steps = RUNGS.slice(RUNGS.indexOf(from));
   // The arithmetic is a little over what the letters measure, and that decides nothing
-  // but the last step: there a word that nearly fits does.
+  // but the last step: there a word that nearly fits does, and it may take 4px of the
+  // edge of the pane (.hero-word--min in pane.css).
   const fits = (rung: Rung) =>
-    words.every((word) => wordWidth(word, rung) <= room * (rung === 'min' ? 1.05 : 1));
+    words.every((word) => wordWidth(word, rung) <= (rung === 'min' ? room * 1.05 + 4 : room));
   return steps.find(fits) ?? steps[Math.min(2, steps.length - 1)];
 }
 
@@ -151,6 +155,11 @@ export const cellOf = (box: PaneBox): number => (box.w - 2 * INSET_X - 2 * COL_G
 // between the name and the age? On a small laptop (490px) the strip came out as three
 // pixels and pushed the words off the edge.
 export const stripsFit = (box: PaneBox): boolean => paneSizeFor(box.w, box.h).cls !== 'L' || box.w >= 550;
+// How wide it is: in an L pane it stands beside the hero, elsewhere from edge to edge.
+export const listWidth = (box: PaneBox): number =>
+  paneSizeFor(box.w, box.h).cls === 'L'
+    ? box.w - 2 * INSET_X - COL_GAP - heroRoom(box, { graphic: false, micro: false, split: true })
+    : box.w - 2 * INSET_X;
 // And how many columns of 180px rows it has.
 export const columnsAtL = (box: PaneBox): number => (box.w >= 632 ? 2 : 1);
 

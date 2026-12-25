@@ -132,10 +132,10 @@ test.describe('conflicts', () => {
 
     // And it can be fetched back.
     await desk.edit();
-    await desk.page.locator('[data-testid="edit-snapshots"]').click();
+    await desk.more('snapshots');
     const row = desk.page.locator('.snap-row', { hasText: 'My version' });
     await row.getByRole('button', { name: 'Restore' }).click();
-    await row.getByRole('button', { name: 'Yes, restore' }).click();
+    await row.getByRole('button', { name: 'Restore', exact: true }).click();
     await wall.expectTabs(['Mine']);
   });
 
@@ -177,6 +177,8 @@ test.describe('conflicts', () => {
     // Not on a choice: a stray Enter must not answer.
     expect(await focused()).toBe('dialog');
     const stops: Array<string | null> = [];
+    // The first one is the cross.
+    await page.keyboard.press('Tab');
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('Tab');
       stops.push(await focused());
@@ -184,7 +186,8 @@ test.describe('conflicts', () => {
     expect(stops[0]).toMatch(/^Use the other version/);
     expect(stops[1]).toMatch(/^Keep mine/);
     expect(stops[2]).toBe('Decide later');
-    expect(stops[3]).toBe(stops[0]);
+    // And around.
+    expect(stops[3]).toBe('');
     await page.keyboard.press('Shift+Tab');
     expect(await focused()).toBe('Decide later');
     // The editor shortcuts are out of reach behind it.
@@ -197,15 +200,16 @@ test.describe('conflicts', () => {
     expect(await page.locator('#realm-root').getAttribute('inert')).toBeNull();
     expect(await focused()).toBe('Choose');
 
-    // "Later" outside edit mode leaves the bar as the way back in, and the
-    // keyboard on it. The Done button that opened this is gone.
+    // "Later" outside edit mode leaves the bar as the way back in. The keyboard
+    // goes back to the button that was pressed: Done, which is Edit now.
     await page.locator('[data-testid="edit-done"]').focus();
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(desk.bar).toContainText('Your changes are not saved yet');
-    expect(await focused()).toBe('Choose');
+    expect(await focused()).toBe('Edit');
+    await choose.focus();
     expect(server.revision).toBe(2);
     // Once it is answered there is no bar to go back to either.
     await page.keyboard.press('Enter');
@@ -364,15 +368,17 @@ test.describe('who may edit', () => {
     await expect(guest.page.locator('.shell__edit-toggle')).toHaveCount(0);
     for (const key of ['e', '/']) {
       await guest.page.keyboard.press(key);
-      await expect(guest.page.locator('[data-testid="edit-banner"]')).toHaveCount(0);
-      await expect(guest.page.locator('.palette')).toHaveCount(0);
+      await expect(guest.page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
+      await expect(guest.page.locator('.panel')).toHaveCount(0);
     }
     await guest.tab('Garage').click();
     await expect(guest.openTab).toHaveText('Garage');
     await desk.edit();
     await desk.renameOpenTab('House');
     await guest.expectTabs(['House', 'Garage']);
-    expect(server.log.every((m) => m.type === 'realm/dashboard/save')).toBe(true);
+    // All of it from the desk: the snapshot before its first change, and the change.
+    expect(server.log.map((m) => m.type)).toEqual(['realm/snapshots/save', 'realm/dashboard/save']);
+    expect(server.snapshots.map((s) => s.name)).toEqual(['Before edit']);
 
     // Not for a moment either, on a reload that paints from the cache.
     guest.delay = 300;
@@ -413,31 +419,93 @@ test.describe('replacing the dashboard on every device', () => {
     await phone.edit();
     const undo = phone.page.locator('.toast').last().getByRole('button', { name: 'Undo' });
 
-    await phone.page.locator('[data-testid="edit-reset"]').click();
-    expect(phone.asked).toEqual([expect.stringMatching(EVERYWHERE)]);
-    await wall.expectTabs(['Welcome', 'Showcase']);
+    await phone.more('reset');
+    const reset = phone.question('Reset the dashboard?');
+    await expect(reset).toContainText(EVERYWHERE);
+    // What goes, in numbers.
+    await expect(reset).toContainText('2 tabs with 4 panes');
+    // The way out is where the keyboard is, and it changes nothing.
+    await expect(reset.getByRole('button', { name: 'Keep mine' })).toBeFocused();
+    await phone.page.keyboard.press('Enter');
+    await expect(reset).toHaveCount(0);
+    expect(server.snapshots).toEqual([]);
+    expect(names(server)).toEqual(['Home', 'Garage']);
+    await phone.more('reset');
+    await reset.getByRole('button', { name: 'Reset dashboard' }).click();
+    await wall.expectTabs(['Home']);
     expect(server.snapshots.map((s) => s.name)).toEqual(['Before reset']);
     expect(JSON.stringify(server.snapshots[0].state)).toContain('"name":"Garage"');
-    // Looking around first does not cost anyone the way back.
-    await phone.tab('Showcase').click();
     await undo.click();
     await wall.expectTabs(['Home', 'Garage']);
 
-    const file = (text: string) =>
-      phone.page
-        .locator('.edit-banner__file')
-        .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(text) });
-    await file(JSON.stringify(dashboard(['From a file'])));
-    await wall.expectTabs(['From a file']);
-    expect(phone.asked[1]).toMatch(EVERYWHERE);
+    await phone.importFile(JSON.stringify(dashboard(['From a file', 'And another'])));
+    const imports = phone.question('Import this file?');
+    await expect(imports).toContainText(EVERYWHERE);
+    await imports.getByRole('button', { name: 'Import' }).click();
+    await wall.expectTabs(['From a file', 'And another']);
     expect(server.snapshots.map((s) => s.name)).toEqual(['Before import', 'Before reset']);
+    // Looking around first does not cost anyone the way back.
+    await phone.tab('And another').click();
     await undo.click();
     await wall.expectTabs(['Home', 'Garage']);
 
     // Nothing was replaced, so there is nothing to keep.
-    await file('not a dashboard');
-    await expect.poll(() => phone.asked.at(-1)).toMatch(/not valid JSON/);
+    await phone.importFile('not a dashboard');
+    await imports.getByRole('button', { name: 'Import' }).click();
+    await expect(phone.page.locator('.toast').last()).toContainText('That file is not valid JSON.');
     expect(server.snapshots).toHaveLength(2);
+  });
+
+  const WINTER = {
+    id: 'old',
+    name: 'Before winter',
+    createdAt: '2026-12-01T18:30:00Z',
+    state: dashboard(['Winter']),
+  };
+  const goBack = async (phone: Device) => {
+    await phone.more('snapshots');
+    await phone.page.getByRole('button', { name: 'Restore Before winter' }).click();
+    await phone.page.getByRole('button', { name: 'Restore', exact: true }).click();
+  };
+
+  test('going back to a snapshot keeps what was there, and offers Undo', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home']));
+    server.snapshots = [WINTER];
+    const phone = track(await Device.open(browser, server, { width: 390, height: 844 }));
+    await phone.edit();
+    await phone.renameOpenTab('An evening of work');
+    await expect(phone.status).toHaveText('Saved');
+    const kept = () => server.snapshots.map((s) => s.name);
+    await expect.poll(kept).toEqual(['Before edit', 'Before winter']);
+    await goBack(phone);
+    await expect.poll(() => names(server)).toEqual(['Winter']);
+    // It is safe before it is replaced, and does not depend on the undo steps of this page.
+    expect(kept()).toEqual(['Before restore', 'Before edit', 'Before winter']);
+    expect(JSON.stringify(server.snapshots[0].state)).toContain('An evening of work');
+    const toast = phone.page.locator('.toast', { hasText: 'Snapshot restored' });
+    await expect(toast).toContainText('"Before restore"');
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => names(server)).toEqual(['An evening of work']);
+  });
+
+  test('going back to what is there already keeps nothing, and there is nothing to undo', async ({
+    browser,
+  }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Winter']));
+    server.snapshots = [WINTER];
+    const phone = track(await Device.open(browser, server, { width: 390, height: 844 }));
+    await phone.edit();
+    await phone.more('snapshots');
+    // Its words stay inside the button, on a phone as well.
+    const save = phone.page.getByRole('button', { name: 'Save a snapshot' });
+    expect(await save.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await phone.page.keyboard.press('Escape');
+    await goBack(phone);
+    await expect(phone.page.locator('.toast').last()).toContainText('It is the dashboard you have now.');
+    expect(server.snapshots).toEqual([WINTER]);
+    await expect(phone.page.locator('[data-testid="edit-undo"]')).toBeDisabled();
   });
 
   test('Snapshots asks the same in both lists, and every button says what it is for', async ({ browser }) => {
@@ -451,12 +519,11 @@ test.describe('replacing the dashboard on every device', () => {
     }));
     const desk = track(await Device.open(browser, server, { storage: { [LOCAL_KEY]: local(['Attic']) } }));
     await desk.edit();
-    await desk.page.locator('[data-testid="edit-snapshots"]').click();
+    await desk.more('snapshots');
     const button = (name: string) => desk.page.getByRole('button', { name, exact: true });
     for (const row of ['One', 'Two']) {
-      for (const what of ['Restore', 'Rename', 'Export', 'Delete']) {
-        await expect(button(`${what} ${row}`)).toHaveCount(1);
-      }
+      await expect(button(`Restore ${row}`)).toHaveCount(1);
+      await expect(button(`More for ${row}`)).toHaveCount(1);
     }
     await button('Restore One').click();
     await button('Restore Dashboard from this browser').click();
@@ -467,20 +534,66 @@ test.describe('replacing the dashboard on every device', () => {
   });
 });
 
+test.describe('two people who set up a new Realm at the same time', () => {
+  const foot = (device: Device) => device.page.locator('.ed-window__foot');
+  const button = (device: Device, name: string) => foot(device).getByRole('button', { name, exact: true });
+
+  const choose = (device: Device) =>
+    device.page.getByRole('button', { name: 'From a template: Choose' }).click();
+
+  test('the second one hears that there is a dashboard now, before anything is doubled', async ({
+    browser,
+  }) => {
+    // Two windows full of live panes, which a busy machine draws slowly.
+    test.slow();
+    const server = new FakeRealmServer();
+    const desk = track(await Device.open(browser, server));
+    const phone = track(await Device.open(browser, server, { width: 390, height: 844 }));
+    await choose(phone);
+    await expect(foot(phone)).toContainText('1 tab');
+    await choose(desk);
+    await button(desk, 'Create').click();
+    await expect.poll(() => names(server)?.length).toBe(1);
+
+    // On a phone the window covers all of the page, so it is the window that says it.
+    await expect(foot(phone)).toContainText('This dashboard was changed on another device.');
+    await expect(foot(phone)).toContainText('This would add 1 tab');
+    await expect(button(phone, 'Create')).toHaveCount(0);
+    // Whoever has gone on can still change the choice.
+    await button(phone, 'Go on').click();
+    await expect(button(phone, 'Add these as well')).toBeVisible();
+    await button(phone, 'Back').click();
+    await button(phone, 'Show it').click();
+    await expect(foot(phone)).toHaveCount(0);
+    await phone.expectTabs(names(server)!);
+    expect(server.revision).toBe(1);
+  });
+
+  test('whoever wants both gets both, and knows it', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    const desk = track(await Device.open(browser, server));
+    await choose(desk);
+    await expect(button(desk, 'Create')).toBeVisible();
+    server.storeFromElsewhere(dashboard(['Theirs']));
+    await button(desk, 'Add these as well').click();
+    await expect.poll(() => names(server)).toEqual(['Theirs', expect.any(String)]);
+  });
+});
+
 test.describe('the first save', () => {
   test('a new install just saves its first edit', async ({ browser }) => {
     const server = new FakeRealmServer();
     const desk = track(await Device.open(browser, server));
-    await desk.expectTabs(['Welcome', 'Showcase']);
+    await desk.expectTabs(['Home']);
     await expect(desk.bar).toHaveCount(0);
     await desk.edit();
     await desk.renameOpenTab('Kitchen');
     await expect(desk.status).toHaveText('Saved');
-    expect(names(server)).toEqual(['Kitchen', 'Showcase']);
+    expect(names(server)).toEqual(['Kitchen']);
     // Nothing of it in the browser's own keys.
     expect(await desk.stored(LOCAL_KEY)).toBeNull();
     const wall = track(await Device.open(browser, server));
-    await wall.expectTabs(['Kitchen', 'Showcase']);
+    await wall.expectTabs(['Kitchen']);
   });
 
   test('a dashboard in this browser moves with one button and stays where it was', async ({ browser }) => {
@@ -553,7 +666,7 @@ test.describe('the first save', () => {
     await expect(kitchen.page.getByRole('region', { name: 'Only in this browser' })).toContainText(
       'Dashboard from this browser',
     );
-    await kitchen.page.locator('.tile-modal__close').click();
+    await kitchen.page.getByRole('button', { name: 'Close', exact: true }).click();
     await kitchen.bar.getByRole('button', { name: 'Dismiss' }).click();
     await expect(kitchen.bar).toHaveCount(0);
     await kitchen.page.reload();
@@ -587,7 +700,7 @@ test.describe('the first save', () => {
     await kitchen.expectTabs(['Desk']);
     await kitchen.bar.getByRole('button', { name: 'Open Snapshots' }).click();
     await kitchen.page.getByRole('button', { name: 'Restore Dashboard from this browser' }).click();
-    await kitchen.page.getByRole('button', { name: 'Yes, restore' }).click();
+    await kitchen.page.getByRole('button', { name: 'Restore', exact: true }).click();
     await desk.expectTabs(['Kitchen new']);
     // Found and put back, so the message is done.
     await expect(kitchen.bar).toHaveCount(0);
@@ -605,17 +718,17 @@ test.describe('the first save', () => {
     );
     await tablet.expectTabs(['Shared']);
     await expect(tablet.bar).toContainText('Yours is kept in this browser.');
-    expect(everSaid(await tablet.frames(), /Attic|Welcome/)).toEqual([]);
+    expect(everSaid(await tablet.frames(), /Attic|How do you want to start/)).toEqual([]);
 
     await tablet.edit();
-    await tablet.page.locator('[data-testid="edit-snapshots"]').click();
+    await tablet.more('snapshots');
     const group = tablet.page.getByRole('region', { name: 'Only in this browser' });
     await expect(group.locator('.snap-row__title')).toHaveText([
       'Dashboard from this browser',
       'Before summer',
     ]);
     await group.getByRole('button', { name: 'Restore Dashboard from this browser' }).click();
-    await group.getByRole('button', { name: 'Yes, restore' }).click();
+    await group.getByRole('button', { name: 'Restore', exact: true }).click();
     await tablet.expectTabs(['Attic']);
     await expect.poll(() => names(server)).toEqual(['Attic']);
     expect(JSON.parse((await tablet.stored(LOCAL_KEY))!)).toEqual(old);
@@ -632,7 +745,9 @@ test.describe('without the integration', () => {
   async function look(page: Page) {
     await page.waitForTimeout(400);
     const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('fake-ha')));
-    return { keys: keys.sort(), text: await page.locator('.shell').innerText() };
+    const text = await page.locator('.shell').innerText();
+    // The demo has a page of samples as well. In a house there would be nothing on it.
+    return { keys: keys.sort(), text: text.replace(/\s+showcase(?=\s)/i, '') };
   }
 
   test('nothing is different, and nothing is said about it', async ({ browser, page: devPage }) => {
@@ -645,14 +760,17 @@ test.describe('without the integration', () => {
     await devPage.goto('/#/');
 
     for (const page of [inHa.page, oldHa.page, devPage]) {
-      await expect(page.locator('.tab-bar__label')).toHaveText(['Welcome', 'Showcase']);
-      await page.locator('.shell__edit-toggle').click();
-      await page.getByRole('button', { name: 'rename', exact: true }).click();
-      await page.getByRole('textbox', { name: 'rename tab' }).fill('Home');
+      await expect(page.locator('.tab-bar__label')).toHaveText(
+        page === devPage ? ['Home', 'Showcase'] : ['Home'],
+      );
+      await page.locator('[data-testid="edit-start"]').click();
+      await page.getByRole('button', { name: 'Rename tab' }).click();
+      await page.getByRole('textbox', { name: 'Name of the tab' }).fill('House');
       await page.keyboard.press('Enter');
+      await page.locator('[data-testid="edit-more"]').click();
       await page.locator('[data-testid="edit-snapshots"]').click();
       await expect(page.getByText('Only in this browser')).toHaveCount(0);
-      await page.locator('.tile-modal__close').click();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.locator('[data-testid="save-status"], [data-testid="storage-bar"]')).toHaveCount(0);
     }
     const expected = await look(devPage);
@@ -661,11 +779,11 @@ test.describe('without the integration', () => {
     expect(await look(oldHa.page)).toEqual(expected);
 
     const height = (page: Page) =>
-      page.locator('[data-testid="edit-banner"]').evaluate((el) => el.getBoundingClientRect().height);
+      page.locator('[data-testid="edit-dock"]').evaluate((el) => el.getBoundingClientRect().height);
     expect(await height(inHa.page)).toBe(await height(devPage));
 
     await inHa.page.reload();
-    await inHa.expectTabs(['Home', 'Showcase']);
+    await inHa.expectTabs(['House']);
     expect(everSaid(await inHa.frames(), /Waiting/)).toEqual([]);
     // The connection is none of its business either.
     await inHa.disconnect();
@@ -705,7 +823,7 @@ test.describe('no flash', () => {
     const frames = await desk.frames();
     expect(frames[0].tabs).toEqual(['Home', 'Garage']);
     for (const frame of frames) expect(frame.tabs).toEqual(['Home', 'Garage']);
-    expect(everSaid(frames, /Welcome|Old local|Waiting/)).toEqual([]);
+    expect(everSaid(frames, /How do you want|Old local|Waiting/)).toEqual([]);
   });
 
   test('a first visit holds an empty frame, then shows the shared dashboard', async ({ browser }) => {
@@ -721,7 +839,7 @@ test.describe('no flash', () => {
     const frames = await desk.frames();
     // Really held: the first frame has the shell and nothing in it.
     expect(frames[0]).toEqual({ tabs: [], text: '', canEdit: false });
-    expect(everSaid(frames, /Welcome|Showcase|Old local|Waiting/)).toEqual([]);
+    expect(everSaid(frames, /How do you want|Showcase|Old local|Waiting/)).toEqual([]);
   });
 
   test('a slow Home Assistant gets a line of text, and no more than that', async ({ browser }) => {
@@ -816,7 +934,7 @@ test.describe('on a phone', () => {
       );
     const sideways = () =>
       page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    const toolbar = () => page.locator('[data-testid="edit-banner"]').boundingBox();
+    const toolbar = () => page.locator('[data-testid="edit-dock"]').boundingBox();
 
     await phone.edit();
     await expect(phone.status).toHaveText('Saved');
@@ -837,13 +955,13 @@ test.describe('on a phone', () => {
     expect(await sideways()).toBe(0);
     await phone.bar.getByRole('button', { name: 'Choose' }).click();
     await expect(phone.dialog).toBeVisible();
-    expect(await tooSmall('.conflict-dialog button')).toEqual([]);
+    expect(await tooSmall('.ed-window button')).toEqual([]);
     await phone.dialog.getByRole('button', { name: /^Keep mine/ }).click();
     await expect(phone.status).toHaveText('Saved');
 
-    await page.locator('[data-testid="edit-snapshots"]').click();
-    await expect(page.locator('.snap-modal--shared')).toBeVisible();
-    expect(await tooSmall('.snap-modal button')).toEqual([]);
+    await phone.more('snapshots');
+    await expect(page.locator('.snap-save')).toBeVisible();
+    expect(await tooSmall('.ed-window button')).toEqual([]);
     expect(await sideways()).toBe(0);
   });
 

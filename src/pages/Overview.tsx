@@ -1,114 +1,93 @@
-import { useCallback, useState, type FC } from 'react';
+import { useCallback, useMemo, useState, type FC } from 'react';
 import {
-  Inspector,
-  Palette,
-  EditModeBanner,
-  TabBar,
   AlarmChips,
   AlarmsConfig,
-  SampleBrowser,
-  RemapEntitiesModal,
+  BuildHome,
+  Canvas,
+  EditDock,
+  Panel,
+  ReplaceDevices,
+  SampleOffer,
+  ShortcutSheet,
   SnapshotsModal,
-  StarterFromLiveModal,
+  StartPage,
   TILE_BY_TYPE,
-  removeTileWithUndo,
+  TabBar,
+  Templates,
   useEditorShortcuts,
   type LayoutItem,
 } from '../edit';
-import { useActiveTab, useDashboard, useDashboardActions, useIsEditing } from '../state';
+import { useActiveTab, useIsEditing } from '../state';
 import { StorageBar } from '../edit/StorageBar';
+import { setCanvas } from '../edit/canvas/canvasStore';
 import { ConflictDialog, useConflictDialog } from '../edit/ConflictDialog';
+import { AskHost } from '../edit/ui/AskHost';
+import { DrawnPane } from '../edit/DrawnPane';
+import { PageErrorBoundary } from '../edit/PageErrorBoundary';
 import { TileErrorBoundary } from '../components/TileErrorBoundary';
-import { DashboardGrid, type GridTile } from '../layout/DashboardGrid';
+import type { GridTile } from '../layout/DashboardGrid';
 
-export const Overview: FC = () => {
+// The windows of edit mode. One at a time.
+type Window = 'alarms' | 'templates' | 'replace' | 'snapshots' | 'home' | 'help';
+
+// Outside the component: the grid memoizes each pane on this function, so a new one would
+// draw every pane again on every frame of a resize.
+const renderPane = (item: GridTile) => {
+  const { type, props } = item as LayoutItem;
+  if (!TILE_BY_TYPE[type])
+    return <div className="grid-tile__missing">Realm no longer has this kind of pane: {type}</div>;
+  return (
+    <TileErrorBoundary tileType={type} settings={props}>
+      <DrawnPane type={type} props={props} />
+    </TileErrorBoundary>
+  );
+};
+
+export const Overview: FC = () => (
+  <PageErrorBoundary>
+    <Dashboard />
+  </PageErrorBoundary>
+);
+
+const Dashboard: FC = () => {
   const activeTab = useActiveTab();
   const isEditing = useIsEditing();
-  const selectedTileId = useDashboard((s) => s.selectedTileId);
-  const focusTileId = useDashboard((s) => s.focusTileId);
-  const { selectTile, duplicateTile, commitLayout } = useDashboardActions();
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [alarmsConfigOpen, setAlarmsConfigOpen] = useState(false);
-  const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [remapOpen, setRemapOpen] = useState(false);
-  const [snapshotsOpen, setSnapshotsOpen] = useState(false);
-  const [starterOpen, setStarterOpen] = useState(false);
+  const [open, setOpen] = useState<Window | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   const conflict = useConflictDialog();
-  const storageBar = { onChoose: conflict.open, onOpenSnapshots: () => setSnapshotsOpen(true) };
+  const storageBar = { onChoose: conflict.open, onOpenSnapshots: () => setOpen('snapshots') };
 
-  useEditorShortcuts({ onOpenPalette: useCallback(() => setPaletteOpen(true), []) });
-
-  const items = activeTab.items;
-
-  // Stable between renders: the grid memoizes each pane on this function, so
-  // an inline one would re-render every tile on every frame of a resize.
-  const renderTile = useCallback(
-    (item: GridTile) => {
-      const meta = TILE_BY_TYPE[item.type];
-      if (!meta) return <div className="grid-tile__missing">Unknown tile type: {item.type}</div>;
-      return (
-        <TileErrorBoundary
-          tileType={item.type}
-          isEditing={isEditing}
-          settings={(item as LayoutItem).props}
-          onSelect={() => selectTile(item.id)}
-          onDelete={() => removeTileWithUndo(item.id)}
-        >
-          {meta.render((item as LayoutItem).props)}
-        </TileErrorBoundary>
-      );
-    },
-    [isEditing, selectTile],
-  );
-
-  const selected = selectedTileId ? (items.find((i) => i.id === selectedTileId) ?? null) : null;
+  useEditorShortcuts(useMemo(() => ({ help: () => setOpen('help') }), []));
 
   return (
-    <div
-      className={[
-        'overview',
-        isEditing && 'overview--editing',
-        isEditing && selected && 'overview--inspecting',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
+    <div className={`overview${isEditing ? ' overview--editing' : ''}`}>
       <StorageBar place="page" {...storageBar} />
       <TabBar />
       <AlarmChips entityIds={activeTab.alarmEntities ?? []} />
-      <EditModeBanner
-        onAddTile={() => setPaletteOpen(true)}
-        onConfigureAlarms={() => setAlarmsConfigOpen(true)}
-        onOpenTemplates={() => setTemplatesOpen(true)}
-        onOpenRemap={() => setRemapOpen(true)}
-        onOpenSnapshots={storageBar.onOpenSnapshots}
-        onBuildFromHA={() => setStarterOpen(true)}
+      <SampleOffer />
+      <StartPage onBuild={() => setOpen('home')} onTemplates={() => setOpen('templates')} />
+      <Canvas renderTile={renderPane} />
+      <StorageBar place="screen" {...storageBar} />
+      <EditDock
+        onAddPane={() => setCanvas({ add: { from: 'house' }, panel: false })}
+        onOpenAlarms={() => setOpen('alarms')}
+        onOpenTemplates={() => setOpen('templates')}
+        onReplaceDevices={() => setOpen('replace')}
+        onOpenSnapshots={() => setOpen('snapshots')}
+        onBuildFromHome={() => setOpen('home')}
+        onOpenHelp={() => setOpen('help')}
         onChooseVersion={conflict.open}
       />
+      <Panel />
+
       {conflict.isOpen && <ConflictDialog onLater={conflict.later} />}
-      <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      <AlarmsConfig open={alarmsConfigOpen} onClose={() => setAlarmsConfigOpen(false)} />
-      <SampleBrowser open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
-      <RemapEntitiesModal open={remapOpen} onClose={() => setRemapOpen(false)} />
-      <SnapshotsModal open={snapshotsOpen} onClose={() => setSnapshotsOpen(false)} />
-      <StarterFromLiveModal open={starterOpen} onClose={() => setStarterOpen(false)} />
-
-      <DashboardGrid
-        items={items}
-        isEditing={isEditing}
-        selectedId={selectedTileId}
-        focusId={focusTileId}
-        onSelect={selectTile}
-        onCommit={commitLayout}
-        onDuplicate={duplicateTile}
-        onRemove={removeTileWithUndo}
-        tileName={(type) => TILE_BY_TYPE[type]?.name}
-        renderTile={renderTile}
-      />
-
-      <StorageBar place="screen" {...storageBar} />
-
-      {isEditing && selected && <Inspector item={selected} />}
+      <AlarmsConfig open={open === 'alarms'} onClose={close} />
+      {open === 'templates' && <Templates onClose={close} />}
+      {open === 'replace' && <ReplaceDevices onClose={close} />}
+      <SnapshotsModal open={open === 'snapshots'} onClose={close} />
+      {open === 'home' && <BuildHome onClose={close} />}
+      {open === 'help' && <ShortcutSheet onClose={close} />}
+      <AskHost />
     </div>
   );
 };

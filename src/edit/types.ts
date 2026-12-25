@@ -1,10 +1,7 @@
-// Edit-mode schema. Tile configs are JSON-serializable so the whole layout
-// can persist to localStorage (or HA frontend.set_user_data later) and be
-// re-rendered from config alone.
+// What a dashboard is made of, as it is saved: every pane is JSON and is drawn from that
+// alone.
 
-// Breakpoint keys mirror Overview's RGL breakpoints. Keep this in sync with
-// BREAKPOINTS/COLS in src/pages/Overview.tsx — values are not stored here
-// because RGL needs them at render time, not in saved layouts.
+// The widths of src/layout/grid.ts.
 export type Breakpoint = 'lg' | 'md' | 'sm' | 'xs';
 
 export interface BreakpointSlot {
@@ -17,37 +14,63 @@ export interface BreakpointSlot {
 export interface LayoutItem {
   id: string;
   type: string;
-  // iOS-style explicit grid coordinates. (x, y) is the top-left cell; (w, h)
-  // is the span in cells. These act as the canonical fallback and are what
-  // gets edited in "all breakpoints" mode (the default).
+  // The top left cell and the span, on the 12 columns of a desktop. That is the layout
+  // that is saved; narrower screens are worked out from it.
   x: number;
   y: number;
   w: number;
   h: number;
-  // Optional per-breakpoint overrides. When the active breakpoint has a
-  // matching slot, RGL uses it; otherwise the canonical x/y/w/h above apply.
-  // Layouts written before this field existed simply omit it and behave as
-  // they always did. Editing in "current breakpoint only" mode (future UI)
-  // will populate the matching slot here.
+  // The order somebody gave the panes on a narrow screen (src/layout/phoneOrder.ts).
   layouts?: Partial<Record<Breakpoint, BreakpointSlot>>;
-  // Legacy aliases (still readable from old saved configs during transition,
-  // but new code uses w/h above).
-  colSpan?: number;
-  rowSpan?: number;
   props: Record<string, unknown>;
 }
 
+// What a field of the panel is. All of them are words, numbers and choices: whatever a
+// prop looks like when it is saved, nobody writes it down as JSON.
 export type PropKind =
-  'entity' | 'entity-multi' | 'string' | 'number' | 'boolean' | 'icon' | 'select' | 'json' | 'rows';
+  | 'entity'
+  | 'string'
+  | 'number'
+  | 'boolean'
+  | 'icon'
+  | 'select'
+  | 'date' // a day, with or without a time
+  | 'limits' // warn and alarm, above and below
+  | 'words' // what to call a state, and how serious it is
+  | 'action' // an action of Home Assistant of somebody's own
+  | 'range' // from and to
+  | 'rows';
+
+// The kinds of lists, see panel/rowKinds.ts.
+export type RowKind =
+  'readings' | 'states' | 'zones' | 'people' | 'table' | 'cells' | 'watched' | 'extras' | 'flows' | 'hosts';
 
 export interface PropDescriptor {
   kind: PropKind;
   label: string;
   optional?: boolean;
-  domains?: string[]; // for entity pickers
-  options?: string[]; // for select
-  rowKind?: 'area' | 'multi-metric' | 'status-list' | 'irrigation' | 'presence' | 'simple-entities';
-  hint?: string;
+  domains?: string[]; // which entities make sense here
+  options?: ReadonlyArray<{ value: string | boolean; label: string }>; // of a select
+  rowKind?: RowKind;
+  // What the pane does as long as nobody says anything, in the empty field.
+  empty?: string;
+  // One line under the field, where the label cannot say it.
+  note?: string;
+  // Behind a number.
+  unit?: string;
+  // A switch that is on as long as nobody says otherwise.
+  on?: boolean;
+  // Where the panel shows it, when that is not where its kind would go (panel/plan.ts):
+  // first, because the pane is about nothing without it, or under More.
+  place?: 'first' | 'more';
+  // Short enough to share a line with the next one.
+  half?: boolean;
+  // Saying this takes back another one: with an address of its own a pane is no sample.
+  unsets?: string;
+  // How an older Realm says one of the options: this prop, set to true. The field shows it as
+  // that option, writes both, so that it still counts when somebody goes back to the older
+  // one, and takes both away.
+  older?: { prop: string; means: string };
 }
 
 export type PropsSchema = Record<string, PropDescriptor>;
@@ -55,41 +78,13 @@ export type PropsSchema = Record<string, PropDescriptor>;
 export interface TileMeta {
   type: string;
   name: string;
-  category: 'Visualization' | 'Control' | 'Info' | 'Group' | 'Homestead' | 'Misc';
   description: string;
   defaultColSpan: number;
-  // Rows a new pane of this type gets. Every registry entry sets it to one of
-  // the SIZE classes below (the interim defaults of docs/design/pane-evaluation.md
-  // 7.10). Optional only so a type added without it still lands somewhere sane
-  // (DEFAULT_FALLBACK_ROW_SPAN).
-  defaultRowSpan?: number;
+  // The size a new pane of this type gets, one of the classes below.
+  defaultRowSpan: number;
   defaultProps: Record<string, unknown>;
   schema: PropsSchema;
 }
-
-export const COL_SPAN_PRESETS = [
-  { label: 'XS', value: 2 },
-  { label: 'SM', value: 3 },
-  { label: 'MD', value: 4 },
-  { label: 'LG', value: 6 },
-  { label: 'XL', value: 8 },
-  { label: 'FULL', value: 12 },
-];
-
-// Heights in grid rows. A row is 20px plus an 8px gap, so a pane h rows tall
-// renders at 28h - 8 px (not 20h: the gaps between the rows it spans count).
-// Drag the corner resize handle for fine control; these are just convenient
-// snap-to-common-size shortcuts. They predate the size classes below and do
-// not line up with them (the Inspector moves to class buttons later).
-export const ROW_SPAN_PRESETS = [
-  { label: 'XS', value: 3 }, // 76px
-  { label: 'SM', value: 5 }, // 132px
-  { label: 'MD', value: 7 }, // 188px
-  { label: 'LG', value: 10 }, // 272px
-  { label: 'XL', value: 14 }, // 384px
-];
-
-export const DEFAULT_FALLBACK_ROW_SPAN = 7; // 188px when defaultRowSpan is unset
 
 // ---- Size classes (layout grammar, docs/design/pane-evaluation.md 5.2) -----
 //

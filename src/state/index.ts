@@ -9,10 +9,10 @@ import { useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
 import { pushToast } from '../components/toasts';
-import { noticeToast } from '../edit/storageCopy';
+import { noticeToast, repairedToast } from '../edit/storageCopy';
 import { uid } from '../hass/uid';
 import { createDashboardStore, type DashboardActions, type DashboardStore } from './dashboardStore';
-import { freshDefault, isShippedDefault } from './defaults';
+import { freshDefault, isShippedDefault, withoutOldDefaults } from './defaults';
 import { activeTabOf, type Tab } from './model';
 import { localDashboardStorage } from './storage';
 import { createDashboardSync } from './sync/dashboardSync';
@@ -26,7 +26,7 @@ let instance: StoreApi<DashboardStore> | null = null;
 // dashboard lives in this browser.
 const pageId = uid();
 export const dashboardSync = createDashboardSync({
-  local: localDashboardStorage,
+  local: withoutOldDefaults(localDashboardStorage),
   cache: createDeviceCache(() => window.localStorage, pageId),
   clock: {
     now: () => Date.now(),
@@ -44,7 +44,11 @@ export const dashboardSync = createDashboardSync({
 // to have finished evaluating.
 export function getDashboardStore(): StoreApi<DashboardStore> {
   if (!instance) {
-    instance = createDashboardStore({ storage: dashboardSync.storage, makeDefault: freshDefault });
+    instance = createDashboardStore({
+      storage: dashboardSync.storage,
+      makeDefault: freshDefault,
+      onRepaired: (moved, snapshot) => pushToast(repairedToast(moved, snapshot)),
+    });
     dashboardSync.attachStore(instance);
   }
   return instance;
@@ -75,6 +79,7 @@ export function useSyncState<T>(selector: (state: SyncState) => T): T {
 }
 export const useCanEdit = (): boolean => useSyncState((s) => s.canEdit);
 
+export { isUntouchedShowcase } from './defaults';
 export { activeTabOf, serialize, LAYOUT_VERSION } from './model';
 export type { DashboardState, LayoutSnapshot, Tab } from './model';
 export type { DashboardActions, DashboardStore, NewTileSpec, TilePatch } from './dashboardStore';

@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collides } from '../layout/grid';
 import { createMockStore } from '../hass/MockHass';
 import { findEntityIds } from './entityRemap';
-import {
-  SAMPLE_LAYOUTS,
-  homesteadOpsLayout,
-  showcaseLayout,
-  smartHomeStarterLayout,
-  welcomeLayout,
-} from './sampleLayouts';
+import { SAMPLE_LAYOUTS, homesteadOpsLayout, showcaseLayout, smartHomeStarterLayout } from './sampleLayouts';
 import { TILE_BY_TYPE, TILE_REGISTRY } from './tileRegistry';
 import { SIZE, type LayoutItem } from './types';
 
@@ -323,17 +317,6 @@ describe('Showcase template', () => {
       ['camera.front_porch', 'Front porch'],
       ['camera.backyard', 'Backyard'],
     ]);
-  });
-});
-
-describe('Welcome layout', () => {
-  // Not in the grammar yet: it uses HeaderTiles as 4-wide cards. Only the
-  // basics are checked until it is rebuilt.
-  it('stays in bounds with no overlaps', () => {
-    const items = welcomeLayout();
-    expect(overlaps(items)).toEqual([]);
-    expect(items.filter((i) => i.x < 0 || i.x + i.w > COLS).map(where)).toEqual([]);
-    expect(items.filter((i) => !TILE_BY_TYPE[i.type]).map(where)).toEqual([]);
   });
 });
 

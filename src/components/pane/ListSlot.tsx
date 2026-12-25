@@ -36,6 +36,8 @@ interface ListSlotProps<T> {
   more?: ((left: number) => string) | null;
   // A 16px line right under the last row: the axis of the strips in the rows.
   foot?: ReactNode;
+  // Px for the names in front of the strips, all the same. Left out, the usual ones.
+  namePx?: number;
 }
 
 // Mirrors --col-gap-split in tokens.css.
@@ -72,6 +74,7 @@ export function ListSlot<T>({
   heading,
   more: moreText = (left) => `+${left} more`,
   foot,
+  namePx,
 }: ListSlotProps<T>): ReactNode {
   const ref = useRef<HTMLDivElement | null>(null);
   // The Room and the columns as one string: a new object would be a new state on every
@@ -122,6 +125,7 @@ export function ListSlot<T>({
           '--list-cols': columns,
           // Filled down and then across, like a page.
           '--list-lines': down,
+          ...(namePx && { '--row-name-w': `${namePx}px` }),
         } as CSSProperties
       }
     >

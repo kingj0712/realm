@@ -1,0 +1,508 @@
+/* The fields of the panel (visual-language.md 9.5). Notes to self:
+   - 36px with a mouse, 48 with a finger. The label stands over its field, in words.
+   - A field with nothing in it says in gray what the pane does without it, so nobody has
+     to fill in what is right already. */
+
+.field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.field__label {
+  display: block;
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+.field__note {
+  display: block;
+  margin: var(--space-1h) 0 0;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+.field__id {
+  margin: var(--space-1h) 0 0;
+  overflow-wrap: anywhere;
+  font: var(--type-stamp);
+  color: var(--on-surface-muted);
+}
+.field > .ed-input,
+.field .ed-input--lines {
+  width: 100%;
+}
+.field__whole {
+  display: flex;
+}
+.panel .ed-input {
+  height: 36px;
+}
+.panel .ed-input--lines {
+  height: auto;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+.panel .ed-input.mono {
+  font: var(--type-stamp);
+}
+.ed-input[aria-invalid='true'] {
+  border-style: dashed;
+}
+
+/* ---- which thing it is about ---- */
+
+.ent-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ent {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  background: var(--bg-overlay-control);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+}
+.ent > svg {
+  flex: none;
+  color: var(--on-surface-muted);
+}
+.ent--empty {
+  min-height: 36px;
+  background: transparent;
+  color: var(--on-surface-muted);
+}
+.ent__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.ent__name,
+.ent__where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ent__name.mono {
+  font: var(--type-stamp);
+  line-height: var(--lh-20);
+}
+.ent__where {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+@media (hover: hover) {
+  .ent:hover {
+    background: var(--bg-overlay-hover);
+  }
+}
+
+/* The places of a machine: what it is for at the left, what stands there at the right. */
+.parts .field {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.parts .field__label {
+  float: left;
+  margin: 0;
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+
+/* ---- numbers and choices ---- */
+
+.num-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.num-field__input {
+  flex: 1;
+  width: 100%;
+  font: var(--type-value-sm);
+}
+.num-field__input::placeholder {
+  font: var(--type-body);
+}
+.num-field.has-unit .num-field__input {
+  padding-right: 72px;
+}
+.num-field__unit {
+  position: absolute;
+  top: 0;
+  right: var(--space-3);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+  pointer-events: none;
+}
+.sel-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.sel-field__input {
+  flex: 1;
+  width: 100%;
+  padding-right: 36px;
+  appearance: none;
+  cursor: pointer;
+}
+.sel-field > svg {
+  position: absolute;
+  top: 0;
+  right: var(--space-2);
+  height: 100%;
+  color: var(--on-surface-muted);
+  pointer-events: none;
+}
+.sel-field option {
+  background: var(--bg-overlay);
+  color: var(--on-surface);
+}
+.pair {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.pair > * {
+  flex: 1;
+  min-width: 0;
+}
+.pair > .pair__to {
+  flex: none;
+  font: var(--type-body);
+  color: var(--on-surface-muted);
+}
+
+.switch-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--on-surface);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+}
+.group__fields > .switch-field + .switch-field {
+  margin-top: 0;
+}
+.switch-field__track {
+  position: relative;
+  flex: none;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+}
+.switch-field__knob {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((var(--switch-w) - 6px) / 2);
+  background: var(--on-surface-muted);
+  border-radius: 1px;
+  transition: transform var(--motion-instant) var(--ease-standard);
+}
+.switch-field[aria-checked='true'] .switch-field__track {
+  background: var(--accent);
+  border-color: transparent;
+}
+.switch-field[aria-checked='true'] .switch-field__knob {
+  background: var(--accent-on);
+  transform: translateX(100%);
+}
+
+/* ---- name and icon ---- */
+
+.name-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.name-row .ed-input {
+  flex: 1;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: var(--bg-overlay-control);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+  cursor: pointer;
+}
+
+/* ---- limits ---- */
+
+/* The number of now stands over its place on the ruler, on the side with room. In the box of
+   the ruler and not above it: that is where the title of the group is. */
+.ruler {
+  position: relative;
+  padding-top: var(--space-6);
+}
+.ruler__now {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1h);
+  margin-left: -5px;
+  white-space: nowrap;
+}
+.ruler__now--left {
+  flex-direction: row-reverse;
+  margin-left: 5px;
+  transform: translateX(-100%);
+}
+.ruler__value {
+  font: var(--type-value-sm);
+}
+.ruler__says {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+.ruler__track {
+  position: relative;
+  height: 8px;
+  background: var(--bg-well);
+  border-radius: var(--radius-sm);
+}
+.ruler__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--ink-band);
+}
+.ruler__mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink-limit);
+}
+.ruler__pointer {
+  position: absolute;
+  top: -8px;
+  width: 0;
+  height: 0;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--on-surface);
+  border-bottom: 0;
+}
+.ruler__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+.ruler__ends .num-field {
+  width: 88px;
+}
+.ruler__ends .num-field:last-child .num-field__input {
+  text-align: right;
+}
+.limits__fields {
+  margin-top: var(--space-4);
+}
+.limits__heads,
+.limits__row {
+  display: grid;
+  grid-template-columns: 88px 1fr 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+.limits--low .limits__heads,
+.limits--low .limits__row {
+  grid-template-columns: 88px 1fr;
+}
+.limits__heads {
+  margin-bottom: var(--space-1);
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+.limits__row + .limits__row {
+  margin-top: var(--space-2);
+}
+.limits__what {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-body);
+}
+.limits__what > svg {
+  color: var(--on-surface-muted);
+}
+
+/* ---- words of a state ---- */
+
+.words__state {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+}
+.words__state + .words__state {
+  margin-top: var(--space-2);
+}
+
+/* ---- lists ---- */
+
+.rows__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.frow {
+  border-top: 1px solid var(--line-divider);
+}
+.frow:last-child {
+  border-bottom: 1px solid var(--line-divider);
+}
+.frow.is-held {
+  background: var(--accent-bg);
+}
+.frow__line {
+  display: flex;
+  align-items: center;
+}
+.frow__grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--on-surface-muted);
+  cursor: grab;
+  touch-action: none;
+}
+.frow__main {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--on-surface);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+}
+.frow__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.frow__fold {
+  display: flex;
+  flex: none;
+  color: var(--on-surface-muted);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.frow__fold.is-open {
+  transform: rotate(180deg);
+}
+.frow__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-2);
+  padding: var(--space-1) 0 var(--space-3) 28px;
+}
+.frow__fields > * {
+  grid-column: 1 / -1;
+}
+/* Two short ones share a line. */
+.frow__fields > .field--half {
+  grid-column: auto;
+}
+.frow__fields > .ed-link {
+  justify-self: start;
+  margin-block: 0;
+}
+.rows__add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-1h);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--accent);
+  font: var(--type-body);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .rows__add:hover {
+    background: var(--bg-overlay-control);
+  }
+}
+
+@media (pointer: coarse) {
+  /* Under 16px Safari zooms the page in. */
+  .panel .ed-input {
+    height: 48px;
+    font-size: 16px;
+  }
+  .ent--empty,
+  .switch-field,
+  .rows__add {
+    min-height: 48px;
+  }
+  .icon-btn {
+    width: 48px;
+    height: 48px;
+  }
+  .frow__grip {
+    width: 48px;
+    height: 48px;
+    margin-left: calc(-1 * var(--space-3));
+  }
+  .frow__main {
+    height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frow__fold,
+  .switch-field__knob {
+    transition: none;
+  }
+}

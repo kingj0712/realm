@@ -6,11 +6,15 @@
 // - Units are rendered exactly as HA sends them. kW is not KW, and the micro
 //   sign must never become a Greek capital Mu. No function here changes case.
 // - Order of precedence for decimals: the pane's own `precision` prop (the
-//   caller checks that, it is not in here), then HA's display_precision, then
-//   the device class and unit table, then the magnitude rule.
+//   caller checks that, it is not in here), then the device class and unit
+//   table, then the magnitude rule. HA's display_precision is a limit on them
+//   and not a wish: Home Assistant sends two for nearly everything by itself, and
+//   nothing says whether somebody meant it.
 // - The magnitude rule is decided ONCE per key and remembered. If it followed
 //   the live value, a reading that wanders across 100 would flip between
-//   "99.8" and "100" and the digits would jitter.
+//   "99.8" and "100" and the digits would jitter. The one exception is a
+//   reading that would come out as a zero: it gets finer digits until it is as
+//   large as it was before.
 import type { HassEntity } from '../types';
 import { intlLanguage, type FormatLocale } from './locale';
 
@@ -107,7 +111,19 @@ function magnitudeDecimals(reference: number): number {
 
 // Magnitude decisions, remembered for the life of the page. Key: caller's key
 // plus the unit, so a sensor that changes unit gets a fresh decision.
-const decided = new Map<string, number>();
+//
+// Note to self on `fine`: a meter that was at 132 when the page opened begins at 0.42 the next
+// day, and that is no zero. In the evening it is at 140 again and has to read as it did the day
+// before, and not as 140.00 on a tablet nobody ever reloads.
+interface Decided {
+  usual: number;
+  fine?: { reference: number; decimals: number };
+}
+const decided = new Map<string, Decided>();
+
+// Ten times another one, which no jitter ever is. Zero says nothing about the size.
+const isOtherSize = (size: number, known: number): boolean =>
+  size > 0 && (size * 10 < known || size > known * 10);
 
 export interface DecimalsInput {
   // What the decision is remembered under. An entity id for a state; an
@@ -116,7 +132,7 @@ export interface DecimalsInput {
   key: string;
   unit?: string | null;
   deviceClass?: string | null;
-  // hass.entities[id].display_precision. Wins over everything in here.
+  // hass.entities[id].display_precision. Never more than this.
   displayPrecision?: number | null;
   // What the magnitude rule measures. Leave it out and the first reading the
   // caller passes is used. For values shown side by side, pass the same
@@ -128,7 +144,8 @@ export function resolveDecimals(input: DecimalsInput): number {
   const { displayPrecision, unit, deviceClass, reference } = input;
   // Not remembered: the registry can change while the page is open, and the
   // new setting should show at once.
-  if (displayPrecision != null && Number.isFinite(displayPrecision)) return clampDecimals(displayPrecision);
+  if (displayPrecision != null && Number.isFinite(displayPrecision))
+    return Math.min(clampDecimals(displayPrecision), mostDecimals(input));
 
   const byClass = deviceClass ? DEVICE_CLASS_DECIMALS.get(deviceClass) : undefined;
   if (byClass != null) return byClass;
@@ -137,16 +154,73 @@ export function resolveDecimals(input: DecimalsInput): number {
 
   const cacheKey = `${input.key}|${unit ?? ''}`;
   const hit = decided.get(cacheKey);
-  if (hit != null) return hit;
+  const size = reference != null && Number.isFinite(reference) ? Math.abs(reference) : 0;
+  if (hit) {
+    const decimals = magnitudeDecimals(size);
+    const isLost = size > 0 && size < 0.5 * 10 ** -hit.usual;
+    if (size > 0 && decimals <= hit.usual) hit.fine = undefined;
+    else if (hit.fine ? isOtherSize(size, hit.fine.reference) : isLost)
+      hit.fine = { reference: size, decimals };
+    return hit.fine?.decimals ?? hit.usual;
+  }
   // Nothing to measure yet (no reading, text that is not a number, or a
   // plain 0): give the middle answer but do not remember it, so the first
   // real reading still gets to decide. Zero counts as "nothing" because it
   // has no magnitude: a rain gauge starts the day at 0, and remembering one
   // decimal from that printed 0.04 in as "0.0" for the rest of the session.
-  if (reference == null || !Number.isFinite(reference) || reference === 0) return 1;
-  const d = magnitudeDecimals(Math.abs(reference));
-  decided.set(cacheKey, d);
-  return d;
+  if (size === 0) return 1;
+  const usual = magnitudeDecimals(size);
+  decided.set(cacheKey, { usual });
+  return usual;
+}
+
+// What a reading has to say, for "34.00 min" and "46.20 psi": no decimal that was never
+// measured, and three figures at most. Both are remembered, or the digits would jitter: the
+// first reading says how large it is, and the longest one so far how fine.
+//
+// Notes to self, where three are not enough:
+// - Three decimals or more in Home Assistant are seldom a default. Somebody wants to see them:
+//   a specific gravity of 1.012, a price of 0.1234 for a kWh. A voltage and a frequency are
+//   about their last digit: 12.06 V is another battery than 12.1. So those have four.
+// - Under 1 the figures count from the first one that is not a zero. 0.0004 is not 0.000.
+// - The size is asked again when it is ten times another one: the meter after midnight.
+const measured = new Map<string, { reference: number; digits: number }>();
+const digitsOf = (n: number): number => (String(n).split('.')[1] ?? '').length;
+const FINE = new Set(['voltage', 'frequency']);
+
+function mostDecimals({ key, unit, deviceClass, reference, displayPrecision }: DecimalsInput): number {
+  // Prices have cents, also 12.50.
+  if (deviceClass === 'monetary' || isCurrency(unit)) return MAX_DECIMALS;
+  if (reference == null || !Number.isFinite(reference)) return MAX_DECIMALS;
+  const cacheKey = `${key}|${unit ?? ''}`;
+  const known = measured.get(cacheKey);
+  const size = Math.abs(reference);
+  const isOther = !known?.reference || isOtherSize(size, known.reference);
+  const now = {
+    reference: isOther ? size : known.reference,
+    digits: Math.max(known?.digits ?? 0, digitsOf(reference)),
+  };
+  measured.set(cacheKey, now);
+  const figures = (displayPrecision ?? 0) > 2 || FINE.has(deviceClass ?? '') ? 4 : 3;
+  // Where the first figure stands: 2 for 132, 0 for 1.5, -4 for 0.0004.
+  const first = now.reference > 0 ? Math.floor(Math.log10(now.reference)) : -1;
+  // What everything of a kind has, it has as well: 46.0 psi beside 46.2.
+  const usual =
+    (deviceClass ? DEVICE_CLASS_DECIMALS.get(deviceClass) : undefined) ??
+    (unit ? UNIT_DECIMALS.get(unit) : undefined) ??
+    0;
+  return Math.max(usual, Math.min(Math.max(0, figures - 1 - first), now.digits));
+}
+
+// "USD", "EUR", "$": not every price has the class that says it is one.
+let currencies: ReadonlySet<string> | null = null;
+function isCurrency(unit: string | null | undefined): boolean {
+  if (!unit) return false;
+  if (/^\p{Sc}$/u.test(unit)) return true;
+  if (!/^[A-Z]{3}$/.test(unit)) return false;
+  // RPM and AQI are three letters as well.
+  currencies ??= new Set(Intl.supportedValuesOf?.('currency') ?? ['USD', 'EUR', 'GBP', 'CAD', 'AUD']);
+  return currencies.has(unit);
 }
 
 export interface EntityDecimalsOptions {
@@ -185,6 +259,7 @@ export function decimalsFor(entity: HassEntity, opts: EntityDecimalsOptions = {}
 // For tests only: forget every magnitude decision.
 export function resetDecimalsCache(): void {
   decided.clear();
+  measured.clear();
 }
 
 // Which separators to use, following the Number format setting in the HA
@@ -231,6 +306,12 @@ function numberFormatter(decimals: number, locale?: FormatLocale): Intl.NumberFo
     numberFormatters.set(key, formatter);
   }
   return formatter;
+}
+
+// The sign between a number and its decimals: "." or ",".
+export function decimalSign(locale?: FormatLocale): string {
+  const parts = numberFormatter(1, locale).formatToParts(1.5);
+  return parts.find((part) => part.type === 'decimal')?.value ?? '.';
 }
 
 // A number with exactly `decimals` decimals, in the user's number format.

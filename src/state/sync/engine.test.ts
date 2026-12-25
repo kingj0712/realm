@@ -1648,6 +1648,177 @@ describe('snapshots', () => {
   });
 });
 
+describe('a dashboard that was lost, and counts from one again', () => {
+  // Two windows of one browser, which share what the device remembers.
+  it('is not written over by a window that still has edits on the old one', async () => {
+    const area = memoryArea();
+    const first = await openSaved({ area });
+    await first.link.drop();
+    first.engine.edit(doc('mine'));
+    const second = createDeviceCache(() => area, 'second window');
+    second.saveKnown({ revision: 1, doc: doc('made anew') });
+    const again = open({ area });
+    await again.connect();
+    expect(again.screen()).toBe('mine');
+    await again.link.stored(1, doc('made anew'));
+    await again.clock.pass(60_000);
+    expect(again.phase()).toBe('conflict');
+    expect(again.link.saves).toHaveLength(0);
+  });
+});
+
+describe('a version that is what this page started from', () => {
+  // The answer to a save got lost, another device took the new pane out again, and this page
+  // cannot know: to it, it looks as if nobody had done anything.
+  it('stays a question, because somebody may have taken out what was saved here', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    page.engine.edit(doc('mine'));
+    await page.clock.pass(SAVE_DELAY_MS);
+    expect(page.link.saves).toHaveLength(1);
+    await page.link.drop();
+    page.engine.setEditing(false);
+    await page.link.comeBack();
+    await page.link.stored(3, doc('one'));
+    await page.clock.pass(60_000);
+    expect(page.phase()).toBe('conflict');
+    expect(page.link.saves).toHaveLength(1);
+    await page.engine.resolveConflict('theirs');
+    expect(page.screen()).toBe('one');
+    expect(page.link.saves).toHaveLength(1);
+  });
+
+  it('is what somebody gets who has chosen the other one, also when it changes on the way', async () => {
+    const page = await openSaved();
+    page.engine.edit(doc('mine'));
+    await page.link.stored(2, doc('theirs'));
+    page.link.holdSnapshots = true;
+    const answer = page.engine.resolveConflict('theirs');
+    await settled();
+    await page.link.stored(3, doc('one'));
+    page.link.releaseSnapshot!();
+    await answer;
+    await page.clock.pass(SAVE_DELAY_MS);
+    expect(page.link.saves).toHaveLength(0);
+  });
+});
+
+describe('two dashboards in which only the ids are different', () => {
+  const made = (...ids: string[]): DashboardState => ({
+    ...doc('Home'),
+    tabs: ids.map((id) => ({ id, name: 'Home', items: [tile(`${id}-pane`)], alarmEntities: [] })),
+    activeTabId: ids[0],
+  });
+
+  it('are one, and nobody is asked to choose', async () => {
+    const page = await openSaved();
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs'));
+    expect(page.phase()).toBe('saved');
+    expect(page.engine.document()!.tabs[0].id).toBe('theirs');
+    expect(page.link.saves).toHaveLength(0);
+    expect(page.link.snapshotCalls).toHaveLength(0);
+  });
+
+  it('wait until nobody is editing, and until then nothing is said about it', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs'));
+    expect(page.engine.getState()).toMatchObject({ phase: 'saved', unsaved: false, newerWaiting: false });
+    // The panes under the hand would be others.
+    expect(page.engine.document()!.tabs[0].id).toBe('mine');
+    await page.link.drop();
+    expect(page.phase()).toBe('offline');
+    await page.link.comeBack();
+    await page.link.stored(2, made('theirs'));
+    page.engine.setEditing(false);
+    expect(page.phase()).toBe('saved');
+    expect(page.engine.document()!.tabs[0].id).toBe('theirs');
+    expect(page.link.saves).toHaveLength(0);
+  });
+
+  it('are two again with the next edit, and what each of them did is told from the same start', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs'));
+    page.engine.edit(made('mine', 'more'));
+    expect(page.phase()).toBe('conflict');
+    expect(page.engine.base()).toMatchObject(doc('one'));
+    await page.clock.pass(60_000);
+    expect(page.link.saves).toHaveLength(0);
+  });
+
+  it('are two when anything else is different', async () => {
+    const page = await openSaved();
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs', 'and another'));
+    expect(page.phase()).toBe('conflict');
+  });
+});
+
+describe('the snapshot nobody asked for', () => {
+  const auto = (n: number): LayoutSnapshot => ({
+    id: `before-edit-${n}`,
+    name: 'Before edit',
+    createdAt: '2026-12-24T10:00:00.000Z',
+    state: doc(`${n}`),
+  });
+  const five = [5, 4, 3, 2, 1].map(auto);
+  const next = [auto(6), ...five.slice(0, 4)];
+  const calls = (page: { link: ManualLink }) =>
+    page.link.snapshotCalls.map(([name, data]) => `${name} ${(data as { id: string }).id}`);
+
+  it('makes room for the next one before that is sent', async () => {
+    const page = await openSaved();
+    await page.link.say({ type: 'snapshots', snapshots: five });
+    page.link.holdSnapshots = true;
+    page.engine.editSnapshots(next);
+    await settled();
+    // With 50 in the list the new one would be refused while the old one still stands there.
+    expect(calls(page)).toEqual(['delete before-edit-1']);
+    page.link.releaseSnapshot!();
+    await settled();
+    expect(calls(page)).toEqual(['delete before-edit-1', 'save before-edit-6']);
+    expect(page.notices).toEqual([]);
+  });
+
+  it('is not talked about when another device has already taken the old one out', async () => {
+    const page = await openSaved();
+    await page.link.say({ type: 'snapshots', snapshots: five });
+    page.link.refuseSnapshots = 'not_found';
+    page.engine.editSnapshots(next);
+    await settled();
+    expect(calls(page)).toEqual(['delete before-edit-1', 'save before-edit-6']);
+    expect(page.notices).toEqual([]);
+  });
+
+  it('nor without a connection, where the new one stays in this browser', async () => {
+    const page = await openSaved();
+    await page.link.say({ type: 'snapshots', snapshots: five });
+    await page.link.drop();
+    page.engine.editSnapshots(next);
+    await settled();
+    expect(page.notices).toEqual([]);
+    expect(page.snapshots()).toHaveLength(5);
+    expect(
+      createDeviceCache(() => page.area, 'x')
+        .loadCopies()
+        .map((s) => s.id),
+    ).toEqual(['before-edit-6']);
+  });
+
+  it('is like any other when somebody deletes it', async () => {
+    const page = await openSaved();
+    await page.link.say({ type: 'snapshots', snapshots: five });
+    page.link.refuseSnapshots = 'not_found';
+    page.engine.editSnapshots(five.slice(1));
+    await settled();
+    expect(page.notices).toEqual([{ type: 'snapshot-unchanged', code: 'not_found' }]);
+  });
+});
+
 describe('storage that is blocked or full', () => {
   it('works from memory when storage is blocked', async () => {
     const page = open({ area: memoryArea({ blocked: true }) });
@@ -1677,6 +1848,14 @@ describe('storage that is blocked or full', () => {
     expect(again.screen()).toBe('two');
     await again.link.stored(5, doc('one'));
     expect(again.link.saves[0].base).toBe(5);
+
+    // The same number with something else in it: Home Assistant lost the dashboard, and somebody
+    // has made another one. The number says nothing then.
+    const lost = open({ area });
+    await lost.connect();
+    await lost.link.stored(5, doc('made anew'));
+    expect(lost.phase()).toBe('conflict');
+    expect(lost.link.saves).toHaveLength(0);
 
     // Any other revision, higher or lower, cannot be written over unasked.
     for (const revision of [7, 3]) {
