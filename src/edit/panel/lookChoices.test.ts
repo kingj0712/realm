@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sampleHouse } from '../../house';
+import { sampleHouse, type House } from '../../house';
+import { smallHouse } from '../../house/fixtures';
 import { firstLook, specOf, LOOKS } from '../looks';
 import { classOf } from '../canvas/sizes';
 import { holdOn, keptOf, lookChoices } from './lookChoices';
@@ -31,6 +32,18 @@ describe('other looks for a pane', () => {
     );
     // A list has everything in it already.
     expect(names(paneOf('Boiler')).every((name) => !name.includes(' of '))).toBe(true);
+  });
+
+  it('is about the water of a pump, and not about its spare battery', () => {
+    const pump = (has: readonly string[]) =>
+      smallHouse({ Basement: { 'Sump pump': ['binary_sensor | High water | off | moisture', ...has] } });
+    const about = (home: House) =>
+      lookChoices(specOf(firstLook(home.devices[0], home)!), home).flatMap((c) => c.about?.short ?? []);
+    const battery = 'sensor | Backup battery | 100 | battery % m';
+    const both = about(pump([battery, 'sensor | Pit level | 8 | distance in m']));
+    expect(new Set(both)).toEqual(new Set(['Pit level']));
+    expect(both.length).toBeGreaterThan(2);
+    expect(new Set(about(pump([battery])))).toEqual(new Set(['Backup battery']));
   });
 
   it('gives every one as a pane that can be put on the page', () => {

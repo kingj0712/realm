@@ -11,7 +11,7 @@ import {
   type Kept,
   type Look,
 } from '../looks';
-import { interestOf } from '../looks/about';
+import { interestOf, isBattery } from '../looks/about';
 import type { LayoutItem } from '../types';
 
 export interface LookChoice {
@@ -43,8 +43,11 @@ export function lookChoices(item: Item, house: House, kept?: Kept): LookChoice[]
   // A list or a machine has them in it already.
   if (own.members || own.slots.length > 0) return choices;
   const known = new Set(choices.map(({ look }) => look));
-  const others = alsoOnDevice(item, house)
-    .filter((thing) => !thing.category && thing.reported)
+  const all = alsoOnDevice(item, house).filter((thing) => !thing.category && thing.reported);
+  // The spare battery of a pump is not what somebody wants a dial of, unless it is all
+  // there is.
+  const better = all.filter((thing) => !isBattery(thing));
+  const others = (better.length > 0 ? better : all)
     .sort((a, b) => interestOf(b) - interestOf(a))
     .slice(0, MOST_OTHERS);
   for (const other of others) {

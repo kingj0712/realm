@@ -8,7 +8,7 @@ import { LOW_MARKS, type Thresholds, type ThresholdSide } from '../../components
 import type { House } from '../../house';
 import { sameJson } from '../../state/sync/content';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
-import { deviceOf } from './about';
+import { deviceOf, interestOf } from './about';
 import { fillList, listOfDevice, partsFor, sizesOf } from './fill';
 import { membersOf } from './pane';
 import { iconFor } from './scales';
@@ -193,7 +193,10 @@ export function carry(
   const candidates = [main, ...Object.values(kept.parts).flatMap((id) => house.things.get(id) ?? [])];
   const about =
     candidates.find((thing) => to.main!(thing, house) > 0) ??
-    device?.things.find((thing) => to.main!(thing, house) > 0);
+    // Else what somebody looks at on the device, and not what comes first in the alphabet.
+    device?.things
+      .filter((thing) => to.main!(thing, house) > 0)
+      .sort((a, b) => interestOf(b) - interestOf(a))[0];
   if (!about) return null;
 
   const parts = partsFor(to, about, house);
