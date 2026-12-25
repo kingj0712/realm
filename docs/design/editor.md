@@ -195,7 +195,7 @@ onPointerDown={(e) =>
 onClick={() => placeNext(spec)}       // the same without a pointer
 ```
 
-`placePane(spec, place.landing)` and `placeSection(panes, place.before)` put it there. The element needs the class `drag-source` and has to stay in the page while it is held: hide a panel, do not take it down.
+`placePane(spec, place.landing)` and `placeSection(panes, place.before)` put it there. Without a pointer an area goes to `placeSection(panes, edgeAfterSelected())`. The element needs the class `drag-source` and has to stay in the page while it is held: hide a panel, do not take it down.
 
 ## 9. What goes
 

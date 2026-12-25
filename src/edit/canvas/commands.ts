@@ -288,6 +288,14 @@ export function placeNext(spec: NewTileSpec): string {
   return id;
 }
 
+// Where a section goes without a pointer: after the one the selected pane is in, or at the
+// end. For placeSection.
+export function edgeAfterSelected(): string | null {
+  const sections = sectionsOf(openItems(), COLS);
+  const own = sectionOf(sections, store().selectedIds.at(-1) ?? '');
+  return (own && sections[sections.indexOf(own) + 1]?.header?.id) ?? null;
+}
+
 // A whole section, header first, in front of the one with this header or at the end.
 // Its rows count from 0.
 export function placeSection(panes: readonly LayoutItem[], before: string | null): void {

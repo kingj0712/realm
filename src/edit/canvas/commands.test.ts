@@ -8,6 +8,7 @@ import { canvasStore } from './canvasStore';
 import {
   copySelected,
   duplicateSelected,
+  edgeAfterSelected,
   moveInOrder,
   moveSelected,
   moveSelectedToTab,
@@ -165,6 +166,15 @@ describe('something new', () => {
     const id = placeNext(spec);
     expect(at(id)).toEqual([0, 12, 3, 4]);
     expect(canvasStore.getState().goTo).toEqual({ id });
+  });
+
+  it('a section goes after the one the selected pane is in, for the keyboard', () => {
+    actions.selectTile('b');
+    expect(edgeAfterSelected()).toBe('H2');
+    actions.selectTile('e');
+    expect(edgeAfterSelected()).toBeNull();
+    actions.selectTile(null);
+    expect(edgeAfterSelected()).toBeNull();
   });
 
   it('a section goes in front of another, or to the end', () => {
