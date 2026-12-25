@@ -240,14 +240,14 @@ export function foundRows(house: House, query: string, keep: Keep = null): Row[]
   const floors = new Map(house.floors.map((floor) => [floor.id, floor.name]));
   const head = (text: string): Row => ({ kind: 'head', key: `found ${text}`, level: 1, text });
   const rows: Row[] = [];
-  if (found.areas.length > 0) {
-    rows.push(head('Rooms'));
-    for (const area of found.areas) {
-      const where = area.floorId ? floors.get(area.floorId) : undefined;
-      const count = areaRows(area, new Set(), keep).count;
-      rows.push({ kind: 'area', key: `found area ${area.id}`, level: 1, area, isOpen: false, count, where });
-    }
-  }
+  // Home Assistant comes with three empty rooms, and of those there is nothing to add.
+  const rooms = found.areas.flatMap((area): Row[] => {
+    const { count } = areaRows(area, new Set(), keep);
+    const where = area.floorId ? floors.get(area.floorId) : undefined;
+    const key = `found area ${area.id}`;
+    return count > 0 ? [{ kind: 'area', key, level: 1, area, isOpen: false, count, where }] : [];
+  });
+  if (rooms.length > 0) rows.push(head('Rooms'), ...rooms);
   if (devices.length > 0) {
     rows.push(head('Devices'));
     for (const device of devices) {

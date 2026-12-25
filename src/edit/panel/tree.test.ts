@@ -115,6 +115,9 @@ describe('a search', () => {
 
   it('says so when there is nothing', () => {
     expect(drawn(foundRows(house, ' submarine '))).toEqual(['Nothing found for "submarine"']);
+    // Nor of a room with nothing in it.
+    const areas = [...house.areas, { id: 'sauna', name: 'Sauna', devices: [], things: [] }];
+    expect(drawn(foundRows({ ...house, areas }, 'sauna'))).toEqual(['Nothing found for "sauna"']);
   });
 });
 

@@ -68,6 +68,45 @@ test('somebody with nothing has a dashboard of the house in two presses', async 
   await wall.expectTabs(['Home', 'Devices', 'Showcase']);
 });
 
+test('a room somebody fills in Home Assistant is there to add at once', async ({ open }) => {
+  await store(dashboard(['Home']));
+  const [desk, wall] = [await open(), await open()];
+  const { page } = desk;
+  await desk.edit();
+  await page.locator('[data-testid="edit-add-tile"]').click();
+  await page.getByRole('searchbox', { name: 'Search your home' }).fill('kitchen');
+  const room = page.locator('.panel--add .hrow--area', { hasText: 'Kitchen' });
+  // The rooms Home Assistant comes with are empty, and there is nothing to add of those.
+  await expect(page.locator('.panel--add .hrow').first()).toBeVisible();
+  await expect(room).toHaveCount(0);
+
+  const socket = await Socket.open('admin');
+  const all = await socket.call<Array<{ id: string; name: string | null }>>('config/device_registry/list');
+  const moved = all.filter(({ name }) => name === 'Kitchen Lights' || name === 'Kitchen Window');
+  expect(moved).toHaveLength(2);
+  const moveTo = async (area_id: string | null) => {
+    for (const { id } of moved)
+      await socket.call('config/device_registry/update', { device_id: id, area_id });
+  };
+  await moveTo('kitchen');
+  try {
+    // Without a reload, in the open list. They come one after the other.
+    await expect(room).toContainText('2 items');
+    await page.getByRole('button', { name: 'Add Kitchen', exact: true }).first().click();
+    await expect(page.locator('.sel-card')).toContainText('Section, 2 panes');
+    await expect(desk.status).toHaveText('Saved');
+    await desk.shot('02-a-room-added');
+    // Named by the room, and there on the other screen, with the real things in them.
+    await expect(wall.page.locator('.header-tile', { hasText: 'Kitchen' })).toBeVisible();
+    await expect(wall.page.locator('.grid-tile')).toHaveCount(5);
+    await expect(wall.page.locator('.tile__label').filter({ hasText: /^(Lights|Window)$/ })).toHaveCount(2);
+  } finally {
+    await moveTo(null);
+    socket.close();
+  }
+  await expect(room).toHaveCount(0);
+});
+
 test('two devices show one dashboard, and each keeps its own tab', async ({ open }) => {
   await store(dashboard(['Home', 'Garage']));
   const desk = await open();
@@ -146,11 +185,14 @@ test('snapshots are kept, renamed and deleted for everyone', async ({ open }) =>
   await desk.shot('06-snapshots');
 
   const row = desk.page.locator('.snap-row').first();
-  await row.getByRole('button', { name: /rename/i }).click();
+  const more = row.getByRole('button', { name: /^More for/ });
+  await more.click();
+  await desk.page.locator('.ed-popover').getByText('Rename').click();
   await row.getByRole('textbox').fill('After the party');
   await row.getByRole('textbox').press('Enter');
   await expect.poll(async () => (await names())[0]).toBe('After the party');
-  await row.getByRole('button', { name: /delete/i }).click();
+  await more.click();
+  await desk.page.locator('.ed-popover').getByText('Delete').click();
   await row.getByRole('button', { name: /^yes/i }).click();
   await expect.poll(async () => (await shared()).snapshots.length).toBe(count);
 });
