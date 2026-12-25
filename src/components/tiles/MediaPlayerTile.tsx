@@ -359,10 +359,13 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
             </div>
           ) : undefined
         }
+        // In half a phone it leaves the title two lines, and one word none: PLAYI...
         graphic={
-          <div className="media-slot" style={{ width: artPx, height: artPx }}>
-            <Art entity={entity} />
-          </div>
+          track || w !== 'narrow' ? (
+            <div className="media-slot" style={{ width: artPx, height: artPx }}>
+              <Art entity={entity} />
+            </div>
+          ) : undefined
         }
         flex={
           cls === 'W' && progress && roomForProgress ? (
@@ -394,7 +397,9 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
               )}
               {!off && progressOf(true)}
               {off ? power : transport(false)}
-              {!off && level != null && <Named name="Volume">{volume(true)}</Named>}
+              {!off && level != null && mediaCan(entity, 'volume') && (
+                <Named name="Volume">{volume(true)}</Named>
+              )}
               {hasSources(entity) && sources(true)}
               {!off && turnOff && (
                 <div className="control-row">

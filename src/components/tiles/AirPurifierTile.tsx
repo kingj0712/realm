@@ -38,6 +38,7 @@ import {
   readingOf,
   switchCommand,
   useCommand,
+  useHeld,
   useLampLead,
   usePaneSize,
   usePaneValue,
@@ -59,6 +60,7 @@ interface AirPurifierTileProps {
 }
 
 const BUCKETS = 96;
+const NONE: readonly never[] = [];
 const percent = (v: number) => `${v}%`;
 
 // "Auto at 50%", "Fan at 50%", "Purifier off".
@@ -102,7 +104,11 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
 
   const fan = machine.missing ? null : machine.entity;
   const grade = reading && gradeOf(reading.value);
-  const machineText = draft != null ? `Fan to ${percent(draft)}` : fan ? fanText(fan) : 'Purifier offline';
+  // With no number for the air the hero is its Off, and the line says since when.
+  const { line: since } = useHeld(fan, NONE, env.locale);
+  const resting = !reading && fan?.state === 'off' && since;
+  const machineText =
+    draft != null ? `Fan to ${percent(draft)}` : resting || (fan ? fanText(fan) : 'Purifier offline');
   const wordHere = cls !== 'S' && roomForWord;
   const line = wordHere || !grade ? machineText : `${grade}, ${lower(machineText)}`;
   const roomForTrend = useRoomBeside({ value: reading?.text ?? '', unit }, lead, 132, line);

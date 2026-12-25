@@ -348,7 +348,11 @@ describe('vacuum', () => {
     // Stop and return home, but no pause and no locate.
     expect(labels('cleaning', 8 + 16)).toEqual(['Stop', 'Dock']);
     expect(labels('error', 8 + 16)).toEqual(['Dock']);
-    expect(labels('error', 0)).toEqual(['Clean']);
+    // It can start, and that is all.
+    expect(labels('error', 8192)).toEqual(['Clean']);
+    // One that only reports. Home Assistant refused the Clean it had.
+    expect(labels('docked', 0)).toEqual([]);
+    expect(labels('error', 0)).toEqual([]);
   });
 });
 
