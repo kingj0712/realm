@@ -13,7 +13,8 @@
 // - The magnitude rule is decided ONCE per key and remembered. If it followed
 //   the live value, a reading that wanders across 100 would flip between
 //   "99.8" and "100" and the digits would jitter. The one exception is a
-//   reading that would come out as a zero, for as long as it is that small.
+//   reading that would come out as a zero: it gets finer digits until it is as
+//   large as it was before.
 import type { HassEntity } from '../types';
 import { intlLanguage, type FormatLocale } from './locale';
 
