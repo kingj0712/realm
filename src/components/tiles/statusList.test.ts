@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planList, readPlan, rollUp, whichOnes, type ListItem } from './statusList';
+import { agesFit, planList, readPlan, rollUp, whichOnes, type ListItem } from './statusList';
 
 const item = (name: string, active: boolean, extra: Partial<ListItem> = {}): ListItem => ({
   id: name,
@@ -96,9 +96,23 @@ describe('planList', () => {
     // Half a page on a 1024 screen, and on a 1160 one.
     expect(plan(492, 216, 4)).toMatchObject({ hero: true, rowPx: 32, strip: 'none' });
     expect(plan(560, 216, 4).strip).toBe('middle');
-    // One column there, so the rows get lower before any of them is dropped.
-    expect(plan(492, 216, 7).rowPx).toBe(24);
-    expect(plan(680, 216, 7, false).rowPx).toBe(32);
+  });
+
+  it('is one column as long as every row fits in it', () => {
+    // The names of six alarms in the first pane of the first page.
+    expect(plan(680, 216, 6, false)).toMatchObject({ rowPx: 24, columns: 1 });
+    expect(plan(680, 216, 8, false)).toMatchObject({ rowPx: 20, columns: 1 });
+    // Two would be of 156px there, so the ones that matter are shown and the rest counted.
+    expect(plan(680, 216, 12, false)).toMatchObject({ rowPx: 24, columns: 1 });
+    // Across the page there is room for them beside each other.
+    expect(plan(1368, 216, 12, false)).toMatchObject({ rowPx: 32, columns: 3 });
+  });
+
+  it('leaves out how long before a name is cut', () => {
+    const rows = ['Basement smoke', 'Summer kitchen leak'].map((name) => item(name, false));
+    expect(agesFit(rows, { w: 680, h: 216 }, 1)).toBe(true);
+    expect(agesFit(rows, { w: 230, h: 216 }, 1)).toBe(false);
+    expect(agesFit([item('Door', false)], { w: 230, h: 216 }, 1)).toBe(true);
   });
 
   it('draws none without history', () => {

@@ -6,7 +6,22 @@ import { describeMissing } from '../../format/missing';
 import { capital } from '../../format/text';
 import type { GlyphKind } from '../pane';
 import { fitLine } from '../pane/fitLine';
-import { FRAME, FRAME_SHORT, GROUP_GAP, NUMERAL_PX, roomUnderLead, columnsAtL, stripsFit } from '../pane/fit';
+import {
+  COL_GAP,
+  FRAME,
+  FRAME_SHORT,
+  GROUP_GAP,
+  INSET_X,
+  LEAD_MIN,
+  NUMERAL_PX,
+  capsWidth,
+  lineWidth,
+  listWidth,
+  nameWidth,
+  roomUnderLead,
+  stripsFit,
+} from '../pane/fit';
+import { columnsThatFit } from '../pane/rows';
 
 export interface ListItem {
   id: string;
@@ -105,7 +120,18 @@ export interface ListPlan {
   // The last day of every row: in the line (wide panes), under it (tall narrow
   // ones), or not at all.
   strip: 'middle' | 'below' | 'none';
+  // More than one only where one is not long enough for all of them.
+  columns: number;
 }
+
+// Px a column of names needs. In 156px "Basement smoke" was "Basem...", with ninety empty
+// ones under it.
+export const COLUMN_PX = 260;
+const COLUMN_GAP = 32;
+// In a strip of three lines every row counts, so there a name may be cut for one more.
+export const STRIP_COLUMN_PX = 180;
+export const stripHolds = (box: PaneBox, count: number, columnPx: number): boolean =>
+  columnsThatFit(box.w - 2 * INSET_X - COL_GAP - LEAD_MIN, columnPx, COLUMN_GAP) * 3 >= count;
 
 const AXIS = 16;
 
@@ -115,8 +141,12 @@ const AXIS = 16;
 export function planList(box: PaneBox, count: number, known: boolean): string {
   const history = known && stripsFit(box);
   const { cls, h } = paneSizeFor(box.w, box.h);
-  const plan = (head: 'full' | 'hero' | 'none', rowPx: number, strip: ListPlan['strip'] = 'none') =>
-    `${head}|${rowPx}|${strip}`;
+  const plan = (
+    head: 'full' | 'hero' | 'none',
+    rowPx: number,
+    strip: ListPlan['strip'] = 'none',
+    columns = 1,
+  ) => `${head}|${rowPx}|${strip}|${columns}`;
   if (cls === 'S') return plan('full', 0);
   if (cls === 'W') return plan('full', 20);
   const body = box.h - (h === 'short' ? FRAME_SHORT : FRAME);
@@ -125,7 +155,10 @@ export function planList(box: PaneBox, count: number, known: boolean): string {
     // The hero has a column of its own.
     if (history && count * 32 + AXIS <= body) return plan('full', 32, 'middle');
     if (history && count * 24 + AXIS <= body) return plan('full', 24, 'middle');
-    return plan('full', Math.ceil(count / columnsAtL(box)) * 32 <= body ? 32 : 24);
+    const alone = [32, 24, 20].find((px) => count * px <= body);
+    if (alone) return plan('full', alone);
+    const columns = columnsThatFit(listWidth(box), COLUMN_PX, COLUMN_GAP);
+    return plan('full', Math.ceil(count / columns) * 32 <= body ? 32 : 24, 'none', columns);
   }
   const bare = body - NUMERAL_PX[h] - GROUP_GAP;
   if (cls === 'M') {
@@ -143,12 +176,23 @@ export function planList(box: PaneBox, count: number, known: boolean): string {
   return plan('none', 24);
 }
 
+// Is there room for how long, beside every name? If not for one of them it goes from all:
+// which one it is comes before since when, and a list where some rows say it is ragged.
+export function agesFit(items: readonly ListItem[], box: PaneBox, columns: number): boolean {
+  const room = (listWidth(box) - (columns - 1) * COLUMN_GAP) / columns;
+  const words = Math.max(0, ...items.flatMap((i) => [i.word, i.words.active, i.words.rest]).map(capsWidth));
+  // The dot, and 8 between two of the four.
+  const rest = room - 16 - 3 * 8 - words;
+  return items.every((i) => !i.held || nameWidth(i.name) + lineWidth(i.held) <= rest);
+}
+
 export function readPlan(text: string): ListPlan {
-  const [head, rowPx, strip] = text.split('|');
+  const [head, rowPx, strip, columns] = text.split('|');
   return {
     hero: head !== 'none',
     context: head === 'full',
     rowPx: Number(rowPx),
     strip: strip as ListPlan['strip'],
+    columns: Number(columns),
   };
 }

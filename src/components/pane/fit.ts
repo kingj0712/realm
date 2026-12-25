@@ -80,6 +80,9 @@ export function lineWidth(text: string): number {
   return px;
 }
 
+// Px of a name in a row: 14px of the text face, in the weight of a row that matters.
+export const nameWidth = (text: string): number => Math.ceil(lineWidth(text) * 1.34);
+
 // The biggest step at or under the pane's own that fits in `room` px. The
 // floor is the answer when nothing does: the text then ends in an ellipsis.
 export function fitNumeral(chars: number, unit: string, room: number, height: PaneHeight): Rung {
@@ -151,6 +154,11 @@ export const cellOf = (box: PaneBox): number => (box.w - 2 * INSET_X - 2 * COL_G
 // between the name and the age? On a small laptop (490px) the strip came out as three
 // pixels and pushed the words off the edge.
 export const stripsFit = (box: PaneBox): boolean => paneSizeFor(box.w, box.h).cls !== 'L' || box.w >= 550;
+// How wide it is: in an L pane it stands beside the hero, elsewhere from edge to edge.
+export const listWidth = (box: PaneBox): number =>
+  paneSizeFor(box.w, box.h).cls === 'L'
+    ? box.w - 2 * INSET_X - COL_GAP - heroRoom(box, { graphic: false, micro: false, split: true })
+    : box.w - 2 * INSET_X;
 // And how many columns of 180px rows it has.
 export const columnsAtL = (box: PaneBox): number => (box.w >= 632 ? 2 : 1);
 
