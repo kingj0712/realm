@@ -8,6 +8,9 @@
 //   realm:ha:tab          the tab that is open on this device
 //   realm:ha:copies       versions that should have become snapshots in Home
 //                         Assistant but could not be sent
+//   realm:ha:move         this browser's dashboard is on its way to Home Assistant
+//   realm:ha:swapped      which copy the message "yours is kept in this browser"
+//                         is about, and whether somebody has read it
 //
 // Notes to self:
 // - realm:layout:* is not touched here. Those keys hold the dashboard from
@@ -37,20 +40,35 @@ export interface UnsentEdits {
   sent: string[];
 }
 
+// Everything that stores something answers whether it worked.
+export interface Swapped {
+  copy: string;
+  seen: boolean;
+}
+
 export interface DeviceCache {
   loadKnown(): KnownDashboard | null;
-  saveKnown(known: KnownDashboard): void;
+  saveKnown(known: KnownDashboard): boolean;
 
   // The newest unsent edits on this device. From then on this page looks
   // after them.
   takeUnsent(): UnsentEdits | null;
-  saveUnsent(edits: UnsentEdits): void;
+  // When this fails, what an earlier call stored is still there: part of the
+  // edits is better than none, as long as somebody says that it is only part.
+  saveUnsent(edits: UnsentEdits): boolean;
   clearUnsent(): void;
+
+  // Fingerprints of what has been sent of it so far. Null: nothing is moving.
+  loadMove(): string[] | null;
+  saveMove(sent: string[]): void;
+  clearMove(): void;
+
+  loadSwapped(): Swapped | null;
+  saveSwapped(swapped: Swapped): void;
 
   loadOpenTab(): string | null;
   saveOpenTab(id: string): void;
 
-  // False when it could not be stored.
   keepCopy(copy: LayoutSnapshot): boolean;
   // Kept copies, and unsent edits left behind by other pages.
   loadCopies(): LayoutSnapshot[];
@@ -60,6 +78,11 @@ const KNOWN_KEY = 'realm:ha:dashboard';
 const UNSENT_PREFIX = 'realm:ha:unsent:';
 const TAB_KEY = 'realm:ha:tab';
 const COPIES_KEY = 'realm:ha:copies';
+const MOVE_KEY = 'realm:ha:move';
+const SWAPPED_KEY = 'realm:ha:swapped';
+
+const textsIn = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string') : [];
 
 export type StorageArea = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -142,7 +165,7 @@ export function createDeviceCache(area: () => StorageArea, pageId: string, now =
       base: slot.base,
       at: typeof slot.at === 'number' ? slot.at : 0,
       doc,
-      sent: Array.isArray(slot.sent) ? slot.sent.filter((s): s is string => typeof s === 'string') : [],
+      sent: textsIn(slot.sent),
     };
   };
   const slots = (): Slot[] => {
@@ -169,8 +192,10 @@ export function createDeviceCache(area: () => StorageArea, pageId: string, now =
       return known && doc && typeof known.revision === 'number' ? { revision: known.revision, doc } : null;
     },
     saveKnown: ({ revision, doc }) => {
+      if (write(KNOWN_KEY, { revision, dashboard: contentOf(doc) })) return true;
       // An old copy is worse than none: it would be painted on the next reload.
-      if (!write(KNOWN_KEY, { revision, dashboard: contentOf(doc) })) remove(KNOWN_KEY);
+      remove(KNOWN_KEY);
+      return false;
     },
 
     takeUnsent: () => {
@@ -182,12 +207,28 @@ export function createDeviceCache(area: () => StorageArea, pageId: string, now =
       }
       return { base: newest.base, doc: newest.doc, sent: newest.sent };
     },
-    saveUnsent: ({ base, doc, sent }) => {
-      writeOwn(JSON.stringify({ base, at: now(), dashboard: contentOf(doc), sent }));
-    },
+    saveUnsent: ({ base, doc, sent }) =>
+      writeOwn(JSON.stringify({ base, at: now(), dashboard: contentOf(doc), sent })),
     clearUnsent: () => {
       remove(ownKey);
       dropSource();
+    },
+
+    loadMove: () => {
+      const move = read(MOVE_KEY) as { sent?: unknown } | null;
+      return move && textsIn(move.sent);
+    },
+    saveMove: (sent) => {
+      write(MOVE_KEY, { sent });
+    },
+    clearMove: () => remove(MOVE_KEY),
+
+    loadSwapped: () => {
+      const swapped = read(SWAPPED_KEY) as Partial<Swapped> | null;
+      return typeof swapped?.copy === 'string' ? { copy: swapped.copy, seen: swapped.seen === true } : null;
+    },
+    saveSwapped: (swapped) => {
+      write(SWAPPED_KEY, swapped);
     },
 
     loadOpenTab: () => {

@@ -16,7 +16,7 @@ import { parseSnapshots, type DashboardState, type LayoutSnapshot } from '../mod
 import type { DashboardStorage } from '../storage';
 import { readDocument, sameContent } from './content';
 import type { DeviceCache } from './deviceCache';
-import { createSyncEngine, type SyncClock, type SyncEngine, type SyncNotice } from './engine';
+import { BROWSER_COPY, createSyncEngine, type SyncClock, type SyncEngine, type SyncNotice } from './engine';
 import { connectionOf, createHassLink } from './hassLink';
 
 // A version that exists in this browser and not in Home Assistant.
@@ -104,6 +104,21 @@ export function createDashboardSync(options: DashboardSyncOptions): DashboardSyn
     });
   }
 
+  // The browser's own "leave this page?", for edits that are nowhere but in this
+  // page. As long as the page lives and not the element, and only while there is
+  // something to lose: a page that listens to beforeunload all the time cannot
+  // be kept in the browser's back and forward cache.
+  let warning = false;
+  const warn = (event: Event): void => event.preventDefault();
+  engine.subscribe(() => {
+    const { unsaved, keepsEdits } = engine.getState();
+    const needed = unsaved && !keepsEdits;
+    if (needed === warning) return;
+    warning = needed;
+    if (needed) window.addEventListener('beforeunload', warn);
+    else window.removeEventListener('beforeunload', warn);
+  });
+
   // A phone may never give the page another moment after it is hidden.
   const onVisibility = (): void => {
     if (document.visibilityState === 'hidden') engine.flush();
@@ -161,7 +176,7 @@ export function createDashboardSync(options: DashboardSyncOptions): DashboardSyn
       const dashboard = readDocument(local.loadState());
       if (dashboard && !options.isDefault(dashboard) && !isCurrent(dashboard)) {
         copies.push({
-          id: 'browser-dashboard',
+          id: BROWSER_COPY,
           name: 'Dashboard from this browser',
           createdAt: null,
           state: dashboard,

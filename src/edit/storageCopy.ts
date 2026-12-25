@@ -101,11 +101,12 @@ export function storageMessage(state: SyncState): StorageMessage | null {
 const CODE_REASONS: Partial<Record<string, string>> = {
   offline: 'There is no connection to Home Assistant.',
   timeout: 'Home Assistant did not answer.',
+  missing: 'Realm is not running in Home Assistant.',
   too_many: 'Home Assistant already holds 50 snapshots. Delete one to make room.',
-  too_large: 'The snapshot is too large for Home Assistant.',
+  too_large: 'It is larger than 2 MB.',
   write_failed: 'Home Assistant could not write it.',
   not_found: 'Someone else deleted it already.',
-  unauthorized: 'Only administrators can change snapshots.',
+  unauthorized: 'Only administrators can do that.',
   'no-room': 'Neither Home Assistant nor this browser could store it.',
 };
 const reasonFor = (code: string): string => CODE_REASONS[code] ?? 'Home Assistant did not accept it.';
@@ -118,6 +119,20 @@ export function noticeToast(notice: SyncNotice): ToastRequest {
         title: 'Saved in Home Assistant',
         detail: 'Every device now shows this dashboard.',
         durationMs: 5000,
+      };
+    case 'not-moved':
+      return {
+        kind: 'error',
+        title: 'Not saved in Home Assistant',
+        detail: `${reasonFor(notice.code)} The dashboard is still in this browser.`,
+        durationMs: 10_000,
+      };
+    case 'set-aside':
+      return {
+        kind: 'warn',
+        title: 'Your last changes were not saved',
+        detail: 'Only administrators can change this dashboard. A copy is kept in this browser.',
+        durationMs: 10_000,
       };
     case 'snapshot-kept-here':
       return {

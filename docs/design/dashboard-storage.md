@@ -110,14 +110,24 @@ as the dashboard. An older `version` is fine in a snapshot.
 - **A conflict** asks: use theirs, or keep mine. Whichever loses is kept as a snapshot, before
   anything is replaced. While someone is editing, the question waits behind a button in a notice;
   it asks by itself after Done. A version that comes in during the answer gets its own question.
-- **Offline** edits stay on the device, survive a reload, and are sent when the link is back.
+- **Offline** edits stay on the device, survive a reload, and are sent when the link is back. When the
+  browser's storage is full or blocked they are only in memory. The panel says so, and the browser
+  asks before it closes the page.
+- **After Done** a slim bar says when the last changes are still not saved, and why. Edit mode is over
+  by then, and with it the toolbar that says it otherwise.
 - **The first save.** With nothing stored yet and a dashboard already in this browser, the panel
-  offers to move it (one button). Until then the browser copy stays in use. A new install with
+  offers to move it (one button). Until Home Assistant has it the browser copy stays in use, also
+  after the button: a move waits for the connection, survives a reload, and when it is refused the
+  panel says why and offers it again. A new install with
   only the default dashboard is not asked: its first edit is simply saved. "Only the default" means
   exactly a default some version of Realm has shipped (`SHIPPED_DEFAULTS` in
   `src/state/defaults.ts`). Anything else counts as somebody's own.
 - **An older dashboard in another browser** is not touched. The Snapshots window lists it under
-  "Only in this browser", where it can be restored.
+  "Only in this browser", where it can be restored. When the shared one takes its place on screen, a
+  message says so and stays until somebody closes it. It opens the Snapshots window, or saves the old
+  dashboard as a file for someone who is not an administrator. A dashboard that is being edited in
+  the browser waits for a button or for Done, like any other change from somebody else, but it is
+  called what it is: another dashboard, and not a change to this one.
 - **The last known document** is cached per device, so a reload paints it straight away and the
   first `realm/subscribe` message corrects it.
 
@@ -137,21 +147,24 @@ as the dashboard. An older `version` is fine in a snapshot.
   dashboard stays and edits wait on the device. It does not go back to `realm:layout:overview`,
   which is a dashboard from before the move.
 - **When Home Assistant has lost the dashboard** (revision 0, but this device knows one), the panel
-  offers to put it back, with the same button as the first save. It does not do so by itself.
+  offers to put it back, with the same button as the first save. It does not do so by itself. When
+  somebody starts over on another device first, or an older backup comes back, this browser keeps a
+  copy of the last known one before it is replaced. Without room for that, it is a conflict.
 - **A snapshot that cannot be stored** (offline, 50 already, too large) is kept in this browser and
   listed under "Only in this browser". That goes for the losing side of a conflict too. If even that
   fails, the conflict stays open and nothing is replaced.
 - **Losing the right to edit** half way leaves the edits on screen until Done. Then they become such
-  a copy, and the shared dashboard is shown.
+  a copy, a toast says so, and the shared dashboard is shown.
 - **A document this build cannot read** (a higher `version`) is never written over. The screen keeps
   the last known one, view only, and says that it needs a reload.
 - **A change to the document's shape** that an older bundle would drop on the way through has to
   raise `LAYOUT_VERSION`. That is the only thing that stops an old tablet from saving it away.
 
 In localStorage: `realm:ha:dashboard` (last known), `realm:ha:unsent:<page>` (one per page, because
-two windows on one device can both have some), `realm:ha:tab`, `realm:ha:copies`. The keys from
-before, `realm:layout:overview` and `realm:layout:snapshots`, are only read once Home Assistant has
-the dashboard.
+two windows on one device can both have some), `realm:ha:tab`, `realm:ha:copies`, `realm:ha:move` (the
+button was pressed, and it has not arrived yet), `realm:ha:swapped` (whether the message about the
+dashboard that was here before has been read). The keys from before, `realm:layout:overview` and
+`realm:layout:snapshots`, are only read once Home Assistant has the dashboard.
 
 A page that opens takes over the newest unsent edits by moving them to its own key. It never writes
 to the key of another page, whose window may still be open, and removes it only while it still holds

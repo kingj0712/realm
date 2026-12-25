@@ -4,6 +4,7 @@ import { LAYOUT_VERSION, type DashboardState, type LayoutSnapshot } from '../mod
 import { createDeviceCache, type StorageArea } from './deviceCache';
 import {
   ANSWER_LIMIT_MS,
+  BROWSER_COPY,
   RETRY_MS,
   SAVE_DELAY_MS,
   SILENCE_LIMIT_MS,
@@ -810,6 +811,36 @@ describe('losing the connection', () => {
     expect(page.link.saves).toHaveLength(0);
   });
 
+  it('gives one reason through every retry, instead of a new one for a moment each time', async () => {
+    const page = await openSaved();
+    page.engine.edit(doc('two'));
+    await page.link.drop();
+    page.link.refuse = 'unknown_command';
+    await page.link.comeBack();
+    const said = new Set<string>();
+    page.engine.subscribe(() => {
+      const { phase, problem } = page.engine.getState();
+      said.add(`${phase} ${problem}`);
+    });
+    await page.clock.pass(300_000);
+    expect([...said]).toEqual([]);
+    expect(page.engine.getState()).toMatchObject({ phase: 'offline', problem: 'missing' });
+  });
+
+  it('is told of a dashboard that is still in the browser, but not without the integration', async () => {
+    const page = open({ browser: doc('mine') });
+    await page.connect();
+    await page.link.stored(0, null);
+    await page.link.drop();
+    expect(page.engine.getState()).toMatchObject({ phase: 'local', problem: 'offline' });
+
+    const without = open({ browser: doc('mine') });
+    without.link.refuse = 'unknown_command';
+    await without.connect();
+    await without.link.drop();
+    expect(without.engine.getState()).toMatchObject({ phase: 'local', problem: null });
+  });
+
   it('keeps the shared dashboard when Realm is not back yet after a restart', async () => {
     const page = await openSaved({ browser: doc('from before the move') });
     page.engine.edit(doc('two'));
@@ -1209,12 +1240,99 @@ describe('the first save', () => {
     await page.clock.pass(60_000);
     expect(page.link.saves).toHaveLength(0);
     page.engine.moveToHomeAssistant();
-    expect(page.engine.getState()).toMatchObject({ phase: 'saving', canMove: false, shared: true });
     expect(page.link.saves[0].base).toBe(0);
     expect(nameOf(page.link.saves[0].dashboard)).toBe('mine 2');
+    // Still the browser's until Home Assistant has it.
+    expect(page.engine.getState()).toMatchObject({
+      phase: 'local',
+      canMove: false,
+      moving: true,
+      shared: false,
+    });
+    page.engine.edit(doc('mine 3'));
+    await page.link.saves[0].ok(1);
+    expect(page.engine.getState()).toMatchObject({ phase: 'saving', moving: false, shared: true });
+    expect(page.notices).toEqual([{ type: 'moved' }]);
+    // What was changed on the way follows by itself.
+    expect(page.link.saves[1].base).toBe(1);
+    expect(nameOf(page.link.saves[1].dashboard)).toBe('mine 3');
+    await page.link.saves[1].ok(2);
+    expect(page.phase()).toBe('saved');
+    expect([...(page.area as ReturnType<typeof memoryArea>).data.keys()]).toEqual(['realm:ha:dashboard']);
+  });
+
+  it.each(['too_large', 'invalid_format', 'write_failed', 'unauthorized'])(
+    'says that the move did not work, and offers it again (%s)',
+    async (code) => {
+      const page = open({ browser: doc('mine') });
+      await page.connect();
+      await page.link.stored(0, null);
+      page.engine.moveToHomeAssistant();
+      await page.link.saves[0].fail(code);
+      expect(page.notices).toEqual([{ type: 'not-moved', code }]);
+      expect(page.engine.getState()).toMatchObject({
+        shared: false,
+        moving: false,
+        canMove: code !== 'unauthorized',
+      });
+      await page.clock.pass(600_000);
+      expect(page.link.saves).toHaveLength(1);
+
+      // The same after a reload: nothing is on its way, and the button is there.
+      const again = open({ area: page.area, browser: doc('mine') });
+      await again.connect();
+      await again.link.stored(0, null);
+      expect(again.engine.getState()).toMatchObject({ shared: false, moving: false, canMove: true });
+      again.engine.moveToHomeAssistant();
+      await again.link.stored(1, doc('mine'), { origin: again.pageId });
+      await again.link.saves[0].ok(1);
+      expect(again.phase()).toBe('saved');
+      expect(again.notices).toEqual([{ type: 'moved' }]);
+    },
+  );
+
+  it('does not send a dashboard that is too large to move', async () => {
+    const huge = doc('huge');
+    huge.tabs[0].items[0].props = { text: 'x'.repeat(2_200_000) };
+    const page = open({ browser: huge });
+    await page.connect();
+    await page.link.stored(0, null);
+    page.engine.moveToHomeAssistant();
+    expect(page.link.saves).toHaveLength(0);
+    expect(page.notices).toEqual([{ type: 'not-moved', code: 'too_large' }]);
+    expect(page.engine.getState()).toMatchObject({ moving: false, canMove: true });
+  });
+
+  it('moves when the connection is back, also through a restart of Home Assistant', async () => {
+    const page = open({ browser: doc('mine') });
+    await page.connect();
+    await page.link.stored(0, null);
+    await page.link.drop();
+    page.engine.moveToHomeAssistant();
+    expect(page.engine.getState()).toMatchObject({ moving: true, canMove: false, problem: 'offline' });
+    expect(page.notices).toEqual([]);
+    page.link.refuse = 'unknown_command';
+    await page.link.comeBack();
+    expect(page.engine.getState()).toMatchObject({ moving: true, problem: 'missing' });
+    page.link.refuse = null;
+    await page.clock.pass(RETRY_MS[0]);
+    await page.link.stored(0, null);
     await page.link.saves[0].ok(1);
     expect(page.phase()).toBe('saved');
     expect(page.notices).toEqual([{ type: 'moved' }]);
+  });
+
+  it('gives up on the move when Realm was removed from Home Assistant', async () => {
+    const page = open({ browser: doc('mine') });
+    await page.connect();
+    await page.link.stored(0, null);
+    await page.link.drop();
+    page.engine.moveToHomeAssistant();
+    page.link.saysNotInstalled = true;
+    await page.link.comeBack();
+    expect(page.engine.getState()).toMatchObject({ phase: 'local', moving: false, canMove: false });
+    expect(page.notices).toEqual([{ type: 'not-moved', code: 'missing' }]);
+    expect(page.clock.pending).toBe(0);
   });
 
   it('does not ask about an untouched default, whose first edit is simply saved', async () => {
@@ -1261,10 +1379,22 @@ describe('the first save', () => {
     before.engine.moveToHomeAssistant();
     await before.link.drop();
     const page = open({ area: before.area, browser: doc('mine') });
+    page.link.up = false;
     await page.connect();
+    // On screen and still announced, not an empty frame.
+    expect(page.engine.getState()).toMatchObject({ ready: true, moving: true, problem: 'offline' });
+    await page.link.comeBack();
     await page.link.stored(0, null);
     expect(page.link.saves).toHaveLength(1);
     expect(page.link.saves[0].base).toBe(0);
+
+    // The same when it had arrived after all.
+    const later = open({ area: before.area, browser: doc('mine') });
+    await later.connect();
+    await later.link.stored(1, doc('mine'));
+    expect(later.engine.getState()).toMatchObject({ phase: 'saved', shared: true, moving: false });
+    expect(later.notices).toEqual([{ type: 'moved' }]);
+    expect(later.link.saves).toHaveLength(0);
   });
 
   it('offers to put back what Home Assistant has lost, instead of doing it unasked', async () => {
@@ -1278,6 +1408,115 @@ describe('the first save', () => {
     expect(page.link.saves).toHaveLength(0);
     page.engine.moveToHomeAssistant();
     expect(page.link.saves[0].base).toBe(0);
+    // Not a success until it is one.
+    await page.link.saves[0].fail('write_failed');
+    expect(page.engine.getState()).toMatchObject({ phase: 'local', canMove: true, moving: false });
+    page.engine.moveToHomeAssistant();
+    await page.link.stored(1, doc('two'), { origin: page.pageId });
+    await page.link.saves[1].ok(1);
+    expect(page.engine.getState()).toMatchObject({ phase: 'saved', shared: true });
+  });
+});
+
+describe('a shared dashboard in the place of another one', () => {
+  const copies = (page: ReturnType<typeof open>) =>
+    createDeviceCache(() => page.area, 'x')
+      .loadCopies()
+      .map((copy) => nameOf(copy.state));
+
+  it('is announced once when this browser had its own, until somebody has read it', async () => {
+    const page = open({ browser: doc('mine') });
+    await page.connect();
+    await page.link.stored(0, null);
+    expect(page.engine.getState().swapped).toBeNull();
+    await page.link.stored(1, doc('theirs'), { origin: 'other' });
+    expect(page.screen()).toBe('theirs');
+    expect(page.engine.getState().swapped).toBe(BROWSER_COPY);
+
+    // A wall tablet reloads before anyone has walked by.
+    const again = open({ area: page.area, browser: doc('mine') });
+    await again.connect();
+    expect(again.engine.getState().swapped).toBe(BROWSER_COPY);
+    again.engine.dismissSwapped();
+    expect(again.engine.getState().swapped).toBeNull();
+    await again.link.stored(2, doc('newer'), { origin: 'other' });
+    // Also when the cached dashboard is gone, which makes it look like the first time.
+    page.area.removeItem('realm:ha:dashboard');
+    const last = open({ area: page.area, browser: doc('mine') });
+    await last.connect();
+    await last.link.stored(2, doc('newer'));
+    expect(last.screen()).toBe('newer');
+    expect(last.engine.getState().swapped).toBeNull();
+  });
+
+  it('is announced on the first visit too, and not when nobody would miss anything', async () => {
+    const visit = async (browser?: DashboardState) => {
+      const page = open({ browser });
+      await page.connect();
+      await page.link.stored(1, doc('theirs'));
+      return page.engine.getState().swapped;
+    };
+    expect(await visit(doc('mine'))).toBe(BROWSER_COPY);
+    expect(await visit()).toBeNull();
+    expect(await visit(doc('theirs'))).toBeNull();
+  });
+
+  it('waits as another dashboard, not as a change to this one, while someone edits their own', async () => {
+    const page = open({ browser: doc('mine') });
+    await page.connect();
+    await page.link.stored(0, null);
+    page.engine.setEditing(true);
+    page.engine.edit(doc('mine 2'));
+    await page.link.stored(1, doc('theirs'), { origin: 'other' });
+    expect(page.engine.getState()).toMatchObject({ sharedWaiting: true, newerWaiting: false });
+    expect(page.screen()).toBe('mine 2');
+    page.engine.showNewer();
+    expect(page.screen()).toBe('theirs');
+    expect(page.engine.getState()).toMatchObject({ sharedWaiting: false, swapped: BROWSER_COPY });
+  });
+
+  it('does not take the last copy of a dashboard Home Assistant has lost', async () => {
+    const page = await openSaved();
+    await page.link.drop();
+    await page.link.comeBack();
+    await page.link.stored(0, null);
+    // A phone that never had Realm open starts over.
+    await page.link.stored(1, doc('started over'), { origin: 'other' });
+    expect(page.screen()).toBe('started over');
+    expect(copies(page)).toEqual(['one']);
+    const [copy] = createDeviceCache(() => page.area, 'x').loadCopies();
+    expect(page.engine.getState().swapped).toBe(copy.id);
+
+    // Not twice, and not for the one that comes back by itself.
+    await page.link.stored(2, doc('newer'), { origin: 'other' });
+    expect(copies(page)).toEqual(['one']);
+    const back = await openSaved();
+    await back.link.stored(0, null);
+    await back.link.stored(1, doc('one'), { origin: 'other' });
+    expect(copies(back)).toEqual([]);
+    expect(back.engine.getState().swapped).toBeNull();
+  });
+
+  it('is asked about when there is no room to keep the lost one', async () => {
+    const page = await openSaved({ area: memoryArea({ blocked: true }) });
+    await page.link.stored(0, null);
+    await page.link.stored(1, doc('started over'), { origin: 'other' });
+    expect(page.phase()).toBe('conflict');
+    expect(page.screen()).toBe('one');
+  });
+
+  it('keeps the last known one when a device was off while it all started over', async () => {
+    const before = open();
+    await before.connect();
+    await before.link.stored(5, doc('five'));
+    const page = open({ area: before.area });
+    await page.connect();
+    await page.link.stored(1, doc('started over'));
+    expect(page.screen()).toBe('started over');
+    expect(copies(page)).toEqual(['five']);
+    // A restored backup looks the same from here, and somebody did that on
+    // purpose. So the copy is there, and no message.
+    expect(page.engine.getState().swapped).toBeNull();
   });
 });
 
@@ -1331,6 +1570,7 @@ describe('view only', () => {
     expect(page.screen()).toBe('one');
     const copies = createDeviceCache(() => page.area, 'x').loadCopies();
     expect(copies.map((c) => nameOf(c.state))).toEqual(['mine']);
+    expect(page.notices).toEqual([{ type: 'set-aside' }]);
   });
 });
 
@@ -1440,6 +1680,39 @@ describe('storage that is blocked or full', () => {
       await later.link.stored(revision, doc('other'));
       expect(later.phase()).toBe('conflict');
     }
+  });
+
+  it('says so when edits that wait are only in memory', async () => {
+    const limits = { blocked: false };
+    const page = await openSaved({ area: memoryArea(limits) });
+    await page.link.drop();
+    page.engine.edit(doc('two'));
+    expect(page.engine.getState()).toMatchObject({ unsaved: true, keepsEdits: true });
+    limits.blocked = true;
+    page.engine.edit(doc('three'));
+    expect(page.engine.getState()).toMatchObject({ unsaved: true, keepsEdits: false });
+    limits.blocked = false;
+    page.engine.edit(doc('four'));
+    expect(page.engine.getState()).toMatchObject({ unsaved: true, keepsEdits: true });
+
+    // Known before the first edit too, from trying to cache the dashboard.
+    const blocked = await openSaved({ area: memoryArea({ blocked: true }) });
+    expect(blocked.engine.getState()).toMatchObject({ unsaved: false, keepsEdits: false });
+  });
+
+  it('moves the slot of the last page when there is no room for a second one', async () => {
+    const size = JSON.stringify({ revision: 1, dashboard: doc('one') }).length;
+    const area = memoryArea({ maxLength: Math.round(size * 1.5) });
+    const before = await openSaved({ area });
+    await before.link.drop();
+    before.engine.edit(doc('two'));
+    const page = open({ area });
+    page.link.up = false;
+    await page.connect();
+    page.engine.edit(doc('three'));
+    expect(page.engine.getState()).toMatchObject({ unsaved: true, keepsEdits: true });
+    expect([...area.data.keys()]).toEqual([`realm:ha:unsent:${page.pageId}`]);
+    expect([...area.data.values()].join()).toContain('three');
   });
 
   it('leaves no old dashboard behind when the new one does not fit', async () => {

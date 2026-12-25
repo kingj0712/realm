@@ -629,6 +629,33 @@ describe('the element comes and goes', () => {
     expect(world.server.dashboard).toMatchObject({ tabs: [{ name: 'Cabin' }] });
   });
 
+  it('asks before the page closes only when that would lose edits', async () => {
+    const world = new World();
+    world.server.storeFromElsewhere(doc(['Home']));
+    const page = world.open();
+    await world.deliver();
+    const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    page.wire.drop();
+    page.actions.renameTab('home', 'House');
+    // They wait on the device.
+    expect(asks()).toBe(false);
+    const setItem = page.area.setItem;
+    page.area.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    page.actions.renameTab('home', 'Cabin');
+    expect(asks()).toBe(true);
+    // Also from another page of Home Assistant, where the panel is closed.
+    page.unmount();
+    expect(asks()).toBe(true);
+    page.sync.mount(page.element, true);
+    page.wire.comeBack();
+    await world.pass(1500);
+    expect(world.server.dashboard).toMatchObject({ tabs: [{ name: 'Cabin' }] });
+    expect(asks()).toBe(false);
+    page.area.setItem = setItem;
+  });
+
   it('takes over without a reload when Realm is set up in Home Assistant', async () => {
     const world = new World();
     world.server.installed = false;
@@ -656,8 +683,7 @@ describe('the element comes and goes', () => {
 // Three devices edit, drop off, reload and answer conflicts in a random order.
 // Tiles are only ever added, each with its own id, so "never lose a dashboard"
 // becomes something to count: in the end every tile ever added is in the shared
-// dashboard or in a version that was kept. In half of the runs two of the
-// "devices" are windows of one browser, on one localStorage.
+// dashboard or in a version that was kept.
 function random(seed: number) {
   let a = seed;
   return () => {
@@ -668,79 +694,106 @@ function random(seed: number) {
   };
 }
 
-describe('any order of events', () => {
-  it.each(Array.from({ length: 60 }, (_, i) => i + 1))(
-    'loses nothing and ends in agreement (run %i)',
-    async (seed) => {
-      const next = random(seed);
-      const pick = <T>(list: T[]): T => list[Math.floor(next() * list.length)];
-      const world = new World();
-      world.server.storeFromElsewhere(doc(['Home', 'Garage']));
-      const added: string[] = [];
+async function shake(seed: number, start: (world: World) => Page[]): Promise<void> {
+  const next = random(seed);
+  const pick = <T>(list: T[]): T => list[Math.floor(next() * list.length)];
+  const world = new World();
+  const slots = start(world);
+  const added: string[] = [];
+
+  for (let step = 0; step < 250; step++) {
+    const i = Math.floor(next() * slots.length);
+    const page = slots[i];
+    const roll = next();
+    const open = page.sync.engine.getState().ready;
+    if (roll < 0.35) {
+      page.wire.step();
+      await settled();
+    } else if (roll < 0.5) {
+      await world.clock.pass(Math.floor(next() * 1500));
+    } else if (roll < 0.68) {
+      if (open) added.push(page.actions.addTile({ type: 'value', w: 1, h: 2, props: {} }));
+    } else if (roll < 0.76) {
+      if (open) page.actions.setEditing(!page.store.getState().isEditing);
+    } else if (roll < 0.8) {
+      if (open) page.actions.switchTab(pick(['home', 'garage']));
+    } else if (roll < 0.86) {
+      if (page.wire.connected) page.wire.drop();
+      else page.wire.comeBack();
+      await settled();
+    } else if (roll < 0.89) {
+      slots[i] = world.reload(page);
+      // Now and then the new page has no connection either.
+      if (next() < 0.2) slots[i].wire.drop();
+      await settled();
+    } else if (roll < 0.93) {
+      page.sync.engine.showNewer();
+    } else if (roll < 0.95) {
+      page.sync.engine.moveToHomeAssistant();
+      await settled();
+    } else if (roll < 0.98) {
+      void page.sync.engine.resolveConflict(pick(['mine', 'theirs']));
+      await settled();
+    } else {
+      page.unmount();
+      page.sync.mount(page.element, true);
+    }
+  }
+
+  // Everyone comes back, finishes editing and answers what is asked.
+  for (let round = 0; round < 12; round++) {
+    for (const page of slots) {
+      if (!page.wire.connected) page.wire.comeBack();
+      await world.deliver();
+      page.actions.setEditing(false);
+      page.sync.engine.moveToHomeAssistant();
+      void page.sync.engine.resolveConflict(pick(['mine', 'theirs']));
+      await world.deliver();
+    }
+    await world.pass(1000);
+  }
+  await world.pass(70_000);
+
+  expect(slots.map((p) => p.state.phase)).toEqual(['saved', 'saved', 'saved']);
+  for (const page of slots) {
+    expect(sameContent(page.doc, world.server.dashboard as DashboardState)).toBe(true);
+  }
+  expect(world.server.subscriberCount).toBe(slots.length);
+  const everything = JSON.stringify([
+    world.server.dashboard,
+    world.server.snapshots,
+    slots.map((p) => p.sync.browserCopies([])),
+  ]);
+  expect(added.length).toBeGreaterThan(5);
+  expect(added.filter((id) => !everything.includes(id))).toEqual([]);
+}
+
+describe('any order of events loses nothing and ends in agreement', () => {
+  const runs = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+  const onServer = (world: World) => world.server.storeFromElsewhere(doc(['Home', 'Garage']));
+
+  it.each(runs(30))('on three devices (run %i)', (seed) =>
+    shake(seed, (world) => {
+      onServer(world);
+      return [world.open(), world.open(), world.open()];
+    }),
+  );
+
+  it.each(runs(30))('when two of them are windows of one browser (run %i)', (seed) =>
+    shake(seed, (world) => {
+      onServer(world);
       const area = memoryArea();
-      const slots = [world.open(area), world.open(seed % 2 ? area : undefined), world.open()];
+      return [world.open(area), world.open(area), world.open()];
+    }),
+  );
 
-      for (let step = 0; step < 250; step++) {
-        const i = Math.floor(next() * slots.length);
-        const page = slots[i];
-        const roll = next();
-        const open = page.sync.engine.getState().ready;
-        if (roll < 0.35) {
-          page.wire.step();
-          await settled();
-        } else if (roll < 0.5) {
-          await world.clock.pass(Math.floor(next() * 1500));
-        } else if (roll < 0.68) {
-          if (open) added.push(page.actions.addTile({ type: 'value', w: 1, h: 2, props: {} }));
-        } else if (roll < 0.76) {
-          if (open) page.actions.setEditing(!page.store.getState().isEditing);
-        } else if (roll < 0.8) {
-          if (open) page.actions.switchTab(pick(['home', 'garage']));
-        } else if (roll < 0.86) {
-          if (page.wire.connected) page.wire.drop();
-          else page.wire.comeBack();
-          await settled();
-        } else if (roll < 0.89) {
-          slots[i] = world.reload(page);
-          // Now and then the new page has no connection either.
-          if (next() < 0.2) slots[i].wire.drop();
-          await settled();
-        } else if (roll < 0.93) {
-          page.sync.engine.showNewer();
-        } else if (roll < 0.98) {
-          void page.sync.engine.resolveConflict(pick(['mine', 'theirs']));
-          await settled();
-        } else {
-          page.unmount();
-          page.sync.mount(page.element, true);
-        }
-      }
-
-      // Everyone comes back, finishes editing and answers what is asked.
-      for (let round = 0; round < 12; round++) {
-        for (const page of slots) {
-          if (!page.wire.connected) page.wire.comeBack();
-          await world.deliver();
-          page.actions.setEditing(false);
-          void page.sync.engine.resolveConflict(pick(['mine', 'theirs']));
-          await world.deliver();
-        }
-        await world.pass(1000);
-      }
-      await world.pass(70_000);
-
-      expect(slots.map((p) => p.state.phase)).toEqual(['saved', 'saved', 'saved']);
-      for (const page of slots) {
-        expect(sameContent(page.doc, world.server.dashboard as DashboardState)).toBe(true);
-      }
-      expect(world.server.subscriberCount).toBe(slots.length);
-      const everything = JSON.stringify([
-        world.server.dashboard,
-        world.server.snapshots,
-        slots.map((p) => p.sync.browserCopies([])),
-      ]);
-      expect(added.length).toBeGreaterThan(5);
-      expect(added.filter((id) => !everything.includes(id))).toEqual([]);
-    },
+  it.each(runs(30))('when each starts with a dashboard of its own (run %i)', (seed) =>
+    shake(seed, (world) =>
+      ['One', 'Two', 'Three'].map((name) => {
+        const area = memoryArea();
+        area.setItem(LOCAL_KEY, JSON.stringify(doc(['Home', 'Garage', name])));
+        return world.open(area);
+      }),
+    ),
   );
 });

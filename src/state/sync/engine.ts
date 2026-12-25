@@ -97,11 +97,24 @@ export interface SyncState {
   // Home Assistant holds this dashboard, or will after the first edit.
   shared: boolean;
   unsaved: boolean;
+  // Unsaved edits survive a reload. False when this browser's storage is full
+  // or blocked: they are only in memory then, and gone when the page closes.
+  keepsEdits: boolean;
   canEdit: boolean;
   // The dashboard is only in this browser and could move to Home Assistant.
   canMove: boolean;
+  // It is on its way there, or waits for the connection to go. Until it has
+  // arrived it is still the browser's.
+  moving: boolean;
   // Someone else's version is waiting, and nothing here stands against it.
   newerWaiting: boolean;
+  // Someone moved another dashboard to Home Assistant while this one, which is
+  // only in this browser, is being edited.
+  sharedWaiting: boolean;
+  // This screen had another dashboard before the shared one took its place, and
+  // nobody has read the message about it yet: the id of the copy that is kept
+  // (see DashboardSync.browserCopies).
+  swapped: string | null;
   // Changes when a different version is waiting. Lets the UI tell two
   // conflicts in a row apart.
   theirRevision: number | null;
@@ -110,8 +123,16 @@ export interface SyncState {
   problem: SyncProblem | null;
 }
 
+// The dashboard this browser had before Home Assistant came into it, among the
+// copies it keeps.
+export const BROWSER_COPY = 'browser-dashboard';
+
 export type SyncNotice =
   | { type: 'moved' }
+  // The move was refused, and the dashboard is still only in this browser.
+  | { type: 'not-moved'; code: string }
+  // Edits of someone who may not make any (more) became a copy.
+  | { type: 'set-aside' }
   // A snapshot could not be stored in Home Assistant and is in this browser.
   | { type: 'snapshot-kept-here'; code: string }
   | { type: 'snapshot-unchanged'; code: string }
@@ -159,6 +180,8 @@ export interface SyncEngine {
 
   moveToHomeAssistant(): void;
   showNewer(): void;
+  // Somebody has read that their dashboard was swapped for the shared one.
+  dismissSwapped(): void;
   resolveConflict(use: 'mine' | 'theirs'): Promise<void>;
 }
 
@@ -204,6 +227,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   let trusted = false;
   // Home Assistant holds no dashboard at all.
   let nothingStored = false;
+  // The last answer was that there is no Realm in Home Assistant. Nothing is
+  // said about the connection then: it is none of this dashboard's business.
+  let withoutRealm = false;
   // Home Assistant holds one this build cannot read.
   let unreadable = false;
   // Home Assistant's word on it, or a guess from hass.user until it has spoken.
@@ -228,6 +254,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   let notBefore = 0;
   let resolving = false;
   let moving = false;
+  let swapped: string | null = null;
+  // The last attempt to write anything down on this device worked.
+  let deviceStores = true;
   // What Home Assistant has, and what is on screen (ahead of it for a moment
   // after a click).
   let storedSnapshots: LayoutSnapshot[] = [];
@@ -268,8 +297,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   function problemOf(): SyncProblem | null {
     if (unreadable) return 'outdated';
     if (refusal) return refusal;
+    if (place === 'browser' && withoutRealm && !moving) return null;
     if (feed === 'down') return link?.connected() ? 'no-answer' : 'offline';
-    if (feed === 'absent' && place === 'shared') return 'missing';
+    if (feed === 'absent' && (place === 'shared' || moving)) return 'missing';
     return trouble;
   }
 
@@ -278,9 +308,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     ready: place !== 'unknown',
     shared: place === 'shared',
     unsaved: isUnsaved(),
+    keepsEdits: deviceStores,
     canEdit: mayEdit && !unreadable,
-    canMove: canMove(),
-    newerWaiting: theirs !== null && !isUnsaved(),
+    canMove: canMove() && !moving,
+    moving,
+    newerWaiting: theirs !== null && place === 'shared' && !isUnsaved(),
+    sharedWaiting: theirs !== null && place === 'browser',
+    swapped,
     theirRevision: theirs?.revision ?? null,
     resolving,
     problem: problemOf(),
@@ -297,13 +331,16 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   // ---- what the device remembers ----
   function remember(): void {
-    if (known.revision > 0 && known.doc) cache.saveKnown({ revision: known.revision, doc: known.doc });
+    if (known.revision > 0 && known.doc) {
+      deviceStores = cache.saveKnown({ revision: known.revision, doc: known.doc });
+    }
     rememberUnsent();
   }
 
   function rememberUnsent(): void {
-    if (current && isUnsaved()) cache.saveUnsent({ base: known.revision, doc: current, sent });
-    else cache.clearUnsent();
+    if (current && isUnsaved()) {
+      deviceStores = cache.saveUnsent({ base: known.revision, doc: current, sent });
+    } else cache.clearUnsent();
   }
 
   // ---- the one place that acts ----
@@ -331,6 +368,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   function adopt(version: { revision: number; doc: DashboardState }): void {
+    if (place !== 'shared') {
+      const own = current ?? deps.browserDashboard();
+      if (!deps.isDefault(own) && !sameContent(own, version.doc)) tellSwapped(BROWSER_COPY);
+    }
     // First, so that what is shown next is not written to the browser's copy.
     becomeShared();
     known = version;
@@ -338,9 +379,33 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     theirs = null;
     refusal = null;
     trouble = null;
-    moving = false;
     remember();
     deps.show(version.doc);
+  }
+
+  // Once for each copy. It stays until somebody has read it, also through a
+  // reload: the screen it is on may be a tablet nobody is looking at.
+  function tellSwapped(copy: string): void {
+    if (cache.loadSwapped()?.copy === copy) return;
+    swapped = copy;
+    cache.saveSwapped({ copy, seen: false });
+  }
+
+  // Home Assistant comes with a dashboard that does not build on the one this
+  // device knows. It lost that one and somebody has started over, or an older
+  // backup was put back. Either way this may be the last copy.
+  function keepLost(wasOffered: boolean): void {
+    if (!known.doc || deps.isDefault(known.doc)) return;
+    const copy = copyOf(known.doc, 'Replaced in Home Assistant');
+    if (!cache.keepCopy(copy)) {
+      // Nowhere to put it. As something unsaved it becomes a question, and the
+      // answer keeps whatever loses.
+      known = { revision: 0, doc: null };
+    } else if (wasOffered) {
+      // This screen was offering to put it back, and that is gone now. After a
+      // backup nobody has to be told, somebody did that on purpose.
+      tellSwapped(copy.id);
+    }
   }
 
   // Edits from someone who is not allowed to make any (more). They cannot be
@@ -349,7 +414,26 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   function setAside(): void {
     const next = theirs ?? (known.doc ? { revision: known.revision, doc: known.doc } : null);
     if (!next || !current) return;
-    if (cache.keepCopy(copyOf(current, 'Changes that were never saved'))) adopt(next);
+    if (!cache.keepCopy(copyOf(current, 'Changes that were never saved'))) return;
+    adopt(next);
+    deps.notify({ type: 'set-aside' });
+  }
+
+  // ---- moving the dashboard to Home Assistant ----
+  // Written down as well: "when the connection is back" has to be true after a
+  // reload too, and the page that comes then has to know its own save.
+  function setMoving(on: boolean): void {
+    moving = on;
+    if (on) cache.saveMove(sent);
+    else cache.clearMove();
+  }
+
+  // For an answer that will not change by itself. The offer comes back.
+  function stopMoving(code: string): void {
+    setMoving(false);
+    sent = [];
+    trouble = null;
+    deps.notify({ type: 'not-moved', code });
   }
 
   function schedule(): void {
@@ -363,8 +447,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       !flight &&
       !theirs &&
       !refusal &&
-      !canMove() &&
-      isUnsaved();
+      (moving ? nothingStored : !canMove() && isUnsaved());
     if (!canSend) return;
     const wait = Math.max(dueAt, notBefore) - clock.now();
     if (wait <= 0) send();
@@ -379,12 +462,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   function send(): void {
     const doc = current!;
     if (sizeInBytes(contentOf(doc)) > MAX_BYTES) {
-      refusal = 'too-large';
+      if (moving) stopMoving('too_large');
+      else refusal = 'too-large';
       return;
     }
     const mine: Flight = {
       doc,
-      base: known.revision,
+      base: moving ? 0 : known.revision,
       print: fingerprint(doc),
       confirmed: false,
       limit: clock.setTimeout(() => {
@@ -396,6 +480,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     // Before it leaves: if the page goes away now, the next one has to be able
     // to recognize this save as its own.
     rememberUnsent();
+    if (moving) cache.saveMove(sent);
     link!.save(contentOf(doc), mine.base, clientId).then(
       (answer) => {
         if (flight === mine) saveAnswered(mine, answer);
@@ -420,7 +505,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     hangUps += 1;
     if (hangUps === 1) return;
     if (hangUps > RETRY_MS.length + 1) {
-      refusal = 'invalid';
+      if (moving) stopMoving('invalid_format');
+      else refusal = 'invalid';
       return;
     }
     trouble = 'no-answer';
@@ -429,6 +515,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   function saveAnswered(mine: Flight, answer: { revision: number }): void {
     endFlight();
+    if (moving) arrive(true);
     // Not when something newer has been taken over since it was sent.
     if (!mine.confirmed && known.revision === mine.base) {
       known = { revision: answer.revision, doc: mine.doc };
@@ -439,10 +526,18 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     failures = 0;
     hangUps = 0;
     nothingStored = false;
-    if (moving) deps.notify({ type: 'moved' });
-    moving = false;
     remember();
     settle();
+  }
+
+  // The move is over, because Home Assistant has a dashboard now. Ours, or that
+  // of someone who was faster, and then there are two that somebody wants.
+  // Nothing on this device builds on what is stored there yet.
+  function arrive(isOurs: boolean): void {
+    setMoving(false);
+    becomeShared();
+    known = { revision: 0, doc: null };
+    if (isOurs) deps.notify({ type: 'moved' });
   }
 
   function saveFailed(mine: Flight, code: string): void {
@@ -453,12 +548,16 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return;
     }
     const reason = REFUSALS[code];
-    if (reason) {
+    if (code === 'unauthorized') mayEdit = false;
+    if (moving && (reason || code === 'unauthorized' || code === 'write_failed')) {
+      // Somebody pressed a button and is waiting to hear how it went.
+      stopMoving(code);
+    } else if (reason) {
       sent = sent.filter((print) => print !== mine.print);
       refusal = reason;
     } else if (code === 'unauthorized') {
-      mayEdit = false;
-    } else if (code === 'conflict' && (theirs || known.revision !== mine.base)) {
+      // settle() sets the edits aside.
+    } else if (code === 'conflict' && (theirs || (!moving && known.revision !== mine.base))) {
       // The other version is already here. settle() takes it from there.
     } else {
       // Either it did not get through, or the server knows something we do
@@ -499,8 +598,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       onRefused('unknown_command');
       return;
     }
+    // While trying again `feed` stays what it was. The reason somebody reads on
+    // screen would make way for "connecting" at every try, and come back.
     const id = feedId;
-    if (feed !== 'up') feed = 'connecting';
     silenceTimer = clock.setTimeout(() => {
       closeFeed();
       onRefused('timeout');
@@ -537,15 +637,17 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     trusted = false;
     if (code === 'unknown_command') {
       feed = 'absent';
-      if (place === 'shared') {
+      if (place === 'shared' || (moving && !link?.notInstalled())) {
         // This device has used the integration before, so it is either still
         // starting or was removed. Its dashboard stays on screen and edits
         // stay here, instead of dropping back to a copy from before the move.
         reopenLater();
       } else {
+        if (moving) stopMoving('missing');
         place = 'browser';
         mayEdit = true;
         nothingStored = false;
+        withoutRealm = true;
         if (link?.starting()) reopenLater();
       }
     } else {
@@ -567,6 +669,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   function onLinkUp(): void {
     forgetConnection();
     failures = 0;
+    feed = 'connecting';
     openFeed();
     settle();
   }
@@ -594,6 +697,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     heardFromFeed();
     feed = 'up';
     trusted = true;
+    withoutRealm = false;
     if (!isUnsaved()) failures = 0;
     mayEdit = message.can_edit !== false;
     heard = true;
@@ -618,7 +722,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   function onNothingStored(): void {
     nothingStored = true;
     theirs = null;
-    if (place === 'shared') return;
+    if (place === 'shared' || moving) return;
     const doc = current ?? deps.browserDashboard();
     if (!deps.isDefault(doc)) {
       // Someone made this one. It stays in use from the browser until they say.
@@ -636,14 +740,17 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     print: string,
     announcedAsMine: boolean,
   ): void {
+    const wasLost = nothingStored;
     nothingStored = false;
+    const isOurs = announcedAsMine || sent.includes(print);
+    if (moving) arrive(isOurs);
     if (place !== 'shared') {
       // The browser's own dashboard is safe in its own key, so nothing here
       // stands against showing this one. Not while someone is editing, though.
       theirs = seen;
       return;
     }
-    if (announcedAsMine || sent.includes(print)) {
+    if (isOurs) {
       // Our own save coming back. A late echo of an older one says nothing new.
       if (seen.revision <= known.revision && announcedAsMine) return;
       const landed = flight !== null && flight.print === print;
@@ -663,6 +770,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     const isNews =
       seen.revision !== known.revision || (known.doc !== null && !sameContent(seen.doc, known.doc));
     if (isNews) {
+      const isNext = !wasLost && seen.revision >= known.revision;
+      if (!isNext && !isUnsaved() && !sameContent(seen.doc, current!)) keepLost(wasLost);
       theirs = seen;
       rememberUnsent();
     } else {
@@ -748,10 +857,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       trusted = false;
       if (allowed !== undefined && !heard && place !== 'browser') mayEdit = allowed;
       if (place === 'unknown' && (next || expected)) {
+        const told = cache.loadSwapped();
+        swapped = told && !told.seen ? told.copy : null;
         const saved = cache.loadKnown();
         // Someone who may not edit has nothing to send. Edits an administrator
         // left on this device wait for the administrator.
         const unsent = mayEdit ? cache.takeUnsent() : null;
+        const move = mayEdit ? cache.loadMove() : null;
         if (unsent) {
           place = 'shared';
           current = unsent.doc;
@@ -761,6 +873,16 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
           place = 'shared';
           current = saved.doc;
           known = saved;
+        } else if (move) {
+          place = 'browser';
+          current = deps.browserDashboard();
+        }
+        if (move) {
+          // As far as this device knew. The first message says whether it still
+          // is so, and nothing is sent before that.
+          nothingStored = true;
+          moving = true;
+          sent = [...sent, ...move];
         }
       }
       if (!next) {
@@ -844,19 +966,23 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     },
 
     moveToHomeAssistant: () => {
-      if (!canMove()) return;
+      if (!canMove() || moving) return;
       current ??= deps.browserDashboard();
-      becomeShared();
-      known = { revision: 0, doc: null };
-      moving = true;
+      setMoving(true);
       dueAt = clock.now();
-      rememberUnsent();
       settle();
     },
 
     showNewer: () => {
       if (theirs && !isUnsaved()) adopt(theirs);
       settle();
+    },
+
+    dismissSwapped: () => {
+      if (!swapped) return;
+      cache.saveSwapped({ copy: swapped, seen: true });
+      swapped = null;
+      publish();
     },
 
     resolveConflict: async (use) => {

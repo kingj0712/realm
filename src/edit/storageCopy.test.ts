@@ -7,9 +7,13 @@ const state = (phase: SyncPhase, rest: Partial<SyncState> = {}): SyncState => ({
   ready: true,
   shared: true,
   unsaved: false,
+  keepsEdits: true,
   canEdit: true,
   canMove: false,
+  moving: false,
   newerWaiting: false,
+  sharedWaiting: false,
+  swapped: null,
   theirRevision: null,
   resolving: false,
   problem: null,
@@ -72,6 +76,9 @@ it('keeps to short, plain words', () => {
   ];
   const notices: SyncNotice[] = [
     { type: 'moved' },
+    { type: 'not-moved', code: 'too_large' },
+    { type: 'not-moved', code: 'missing' },
+    { type: 'set-aside' },
     { type: 'snapshot-kept-here', code: 'too_many' },
     { type: 'snapshot-kept-here', code: 'something new' },
     { type: 'snapshot-unchanged', code: 'no-room' },
