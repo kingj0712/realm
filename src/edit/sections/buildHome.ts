@@ -26,6 +26,8 @@ export interface TabPlan {
 
 export interface HomePlan {
   tabs: TabPlan[];
+  // Rooms with nothing in them to show, so that somebody who misses one knows why.
+  empty: Area[];
 }
 
 const look = (id: string): Look => lookById(id)!;
@@ -278,10 +280,11 @@ const wanted = (section: SectionPlan): PlannedPane[] => section.panes.filter((pa
 // Rooms with a single thing to show stand together at the end of their floor. A header and
 // a pane across the whole page for the one lamp of the hallway, and the same again for the
 // one of the landing, is a page of headers.
-function rooms(areas: readonly Area[], house: House, id: string): SectionPlan[] {
-  const all = areas
-    .map((area) => ({ area, section: buildSection(area, house) }))
-    .filter(({ section }) => section.panes.length > 0);
+interface Room {
+  area: Area;
+  section: SectionPlan;
+}
+function together(all: readonly Room[], house: House, id: string): SectionPlan[] {
   const small = all.filter(({ section }) => wanted(section).length === 1);
   if (small.length < 2) return all.map(({ section }) => section);
   const panes = small.flatMap(({ area, section }) =>
@@ -318,14 +321,16 @@ function withRoom(pane: PlannedPane, area: Area, house: House): PlannedPane {
 export function buildHome(house: House, areas: readonly Area[] = house.areas): HomePlan {
   const first = [status(house), today(house), energy(house), systems(house)];
   const nowhere = areas.filter((area) => !area.floorId);
+  const all = areas.map((area): Room => ({ area, section: buildSection(area, house) }));
+  const filled = all.filter(({ section }) => section.panes.length > 0);
   const outside = nowhere.length > 0 && nowhere.every((area) => OUTSIDE.test(area.name));
   const tabs: TabPlan[] = [
     { id: 'the house', name: 'Home', sections: first },
     ...[...house.floors].sort(byUse).map((floor) => ({
       id: floor.id,
       name: floor.name,
-      sections: rooms(
-        areas.filter((area) => area.floorId === floor.id),
+      sections: together(
+        filled.filter(({ area }) => area.floorId === floor.id),
         house,
         floor.id,
       ),
@@ -333,7 +338,11 @@ export function buildHome(house: House, areas: readonly Area[] = house.areas): H
     {
       id: 'no floor',
       name: outside ? 'Outside' : house.floors.length > 0 ? 'Other rooms' : 'Rooms',
-      sections: rooms(nowhere, house, 'no floor'),
+      sections: together(
+        filled.filter(({ area }) => !area.floorId),
+        house,
+        'no floor',
+      ),
     },
     // Nobody has made any rooms: then this is the house.
     {
@@ -346,13 +355,14 @@ export function buildHome(house: House, areas: readonly Area[] = house.areas): H
     tabs: tabs
       .map((tab) => ({ ...tab, sections: tab.sections.filter((section) => section.panes.length > 0) }))
       .filter((tab) => tab.sections.length > 0),
+    empty: all.filter((room) => !filled.includes(room)).map(({ area }) => area),
   };
 }
 
 // The sections that are checked, with the panes that are. A tab where nothing is left is
 // no tab.
 export function layOutHome(
-  { tabs }: HomePlan,
+  { tabs }: Pick<HomePlan, 'tabs'>,
   makeId: () => string,
 ): Array<{ name: string; items: LayoutItem[] }> {
   return tabs

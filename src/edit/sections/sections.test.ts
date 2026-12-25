@@ -279,8 +279,7 @@ describe('a dashboard from the house', () => {
 });
 
 describe('a template in a real house', () => {
-  const templates = SAMPLE_LAYOUTS.filter((t) => t.id !== 'welcome');
-  const cases = templates.map((t) => [t.name, t.build] as const);
+  const cases = SAMPLE_LAYOUTS.map((t) => [t.name, t.build] as const);
 
   it.each(cases)('%s is closed in an empty house, a small one and a large one', (_, build) => {
     for (const house of [EMPTY_HOUSE, recorded, large, sampleHouse()]) {

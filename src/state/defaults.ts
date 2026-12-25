@@ -1,17 +1,17 @@
 // What a brand-new install (or RESET) starts with. Kept out of model.ts
 // because it pulls in the sample layouts and, through them, the tile registry.
 
-import { showcaseLayout, welcomeLayout } from '../edit/sampleLayouts';
+import { showcaseLayout } from '../edit/sampleLayouts';
 import { uid } from '../hass/uid';
 import { LAYOUT_VERSION, type DashboardState, type Tab } from './model';
 import { shapeFingerprint, type DashboardContent } from './sync/content';
 
 export function freshDefault(): DashboardState {
-  // Welcome holds first-run instructions; Showcase is a curated example of a
-  // finished dashboard (the exhaustive catalog lives on /components).
-  const welcome: Tab = { id: uid(), name: 'Welcome', items: welcomeLayout(), alarmEntities: [] };
+  // Nothing on the first tab: there the three ways to begin stand (edit/start/StartPage),
+  // and what somebody makes takes its place. The Showcase is an example of a finished one.
+  const home: Tab = { id: uid(), name: 'Home', items: [], alarmEntities: [] };
   const showcase: Tab = { id: uid(), name: 'Showcase', items: showcaseLayout(), alarmEntities: [] };
-  return { version: LAYOUT_VERSION, tabs: [welcome, showcase], activeTabId: welcome.id };
+  return { version: LAYOUT_VERSION, tabs: [home, showcase], activeTabId: home.id };
 }
 
 // Every default dashboard Realm has ever shipped, oldest first (rebuilt from
@@ -37,6 +37,7 @@ const SHIPPED_DEFAULTS: ReadonlySet<string> = new Set([
   '292lzixnt0', // panes that know their size
   'q9hlzcjir7', // all panes on the new design
   '3ue6yy3l5m', // live data, notifications without a sensor
+  'li9usr6o2y', // three ways to start instead of instructions
 ]);
 
 export function isShippedDefault(doc: DashboardContent): boolean {

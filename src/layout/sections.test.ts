@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dice } from '../edit/sections/fixtures';
 import type { LayoutItem } from '../edit/types';
-import { showcaseLayout, welcomeLayout } from '../edit/sampleLayouts';
+import { showcaseLayout } from '../edit/sampleLayouts';
 import { bottomOf, hasOverlaps } from './grid';
 import {
   copyOfSection,
@@ -61,8 +61,10 @@ describe('reading the sections', () => {
   });
 
   it('takes headers beside each other for one', () => {
-    // The old welcome page: three cards in a row that are headers.
-    expect(sectionsOf(welcomeLayout())).toHaveLength(4);
+    // The welcome page of old, which is still in somebody's dashboard: three cards in a row
+    // that are headers.
+    const cards = ['x', 'y', 'z'].map((id, i) => ({ ...header(2, id), x: 4 * i, w: 4, h: 5 }));
+    expect(sectionsOf([header(0, 'A'), ...cards, header(7, 'B')])).toHaveLength(3);
   });
 
   it('knows which one a pane is in', () => {

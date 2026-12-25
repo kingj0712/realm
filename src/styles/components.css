@@ -694,8 +694,8 @@
   font: var(--type-meta);
   color: var(--on-surface-muted);
 }
-/* Title plus subtitle is a text block, not a band title (the Welcome tab is
-   built from these). It centers in its tile: the two auto margins share the
+/* Title plus subtitle is a text block, not a band title (the Welcome tab of
+   old was built from these). It centers in its tile: the two auto margins share the
    spare height. A title on its own has no auto margin and stays bottom-anchored. */
 .header-tile__text:not(:only-child) {
   margin-top: auto;
@@ -1417,55 +1417,6 @@
   flex: 1;
 }
 
-/* SampleBrowser (TEMPLATES picker in edit mode) */
-.sample-browser__hint {
-  font: var(--type-body);
-  color: var(--on-surface-variant);
-  margin: 0 0 var(--space-3) 0;
-}
-.sample-browser__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-3);
-}
-.sample-browser__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  background: var(--surface-container-lowest);
-  border: 1px solid var(--line-control);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3);
-  cursor: pointer;
-  text-align: left;
-  transition:
-    background var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard);
-}
-@media (hover: hover) {
-  .sample-browser__card:hover {
-    background: var(--bg-control);
-    border-color: var(--line-required);
-  }
-}
-.sample-browser__name {
-  font: var(--type-title);
-  color: var(--on-surface);
-}
-.sample-browser__desc {
-  font: var(--type-body);
-  color: var(--on-surface-variant);
-  line-height: 1.4;
-}
-.sample-browser__action {
-  font: var(--type-label);
-  letter-spacing: var(--track-caps);
-  color: var(--accent);
-  margin-top: var(--space-1);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line-divider);
-}
-
 /* ===== Tile render error placeholder ===== */
 .tile-error {
   display: flex;
@@ -1572,7 +1523,7 @@
   font: var(--missing-hint);
   color: var(--on-surface-muted);
 }
-/* What the owner can do about it ("Choose device", "Remap"). Hidden unless
+/* What the owner can do about it ("Choose device", "Replace"). Hidden unless
    the grid is in edit mode. Not a button: in edit mode the grid's overlay
    sits on top of the pane, a click anywhere selects it, and the Inspector
    that opens is where the device is chosen. */
@@ -1727,134 +1678,6 @@
   .confirm-modal__btn--danger:hover {
     background: var(--status-alarm);
     color: #1a0606;
-  }
-}
-
-/* ===== Starter-from-live (Build from HA) modal ===== */
-.starter-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  font-family: var(--font-body);
-}
-.starter-modal__summary {
-  font-size: 13px;
-  color: var(--on-surface);
-  line-height: 1.5;
-  padding: var(--space-2);
-  background: var(--surface-container-lowest);
-  border-radius: var(--radius-sm);
-}
-.starter-modal__groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-height: 55vh;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-.starter-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: var(--space-2);
-  background: var(--surface-container-lowest);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line-divider);
-}
-.starter-group__head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  font: var(--type-label);
-  letter-spacing: var(--track-caps);
-  color: var(--on-surface-muted);
-}
-.starter-group__count {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--on-surface-muted);
-}
-.starter-group__rows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.starter-row {
-  display: grid;
-  grid-template-columns: 22px 1.3fr 1.5fr auto;
-  gap: var(--space-2);
-  align-items: center;
-  padding: 4px 6px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .starter-row:hover {
-    background: var(--bg-control);
-  }
-}
-.starter-row--off {
-  opacity: 0.4;
-}
-.starter-row__id {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--on-surface);
-  word-break: break-all;
-}
-.starter-row__name {
-  font-size: 12px;
-  color: var(--on-surface-muted);
-}
-.starter-row__tile {
-  font: var(--type-label-sm);
-  font-family: var(--font-mono);
-  padding: 1px 6px;
-  background: var(--bg-control);
-  border-radius: var(--radius-sm);
-  color: var(--on-surface-muted);
-}
-.starter-modal__footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line-divider);
-}
-.starter-modal__btn {
-  background: var(--surface-container);
-  border: 1px solid var(--line-required);
-  border-radius: var(--radius-sm);
-  color: var(--on-surface);
-  font: var(--type-label);
-  padding: 8px 14px;
-  cursor: pointer;
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
-}
-@media (hover: hover) {
-  .starter-modal__btn:hover:not(:disabled):not(.starter-modal__btn--primary) {
-    border-color: var(--line-required);
-    background: var(--bg-control-hover);
-  }
-}
-.starter-modal__btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.starter-modal__btn--primary {
-  background: var(--accent);
-  color: var(--accent-on);
-  border-color: var(--accent);
-}
-@media (max-width: 600px) {
-  .starter-row {
-    grid-template-columns: 22px 1fr;
-  }
-  .starter-row__name,
-  .starter-row__tile {
-    grid-column: 2 / 3;
   }
 }
 

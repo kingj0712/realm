@@ -15,7 +15,7 @@ describe('telling a default dashboard from one of your own', () => {
 
   it('sees the smallest change as a dashboard of your own', () => {
     const renamed = freshDefault();
-    renamed.tabs[0].name = 'Home';
+    renamed.tabs[0].name = 'Mine';
     expect(isShippedDefault(renamed)).toBe(false);
 
     const moved = freshDefault();

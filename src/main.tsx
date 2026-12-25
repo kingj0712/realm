@@ -18,6 +18,7 @@ import canvasCss from './styles/editor/canvas.css?inline';
 import listCss from './styles/editor/list.css?inline';
 import popoverCss from './styles/editor/popover.css?inline';
 import windowsCss from './styles/editor/windows.css?inline';
+import startCss from './styles/editor/start.css?inline';
 import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
 import { noteSidebar } from './hass/haSidebar';
@@ -169,6 +170,7 @@ class RealmPanel extends HTMLElement {
       canvasCss,
       listCss,
       windowsCss,
+      startCss,
     ].join('\n');
     shadow.appendChild(style);
 

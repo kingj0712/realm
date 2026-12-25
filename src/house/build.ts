@@ -166,20 +166,22 @@ function readFloors({ floors = {} }: HassRegistries): Floor[] {
 function readAreas({ areas = {} }: HassRegistries, floors: readonly Floor[]): Area[] {
   const place = new Map(floors.map((floor, i) => [floor.id, i]));
   const at = (area: Area) => (area.floorId ? place.get(area.floorId)! : floors.length);
-  return Object.values(areas)
-    .map((area): Area => ({
-      id: area.area_id,
-      name: area.name.trim(),
-      floorId: area.floor_id && place.has(area.floor_id) ? area.floor_id : undefined,
-      icon: text(area.icon),
-      temperatureId: text(area.temperature_entity_id),
-      humidityId: text(area.humidity_entity_id),
-      devices: [],
-      things: [],
-    }))
-    // Within a floor as they come: that is the order somebody dragged them into on the
-    // areas page of Home Assistant (since 2025.11), and the living room is seldom the last.
-    .sort((a, b) => at(a) - at(b));
+  return (
+    Object.values(areas)
+      .map((area): Area => ({
+        id: area.area_id,
+        name: area.name.trim(),
+        floorId: area.floor_id && place.has(area.floor_id) ? area.floor_id : undefined,
+        icon: text(area.icon),
+        temperatureId: text(area.temperature_entity_id),
+        humidityId: text(area.humidity_entity_id),
+        devices: [],
+        things: [],
+      }))
+      // Within a floor as they come: that is the order somebody dragged them into on the
+      // areas page of Home Assistant (since 2025.11), and the living room is seldom the last.
+      .sort((a, b) => at(a) - at(b))
+  );
 }
 
 function readDevices(

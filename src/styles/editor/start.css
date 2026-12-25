@@ -1,0 +1,630 @@
+/* Starting: the three ways on an empty tab, and the window that makes whole pages
+   (visual-language.md 9.7). Notes to self:
+   - The pictures are the real panes, laid out for a page and scaled as a whole. What can
+     be pressed lies over them at its true size.
+   - The page is the page: the picture stands on the page tone, and the window around it on
+     the overlay tone. That difference is the only frame it needs.
+   - Accent for what is chosen, and nothing else. All the color is in the panes. */
+
+/* ---- a page, smaller ---- */
+.page-view {
+  position: relative;
+  overflow: hidden;
+}
+.page-view__page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.page-view__pane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Only the place: a pane that also grew step by step would draw its chart anew with
+     every step. */
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.page-view__pane > .pane,
+.page-view__pane > .pane > .tile {
+  height: 100%;
+}
+.page-view__over {
+  position: absolute;
+}
+
+/* ---- the window ---- */
+.start-backdrop {
+  padding: var(--space-5);
+}
+.start-window {
+  display: flex;
+  flex-direction: column;
+  width: min(1360px, 100%);
+  height: min(920px, 100%);
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.start-window:focus {
+  outline: none;
+}
+.start-window__head,
+.start-window__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+.start-window__head {
+  padding-left: var(--space-5);
+}
+.start-window__title {
+  flex: 1;
+  margin: 0;
+  font: var(--type-display);
+  color: var(--on-surface);
+}
+.start-window__body {
+  display: grid;
+  grid-template-columns: 304px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.start-window__choose {
+  overflow-y: auto;
+  padding: 0 var(--space-3) var(--space-4);
+}
+.start-window__page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-page);
+}
+.start-window__foot {
+  border-top: 1px solid var(--line-control);
+}
+.start-window__makes {
+  flex: 1;
+  margin: 0 0 0 var(--space-2);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.start-window__foot .btn {
+  flex: none;
+  height: 40px;
+  min-width: 96px;
+}
+/* What was just undoable must not lie on the button that makes the next thing. */
+#realm-modal-root:has(.start-window) .toast-host.toast-host {
+  bottom: 80px;
+}
+
+/* ---- floors and rooms ---- */
+.start-floor + .start-floor {
+  margin-top: var(--space-4);
+}
+.start-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3) 0 36px;
+  border-radius: var(--radius-md);
+  font: var(--type-body);
+  color: var(--on-surface);
+  cursor: pointer;
+}
+.start-tick--head {
+  padding-left: var(--space-3);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+.start-tick.is-off {
+  color: var(--on-surface-muted);
+}
+/* Twenty filled boxes would be the loudest thing in the window, and they all say that
+   nothing has to be done. So a box is a line, and what is in it is the accent. */
+.start-tick input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  background: var(--bg-well);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.start-tick input::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  clip-path: polygon(14% 47%, 4% 58%, 38% 90%, 97% 24%, 86% 14%, 38% 67%);
+  opacity: 0;
+}
+.start-tick input:checked::before,
+.start-tick input:indeterminate::before {
+  opacity: 1;
+}
+.start-tick input:indeterminate::before {
+  clip-path: inset(5px 2px);
+}
+@media (forced-colors: active) {
+  .start-tick input {
+    appearance: auto;
+  }
+}
+.start-tick__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start-tick__count {
+  font: var(--type-meta);
+  letter-spacing: 0;
+  color: var(--on-surface-muted);
+}
+.start-tick.is-off .start-tick__count {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .start-tick:hover {
+    background: var(--bg-overlay-control);
+  }
+}
+.start-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.start-floor ~ .start-note {
+  padding-top: var(--space-4);
+  color: var(--on-surface-muted);
+}
+
+/* ---- the page it makes ---- */
+.start-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.start-tabs::-webkit-scrollbar {
+  display: none;
+}
+.start-tab {
+  position: relative;
+  flex: none;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 0;
+  color: var(--on-surface-muted);
+  font: var(--type-nav);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.start-tab[aria-selected='true'] {
+  color: var(--on-surface);
+}
+.start-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: var(--space-3);
+  right: calc(var(--space-3) + var(--track-caps-wide));
+  bottom: 0;
+  height: var(--select-bar-w);
+  background: var(--accent);
+}
+.start-tab:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+@media (hover: hover) {
+  .start-tab:not([aria-selected='true']):hover {
+    color: var(--on-surface-variant);
+  }
+}
+.start-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+}
+.start-nothing {
+  margin: 0;
+  padding: var(--space-5);
+  font: var(--type-body);
+  color: var(--on-surface-muted);
+}
+.start-section + .start-section {
+  margin-top: var(--space-5);
+}
+.start-section {
+  /* Asked for from the list: not hard against the edge. */
+  scroll-margin: var(--space-4);
+}
+.start-section__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+.start-section__title {
+  margin: 0;
+  font: var(--type-nav);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+/* The engraved line of a section, up to what can still be put in it. */
+.start-section__head::after {
+  content: '';
+  order: 1;
+  flex: 1;
+  height: 1px;
+  background: var(--line-control);
+}
+.start-more {
+  display: inline-flex;
+  align-items: center;
+  order: 2;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--on-surface-variant);
+  font: var(--type-meta);
+  cursor: pointer;
+}
+.start-more[aria-expanded='true'] {
+  background: var(--bg-control-hover);
+  color: var(--on-surface);
+}
+@media (hover: hover) {
+  .start-more:hover {
+    background: var(--bg-control-hover);
+    color: var(--on-surface);
+  }
+}
+
+/* A pane of the picture. A press takes it out. */
+.start-pane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.start-pane__mark {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  padding: 0 var(--space-1);
+  background: var(--bg-overlay);
+  border-radius: var(--radius-sm);
+  font: var(--type-meta);
+  color: var(--on-surface);
+  opacity: 0;
+}
+.start-pane:focus-visible .start-pane__mark {
+  opacity: 1;
+}
+.start-pane:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+@media (hover: hover) {
+  .start-pane:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+    background: color-mix(in srgb, var(--bg-page) 50%, transparent);
+  }
+  .start-pane:hover .start-pane__mark {
+    opacity: 1;
+  }
+}
+/* Where nothing hovers a line says it once. A cross on every pane would lie on what stands
+   in its corner. */
+.start-hint {
+  margin: 0 0 var(--space-2);
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+@media (hover: hover) {
+  .start-hint {
+    display: none;
+  }
+}
+
+/* ---- templates ---- */
+.start-cards {
+  display: grid;
+  gap: var(--space-3);
+  /* Room for the outline of the chosen one, the list scrolls. */
+  padding: 2px;
+}
+.start-card {
+  position: relative;
+  background: var(--bg-page);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 1px var(--line-control);
+  overflow: hidden;
+}
+.start-card[data-chosen] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.start-card__picture {
+  margin: var(--space-2) var(--space-2) 0;
+  overflow: hidden;
+}
+.start-card__text {
+  padding: var(--space-3);
+  background: var(--bg-overlay-control);
+}
+.start-card__name {
+  padding: 0;
+  background: none;
+  border: 0;
+  font: var(--type-title);
+  color: var(--on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+/* The whole card is the button. */
+.start-card__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+.start-card__name:focus-visible {
+  outline: none;
+}
+.start-card__name:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-w) - 2px);
+}
+.start-card__about {
+  margin: var(--space-1) 0 0;
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+.start-card__found {
+  margin: var(--space-2) 0 0;
+  font: var(--type-meta);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+.start-left {
+  max-width: 100ch;
+  margin: 0 0 var(--space-3);
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+.start-left__word {
+  margin-right: var(--space-2);
+  color: var(--on-surface-variant);
+}
+
+/* ---- three ways, on an empty tab ---- */
+.start {
+  padding: var(--space-5) 0 var(--space-6);
+}
+.start__title {
+  margin: 0;
+  padding: 0 var(--pane-inset-x);
+  font: var(--weight-label) var(--hero-short) / 40px var(--font-display);
+  color: var(--on-surface);
+}
+.start__known {
+  margin: var(--space-1) 0 var(--space-5);
+  padding: 0 var(--pane-inset-x);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+/* The columns of the page itself: a half and two quarters. */
+.start__ways {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: var(--grid-gutter);
+}
+.start-way {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-pane);
+  border: 1px solid var(--line-edge);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+.start-way__picture {
+  height: 384px;
+  padding: var(--space-3) var(--space-3) 0;
+  background: var(--bg-page);
+  overflow: hidden;
+}
+.start-way__page {
+  height: 100%;
+}
+.start-way__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  align-items: flex-start;
+  padding: var(--space-4) var(--pane-inset-x) var(--space-4);
+  border-top: 1px solid var(--line-divider);
+}
+.start-way__title {
+  margin: 0;
+  font: var(--type-display);
+  color: var(--on-surface);
+}
+.start-way__about {
+  flex: 1;
+  max-width: 56ch;
+  margin: var(--space-1) 0 var(--space-4);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.start-way__btn {
+  position: static;
+  height: 40px;
+  min-width: 120px;
+}
+.start-way__btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+@media (hover: hover) {
+  .start-way:hover {
+    border-color: var(--accent);
+  }
+}
+.start-grid {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.start-grid rect {
+  fill: var(--bg-pane);
+  stroke: var(--line-edge);
+}
+.start-grid .start-grid__first {
+  fill: var(--accent-bg);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.start-grid__plus {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+/* Nobody here can do anything about it, so nothing asks for attention. */
+.start-quiet {
+  margin: 0;
+  padding: var(--space-6) var(--pane-inset-x);
+  font: var(--type-body);
+  color: var(--on-surface-muted);
+}
+
+/* ---- the offer on a page of samples ---- */
+.start-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--pane-inset-x);
+  background: var(--bg-pane);
+  border: 1px solid var(--line-edge);
+  border-radius: var(--radius-md);
+}
+.start-offer__text {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+.start-offer__text span {
+  color: var(--on-surface-variant);
+}
+.start-offer .btn {
+  flex: none;
+}
+
+@media (max-width: 899px) {
+  #realm-modal-root:has(.start-window) .toast-host.toast-host {
+    bottom: 124px;
+  }
+  .start-backdrop {
+    padding: 0;
+  }
+  .start-window {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .start-window__head {
+    padding-top: calc(var(--space-3) + var(--safe-area-inset-top, 0px));
+    padding-left: var(--space-4);
+  }
+  .start-window__foot {
+    flex-wrap: wrap;
+    padding-bottom: calc(var(--space-3) + var(--safe-area-inset-bottom, 0px));
+  }
+  .start-window__foot .btn {
+    flex: 1;
+    height: 48px;
+  }
+  .start-window__makes {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+  .start-window__body {
+    display: flex;
+    flex-direction: column;
+  }
+  .start-window__choose,
+  .start-window__page {
+    flex: 1;
+    min-height: 0;
+  }
+  .start-page {
+    padding-inline: var(--space-4);
+    scrollbar-gutter: auto;
+  }
+  .start__ways {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+  .start-way__picture {
+    height: 200px;
+  }
+  .start-way:not(.start-way--first) .start-way__picture {
+    height: 120px;
+  }
+}
+@media (max-width: 600px) {
+  .start-offer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .start-way__btn {
+    align-self: stretch;
+    height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-view__pane,
+  .start-way {
+    transition: none;
+  }
+}

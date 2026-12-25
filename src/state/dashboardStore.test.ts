@@ -542,11 +542,29 @@ describe('sections', () => {
       { name: 'Upstairs', items: [] },
     ]);
     const { tabs, activeTabId } = store.getState().history.present;
-    expect(tabs.map((t) => t.name)).toEqual(['Home', 'Other', 'Home', 'Upstairs']);
+    expect(tabs.map((t) => t.name)).toEqual(['Home', 'Other', 'Home 2', 'Upstairs']);
     expect(activeTabId).toBe(tabs[2].id);
     actions.undo();
     expect(store.getState().history.present.tabs).toHaveLength(2);
     actions.addTabs([]);
     expect(store.getState().history.present.tabs).toHaveLength(2);
+  });
+
+  it('puts them in the place of the open tab when that is empty', () => {
+    const { actions, store } = setup(doc([], [{ id: 't2', name: 'Showcase', items: page() }]));
+    const names = () => store.getState().history.present.tabs.map((t) => t.name);
+    const made = [
+      { name: 'Home', items: [head('X', 0)] },
+      { name: 'Upstairs', items: [head('Y', 0)] },
+    ];
+    actions.addTabs(made);
+    expect(names()).toEqual(['Home', 'Upstairs', 'Showcase']);
+    expect(activeTabOf(store.getState().history.present).name).toBe('Home');
+    actions.undo();
+    expect(names()).toEqual(['Home', 'Showcase']);
+    // One that watches something has a use, also without a pane.
+    actions.setActiveTabAlarmEntities(['binary_sensor.leak']);
+    actions.addTabs(made);
+    expect(names()).toEqual(['Home', 'Showcase', 'Home 2', 'Upstairs']);
   });
 });
