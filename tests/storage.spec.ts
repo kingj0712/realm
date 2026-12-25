@@ -666,8 +666,8 @@ test.describe('without the integration', () => {
         page === devPage ? ['Home', 'Showcase'] : ['Home'],
       );
       await page.locator('[data-testid="edit-start"]').click();
-      await page.getByRole('button', { name: 'rename', exact: true }).click();
-      await page.getByRole('textbox', { name: 'rename tab' }).fill('House');
+      await page.getByRole('button', { name: 'Rename tab' }).click();
+      await page.getByRole('textbox', { name: 'Name of the tab' }).fill('House');
       await page.keyboard.press('Enter');
       await page.locator('[data-testid="edit-more"]').click();
       await page.locator('[data-testid="edit-snapshots"]').click();

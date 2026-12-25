@@ -22,6 +22,8 @@ export const TabBar: FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const renameRef = useRef<HTMLButtonElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
+  // Escape: the field loses the keyboard a moment later, and that must not save it.
+  const isCancelled = useRef(false);
 
   // Autofocus the input when rename starts (state set before this paint).
   useEffect(() => {
@@ -39,11 +41,12 @@ export const TabBar: FC = () => {
   }, [activeTabId, isEditing, tabs.length]);
 
   const startRename = (id: string, current: string) => {
+    isCancelled.current = false;
     setRenamingId(id);
     setDraftName(current);
   };
   const commitRename = () => {
-    if (!renamingId) return;
+    if (!renamingId || isCancelled.current) return;
     const next = draftName.trim();
     if (next) renameTab(renamingId, next);
     setRenamingId(null);
@@ -53,7 +56,10 @@ export const TabBar: FC = () => {
     if (e.key !== 'Enter' && e.key !== 'Escape') return;
     e.preventDefault();
     if (e.key === 'Enter') commitRename();
-    else setRenamingId(null);
+    else {
+      isCancelled.current = true;
+      setRenamingId(null);
+    }
     // The field goes away with the focus in it.
     renameRef.current?.focus();
   };
@@ -80,7 +86,7 @@ export const TabBar: FC = () => {
                   onChange={(e) => setDraftName(e.target.value)}
                   onBlur={commitRename}
                   onKeyDown={onKey}
-                  aria-label="rename tab"
+                  aria-label="Name of the tab"
                 />
               ) : (
                 <button
@@ -103,7 +109,7 @@ export const TabBar: FC = () => {
             type="button"
             className="ed-icon-btn"
             onClick={() => addTab()}
-            aria-label="add tab"
+            aria-label="Add tab"
             title="Add tab"
           >
             <Icon path={mdiPlus} size={18} />
@@ -113,7 +119,7 @@ export const TabBar: FC = () => {
             type="button"
             className="ed-icon-btn"
             onClick={() => startRename(active.id, active.name)}
-            aria-label="rename"
+            aria-label="Rename tab"
             title="Rename this tab"
           >
             <Icon path={mdiPencilOutline} size={18} />
@@ -123,7 +129,7 @@ export const TabBar: FC = () => {
               type="button"
               className="ed-icon-btn"
               onClick={onDelete}
-              aria-label="delete tab"
+              aria-label="Delete tab"
               title="Delete this tab"
             >
               <Icon path={mdiTrashCanOutline} size={18} />

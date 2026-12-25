@@ -233,6 +233,12 @@ function numberFormatter(decimals: number, locale?: FormatLocale): Intl.NumberFo
   return formatter;
 }
 
+// The sign between a number and its decimals: "." or ",".
+export function decimalSign(locale?: FormatLocale): string {
+  const parts = numberFormatter(1, locale).formatToParts(1.5);
+  return parts.find((part) => part.type === 'decimal')?.value ?? '.';
+}
+
 // A number with exactly `decimals` decimals, in the user's number format.
 // Returns an empty string for NaN and infinities so a caller can write
 // `formatNumber(x, d) || fallback`.

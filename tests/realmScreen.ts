@@ -93,8 +93,8 @@ export class RealmScreen {
   }
   // Rename the open tab. The smallest edit that shows on every device.
   async renameOpenTab(name: string) {
-    await this.page.getByRole('button', { name: 'rename', exact: true }).click();
-    const input = this.page.getByRole('textbox', { name: 'rename tab' });
+    await this.page.getByRole('button', { name: 'Rename tab' }).click();
+    const input = this.page.getByRole('textbox', { name: 'Name of the tab' });
     await input.fill(name);
     await input.press('Enter');
     await expect(this.openTab).toHaveText(name);
