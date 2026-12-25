@@ -20,7 +20,8 @@ Two halves, built against this file:
    switches tabs at a desk. The open tab is never sent to Home Assistant.
 4. **Only administrators change the dashboard.** Same rule as Home Assistant's own dashboards. The
    server enforces it. The panel does not offer editing to anyone else.
-5. **No flash.** A reload never shows the Welcome tab, or a stale dashboard, for a moment first.
+5. **No flash.** A reload never shows the Welcome tab, or this browser's dashboard from before the
+   move, for a moment first. What it may show for a moment is the last known shared one.
 
 ## Websocket commands
 
@@ -69,16 +70,51 @@ dropping an old one. Saving an id that exists replaces it.
 - **Edits** are sent about a second after the last one, and at once when edit mode ends or the page
   is hidden. One save is in flight at a time; edits made meanwhile go in the next.
 - **Someone else's change** appears by itself when this device has nothing unsaved and is not being
-  edited. While editing, a quiet notice offers it instead.
-- **A conflict** asks: use theirs, or keep mine. Whichever loses is kept as a snapshot.
+  edited. While editing, a quiet notice offers it instead. It is not an undo step, and the undo
+  steps from before it are gone: undoing past it would quietly take it out again for everyone.
+- **A conflict** asks: use theirs, or keep mine. Whichever loses is kept as a snapshot, before
+  anything is replaced. While someone is editing, the question waits behind a button in a notice;
+  it asks by itself after Done. A version that comes in during the answer gets its own question.
 - **Offline** edits stay on the device, survive a reload, and are sent when the link is back.
 - **The first save.** With nothing stored yet and a dashboard already in this browser, the panel
   offers to move it (one button). Until then the browser copy stays in use. A new install with
-  only the default dashboard is not asked: its first edit is simply saved.
+  only the default dashboard is not asked: its first edit is simply saved. "Only the default" means
+  exactly a default some version of Realm has shipped (`SHIPPED_DEFAULTS` in
+  `src/state/defaults.ts`). Anything else counts as somebody's own.
 - **An older dashboard in another browser** is not touched. The Snapshots window lists it under
   "Only in this browser", where it can be restored.
 - **The last known document** is cached per device, so a reload paints it straight away and the
   first `realm/subscribe` message corrects it.
+
+### Where that needs more than one line
+
+- **What is sent.** `version` and `tabs`, never `activeTabId`, also not in a snapshot. Snapshots are
+  renamed and deleted by `snapshot_id`, because every websocket message already has an `id`.
+- **After a dropped link** the panel subscribes again itself (`resubscribe: false`). The connection
+  would do it too, but gives up without a word when it is refused, and right after a restart of
+  Home Assistant it is refused: the link is back before Realm is.
+- **Nothing is sent on a guess.** After a dropped link, an error or no answer within 15 seconds,
+  the panel first asks for the current state. Fingerprints of saves that were never answered are
+  kept with the unsent edits, so a save that did arrive is recognized, also after a reload.
+- **When Realm disappears from Home Assistant** on a device that has used it, the last known
+  dashboard stays and edits wait on the device. It does not go back to `realm:layout:overview`,
+  which is a dashboard from before the move.
+- **When Home Assistant has lost the dashboard** (revision 0, but this device knows one), the panel
+  offers to put it back, with the same button as the first save. It does not do so by itself.
+- **A snapshot that cannot be stored** (offline, 50 already, too large) is kept in this browser and
+  listed under "Only in this browser". That goes for the losing side of a conflict too. If even that
+  fails, the conflict stays open and nothing is replaced.
+- **Losing the right to edit** half way leaves the edits on screen until Done. Then they become such
+  a copy, and the shared dashboard is shown.
+- **A document this build cannot read** (a higher `version`) is never written over. The screen keeps
+  the last known one, view only, and says that it needs a reload.
+- **A change to the document's shape** that an older bundle would drop on the way through has to
+  raise `LAYOUT_VERSION`. That is the only thing that stops an old tablet from saving it away.
+
+In localStorage: `realm:ha:dashboard` (last known), `realm:ha:unsent:<page>` (one per page, because
+two windows on one device can both have some), `realm:ha:tab`, `realm:ha:copies`. The keys from
+before, `realm:layout:overview` and `realm:layout:snapshots`, are only read once Home Assistant has
+the dashboard.
 
 ## The integration
 

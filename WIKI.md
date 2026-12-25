@@ -62,7 +62,8 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 - [ ] Theme picker — surface palette and accent color, not just the SCADA defaults. See section 12.
 - [ ] Custom row height / column count per tab.
 - [x] Save layout snapshots — done in round 13 with edit-mode EXPORT / IMPORT JSON buttons.
-- [x] **Named local snapshots** — done in round 14. Edit-mode SNAPSHOTS button manages localStorage-backed snapshots (`realm:layout:snapshots`). Save / restore / rename / delete / export-as-JSON. Independent from the file EXPORT — both ship.
+- [x] **Named snapshots**: done in round 14. The SNAPSHOTS button in edit mode saves, restores, renames, deletes and exports them as JSON. Stored where the dashboard is stored: in Home Assistant with the integration, else in localStorage (`realm:layout:snapshots`). Independent from the file EXPORT, both ship.
+- [x] **One dashboard on every device**: stored in Home Assistant through the Realm integration, with conflicts, offline edits and view-only users handled. See Persistence.
 - [x] **Entity picker improvements** — done in round 14. Domain chips + source filter (All / LIVE / DEMO). Live entities still sort first.
 - [ ] User-defined tile templates (save a configured tile as a reusable preset).
 - [ ] Custom CSS hook for power users.
@@ -94,7 +95,7 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 ### State layers
 - **`HassProvider` + `useEntity(id)`** — `useSyncExternalStore`-backed selector hook. Subscribing per-entity avoids full-tree re-renders when HA state mutates constantly.
 - **Live/demo store (`createMockStore()`)** powers everything. The demo pool keeps local dev and unmapped tiles interactive. In Home Assistant, `HassStore.syncFromLive()` overlays live entities on top, live wins on collisions, and service calls route to HA only when the target entity is live. A `setHistoryProvider` still returns cached random-walk series for sparklines/plots.
-- **`LayoutProvider` + `useLayout()`** — owns the dashboard layout, edit mode flag, and selected tile id. Persists to `localStorage` under `realm:layout:overview`.
+- **Dashboard store (`src/state/`)**: owns the dashboard document with undo and redo, the snapshots, the edit mode flag and the selected tile. It saves through an interface and does not know where to: see Persistence below.
 
 ### Design tokens
 - `src/styles/tokens.css` is the locked variables file (surfaces, type scale, status colors, status background tints for pills, spacing, radii).
@@ -220,9 +221,14 @@ interface LayoutItem {
 The `icon` prop is stored as a string name (e.g. `"mdiBarrel"`); the tile registry resolves it to a React element when rendering. This keeps the whole layout JSON-serializable.
 
 ### Persistence
-- localStorage key: `realm:layout:overview`.
-- Schema is versioned (`LAYOUT_VERSION`). If the version doesn't match on load, fall back to defaults.
-- Future: sync to HA `frontend.set_user_data` for cross-device.
+- **With the Realm integration set up in Home Assistant**, the dashboard and its snapshots are stored there. Every device shows the same one, a change on one appears on the others, and Home Assistant's backups include it. Only administrators can change it.
+- **Without it**, everything stays in this browser, in localStorage under `realm:layout:overview` and `realm:layout:snapshots`, as it always has. Realm says nothing about it.
+- The open tab belongs to the device and is never shared.
+- **Moving over:** with a dashboard in this browser and none in Home Assistant yet, a bar at the top offers "Save in Home Assistant". The browser keeps its copy, and so does every other browser that had one: Snapshots lists it under "Only in this browser".
+- **While editing**, the toolbar says Saved, Saving or Not saved yet, with the reason. Without a connection the edits wait on the device, also through a reload.
+- **Two devices changed it at the same time:** Realm asks which version to use. The other one becomes a snapshot.
+- The schema is versioned (`LAYOUT_VERSION`). A version this build cannot read is never written over: in the browser it is set aside first, from Home Assistant the screen turns view only and asks for a reload.
+- How it works, and why: `docs/design/dashboard-storage.md`.
 
 ### Responsive grid
 - Breakpoints are container widths (`BREAKPOINTS` in `src/layout/grid.ts`), so inside HA the sidebar comes off first.
@@ -523,6 +529,7 @@ Lightweight manual sanity check. Targeted at "is anything visibly broken before 
 - [ ] SNAPSHOTS — Save current, restore, rename, delete each work; restore really loads.
 - [ ] EXPORT — downloads a JSON file with the expected shape. IMPORT — round-trips that file without errors.
 - [ ] RESET — confirms first, then clears to Welcome + Showcase fresh install state.
+- [ ] Shared dashboard, on two devices with the integration: an edit on one shows on the other, each keeps its own tab, and a reload never shows Welcome first.
 
 **Catch-alls:**
 - [ ] No red console errors on Overview load.
