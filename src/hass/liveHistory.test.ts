@@ -157,6 +157,26 @@ describe('createLiveHistoryProvider', () => {
     ]);
   });
 
+  it('does not let the rest wait for that second question, or fall with it', async () => {
+    let answer!: () => void;
+    const { provider } = house({ 'sensor.a': '%', 'sensor.b': '\u00b0F', 'sensor.c': '\u00b0F' }, (path) => {
+      if (path.includes('minimal_response')) {
+        return [
+          [row('sensor.a', '1', '%')],
+          [row('sensor.b', '2', '\u00b0C')],
+          [row('sensor.c', '3', '\u00b0C')],
+        ];
+      }
+      if (path.includes('sensor.b')) throw new Error('504');
+      return new Promise((resolve) => (answer = () => resolve([[row('sensor.c', '60', '\u00b0F')]])));
+    });
+    const [a, b, c] = ['sensor.a', 'sensor.b', 'sensor.c'].map((id) => provider(id, START, END));
+    expect((await a).map((r) => r.s)).toEqual(['1']);
+    await expect(b).rejects.toThrow('504');
+    answer();
+    expect((await c).map((r) => r.s)).toEqual(['60']);
+  });
+
   it('asks for the attributes only where there is a unit in them', async () => {
     const { paths, provider } = house({ 'sensor.a': '%', 'climate.b': undefined }, () => []);
     await Promise.all([provider('sensor.a', START, END), provider('climate.b', START, END)]);

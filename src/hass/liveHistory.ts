@@ -118,7 +118,9 @@ export function createLiveHistoryProvider(getHass: () => HistoryApiHost | null):
         const inFull = rowsById(await get([entityId], start, end, 'every row'));
         return parseHistoryRows(inFull.get(entityId), unit);
       };
-      return Promise.all(questions.map((q) => read(q.entityId)));
+      // Each by itself: thirty panes had no history when the second question about one
+      // sensor timed out.
+      return questions.map((q) => read(q.entityId));
     },
     // Everything is in the address, and proxies stop at 8 KB of it.
     60,
