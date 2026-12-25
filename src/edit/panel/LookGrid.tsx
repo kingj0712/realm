@@ -1,10 +1,9 @@
 import { useMemo, type FC } from 'react';
 import type { House } from '../../house';
-import { getDashboardStore } from '../../state';
+import { activeTabOf, getDashboardStore } from '../../state';
 import { say, setCanvas } from '../canvas/canvasStore';
 import type { LayoutItem } from '../types';
-import { withLook } from './dress';
-import { holdOn, keptOf, lookChoices, type LookChoice } from './lookChoices';
+import { keptOf, lookChoices, switched, type LookChoice } from './lookChoices';
 import { LookPicture } from './LookPicture';
 import { usePictures } from './usePictures';
 
@@ -14,10 +13,9 @@ export const useLookChoices = (item: LayoutItem, house: House): LookChoice[] =>
 
 function choose(item: LayoutItem, { look, to }: LookChoice): void {
   if (!to) return;
-  holdOn(item.id, to.kept);
-  getDashboardStore()
-    .getState()
-    .actions.changeItems((items) => withLook(items, item, to), `look:${item.id}:${look.id}`);
+  const { actions, history } = getDashboardStore().getState();
+  const next = switched(activeTabOf(history.present).items, item, to);
+  actions.changeItems(() => next, `look:${item.id}:${look.id}`);
   // It may have grown out of sight.
   setCanvas({ goTo: { id: item.id, stay: true } });
   say(look.name);

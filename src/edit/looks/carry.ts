@@ -164,10 +164,6 @@ export function carry(
   if (from === to) return { type: item.type, props: item.props, w: item.w, h: item.h, kept: before };
   const kept = read(item, from, before, house);
   const was = kept.was[to.type];
-  const main = kept.main ? house.things.get(kept.main) : undefined;
-  if (!main) return null;
-  const device = deviceOf(main, house);
-  const said = { ...(kept.label && { label: kept.label }), ...(kept.icon && { icon: kept.icon }) };
   const done = (props: Props): Carried => ({
     type: to.type,
     props,
@@ -175,6 +171,10 @@ export function carry(
     kept: { ...kept, made: props },
   });
   if (was && kept.fresh.includes(to.type)) return done(was);
+  const main = kept.main ? house.things.get(kept.main) : undefined;
+  if (!main) return null;
+  const device = deviceOf(main, house);
+  const said = { ...(kept.label && { label: kept.label }), ...(kept.icon && { icon: kept.icon }) };
 
   if (to.members) {
     if (was) return done({ ...was, ...said });
@@ -193,6 +193,8 @@ export function carry(
   const candidates = [main, ...Object.values(kept.parts).flatMap((id) => house.things.get(id) ?? [])];
   const about =
     candidates.find((thing) => to.main!(thing, house) > 0) ??
+    // It has been that before, whatever we think of it: a tank about a humidity.
+    (was && house.things.get(text(was[to.mainProp]) ?? '')) ??
     // Else what somebody looks at on the device, and not what comes first in the alphabet.
     device?.things
       .filter((thing) => to.main!(thing, house) > 0)
