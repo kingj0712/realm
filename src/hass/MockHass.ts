@@ -739,6 +739,21 @@ const initialStates: Record<string, HassEntity> = {
   }),
   'sensor.moon_phase': ent('sensor.moon_phase', 'waxing_gibbous', { friendly_name: 'Moon' }),
 
+  // What a real house has, and no list of days in it: a meter that never starts over, and
+  // one that also counts back what the roof sends out. Their past is in demoHistory.ts.
+  'sensor.house_meter': ent('sensor.house_meter', '12856.41', {
+    friendly_name: 'House Meter',
+    unit_of_measurement: 'kWh',
+    device_class: 'energy',
+    state_class: 'total_increasing',
+  }),
+  'sensor.grid_meter': ent('sensor.grid_meter', '354.26', {
+    friendly_name: 'Grid, net',
+    unit_of_measurement: 'kWh',
+    device_class: 'energy',
+    state_class: 'total',
+  }),
+
   // Heatmap source: 28 days of daily energy
   'sensor.daily_energy': ent('sensor.daily_energy', '38.2', {
     friendly_name: 'Daily Energy',
