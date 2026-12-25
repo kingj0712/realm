@@ -5,14 +5,19 @@ the way Realm was installed before this integration. That one is set up before u
 (manifest.json depends on panel_custom), is never touched, and gets a repair.
 """
 
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from aiohttp import web
+from aiohttp.hdrs import CACHE_CONTROL
+
 from homeassistant.components import frontend, panel_custom
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     BUNDLE_URL,
@@ -28,20 +33,65 @@ BUNDLE = Path(__file__).parent / "frontend" / "realm.js"
 INSTALL_DOCS = "https://github.com/kingj0712/realm#install"
 
 
-async def async_register_bundle(hass: HomeAssistant) -> None:
-    """Serve the bundle. Once per run: the web server cannot take a path back."""
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(BUNDLE_URL, str(BUNDLE), cache_headers=True)]
-    )
+@dataclass(frozen=True)
+class Bundle:
+    """The panel's code, and the hash of it that goes in the address."""
+
+    content: bytes
+    version: str
+
+    @property
+    def url(self) -> str:
+        """Return an address that changes with the content."""
+        return f"{BUNDLE_URL}?v={self.version}"
 
 
-def bundle_url() -> str:
-    """Return a URL that changes with the content. Reads the file, so not on the loop.
+DATA_BUNDLE: HassKey[Bundle] = HassKey(f"{DOMAIN}_bundle")
 
-    Browsers keep the bundle for a month. The hash is what makes an update reach
-    them. OSError when there is no bundle.
+
+def read_bundle() -> Bundle:
+    """Read the bundle. Not on the event loop. OSError when there is none."""
+    content = BUNDLE.read_bytes()
+    return Bundle(content, sha256(content).hexdigest()[:12])
+
+
+class BundleView(HomeAssistantView):
+    """Serves the bundle this run of Realm came with.
+
+    From memory and not from the file. HACS puts a new file in place while the old
+    Realm is still running, and that would go out under the address of the old one,
+    for a browser to keep for a month. Go back a version, and it is that address
+    again. This way the panel and the integration change at the same moment, too.
     """
-    return f"{BUNDLE_URL}?v={sha256(BUNDLE.read_bytes()).hexdigest()[:12]}"
+
+    url = BUNDLE_URL
+    name = f"{DOMAIN}:bundle"
+    # A browser asks for a script without a token.
+    requires_auth = False
+
+    @callback
+    def get(self, request: web.Request) -> web.Response:
+        """Send it. To keep only when the address is that of what is in it."""
+        bundle = request.app[KEY_HASS].data.get(DATA_BUNDLE)
+        if bundle is None:
+            raise web.HTTPNotFound
+        is_its_own = request.query.get("v") == bundle.version
+        return web.Response(
+            body=bundle.content,
+            content_type="text/javascript",
+            charset="utf-8",
+            headers={
+                CACHE_CONTROL: f"public, max-age={31 * 86400}"
+                if is_its_own
+                else "no-store"
+            },
+        )
+
+
+@callback
+def async_register_bundle(hass: HomeAssistant) -> None:
+    """Serve the bundle. Once per run: the web server cannot take a path back."""
+    hass.http.register_view(BundleView)
 
 
 async def async_show_panel(hass: HomeAssistant, module_url: str) -> None:

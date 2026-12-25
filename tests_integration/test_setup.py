@@ -124,6 +124,44 @@ async def test_reload_after_a_new_bundle(
     assert await (await client.get(module_url(hass))).text() == "// newer"
 
 
+async def test_an_address_never_keeps_another_bundle(
+    hass: HomeAssistant,
+    realm: MockConfigEntry,
+    bundle: Path,
+    hass_client_no_auth: ClientSessionGenerator,
+) -> None:
+    """HACS puts a new file in place long before the restart, and it can go back."""
+    client = await hass_client_no_auth()
+
+    async def get(url: str) -> tuple[str, bool]:
+        """Return what is at an address, and whether a browser keeps it."""
+        response = await client.get(url)
+        assert response.status == 200
+        cache = response.headers["Cache-Control"]
+        assert cache in ("public, max-age=2678400", "no-store")
+        return await response.text(), cache != "no-store"
+
+    old, first = bundle.read_text(), module_url(hass)
+    bundle.write_text("// newer")
+    # The old Realm is still running, so the old panel goes with it.
+    assert await get(first) == (old, True)
+    bundle.unlink()
+    assert await get(first) == (old, True)
+
+    bundle.write_text("// newer")
+    assert await hass.config_entries.async_reload(realm.entry_id)
+    assert await get(module_url(hass)) == ("// newer", True)
+    # A page from before the reload. It gets something that works, for this once.
+    assert await get(first) == ("// newer", False)
+    assert await get("/realm_static/realm.js") == ("// newer", False)
+
+    # Back to the old version, and so to the old address.
+    bundle.write_text(old)
+    assert await hass.config_entries.async_reload(realm.entry_id)
+    assert module_url(hass) == first
+    assert await get(first) == (old, True)
+
+
 async def test_a_reload_leaves_the_panel_where_it_is(
     hass: HomeAssistant, realm: MockConfigEntry, bundle: Path
 ) -> None:
