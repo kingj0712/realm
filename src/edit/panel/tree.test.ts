@@ -83,9 +83,12 @@ describe('the tree', () => {
     const used = new Set(['binary_sensor.sump_high_water']);
     const area = house.areas.find((a) => a.name === 'Basement')!;
     const rows = drawn(treeRows(house, new Set([area.id]), keepFor('new', used)));
-    expect(rows).toContain('  Sump pump');
+    expect(rows).toContain('  Sump Pit Level');
+    expect(rows).not.toContain('  Sump pump');
     used.add('sensor.sump_pit_level');
-    expect(drawn(treeRows(house, new Set([area.id]), keepFor('new', used)))).not.toContain('  Sump pump');
+    expect(drawn(treeRows(house, new Set([area.id]), keepFor('new', used)))).not.toContain(
+      '  Sump Pit Level',
+    );
   });
 });
 

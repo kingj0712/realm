@@ -70,6 +70,12 @@ function deviceRows(
   const things = left(device.things, keep);
   if (things.length === 0) return [];
   const key = `${under}/${device.id}`;
+  // Of the pump only the level is not on a page yet. Then the row is the level: the device
+  // would say how the alarm is, and add that a second time.
+  if (things.length === 1 && device.things.length > 1) {
+    const [thing] = things;
+    return [{ kind: 'thing', key, level, thing, name: thing.name }];
+  }
   const isOpen = open.has(key);
   const rows: Row[] = [{ kind: 'device', key, level, device, isOpen: things.length > 1 ? isOpen : null }];
   if (!isOpen || things.length < 2) return rows;

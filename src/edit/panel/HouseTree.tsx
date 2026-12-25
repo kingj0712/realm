@@ -116,6 +116,7 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
       </div>
       <RowList
         ref={list}
+        className={asked === '' ? undefined : 'row-list--flat'}
         label="Your home"
         rows={rows}
         heightOf={heightOf}
@@ -131,7 +132,8 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
               row={row}
               house={house}
               isStop={isStop}
-              used={onPage}
+              // Asked for what is on no page, a tick would only be about the rest of a device.
+              used={show === 'new' ? undefined : onPage}
               onPress={() => (canOpen ? toggle(row.key) : add(row))}
               onAdd={subject ? () => add(row) : undefined}
               onHold={subject ? (e) => holdSubject(e, subject, house) : undefined}
