@@ -10,7 +10,8 @@
 //   with whole days. Against the average of a day every heavy day was a light one until
 //   the evening.
 // - While the days are on their way the number is not there, only its place: the total
-//   would turn into today a moment later.
+//   would turn into today a moment later. After a second it is, and the header says that it
+//   is the meter.
 import type { ReactNode } from 'react';
 import {
   extremesOf,
@@ -43,6 +44,7 @@ import {
   type Stat,
 } from '../pane';
 import { capsWidth, lineWidth } from '../pane/fit';
+import { useLate } from './useLate';
 
 interface DayPaneProps {
   entityId: string;
@@ -117,7 +119,8 @@ export function useDayPane(props: DayPaneProps): DayPane {
   const own = reading?.value ?? null;
   const counted = today?.value ?? null;
   const isToday = adds && (counted != null || (entity != null && startedToday(entity, now, locale)));
-  const value = !adds ? own : (counted ?? (phase === 'waiting' && !isToday ? null : own));
+  const late = useLate(phase === 'waiting');
+  const value = !adds ? own : (counted ?? (phase === 'waiting' && !isToday && !late ? null : own));
   const printed =
     value == null ? null : heroForms(value, adds && counted == null ? null : formats, props, reading, locale);
   const unit = reading?.unit ?? '';

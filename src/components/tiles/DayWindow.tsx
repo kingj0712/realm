@@ -70,7 +70,14 @@ const Days: FC<Omit<DayWindowProps, 'onClose'>> = ({ pane, view, count, threshol
     <div className="day-window">
       <div ref={ref} className="day-window__days">
         {view === 'map' ? (
-          <HeatGrid {...{ days, formats, unit }} range={heatmapRange(days)} cols={7} names weeks alone />
+          <HeatGrid
+            {...{ days, formats, unit }}
+            range={heatmapRange(days, formats.mark)}
+            cols={7}
+            names
+            weeks
+            alone
+          />
         ) : (
           <DayBars
             {...{ days, formats, unit, adds, thresholds }}

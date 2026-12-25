@@ -37,7 +37,9 @@ export function figuresAs(box: PaneBox, hero: HeroText, stats: readonly Stat[]):
   const room = cls === 'T' ? body : body - lead - COL_GAP;
   const fit = Math.floor((room + COL_GAP) / (CELL_MIN + COL_GAP));
   const pitch = (room + COL_GAP) / Math.max(1, Math.min(stats.length, fit));
-  return Math.max(...stats.map(figureWidth)) + AIR > pitch ? 'rows' : undefined;
+  // The last one of a row ends at the edge of the pane, and not in the gap behind it.
+  const isTight = stats.some((s, i) => figureWidth(s) + ((i + 1) % fit ? AIR : COL_GAP) > pitch);
+  return isTight ? 'rows' : undefined;
 }
 
 export const DayFigures: FC<{ items: readonly Stat[]; hero: HeroText }> = ({ items, hero }) => (

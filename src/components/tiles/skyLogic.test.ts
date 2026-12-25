@@ -189,6 +189,8 @@ describe('agenda', () => {
     const all = [holiday, single, trip];
     // "Now" for the one and "All day" for the other, and neither said until when.
     expect(all.map((e) => timeOf(e, NOW, EN))).toEqual(['to Jan 1', 'All day', 'to Dec 31']);
+    const lake = events({ start: '2026-12-22T17:00:00', end: '2026-12-25T16:00:00' })[0];
+    expect([timeOf(lake, NOW, EN), overText(lake, NOW, EN)]).toEqual(['to Fri', 'Until tomorrow']);
     expect(all.map((e) => overText(e, NOW, EN))).toEqual(['Until Jan 1', 'Sat All day', 'Tue to Dec 31']);
   });
 

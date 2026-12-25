@@ -49,8 +49,9 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
     const room = cls === 'M' ? roomUnderLead(box) : cls === 'L' ? box.h - 48 : roomUnderLead(box) - 56;
     return Math.max(1, Math.floor((room - 16) / 11));
   });
-  const range = isMap ? heatmapRange(days) : null;
-  const span = range && `${formats.mark(range.min)} to ${formats.mark(range.max)} in ${days.length} d`;
+  const range = isMap ? heatmapRange(days, formats.mark) : null;
+  const [low, high] = range ? [range.min, range.max].map((v) => formats.mark(v) || '0') : ['', ''];
+  const span = range == null || range.min === range.max ? null : `${low} to ${high} in ${days.length} d`;
   // Without a number in the cells the header says where the colors run from and to.
   const hasRoom = useFitsInHeader(pane.name, icon != null, span ?? '');
   if (pane.missing) return <MissingTile label={pane.name} icon={icon} state={pane.missing} />;

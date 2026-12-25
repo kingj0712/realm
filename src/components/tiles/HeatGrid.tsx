@@ -100,7 +100,7 @@ export const HeatGrid: FC<HeatGridProps> = ({
           return (
             <span
               key={d.from}
-              className={`heatmap-tile__cell${today}${d.value === range.max && rows > 1 ? ' is-peak' : ''}`}
+              className={`heatmap-tile__cell${today}${d.value === range.max && range.max > range.min && rows > 1 ? ' is-peak' : ''}`}
               style={{ ...place, '--heat': level.toFixed(2) } as React.CSSProperties}
               title={title}
             >

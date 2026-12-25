@@ -30,6 +30,13 @@ describe('heatmapRange', () => {
     expect(heatmapRange(daysOf(16))).toEqual({ min: 16, max: 16 });
   });
 
+  it('has one color for days that read the same', () => {
+    const print = (v: number) => v.toFixed(1);
+    const range = heatmapRange(daysOf(10.01, 10.04, 9.98, 8.7), print)!;
+    expect(range).toEqual({ min: 10.04, max: 10.04 });
+    expect(heatmapLevel(9.98, range)).toBe(0.5);
+  });
+
   it('skips gaps instead of reading them as zero', () => {
     expect(heatmapRange(daysOf(22, null, 30, null))).toEqual({ min: 22, max: 30 });
     expect(heatmapRange(daysOf(null, null))).toBeNull();

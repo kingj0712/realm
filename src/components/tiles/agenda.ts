@@ -1,7 +1,7 @@
 import { DAY_MS, type AgendaEvent } from '../../hass';
 import type { FormatLocale } from '../../format/locale';
 import { dayStart, isoDay } from '../../format/zone';
-import { calendarDaysBetween, formatClock, formatDate, formatWhen } from '../../format/time';
+import { calendarDaysBetween, formatClock, formatDate, formatWeekday, formatWhen } from '../../format/time';
 
 // The words for the events of a calendar. No React. Where they come from and what is still
 // ahead is in hass/live/calendar.ts.
@@ -81,7 +81,10 @@ export const dayOf = (e: AgendaEvent, now: number, locale: FormatLocale | undefi
 // that was yesterday, and of a long one it is the end somebody wants to know.
 export function timeOf(e: AgendaEvent, now: number, locale: FormatLocale | undefined): string {
   if (isLong(e, locale) && calendarDaysBetween(now, lastMoment(e), locale) > 0) {
-    return `to ${within(dayName(lastMoment(e), now, locale))}`;
+    // "to tomorrow" is as wide as the column, and the title begins behind it.
+    const last = lastMoment(e);
+    const isNear = calendarDaysBetween(now, last, locale) < 7;
+    return `to ${isNear ? formatWeekday(last, { locale }) : dayName(last, now, locale)}`;
   }
   if (e.allDay) return 'All day';
   if (e.start.getTime() < dayStart(now, 0, locale)) return 'Now';

@@ -147,7 +147,7 @@ const DayTicks: FC<{ events: readonly FeedEvent[]; now: number }> = ({ events, n
       <div className="feed-day__track">
         {[...events]
           // The serious ones last, on top of what happened in the same minutes.
-          .sort((a, b) => Number(a.level !== 'info') - Number(b.level !== 'info'))
+          .sort((a, b) => weightOf(a) - weightOf(b))
           .map((e) => {
             const [from, to] = [e.from ?? e.at!, e.until === null ? now : (e.until ?? e.at!)];
             const width = share(to) - share(from);

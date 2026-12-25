@@ -179,6 +179,13 @@ describe('figuresAs', () => {
     expect(figuresAs({ w: 282, h: 328 }, hero, small)).toBeUndefined();
   });
 
+  it('counts the last one of a row to the edge of the pane', () => {
+    // A meter in Wh: the third number stood 3px over it.
+    const big = ['18,894', '105,394', '431,389'].map((value) => ({ label: 'x', value }));
+    expect(figuresAs({ w: 282, h: 328 }, hero, big)).toBe('rows');
+    expect(figuresAs({ w: 336, h: 328 }, hero, big)).toBeUndefined();
+  });
+
   it('leaves the other sizes to the pane', () => {
     for (const box of [
       { w: 282, h: 216 },

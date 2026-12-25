@@ -349,6 +349,15 @@ describe('the calendar map', () => {
     // Not from the 4 of a day that has just begun.
     expect(text('.tile__meta')).toBe('22 to 45 in 9 d');
     cleanup();
+    // A dry month begins at zero, and one that is the same every day has no scale.
+    const at = (history_28d: number[]) => {
+      const view = mount(map('sensor.x'), entity('sensor.x', '0', { ...KWH, history_28d }), [], M);
+      const found = view.text('.tile__meta');
+      cleanup();
+      return found;
+    };
+    expect(at([0, 0, 0.54, 0, 0, 0, 0, 0])).toBe('0 to 0.54 in 8 d');
+    expect(at([5, 5, 5, 5, 5, 5, 5, 2])).toBe('Today');
     // Where every cell has its number that goes without saying.
     const big = mount(map('sensor.x'), entity('sensor.x', '4', { ...KWH, history_28d: days }), []);
     expect(big.text('.tile__meta')).toBe('Today');
@@ -450,6 +459,15 @@ describe('on a real install', () => {
     await settle();
     expect(all('.hero')).toEqual(['16.5kWh', '16.5kWh']);
     expect(container.querySelectorAll('.day-bars__bar')).toHaveLength(14);
+  });
+
+  it('has what the meter shows when it takes longer than a second, and says so', async () => {
+    const { all } = live(total(), () => new Promise(() => {}));
+    await act(() => vi.advanceTimersByTimeAsync(900));
+    expect(all('.tile__primary')).toEqual(['', '']);
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(all('.hero')).toEqual(['13,247kWh', '13,247kWh']);
+    expect(all('.tile__meta')).toEqual(['Meter', 'Meter']);
   });
 
   it('has the number at once when the meter says that it started over at midnight', () => {
