@@ -110,9 +110,10 @@ export function fitForms(
 export function fitWords(words: readonly string[], room: number, from: Rung): Rung {
   const steps = RUNGS.slice(RUNGS.indexOf(from));
   // The arithmetic is a little over what the letters measure, and that decides nothing
-  // but the last step: there a word that nearly fits does.
+  // but the last step: there a word that nearly fits does, and it may take 4px of the
+  // edge of the pane (.hero-word--min in pane.css).
   const fits = (rung: Rung) =>
-    words.every((word) => wordWidth(word, rung) <= room * (rung === 'min' ? 1.05 : 1));
+    words.every((word) => wordWidth(word, rung) <= (rung === 'min' ? room * 1.05 + 4 : room));
   return steps.find(fits) ?? steps[Math.min(2, steps.length - 1)];
 }
 

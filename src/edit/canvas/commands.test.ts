@@ -41,13 +41,20 @@ const said = () => canvasStore.getState().said?.text;
 const asItems = (...lines: string[]) => panes(...lines).map((it) => ({ ...it, props: {} })) as LayoutItem[];
 
 let toasts: ToastRequest[] = [];
+let gone: ToastRequest[] = [];
 let stop = () => {};
 beforeEach(() => {
   // A minute between two tests, or their edits fold into one undo step.
   vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
   toasts = [];
-  stop = subscribeToasts((toast) => toasts.push(toast));
+  gone = [];
+  stop = subscribeToasts(
+    (toast) => toasts.push(toast),
+    (toast) => gone.push(toast),
+  );
   actions.changeItems(() => asItems('H', 'abcd', 'H', 'eeff'));
+  // The one of the test before went with that.
+  gone = [];
 });
 afterEach(() => {
   stop();
@@ -111,7 +118,14 @@ it('deleting a section takes its panes and its rows, the header alone leaves the
 it('the toast does not undo what was done after it', () => {
   actions.selectTile('a');
   removeSelected();
-  actions.renameTab(store.getState().history.present.activeTabId, 'Other');
+  const { tabs, activeTabId } = store.getState().history.present;
+  // Looking at another tab is no change, so the offer stands.
+  actions.switchTab(tabs.find((t) => t.id !== activeTabId)!.id);
+  actions.switchTab(activeTabId);
+  expect(gone).toEqual([]);
+  actions.renameTab(activeTabId, 'Other');
+  // Its button could do nothing any more, so it is not there any more.
+  expect(gone).toEqual([toasts.at(-1)]);
   toasts.at(-1)!.action!.run();
   expect(ids()).not.toContain('a');
   // Nor that.

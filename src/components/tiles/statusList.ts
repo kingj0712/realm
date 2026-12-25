@@ -61,6 +61,12 @@ export interface RollUp {
   short: { text: string; words: string[] };
 }
 
+// One that is open needs no number. Of several it only goes where it has to.
+const isLong = (word: string, count: number): boolean => word.length >= (count === 1 ? 6 : 8);
+const withoutCount = (text: string): string => {
+  const [, count, word] = /^(\d+) (.+)$/.exec(text) ?? [];
+  return word && isLong(word, Number(count)) ? capital(word) : text;
+};
 const withoutAll = (text: string) => capital(text.replace(/^All /, ''));
 
 // The answer to the question the list is there for, in two words: "2 open", "All
@@ -97,10 +103,12 @@ export function rollUp(items: readonly ListItem[]): RollUp {
     text,
     active: active.length > 0,
     words,
-    // "1 unlocked" does not fit there. The row under it, or the line, has the name.
+    // "1 unlocked" does not fit there, nor does "2 unlocked", and a word that is cut says
+    // less than one without its number. The rows under it, or the line, have the names.
     short: {
-      text: active.length === 1 && activeWord.length >= 6 ? capital(activeWord) : withoutAll(text),
-      words: words.map(withoutAll),
+      text: active.length > 0 ? withoutCount(withoutAll(text)) : withoutAll(text),
+      // The same for the size: what is never said does not have to fit.
+      words: words.map((say) => withoutCount(withoutAll(say))),
     },
   };
 }

@@ -59,6 +59,10 @@ describe('rollUp', () => {
     const jammed = item('lock', true, { words: { active: 'Jammed', rest: 'Locked' } });
     expect(rollUp([jammed, item('b', false)]).short.text).toBe('Jammed');
     expect(rollUp([item('a', true), item('b', false)]).short.text).toBe('1 open');
+    const unlocked = item('x', true, { words: { active: 'Unlocked', rest: 'Locked' } });
+    expect(rollUp([unlocked, unlocked, item('b', false)]).short.text).toBe('Unlocked');
+    const running = item('x', true, { words: { active: 'Running', rest: 'Off' } });
+    expect(rollUp([running, running, item('b', false)]).short.text).toBe('2 running');
   });
 });
 

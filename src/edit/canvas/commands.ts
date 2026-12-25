@@ -53,20 +53,26 @@ const freshCopy = (items: readonly LayoutItem[]): LayoutItem[] =>
 let takeDown: (() => void) | null = null;
 
 // A toast that takes it back. Only as long as nothing else has changed: after that it
-// would undo whatever was done next.
+// would undo whatever was done next, and a button that does nothing is no better. So it
+// goes with the next change.
 export function withUndo(toast: Omit<ToastRequest, 'action'>): void {
   const made = store().history.present;
+  // Looking at another tab is no change.
+  const isLast = () => store().history.present.tabs === made.tabs;
   takeDown?.();
-  takeDown = pushToast({
+  const close = pushToast({
     ...toast,
-    action: {
-      label: 'Undo',
-      run: () => {
-        // Looking at another tab is no change.
-        if (store().history.present.tabs === made.tabs) undoLast();
-      },
-    },
+    action: { label: 'Undo', run: () => isLast() && undoLast() },
   });
+  const unhear = getDashboardStore().subscribe(() => {
+    if (!isLast()) down();
+  });
+  const down = () => {
+    unhear();
+    close();
+    if (takeDown === down) takeDown = null;
+  };
+  takeDown = down;
 }
 export const offerUndo = (title: string, detail?: string): void =>
   withUndo({ kind: 'info', title, detail, durationMs: UNDO_TOAST_MS });

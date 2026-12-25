@@ -518,6 +518,10 @@
 }
 .hero-word--min {
   font-size: var(--fs-hero-min);
+  /* UNLOCKED is as wide as half of a 360px phone has room for. It takes 4 of the 12px at
+     the edge before it loses a letter (fitWords). */
+  margin-right: calc(-1 * var(--space-1));
+  letter-spacing: var(--track-caps-narrow);
 }
 /* The state worth noticing: brighter and heavier, so ON and OFF differ by more
    than a letter. */
