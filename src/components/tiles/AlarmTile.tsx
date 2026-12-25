@@ -44,7 +44,9 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
   const isAlarm = !display.missing && isActive(display.entity.state);
   const known = display.entity ? DETECTED[attrText(display.entity, 'device_class') ?? ''] : undefined;
   const [long, short] = activeText ? [activeText, activeText] : (known ?? ['Alarm', 'Alarm']);
-  const text = isAlarm ? long : REST;
+  // The same word a list has for it.
+  const rest = display.entity && attrText(display.entity, 'device_class') === 'safety' ? 'Safe' : REST;
+  const text = isAlarm ? long : rest;
   // No `words`: a strip beside CLEAR and none beside LEAK DETECTED made two alarm
   // panes side by side look like two kinds of pane.
   const story = useStateStory({
@@ -52,7 +54,7 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
     describe: (state) =>
       isActive(state)
         ? { text: short, tone: 'alarm' }
-        : { text: isKnownState(state) ? REST : 'Offline', tone: 'rest' },
+        : { text: isKnownState(state) ? rest : 'Offline', tone: 'rest' },
     activeWord: 'Alarm',
     quiet: 'No alarms',
   });
@@ -85,8 +87,8 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
             />
             <StateWord
               text={text}
-              words={[REST, long]}
-              short={{ text: isAlarm ? short : REST, words: [REST, short] }}
+              words={[rest, long]}
+              short={{ text: isAlarm ? short : rest, words: [rest, short] }}
               active={isAlarm}
               lead={lead}
             />

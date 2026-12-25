@@ -1,11 +1,12 @@
 // A section before it is on the page: what could be in it, what is, and the way from there
 // to panes with positions. Pure.
+import { lowerFirst } from '../../format/text';
 import type { House, Thing } from '../../house';
 import { HEADER_TYPE } from '../../layout/sections';
 import { findEntityIds } from '../entityRemap';
 import { sizesOf } from '../looks';
 import type { Look, Props } from '../looks';
-import { deviceOf, isHazard } from '../looks/about';
+import { classIs, deviceOf, isHazard } from '../looks/about';
 import { labelsFor } from '../looks/labels';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
 import { packSection } from './pack';
@@ -109,6 +110,15 @@ export function layOutSections(plans: readonly SectionPlan[], makeId: () => stri
 export const thingsIn = (props: Props, house: House): Thing[] =>
   findEntityIds(props).flatMap((id) => house.things.get(id) ?? []);
 
+// A NAS that watches itself is no detector: "NAS, Clear" says that there is no NAS in the
+// air. So it is "NAS security".
+export function guardedName(thing: Thing, house: House): string | undefined {
+  const device = deviceOf(thing, house);
+  if (!device || thing.itself || !classIs(thing, 'safety')) return undefined;
+  const what = thing.short.replace(/\s+(status|state)$/i, '');
+  return what ? `${device.name} ${lowerFirst(what)}` : undefined;
+}
+
 const DETECTS: Record<string, string> = { smoke: 'smoke', carbon_monoxide: 'CO', gas: 'gas' };
 
 // Names for a list of things from all over the house. They say where, so it is mostly the
@@ -116,7 +126,7 @@ const DETECTS: Record<string, string> = { smoke: 'smoke', carbon_monoxide: 'CO',
 export function namesInHouse(things: readonly Thing[], house: House): string[] {
   return labelsFor(things, {
     nameOf: (t) => {
-      const name = deviceOf(t, house)?.name ?? t.name;
+      const name = guardedName(t, house) ?? deviceOf(t, house)?.name ?? t.name;
       const area = house.areas.find((a) => a.id === t.areaId)?.name;
       if (!area) return name;
       // Every detector is called detector. What it found and where is the news.
@@ -124,7 +134,7 @@ export function namesInHouse(things: readonly Thing[], house: House): string[] {
       if (detects) return `${area} ${detects}`;
       // "Window" says nothing when there are twenty of them.
       const isBare = !name.includes(' ') && !name.toLowerCase().includes(area.toLowerCase());
-      return isBare ? `${area} ${name.toLowerCase()}` : name;
+      return isBare ? `${area} ${lowerFirst(name)}` : name;
     },
   });
 }

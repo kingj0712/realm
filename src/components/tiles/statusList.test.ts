@@ -25,6 +25,14 @@ describe('rollUp', () => {
     ).toBe('Offline');
   });
 
+  it('counts what is a thing', () => {
+    const leak = { word: 'Leak', words: { active: 'Leak', rest: 'Dry' } };
+    const [one, two] = ['a', 'b'].map((name) => ({ ...item(name, true), ...leak }));
+    expect(say(one, item('c', false))).toBe('1 leak');
+    expect(say(one, two, { ...item('c', false), ...leak })).toBe('2 leaks');
+    expect(say(one, two)).toBe('2 leaks');
+  });
+
   it('answers the question the list is there for', () => {
     expect(say(item('a', true), item('b', false), item('c', true))).toBe('2 open');
     expect(say(item('a', false), item('b', false))).toBe('All closed');

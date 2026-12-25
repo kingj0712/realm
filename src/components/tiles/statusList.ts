@@ -50,6 +50,9 @@ const only = (words: readonly string[]): string | null =>
 
 const lower = (word: string) => word.charAt(0).toLowerCase() + word.slice(1);
 
+// Words for a state that are things. "2 open", but not "2 leak".
+const COUNTED: Record<string, string> = { leak: 'leaks', problem: 'problems', alarm: 'alarms' };
+
 export interface RollUp {
   text: string;
   active: boolean;
@@ -76,6 +79,8 @@ export function rollUp(items: readonly ListItem[]): RollUp {
     // One row: its own word is the answer.
     if (items.length === 1) return known[0].word;
     if (active.length > 0) {
+      const many = active.length > 1 && COUNTED[activeWord];
+      if (many) return `${active.length} ${many}`;
       const all = active.length === items.length;
       return `${all ? 'All' : active.length} ${activeWord}`;
     }

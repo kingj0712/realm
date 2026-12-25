@@ -33,6 +33,7 @@ import type { Look, Offer } from '../looks/types';
 import {
   MOST_CHECKED,
   chooseChecked,
+  guardedName,
   plannedPane,
   smallFirst,
   type PlannedPane,
@@ -272,7 +273,7 @@ const RULES: Record<Kind, (found: Found[], area: Area, house: House) => Panes> =
     const names = found.map(({ thing }) => {
       const word = HAZARDS[thing.deviceClass ?? ''];
       const alone = found.filter((f) => f.thing.deviceClass === thing.deviceClass).length === 1;
-      return word && alone ? word : nameHere(thing, area, house);
+      return word && alone ? word : (guardedName(thing, house) ?? nameHere(thing, area, house));
     });
     if (found.length > 2) {
       return {

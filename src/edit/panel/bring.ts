@@ -1,7 +1,7 @@
 // From the panel onto the page: what a thing, a device or a room becomes there, what it is
 // called on the way, and putting it down, by a drag or by a press alike.
 import { EMPTY_HOUSE, type Area, type Device, type House, type Thing } from '../../house';
-import { mdiPageLayoutHeader } from '@mdi/js';
+import { mdiFloorPlan, mdiPageLayoutHeader } from '@mdi/js';
 import { uid } from '../../hass/uid';
 import { CANONICAL_COLS } from '../../layout/grid';
 import { sectionOf, sectionsOf } from '../../layout/sections';
@@ -25,6 +25,7 @@ import {
 } from '../looks';
 import { buildSection, layOutSection, nameInRoom, type SectionPlan } from '../sections';
 import type { LayoutItem } from '../types';
+import { ourIcon } from '../looks/scales';
 import { stockOf } from './stock';
 
 export type Subject = Thing | Device | Area;
@@ -68,7 +69,8 @@ export function bringOf(subject: Subject, house: House): Bring | null {
     return {
       kind: 'section',
       label: `${subject.name}, ${countOf(panes, 'pane')}`,
-      icon: ICON_LIBRARY.mdiSofa,
+      // Its own of Home Assistant. A sofa for every room was wrong for all but one.
+      icon: ICON_LIBRARY[ourIcon(subject.icon) ?? ''] ?? mdiFloorPlan,
       w: CANONICAL_COLS,
       h,
       plan,

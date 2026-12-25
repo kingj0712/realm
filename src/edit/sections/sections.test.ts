@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildHouse, EMPTY_HOUSE, type House } from '../../house';
-import { bigHouse, demoHouse, sampleHouse } from '../../house/fixtures';
+import { bigHouse, demoHouse, sampleHouse, smallHouse } from '../../house/fixtures';
 import { largeHouse } from '../../house/fixtures/largeHouse';
 import { isSectionHeader } from '../../layout/sections';
 import type { HassRegistries } from '../../types';
@@ -141,6 +141,24 @@ describe('a section of a room', () => {
     expect(garage.find((p) => p.name === 'Garage door')!.props).not.toHaveProperty('label');
     expect(garage.find((p) => p.name === 'Light')!.props.label).toBe('Light');
     expect(names(room(large, 'Study')).at(-1)).toBe('Music: player');
+  });
+
+  it('says whose security it is, and keeps the capitals of a name', () => {
+    const nas = ['binary_sensor | Security status | off | safety'];
+    const rack = smallHouse({ Rack: { NAS: nas }, Hall: { Lamp: ['light | | on'] } });
+    expect(names(room(rack, 'Rack'))).toEqual(['NAS security: alarm']);
+    // Together with another small room it has to say where it stands.
+    const [together] = buildHome(rack).tabs.at(-1)!.sections;
+    expect(names(together)).toEqual(['Rack NAS security: alarm', 'Hall lamp: toggle']);
+    const many = smallHouse({
+      Rack: { NAS: nas },
+      Kitchen: {
+        Leak: ['binary_sensor | | off | moisture'],
+        Smoke: ['binary_sensor | | off | smoke'],
+      },
+    });
+    const list = buildHome(many).tabs[0].sections[0];
+    expect(rowsOf(list, 'Alarms', 'entries')).toContain('NAS security');
   });
 
   it('gives every lamp a pane where there is nothing but lamps', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleHouse, type Thing } from '../../house';
-import { bigHouse } from '../../house/fixtures';
+import { bigHouse, smallHouse } from '../../house/fixtures';
 import { choiceRows, foundRows, isAboutSections, keepFor, openAtFirst, treeRows, type Row } from './tree';
 
 const house = sampleHouse();
@@ -106,6 +106,34 @@ describe('a search', () => {
       row.kind === 'device' ? row.device.name : row.kind === 'thing' ? row.thing.name : [],
     );
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('lists two lamps of a kind under one title, whichever name was found', () => {
+    const dim = { supported_color_modes: ['brightness'] };
+    const lamps = smallHouse({
+      Bedroom: {
+        'Ceiling light': [
+          ['light | | on', dim],
+          'sensor | Signal | -60 | signal_strength dBm m | diagnostic',
+        ],
+        'Bedside lamp': [['light | | on', dim]],
+      },
+    });
+    // The second one is only found by what it is.
+    expect(drawn(foundRows(lamps, 'light')).slice(0, 3)).toEqual([
+      '# Devices',
+      'Ceiling light',
+      'Bedside lamp',
+    ]);
+  });
+
+  it('knows what a room has, for how much of it is on the page', () => {
+    const row = treeRows(house, none).find((one) => one.kind === 'area' && one.area.name === 'Basement');
+    expect(row).toMatchObject({ kind: 'area' });
+    if (row?.kind !== 'area') return;
+    expect(row.has).toHaveLength(row.count);
+    const pump = row.has.find((things) => things.some((t) => t.id === 'sensor.sump_pit_level'))!;
+    expect(pump.map((t) => t.id)).toContain('binary_sensor.sump_high_water');
   });
 
   it('has a key of its own for every row, also when a room and a device have one name', () => {

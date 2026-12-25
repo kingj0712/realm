@@ -20,7 +20,7 @@ export const subjectOf = (row: Row): Subject | null =>
 export const isOpenable = (row: Row): row is Row & { isOpen: boolean } =>
   'isOpen' in row && row.isOpen !== null;
 
-const countText = (n: number): string => (n === 1 ? '1 item' : `${n} items`);
+const countText = (n: number): string => (n === 1 ? '1 device' : `${n} devices`);
 
 interface HouseRowProps {
   row: Row;
@@ -68,8 +68,11 @@ export const HouseRow: FC<HouseRowProps> = ({
       </div>
     );
   }
-  const isUsed = used !== undefined && thingsOfRow(row).some((thing) => used.has(thing.id));
-  const { name, now, icon } = partsOf(row, house);
+  // Of a room how much of it is here. All of it is a tick, as for a device.
+  const isHere = (things: readonly Thing[]) => things.some((thing) => used?.has(thing.id));
+  const here = row.kind === 'area' ? row.has.filter(isHere).length : 0;
+  const isUsed = row.kind === 'area' ? here > 0 && here === row.count : isHere(thingsOfRow(row));
+  const { name, now, icon } = partsOf(row, house, here);
   const where = 'where' in row ? row.where : undefined;
   const fold = isOpenable(row) ? row.isOpen : null;
   const tab = isStop ? 0 : -1;
@@ -146,15 +149,22 @@ export const HouseRow: FC<HouseRowProps> = ({
 
 type Shown = Exclude<Row, { kind: 'head' } | { kind: 'empty' }>;
 
-function partsOf(row: Shown, house: House): { name: string; now?: ReactNode; icon?: string } {
+function partsOf(row: Shown, house: House, here: number): { name: string; now?: ReactNode; icon?: string } {
   const nowOf = (thing: Thing | undefined) => thing && <NowText id={thing.id} />;
   switch (row.kind) {
     case 'new':
       return { name: row.name };
     case 'area':
-      return { name: row.area.name, now: <span className="now">{countText(row.count)}</span> };
+      return {
+        name: row.area.name,
+        now: (
+          <span className="now">
+            {here > 0 && here < row.count ? `${here} of ${row.count} here` : countText(row.count)}
+          </span>
+        ),
+      };
     case 'group':
-      return { name: row.name, now: <span className="now">{countText(row.count)}</span> };
+      return { name: row.name, now: <span className="now">{row.count}</span> };
     case 'more':
       return { name: `${row.count} more` };
     case 'device':

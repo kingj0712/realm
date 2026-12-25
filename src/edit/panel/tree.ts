@@ -23,7 +23,15 @@ export type Row =
   | (Base & { kind: 'head'; text: string })
   // A title for the page, which is not in the house and is looked for here all the same.
   | (Base & { kind: 'new'; name: string })
-  | (Base & { kind: 'area'; area: Area; isOpen: boolean; count: number; where?: string })
+  // `has`: its devices and what is there without one, each with its things.
+  | (Base & {
+      kind: 'area';
+      area: Area;
+      isOpen: boolean;
+      count: number;
+      has: ReadonlyArray<readonly Thing[]>;
+      where?: string;
+    })
   // Things without a room, by kind. Nothing to put on a page as a whole.
   | (Base & { kind: 'group'; name: string; isOpen: boolean; count: number })
   // isOpen null: there is nothing in it to open.
@@ -103,20 +111,28 @@ function deviceRows(
 }
 
 // What stands in a room: its devices, and what somebody put there without one.
-function areaRows(area: Area, open: ReadonlySet<string>, keep: Keep): { rows: Row[]; count: number } {
+function areaRows(area: Area, open: ReadonlySet<string>, keep: Keep) {
   const own = new Set(area.devices.flatMap((device) => device.things.map((thing) => thing.id)));
   const entries = [
     ...area.devices.map((device) => ({ name: device.name, device })),
     ...area.things.filter((thing) => !own.has(thing.id)).map((thing) => ({ name: thing.short, thing })),
   ].sort(byName);
-  const blocks = entries.flatMap((entry): Row[][] => {
-    if ('device' in entry) return [deviceRows(entry.device, 2, area.id, open, keep)];
+  const blocks = entries.flatMap((entry): Array<{ rows: Row[]; things: readonly Thing[] }> => {
+    if ('device' in entry) {
+      const rows = deviceRows(entry.device, 2, area.id, open, keep);
+      return rows.length > 0 ? [{ rows, things: entry.device.things }] : [];
+    }
     const { thing, name } = entry;
     if (keep && !keep(thing)) return [];
-    return [[{ kind: 'thing', key: `${area.id}/${thing.id}`, level: 2, thing, name }]];
+    return [
+      { rows: [{ kind: 'thing', key: `${area.id}/${thing.id}`, level: 2, thing, name }], things: [thing] },
+    ];
   });
-  const full = blocks.filter((rows) => rows.length > 0);
-  return { rows: full.flat(), count: full.length };
+  return {
+    rows: blocks.flatMap((block) => block.rows),
+    count: blocks.length,
+    has: blocks.map((block) => block.things),
+  };
 }
 
 interface Group {
@@ -187,12 +203,12 @@ export function treeRows(house: House, open: ReadonlySet<string>, keep: Keep = n
   let floor: string | null = null;
   for (const area of house.areas) {
     const isOpen = open.has(area.id);
-    const { rows: inside, count } = areaRows(area, open, keep);
+    const { rows: inside, count, has } = areaRows(area, open, keep);
     if (count === 0) continue;
     const name = (area.floorId && floorNames.get(area.floorId)) || (house.floors.length ? 'No floor' : '');
     if (name && name !== floor) rows.push({ kind: 'head', key: `floor ${name}`, level: 1, text: name });
     floor = name;
-    rows.push({ kind: 'area', key: area.id, level: 1, area, isOpen, count });
+    rows.push({ kind: 'area', key: area.id, level: 1, area, isOpen, count, has });
     if (isOpen) rows.push(...inside);
   }
   const groups = groupsOf(house).flatMap((group) => {
@@ -238,21 +254,30 @@ export function whereOf(house: House): ReturnType<typeof wheres> {
 export function foundRows(house: House, query: string, keep: Keep = null): Row[] {
   const found = searchHouse(house, query);
   const where = whereOf(house);
-  const devices = keep ? found.devices.filter((device) => device.things.some(keep)) : found.devices;
-  // The light of a lamp has the name of the lamp, and is the same pane.
-  const listed = new Set(devices.map((device) => device.id));
-  const things = left(found.things, keep).filter(
-    (thing) => !(thing.itself && thing.deviceId && listed.has(thing.deviceId)),
-  );
+  // The light of a lamp has the name of the lamp, and is the same pane. So it is the lamp,
+  // also when only the light was found: two lamps of one kind stood under two titles.
+  const byId = new Map(house.devices.map((device) => [device.id, device]));
+  const wholeOf = (thing: Thing): Device | undefined => {
+    const device = thing.deviceId ? byId.get(thing.deviceId) : undefined;
+    return device && (thing.itself || device.things.length === 1) ? device : undefined;
+  };
+  const inside = left(found.things, keep);
+  const devices = [
+    ...new Set([
+      ...(keep ? found.devices.filter((device) => device.things.some(keep)) : found.devices),
+      ...inside.flatMap((thing) => wholeOf(thing) ?? []),
+    ]),
+  ];
+  const things = inside.filter((thing) => !wholeOf(thing));
   const floors = new Map(house.floors.map((floor) => [floor.id, floor.name]));
   const head = (text: string): Row => ({ kind: 'head', key: `found ${text}`, level: 1, text });
   const rows: Row[] = [];
   // Home Assistant comes with three empty rooms, and of those there is nothing to add.
   const rooms = found.areas.flatMap((area): Row[] => {
-    const { count } = areaRows(area, new Set(), keep);
+    const { count, has } = areaRows(area, new Set(), keep);
     const where = area.floorId ? floors.get(area.floorId) : undefined;
     const key = `found area ${area.id}`;
-    return count > 0 ? [{ kind: 'area', key, level: 1, area, isOpen: false, count, where }] : [];
+    return count > 0 ? [{ kind: 'area', key, level: 1, area, isOpen: false, count, has, where }] : [];
   });
   if (rooms.length > 0) rows.push(head('Rooms'), ...rooms);
   if (devices.length > 0) {

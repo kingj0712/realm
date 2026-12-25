@@ -1,5 +1,6 @@
 // A whole dashboard from the house: a first tab with what concerns everybody, then a tab
 // per floor with a section per room (docs/design/editor.md section 6). Pure.
+import { lowerFirst } from '../../format/text';
 import type { Area, House, Thing } from '../../house';
 import { all, classIs, has, interestOf, isA, isHazard, isMeter, isOpening, isWayIn } from '../looks/about';
 import { fillList, fillLook, firstLook } from '../looks/fill';
@@ -310,9 +311,7 @@ function withRoom(pane: PlannedPane, area: Area, house: House): PlannedPane {
     const { label: _label, ...props } = pane.props;
     return { ...pane, props, name: main.name };
   }
-  // "Hallway light", but "Hallway TV".
-  const isShort = /^[A-Z][^a-z]/.test(pane.name);
-  const name = `${area.name} ${isShort ? pane.name : pane.name[0].toLowerCase() + pane.name.slice(1)}`;
+  const name = `${area.name} ${lowerFirst(pane.name)}`;
   return { ...pane, props: { ...pane.props, label: name }, name };
 }
 

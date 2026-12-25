@@ -59,6 +59,7 @@ export function landingWords(
       return 'Use here';
     case 'section':
       if (isStay(landing, header)) return 'Stays here';
+      if (landing.y === 0 && landing.before === null) return 'First section';
       return landing.before === null ? 'At the end' : `Before ${nameOf(landing.before)}`;
   }
 }
