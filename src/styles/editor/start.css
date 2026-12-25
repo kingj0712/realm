@@ -581,16 +581,15 @@
     padding-left: var(--space-4);
   }
   .start-window__foot {
-    flex-wrap: wrap;
     padding-bottom: calc(var(--space-3) + var(--safe-area-inset-bottom, 0px));
   }
   .start-window__foot .btn {
-    flex: 1;
     height: 48px;
   }
-  .start-window__makes {
-    flex: 1 0 100%;
-    margin: 0;
+  /* A name and its number stay within one glance. */
+  .start-floor,
+  .start-note {
+    max-width: 480px;
   }
   .start-window__body {
     display: flex;
@@ -617,6 +616,16 @@
   }
 }
 @media (max-width: 600px) {
+  .start-window__foot {
+    flex-wrap: wrap;
+  }
+  .start-window__foot .btn {
+    flex: 1;
+  }
+  .start-window__makes {
+    flex: 1 0 100%;
+    margin: 0;
+  }
   .start-offer {
     flex-direction: column;
     align-items: stretch;
@@ -624,6 +633,11 @@
   .start-way__btn {
     align-self: stretch;
     height: 48px;
+  }
+  .start-way__btn,
+  .start-offer .btn,
+  .start-window__foot .btn {
+    max-width: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -46,6 +46,28 @@ test('the first save, and what is on disk after it', async ({ open }) => {
   await wall.expectTabs(['Kitchen', 'Showcase']);
 });
 
+test('somebody with nothing has a dashboard of the house in two presses', async ({ open }) => {
+  await forgetDashboard();
+  const desk = await open();
+  await expect(desk.page.locator('.start__known')).toContainText(/^Home Assistant knows .*devices\.$/);
+  await desk.page.getByRole('button', { name: 'Build from my home' }).click();
+  await desk.shot('01-build-from-my-home');
+  await desk.page.locator('[data-testid="start-create"]').click();
+  // It comes with three rooms that are empty, so the devices are sorted by kind.
+  await desk.expectTabs(['Home', 'Devices', 'Showcase']);
+  await expect.poll(sharedTabs).toEqual(['Home', 'Devices', 'Showcase']);
+  for (const name of ['Devices', 'Home']) {
+    await desk.tab(name).click();
+    await expect(desk.page.locator('.grid-tile').first()).toBeVisible();
+    // Every pane is about something that is here.
+    await expect(desk.page.locator('[data-missing="demo"], [data-missing="not-found"]')).toHaveCount(0);
+  }
+  await desk.shot('01-made');
+  // And on the other devices as well.
+  const wall = await open();
+  await wall.expectTabs(['Home', 'Devices', 'Showcase']);
+});
+
 test('two devices show one dashboard, and each keeps its own tab', async ({ open }) => {
   await store(dashboard(['Home', 'Garage']));
   const desk = await open();
