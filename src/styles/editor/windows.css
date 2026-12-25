@@ -191,8 +191,32 @@
 .swap-others {
   margin-top: var(--space-5);
 }
+/* Always in reach: the list can be long, and mostly nothing in it has to be changed. */
 .swap-actions {
-  margin-top: var(--space-4);
+  position: sticky;
+  bottom: calc(-1 * var(--space-4));
+  margin: var(--space-4) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-pane);
+  border-top: 1px solid var(--line-divider);
+}
+.swap-actions .btn {
+  height: 40px;
+}
+.swap-whole {
+  flex: 1 1 0;
+  align-items: center;
+  min-height: 48px;
+  padding: 0;
+}
+.swap-whole input {
+  margin: 0;
+}
+.swap-nothing {
+  margin: 0;
+  padding: var(--space-3) 0;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
 }
 .swap-search {
   display: flex;

@@ -1,7 +1,15 @@
 // A template in a real house: for every pane of samples the device that fits it, and the
 // page closed again where there is none (docs/design/editor.md 6.1). Pure.
 import { sampleHouse, type House, type Thing } from '../../house';
-import { deviceOf, interestOf, isBattery, isChangedBattery, isMeter, measureOf } from '../looks/about';
+import {
+  deviceOf,
+  interestOf,
+  isBattery,
+  isChangedBattery,
+  isMeter,
+  isOpening,
+  measureOf,
+} from '../looks/about';
 import { fillList, fillLook, firstLook, listOfDevice, sizesOf } from '../looks/fill';
 import { mainOf, membersOf } from '../looks/pane';
 import { lookOfType } from '../looks/table';
@@ -115,15 +123,13 @@ const kindOf = (thing: Thing | undefined) => `${thing?.domain} ${thing?.deviceCl
 const rowsLike: (look: Look) => Compose = (look) => (props, sample, house) => {
   const kinds = new Set(membersOf(look, props).map(({ entityId }) => kindOf(sample.things.get(entityId))));
   const wanted = membersOf(look, props).flatMap(({ entityId }) => sample.things.get(entityId) ?? []);
-  const things = [...house.things.values()]
-    .filter(
-      (t) =>
-        t.reported &&
-        !t.category &&
-        look.members!.match(t, house) > 0 &&
-        kinds.has(kindOf(t)) &&
-        !isPartOfMachine(t, house),
-    )
+  const possible = [...house.things.values()].filter(
+    (t) => t.reported && !t.category && look.members!.match(t, house) > 0 && !isPartOfMachine(t, house),
+  );
+  const same = possible.filter((t) => kinds.has(kindOf(t)));
+  // A house that knows about one door only has its windows as ways in as well.
+  const isAboutOpenings = wanted.some(isOpening);
+  const things = (same.length < 2 && isAboutOpenings ? possible.filter((t) => isOpening(t)) : same)
     .map((t) => ({ t, alike: Math.max(0, ...wanted.map((w) => likeness(w, t))) }))
     .sort((a, b) => b.alike - a.alike)
     .slice(0, look.members!.most)
@@ -185,6 +191,19 @@ const merged = (props: Props, found: Props | null): Props | null => {
   const own = Object.entries(props).filter(([, value]) => findEntityIds(value).length === 0);
   return { ...Object.fromEntries(own), ...found };
 };
+
+// A pane that finds everything by itself: the energy of the house, its servers, a device
+// with several readings. Null when this house has none, undefined for any other pane.
+export function fillWhole(
+  { type, props }: Pick<LayoutItem, 'type' | 'props'>,
+  house: House,
+  sample: House = sampleHouse(),
+): Props | null | undefined {
+  const look = lookOfType(type);
+  if (!look || look.mainProp || ['status-list', 'people'].includes(look.id)) return undefined;
+  const find = composeFor(look);
+  return find ? find(props, sample, house, new Set()) : undefined;
+}
 
 // ---- the template ---------------------------------------------------------------------------
 

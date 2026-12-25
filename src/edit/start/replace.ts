@@ -6,12 +6,14 @@
 // - One row per device and not per entity. A pane is about one thing, and the rest of it
 //   comes from the same device: whoever picks another car gets its lock and its charger as
 //   well. Only in a list every row is a thing of its own.
+// - A pane that finds everything by itself (energy, servers, the readings of a boiler) is a
+//   row as a whole. Six rows for the parts of one drawing would be a form.
 // - The pane keeps its look, its place and its size. Its name, its scale and its limits
 //   were made for the other one, so they go with it (dropOn, the same as dropping it there).
 import { sampleHouse, type House, type Thing } from '../../house';
 import { findEntityIds, replaceEntityIds } from '../entityRemap';
 import { dropOn, lookOfType, type Look, type Props } from '../looks';
-import { likeness, likes, namesInHouse } from '../sections';
+import { fillWhole, likeness, likes, namesInHouse } from '../sections';
 import { TILE_BY_TYPE } from '../tileRegistry';
 import type { LayoutItem } from '../types';
 
@@ -25,6 +27,19 @@ export interface Stray {
   offers: Thing[];
   // The one of them that is probably meant. Left out when that would be a guess.
   best?: Thing;
+}
+
+// A pane that is filled as a whole, or can not be.
+export interface StrayPane {
+  // Of the pane.
+  id: string;
+  name: string;
+  props: Props | null;
+}
+
+export interface Strays {
+  things: Stray[];
+  panes: StrayPane[];
 }
 
 const MOST_OFFERED = 8;
@@ -126,6 +141,8 @@ function pointsOf(place: Place, was: Thing | undefined, thing: Thing, house: Hou
       ? look!.members!.match(thing, house) > 0 && !thing.category
       : look?.slots.some((slot) => slot.match(thing, house) > 0) || thing.domain === was?.domain;
   if (!fits) return 0;
+  // Of a thing without a class nothing is known but its name.
+  if (was && !was.deviceClass && role === 'part' && alike === 0) return 0;
   const [domain, kind] = was
     ? [was.domain, was.deviceClass]
     : [id.slice(0, id.indexOf('.')), kindIn(id) ?? thing.deviceClass];
@@ -137,9 +154,19 @@ export function straysIn(
   items: readonly LayoutItem[],
   house: House,
   isHere: (id: string) => boolean = (id) => house.things.has(id),
-): Stray[] {
+): Strays {
   const sample = sampleHouse();
-  const places = placesIn(items, isHere);
+  // Of another house nothing is known that could be looked for, so there it is by the parts.
+  const panes = items.flatMap((item): StrayPane[] => {
+    const ids = findEntityIds(item.props);
+    if (ids.length === 0 || !ids.every((id) => !isHere(id) && sample.things.has(id))) return [];
+    const props = fillWhole(item, house, sample);
+    return props === undefined ? [] : [{ id: item.id, name: paneName(item, sample), props }];
+  });
+  const places = placesIn(
+    items.filter((item) => !panes.some((pane) => pane.id === item.id)),
+    isHere,
+  );
   const byId = new Map<string, Place[]>();
   for (const place of places) byId.set(place.id, [...(byId.get(place.id) ?? []), place]);
 
@@ -176,17 +203,18 @@ export function straysIn(
     best.set(row.id, thing);
     taken.add(thing.id);
   }
-  return rows.map(({ id, name, panes, scored }) => {
+  const things = rows.map(({ id, name, panes: inPanes, scored }): Stray => {
     const first = best.get(id);
     const others = scored.map((s) => s.thing).filter((thing) => thing !== first);
     return {
       id,
       name,
-      panes,
+      panes: inPanes,
       offers: [...(first ? [first] : []), ...others].slice(0, MOST_OFFERED),
       ...(first && { best: first }),
     };
   });
+  return { things, panes };
 }
 
 // The new settings of every pane that changes, for the store's setTileProps.

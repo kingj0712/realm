@@ -1,4 +1,4 @@
-import { useMemo, useState, type FC } from 'react';
+import { useMemo, useState, type FC, type ReactNode } from 'react';
 import { mdiArrowRight, mdiChevronDown, mdiClose } from '@mdi/js';
 import { TileModal } from '../../components/tiles/TileModal';
 import { Icon } from '../../components/Icon';
@@ -27,15 +27,21 @@ export const ReplaceDevices: FC<{ onClose: () => void }> = ({ onClose }) => {
       ),
     [items, house, store],
   );
+  const { things, panes } = strays;
   // What somebody chose, null for "leave it". The rest is as suggested.
   const [picked, setPicked] = useState<Readonly<Record<string, Thing | null>>>({});
   const chosenFor = (stray: Stray): Thing | undefined =>
     picked[stray.id] === undefined ? stray.best : (picked[stray.id] ?? undefined);
-  const chosen = new Map(strays.flatMap((s) => (chosenFor(s) ? [[s.id, chosenFor(s)!] as const] : [])));
+  const chosen = new Map(things.flatMap((s) => (chosenFor(s) ? [[s.id, chosenFor(s)!] as const] : [])));
+  // A pane as a whole: filled, unless somebody says no.
+  const [left, setLeft] = useState<Readonly<Record<string, boolean>>>({});
+  const filled = panes.filter((pane) => pane.props && !left[pane.id]);
 
-  const found = strays.filter((s) => s.best);
-  const others = strays.filter((s) => !s.best);
-  const list = (of: readonly Stray[]) => (
+  const isEmpty = things.length === 0 && panes.length === 0;
+  const count = chosen.size + filled.length;
+  const others = things.filter((s) => !s.best);
+  const nothing = panes.filter((pane) => !pane.props).map((pane) => pane.name);
+  const list = (of: readonly Stray[], also?: ReactNode) => (
     <ul className="ed-rows">
       {of.map((stray) => (
         <Row
@@ -46,20 +52,22 @@ export const ReplaceDevices: FC<{ onClose: () => void }> = ({ onClose }) => {
           onPick={(thing) => setPicked((was) => ({ ...was, [stray.id]: thing }))}
         />
       ))}
+      {also}
     </ul>
   );
 
   const replace = () => {
-    const changed = withReplaced(items, chosen, house);
-    setTileProps(changed);
+    setTileProps({
+      ...withReplaced(items, chosen, house),
+      ...Object.fromEntries(filled.map((pane) => [pane.id, pane.props!])),
+    });
     onClose();
-    const n = chosen.size;
-    offerUndo(`Replaced ${n} device${n === 1 ? '' : 's'}`);
+    offerUndo(`Replaced ${count} device${count === 1 ? '' : 's'}`);
   };
 
   return (
     <TileModal title="Replace devices" subtitle={`On the tab ${name}`} onClose={onClose} size="lg">
-      {strays.length === 0 ? (
+      {isEmpty ? (
         <p className="ed-note">Everything on this tab is in this house. There is nothing to replace.</p>
       ) : (
         <p className="ed-note">
@@ -67,28 +75,56 @@ export const ReplaceDevices: FC<{ onClose: () => void }> = ({ onClose }) => {
           their place.
         </p>
       )}
-      {found.length > 0 && list(found)}
-      {others.length > 0 && (
+      {things.length + panes.length > others.length + nothing.length &&
+        list(
+          things.filter((s) => s.best),
+          panes
+            .filter((pane) => pane.props)
+            .map(({ id, name }) => (
+              <li key={id} className="ed-row swap-row">
+                <div className="ed-row__text">
+                  <div className="ed-row__title">{name}</div>
+                </div>
+                <span className="swap-row__arrow">
+                  <Icon path={mdiArrowRight} size={18} />
+                </span>
+                <label className="ed-check swap-whole">
+                  <input
+                    type="checkbox"
+                    checked={!left[id]}
+                    onChange={() => setLeft((was) => ({ ...was, [id]: !was[id] }))}
+                  />
+                  <span>Everything this house has for it</span>
+                </label>
+              </li>
+            )),
+        )}
+      {others.length + nothing.length > 0 && (
         <section className="swap-others" aria-labelledby="swap-others">
           <h3 id="swap-others" className="ed-group">
             Nothing like it here
           </h3>
-          {list(others)}
+          {others.length > 0 && list(others)}
+          {nothing.length > 0 && (
+            <p className="swap-nothing">
+              {someOf(nothing, 12)} {nothing.length === 1 ? 'stays' : 'stay'} as before.
+            </p>
+          )}
         </section>
       )}
       <div className="ed-actions swap-actions">
         <button type="button" className="btn" onClick={onClose}>
-          {strays.length === 0 ? 'Close' : 'Cancel'}
+          {isEmpty ? 'Close' : 'Cancel'}
         </button>
-        {strays.length > 0 && (
+        {!isEmpty && (
           <button
             type="button"
             className="btn btn--primary"
-            disabled={chosen.size === 0}
+            disabled={count === 0}
             onClick={replace}
             data-testid="replace-devices"
           >
-            {chosen.size === 0 ? 'Replace' : `Replace ${chosen.size}`}
+            {count === 0 ? 'Replace' : `Replace ${count}`}
           </button>
         )}
       </div>
@@ -157,7 +193,9 @@ const roomOf = (thing: Thing, house: House): string | undefined =>
 // Where it is and what it says right now: that tells two sensors apart.
 const About: FC<{ thing: Thing; house: House }> = ({ thing, house }) => {
   const entity = useEntity(thing.id);
-  return <>{[roomOf(thing, house), entity && stateText(entity).text].filter(Boolean).join(', ')}</>;
+  // A scene has nothing to say, and "No data" is not what it is about.
+  const says = entity && entity.state !== 'unknown' && stateText(entity).text;
+  return <>{[roomOf(thing, house) ?? (says ? '' : thing.id), says].filter(Boolean).join(', ')}</>;
 };
 
 interface PickerProps {
