@@ -519,6 +519,12 @@ describe('formatSince', () => {
     expect(formatSince(at(-MIN), opts)).toBe('14:59');
   });
 
+  it('is just the time for last evening, seen after midnight', () => {
+    const now = new Date(2026, 11, 24, 0, 20);
+    expect(formatSince(new Date(2026, 11, 23, 22, 46), { ...opts, now })).toBe('22:46');
+    expect(formatSince(new Date(2026, 11, 23, 12, 19), { ...opts, now })).toBe('Wed 12:19');
+  });
+
   it('adds the weekday inside the last week', () => {
     expect(formatSince(new Date(2026, 11, 23, 14, 2), opts)).toBe('Wed 14:02');
     expect(formatSince(new Date(2026, 11, 18, 6, 30), opts)).toBe('Fri 06:30');

@@ -29,7 +29,7 @@ import {
   useMinute,
   usePaneValue,
 } from '../pane';
-import { FRAME, FRAME_SHORT, INSET_X } from '../pane/fit';
+import { FRAME, FRAME_SHORT, INSET_X, lineWidth } from '../pane/fit';
 
 interface ExtraEntity {
   label: string;
@@ -62,6 +62,7 @@ interface MachineConfig {
 }
 
 const WEEK_MS = 7 * DAY_MS;
+const SINCE_MAX = 80;
 const NONE: ExtraEntity[] = [];
 
 // Everything a machine can say, in words, whatever is then shown of it.
@@ -71,7 +72,9 @@ function useMachine({ entityId, finishEntityId = '' }: MachineConfig) {
   const { locale } = useHassEnv();
   const minute = useMinute();
   const segments = useStateHistory(display.missing ? '' : entityId, WEEK_MS);
-  const { line: since } = useHeld(display.entity, segments, locale);
+  const { line, held } = useHeld(display.entity, segments, locale);
+  // Beside a drum there is room for "Since 10:41 PM", and not for the day in front.
+  const since = lineWidth(line) > SINCE_MAX ? `For ${held}` : line;
   if (display.missing) {
     return { known: false as const, word: display.missing.pill ?? 'No device', segments };
   }

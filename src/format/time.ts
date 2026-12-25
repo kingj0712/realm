@@ -313,6 +313,9 @@ export function formatWhen(date: DateInput | null | undefined, opts: RelativeOpt
 // A point in the past for the middle of a sentence ("Offline since ..."):
 // "14:02" today, "Wed 14:02" in the last week, "May 14" before that. No
 // relative words, so it stays true while the pane sits there unrefreshed.
+// Last evening is without its day too: at a quarter past midnight "since 22:46" says
+// it all, and "since Thu 22:46" was cut off in half the panes, every night.
+const LAST_NIGHT_MS = 12 * 3_600_000;
 export function formatSince(date: DateInput | null | undefined, opts: RelativeOptions = {}): string {
   const { locale } = opts;
   const d = toDate(date, locale);
@@ -320,7 +323,7 @@ export function formatSince(date: DateInput | null | undefined, opts: RelativeOp
   const now = nowDate(opts.now);
   const days = Math.abs(calendarDaysBetween(now, d, locale));
   const clock = formatClock(d, { locale });
-  if (days === 0) return clock;
+  if (days === 0 || Math.abs(now.getTime() - d.getTime()) < LAST_NIGHT_MS) return clock;
   if (days < 7) return `${dateFormatter(locale, { weekday: 'short' }).format(d)} ${clock}`;
   return formatDate(d, { locale, now });
 }
