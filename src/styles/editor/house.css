@@ -1,0 +1,363 @@
+/* The house as rows: the tree of the panel, what a search finds, and the lists to choose
+   from (visual-language.md 9.6). Notes to self:
+   - Every row has a height the code knows (HouseTree, ThingPicker): only the rows on
+     screen are in the page. Another height here means another number there.
+   - Names stand on two lines down the list, rooms on the first and everything in them on
+     the second. What a thing says now ends at one edge at the right.
+   - The plus shows where the pointer is. With a finger it is always there. */
+
+.ed-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ed-search > svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--on-surface-muted);
+  pointer-events: none;
+}
+.ed-search__input {
+  width: 100%;
+  height: 40px;
+  padding: 0 40px;
+}
+.ed-search__clear {
+  position: absolute;
+  right: 4px;
+}
+
+.ed-chips {
+  display: flex;
+  gap: var(--space-1h);
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ed-chips::-webkit-scrollbar {
+  display: none;
+}
+.ed-chip {
+  flex: none;
+  height: 28px;
+  padding: 0 var(--space-3);
+  background: var(--bg-overlay-control);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: var(--on-surface-variant);
+  font: var(--type-meta);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+.ed-chip[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--on-surface);
+}
+.ed-chip:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+@media (hover: hover) {
+  .ed-chip:hover {
+    color: var(--on-surface);
+  }
+}
+
+/* 8px of bar in every browser, so that what stands beside it can be worked out. */
+.panel ::-webkit-scrollbar,
+.ed-popover ::-webkit-scrollbar {
+  width: 8px;
+}
+.panel ::-webkit-scrollbar-thumb,
+.ed-popover ::-webkit-scrollbar-thumb {
+  background: var(--on-surface-dim);
+  background-clip: content-box;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .panel *,
+  .ed-popover * {
+    scrollbar-width: thin;
+  }
+}
+
+.row-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.row-list__all {
+  position: relative;
+}
+.row-list__row {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+.hrow-head {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  padding: 0 var(--space-4) var(--space-1h);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.hrow-empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font: var(--type-body);
+  color: var(--on-surface-muted);
+}
+
+.hrow {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  /* The bar is in the other eight. */
+  margin: 0 0 0 var(--space-2);
+  border-radius: var(--radius-md);
+}
+/* Its name on the line of the devices: 18 for the arrow, 18 for the icon and the air. */
+.hrow--thing[aria-level='3'] .hrow__fold,
+.hrow--more[aria-level='3'] .hrow__fold {
+  width: 24px;
+  justify-content: flex-end;
+}
+.hrow__cell {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+.hrow__main {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-1) 0 var(--space-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--on-surface);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+}
+.hrow__main:focus-visible,
+.hrow__add:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+.hrow__fold {
+  display: flex;
+  flex: none;
+  width: 18px;
+  color: var(--on-surface-muted);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.hrow__fold.is-open {
+  transform: rotate(90deg);
+}
+.hrow__icon {
+  display: flex;
+  flex: none;
+  color: var(--on-surface-muted);
+}
+.hrow__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.hrow__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  min-width: 0;
+}
+.hrow__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hrow--area .hrow__name,
+.hrow--group .hrow__name {
+  font-weight: var(--weight-strong);
+}
+.hrow--more .hrow__name {
+  color: var(--on-surface-muted);
+}
+.hrow__where {
+  overflow: hidden;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hrow__used {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+.hrow__add {
+  opacity: 0;
+}
+.hrow__add:focus-visible {
+  opacity: 1;
+}
+.hrow.is-chosen {
+  background: var(--accent-bg);
+}
+@media (hover: hover) {
+  .hrow:hover {
+    background: var(--bg-overlay-control);
+  }
+  .hrow:hover .hrow__add {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  .hrow__add {
+    opacity: 1;
+  }
+}
+
+/* What a thing says now. */
+.now {
+  display: inline-flex;
+  align-items: baseline;
+  flex: none;
+  max-width: 45%;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+.now__text {
+  overflow: hidden;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+  text-overflow: ellipsis;
+}
+.now--number .now__text {
+  font: var(--type-value-sm);
+}
+.now.is-silent .now__text {
+  color: var(--on-surface-muted);
+}
+
+/* ---- a list to choose from, in a window of its own ---- */
+
+.ed-popover--wide {
+  width: 408px;
+  max-width: calc(100vw - 2 * var(--space-2));
+}
+.picker__search {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+}
+.picker__list {
+  display: flex;
+  flex-direction: column;
+}
+.picker__list .hrow-head {
+  padding-inline: var(--space-2);
+}
+.picker__list .hrow {
+  margin: 0;
+}
+.picker__list .hrow__fold,
+.row-list--flat .hrow__fold,
+.left .hrow__fold {
+  display: none;
+}
+.row-list--flat .hrow__main {
+  padding-left: var(--space-2);
+}
+.left .hrow {
+  height: 36px;
+  margin: 0 calc(-1 * var(--space-2));
+}
+.left .hrow__main {
+  padding-left: var(--space-2);
+}
+.picker__list .hrow__main {
+  padding: 0 var(--space-2);
+}
+.picker__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-3);
+  border-top: 1px solid var(--line-divider);
+}
+.picker__foot .btn {
+  margin-left: auto;
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: var(--space-half);
+  max-height: 320px;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  overflow-y: auto;
+}
+.icon-grid .hrow-empty {
+  grid-column: 1 / -1;
+}
+.icon-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+}
+.icon-cell[aria-pressed='true'] {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+.icon-cell:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+@media (hover: hover) {
+  .icon-cell:not([aria-pressed='true']):hover {
+    background: var(--bg-overlay-control);
+    color: var(--on-surface);
+  }
+}
+@media (pointer: coarse) {
+  .ed-search__input {
+    height: 48px;
+  }
+  .ed-search__clear {
+    right: 0;
+  }
+  .ed-chip {
+    height: 40px;
+    border-radius: 20px;
+  }
+  .icon-cell {
+    height: 48px;
+  }
+  .icon-grid {
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hrow__fold {
+    transition: none;
+  }
+}

@@ -165,7 +165,10 @@ describe('something new', () => {
     actions.selectTile('e');
     const id = placeNext(spec);
     expect(at(id)).toEqual([0, 12, 3, 4]);
-    expect(canvasStore.getState().goTo).toEqual({ id });
+    expect(canvasStore.getState().goTo).toEqual({ id, stay: false });
+    // Out of a list the keyboard stays in the list.
+    const next = placeNext(spec, true);
+    expect(canvasStore.getState().goTo).toEqual({ id: next, stay: true });
   });
 
   it('a section goes after the one the selected pane is in, for the keyboard', () => {

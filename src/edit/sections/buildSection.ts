@@ -63,7 +63,7 @@ function nameHere(thing: Thing, area: Area, house: House, byDevice = true): stri
 
 // Only a name that says the room again is written down. Every other one is left to Home
 // Assistant, so that it follows when somebody changes it there.
-function named(offer: Pick<Offer, 'look' | 'props' | 'main'>, area: Area, house: House): PlannedPane {
+export function named(offer: Pick<Offer, 'look' | 'props' | 'main'>, area: Area, house: House): PlannedPane {
   const { look: l, main } = offer;
   const props = { ...offer.props };
   const shown = typeof props.label === 'string' ? props.label : (main?.name ?? l.name);

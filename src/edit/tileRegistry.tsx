@@ -96,12 +96,42 @@ function resolveAreaRows(rows: unknown): AreaRow[] {
   });
 }
 
+// Fields that many types have. A field that says how it is when nobody says anything saves
+// somebody from filling it in.
+const NAME: PropDescriptor = { kind: 'string', label: 'Name', optional: true };
+const ICON: PropDescriptor = { kind: 'icon', label: 'Icon', optional: true };
+const DECIMALS: PropDescriptor = {
+  kind: 'number',
+  label: 'Decimals',
+  empty: 'As Home Assistant',
+  optional: true,
+};
+const LIMITS: PropDescriptor = { kind: 'limits', label: 'Limits', optional: true };
+const LOWEST: PropDescriptor = { kind: 'number', label: 'Lowest', optional: true };
+const HIGHEST: PropDescriptor = { kind: 'number', label: 'Highest', optional: true };
+const WARN_BELOW: PropDescriptor = { kind: 'number', label: 'Warn below', unit: '%', optional: true };
+const ALARM_BELOW: PropDescriptor = { kind: 'number', label: 'Alarm below', unit: '%', optional: true };
+const POINTS: PropDescriptor = {
+  kind: 'number',
+  label: 'Points in the line',
+  empty: 'Automatic',
+  optional: true,
+};
+const DOWNLOAD: PropDescriptor = { kind: 'entity', label: 'Download speed', optional: true };
+const UPLOAD: PropDescriptor = { kind: 'entity', label: 'Upload speed', optional: true };
+const PING: PropDescriptor = { kind: 'entity', label: 'Ping', optional: true };
+const shown = (label: string): PropDescriptor => ({ kind: 'boolean', label, on: true, optional: true });
 // Left empty it asks where a press is hard to take back (pane/guard.ts).
 const ASK: PropDescriptor = {
   kind: 'select',
-  label: 'Ask before it acts (none: only to unlock, to open a garage or a gate, to start)',
+  label: 'Ask before it acts',
+  empty: 'When it is hard to take back',
+  note: 'By itself it asks before it unlocks, opens a garage or a gate, or starts something.',
   optional: true,
-  options: ['always', 'never'],
+  options: [
+    { value: 'always', label: 'Always' },
+    { value: 'never', label: 'Never' },
+  ],
 };
 
 type Renderer = (props: Record<string, unknown>) => ReactNode;
@@ -110,7 +140,7 @@ export interface TileRegistryEntry extends TileMeta {
   render: Renderer;
 }
 
-// All registered tile types. defaultProps fills new instances; schema drives Inspector.
+// All registered tile types. defaultProps fills new instances; schema drives the panel.
 //
 // Default sizes. Notes to self:
 //   - Every type's defaultColSpan / defaultRowSpan is a size class from SIZE in
@@ -130,22 +160,16 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'ValueTile',
     name: 'Value',
-    category: 'Info',
-    description: 'Single numeric value with unit and optional thresholds.',
+    description: 'One number, big, and how its day went.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.outdoor_temperature', icon: 'mdiThermometer' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label override', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      precision: { kind: 'number', label: 'Precision', optional: true },
-      thresholds: {
-        kind: 'json',
-        label: 'Thresholds',
-        optional: true,
-        hint: '{ "warn": { "gt": 70 }, "alarm": { "gt": 85 } }',
-      },
+      label: NAME,
+      icon: ICON,
+      precision: DECIMALS,
+      thresholds: LIMITS,
     },
     render: (p) => (
       <ValueTile
@@ -160,21 +184,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'StatusTile',
     name: 'Status',
-    category: 'Info',
-    description: 'Binary entity rendered as a labeled state (e.g. OPEN / CLOSED).',
+    description: 'How something is, in a word: open, running, at home. And since when.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'binary_sensor.garage_door', icon: 'mdiDoor' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['binary_sensor'] },
-      label: { kind: 'string', label: 'Label override', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      states: {
-        kind: 'json',
-        label: 'State map',
-        optional: true,
-        hint: '{ "on": {"text":"Open","status":"warn"}, "off": {"text":"Closed","status":"ok"} }',
-      },
+      label: NAME,
+      icon: ICON,
+      states: { kind: 'words', label: 'What it says', optional: true },
     },
     render: (p) => (
       <StatusTile
@@ -188,17 +206,27 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'AlarmTile',
     name: 'Alarm',
-    category: 'Info',
-    description: 'Active/clear binary alarm with pulsing accent.',
+    description: 'Quiet until there is smoke, water or gas. Then it cannot be missed.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'binary_sensor.smoke_basement', icon: 'mdiSmokeDetectorVariant' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['binary_sensor'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      alarmWhen: { kind: 'select', label: 'Alarm state', optional: true, options: ['on', 'off'] },
-      activeText: { kind: 'string', label: 'Alarm words (e.g. High water)', optional: true },
+      label: NAME,
+      icon: ICON,
+      alarmWhen: {
+        kind: 'select',
+        label: 'It is an alarm when the sensor is',
+        empty: 'On',
+        optional: true,
+        options: [{ value: 'off', label: 'Off' }],
+      },
+      activeText: {
+        kind: 'string',
+        label: 'What it says in an alarm',
+        empty: 'By the kind of sensor',
+        optional: true,
+      },
     },
     render: (p) => (
       <AlarmTile
@@ -213,15 +241,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'ToggleTile',
     name: 'Toggle',
-    category: 'Control',
     description: 'A light or a switch: the lamp turns it on and off.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'switch.porch_light', icon: 'mdiPowerPlug' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['switch', 'light', 'fan', 'input_boolean'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <ToggleTile
@@ -234,27 +261,27 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'ButtonTile',
     name: 'Button',
-    category: 'Control',
     description: 'A state and the one thing to do about it: open, lock, run, press.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'cover.garage_door', icon: 'mdiGarage' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      buttonText: { kind: 'string', label: 'Button text (left out, it follows the state)', optional: true },
+      label: NAME,
+      icon: ICON,
+      buttonText: { kind: 'string', label: 'On the button', empty: 'By its state', optional: true },
       service: {
-        kind: 'json',
-        label: 'Service override',
+        kind: 'action',
+        label: 'What the button does',
+        empty: 'By its state',
         optional: true,
-        hint: '{ "domain":"cover", "service":"toggle" }',
       },
-      states: { kind: 'json', label: 'States map', optional: true },
+      states: { kind: 'words', label: 'What it says', optional: true },
       ask: ASK,
       confirmMessage: {
         kind: 'string',
-        label: 'Question (left out, the button and the name)',
+        label: 'The question it asks',
+        empty: 'The button and the name',
         optional: true,
       },
     },
@@ -275,16 +302,21 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'SetpointTile',
     name: 'Setpoint',
-    category: 'Control',
     description: 'A small thermostat: the room, its target, and the mode where there is height for it.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'climate.living_room', icon: 'mdiHomeThermometer' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['climate'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      step: { kind: 'number', label: 'Step', optional: true },
+      label: NAME,
+      icon: ICON,
+      step: {
+        kind: 'number',
+        label: 'One press changes it by',
+        empty: 'As the thermostat',
+        unit: '\u00b0',
+        optional: true,
+      },
     },
     render: (p) => (
       <SetpointTile
@@ -298,15 +330,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'SliderTile',
     name: 'Slider',
-    category: 'Control',
     description: 'A dimmable light: on, off and how bright.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'light.living_room_dimmer', icon: 'mdiBrightness6' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['light'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <SliderTile
@@ -319,15 +350,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'ColorPickerTile',
     name: 'Color Picker',
-    category: 'Control',
     description: 'A light with colors: how bright, and a card of colors and whites to pick from.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'light.living_room_accent', icon: 'mdiPalette' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['light'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <ColorPickerTile
@@ -341,8 +371,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'TankTile',
     name: 'Tank',
-    category: 'Visualization',
-    description: 'Vertical tank visual that fills with liquid based on entity %.',
+    description: 'A tank as full as the real one, and how long that will last.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
@@ -354,11 +383,17 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      capacity: { kind: 'string', label: 'Capacity hint', optional: true },
-      warnBelow: { kind: 'number', label: 'Warn below %', optional: true },
-      alarmBelow: { kind: 'number', label: 'Alarm below %', optional: true },
+      label: NAME,
+      icon: ICON,
+      capacity: {
+        kind: 'string',
+        label: 'How much a full one holds',
+        empty: '275 gal',
+        note: 'Then the pane also says how much is left.',
+        optional: true,
+      },
+      warnBelow: WARN_BELOW,
+      alarmBelow: ALARM_BELOW,
     },
     render: (p) => (
       <TankTile
@@ -374,19 +409,18 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'GaugeTile',
     name: 'Gauge',
-    category: 'Visualization',
-    description: '270° arc gauge for continuous values.',
+    description: 'A number on an arc, between its lowest and its highest.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'sensor.boiler_pressure', icon: 'mdiGauge', min: 0, max: 30 },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      min: { kind: 'number', label: 'Min', optional: true },
-      max: { kind: 'number', label: 'Max', optional: true },
-      precision: { kind: 'number', label: 'Precision', optional: true },
-      thresholds: { kind: 'json', label: 'Thresholds', optional: true },
+      label: NAME,
+      icon: ICON,
+      min: LOWEST,
+      max: HIGHEST,
+      precision: DECIMALS,
+      thresholds: LIMITS,
     },
     render: (p) => (
       <GaugeTile
@@ -403,18 +437,17 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'DonutTile',
     name: 'Donut',
-    category: 'Visualization',
-    description: 'Full radial percentage with center label.',
+    description: 'A share of a hundred as a ring: a battery, a disk, humidity.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'sensor.ups_battery', icon: 'mdiBatteryHigh' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      precision: { kind: 'number', label: 'Precision', optional: true },
-      warnBelow: { kind: 'number', label: 'Warn below %', optional: true },
-      alarmBelow: { kind: 'number', label: 'Alarm below %', optional: true },
+      label: NAME,
+      icon: ICON,
+      precision: DECIMALS,
+      warnBelow: WARN_BELOW,
+      alarmBelow: ALARM_BELOW,
     },
     render: (p) => (
       <DonutTile
@@ -430,19 +463,18 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'BarTile',
     name: 'Bar',
-    category: 'Visualization',
-    description: 'Horizontal level meter with scale labels.',
+    description: 'A number as a bar on its scale.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.sump_pit_level', icon: 'mdiWater', min: 0, max: 20 },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      min: { kind: 'number', label: 'Min', optional: true },
-      max: { kind: 'number', label: 'Max', optional: true },
-      precision: { kind: 'number', label: 'Precision', optional: true },
-      thresholds: { kind: 'json', label: 'Thresholds', optional: true },
+      label: NAME,
+      icon: ICON,
+      min: LOWEST,
+      max: HIGHEST,
+      precision: DECIMALS,
+      thresholds: LIMITS,
     },
     render: (p) => (
       <BarTile
@@ -459,18 +491,17 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'SparklineTile',
     name: 'Sparkline',
-    category: 'Visualization',
-    description: 'Current value with mini trend line under it.',
+    description: 'A number with the line of its day under it.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.outdoor_temperature', icon: 'mdiTrendingUp', points: 30 },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      precision: { kind: 'number', label: 'Precision', optional: true },
-      points: { kind: 'number', label: 'Points', optional: true },
-      thresholds: { kind: 'json', label: 'Thresholds', optional: true },
+      label: NAME,
+      icon: ICON,
+      precision: DECIMALS,
+      points: POINTS,
+      thresholds: LIMITS,
     },
     render: (p) => (
       <SparklineTile
@@ -486,8 +517,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'PlotTile',
     name: 'Plot',
-    category: 'Visualization',
-    description: 'Interactive ECharts line plot with hover crosshair + value tooltip.',
+    description: 'A line with hours and numbers beside it, to read a value off.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: {
@@ -497,12 +527,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      precision: { kind: 'number', label: 'Precision', optional: true },
-      points: { kind: 'number', label: 'Points', optional: true },
-      hours: { kind: 'number', label: 'Hours shown (24)', optional: true },
-      thresholds: { kind: 'json', label: 'Thresholds', optional: true },
+      label: NAME,
+      icon: ICON,
+      precision: DECIMALS,
+      points: POINTS,
+      hours: { kind: 'number', label: 'How far back', empty: '24', unit: 'hours', optional: true },
+      thresholds: LIMITS,
     },
     render: (p) => (
       <PlotTile
@@ -519,7 +549,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'HistoryBarsTile',
     name: 'History Bars',
-    category: 'Visualization',
     description: 'What each day came to, a bar per day, with the average as a line.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -531,11 +560,17 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      bars: { kind: 'number', label: 'Bar count', optional: true },
-      precision: { kind: 'number', label: 'Precision', optional: true },
-      attributeKey: { kind: 'string', label: 'Attribute key', optional: true },
+      label: NAME,
+      icon: ICON,
+      bars: { kind: 'number', label: 'How far back', empty: '14', unit: 'days', optional: true },
+      precision: DECIMALS,
+      attributeKey: {
+        kind: 'string',
+        label: 'Attribute with the days',
+        empty: 'None',
+        note: 'For a sensor that keeps a list of its days in an attribute. All others come from the history.',
+        optional: true,
+      },
     },
     render: (p) => (
       <HistoryBarsTile
@@ -551,7 +586,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'HeatmapTile',
     name: 'Heatmap',
-    category: 'Visualization',
     description: 'Four weeks as a calendar, colored by how much each day came to.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -563,10 +597,16 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      cols: { kind: 'number', label: 'Columns', optional: true },
-      historyAttribute: { kind: 'string', label: 'Attribute key', optional: true },
+      label: NAME,
+      icon: ICON,
+      cols: { kind: 'number', label: 'Days in a row', empty: '7', optional: true },
+      historyAttribute: {
+        kind: 'string',
+        label: 'Attribute with the days',
+        empty: 'None',
+        note: 'For a sensor that keeps a list of its days in an attribute. All others come from the history.',
+        optional: true,
+      },
     },
     render: (p) => (
       <HeatmapTile
@@ -582,17 +622,25 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'ClockTile',
     name: 'Clock',
-    category: 'Info',
     description: 'Time and date, the day from sunrise to sunset, and the month where there is room.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     // No hour12: a new clock follows the dashboard's clock format.
     defaultProps: { icon: 'mdiClock', showSeconds: false },
     schema: {
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      showSeconds: { kind: 'boolean', label: 'Show seconds', optional: true },
-      hour12: { kind: 'boolean', label: '12-hour format', optional: true },
+      label: NAME,
+      icon: ICON,
+      showSeconds: { kind: 'boolean', label: 'Seconds', optional: true },
+      hour12: {
+        kind: 'select',
+        label: 'Clock',
+        empty: 'As Home Assistant',
+        optional: true,
+        options: [
+          { value: true, label: '12 hours' },
+          { value: false, label: '24 hours' },
+        ],
+      },
     },
     render: (p) => (
       <ClockTile
@@ -606,15 +654,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'WeatherTile',
     name: 'Weather',
-    category: 'Info',
     description: 'Current conditions and as many forecast days as the pane has room for.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: { entityId: 'weather.home', icon: 'mdiWeatherPartlyCloudy' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['weather'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <WeatherTile
@@ -627,18 +674,33 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'CameraTile',
     name: 'Camera',
-    category: 'Info',
     description: 'Camera snapshot, never cropped, with its state and the time of the picture.',
     defaultColSpan: SIZE.XL.w,
     defaultRowSpan: SIZE.XL.h,
     defaultProps: { entityId: 'camera.front_porch', icon: 'mdiCamera' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['camera'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      snapshotUrl: { kind: 'string', label: 'Snapshot URL', optional: true },
-      refreshSeconds: { kind: 'number', label: 'Refresh (s)', optional: true, hint: '10 when empty' },
-      placeholderLabel: { kind: 'string', label: 'Placeholder label (when no image)', optional: true },
+      label: NAME,
+      icon: ICON,
+      snapshotUrl: {
+        kind: 'string',
+        label: 'Picture from an address',
+        empty: 'From the camera',
+        optional: true,
+      },
+      refreshSeconds: {
+        kind: 'number',
+        label: 'New picture every',
+        empty: '10',
+        unit: 'seconds',
+        optional: true,
+      },
+      placeholderLabel: {
+        kind: 'string',
+        label: 'Without a picture it says',
+        empty: 'Nothing',
+        optional: true,
+      },
     },
     render: (p) => (
       <CameraTile
@@ -654,15 +716,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'MediaPlayerTile',
     name: 'Media Player',
-    category: 'Control',
     description: 'What is playing, how far in it is, and the buttons for it.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'media_player.living_room', icon: 'mdiMusic' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', domains: ['media_player'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <MediaPlayerTile
@@ -675,8 +736,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'NetworkTile',
     name: 'Network',
-    category: 'Info',
-    description: 'Internet status with throughput and ping.',
+    description: 'Is the line up, how fast is it, how long does it take to answer.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     // No speed sensors here: they win over the connection's own attributes, so a
@@ -685,11 +745,11 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultProps: { entityId: 'sensor.internet_status', icon: 'mdiWifi' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
-      uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
-      pingEntityId: { kind: 'entity', label: 'Ping sensor', optional: true },
+      label: NAME,
+      icon: ICON,
+      downloadEntityId: DOWNLOAD,
+      uploadEntityId: UPLOAD,
+      pingEntityId: PING,
     },
     render: (p) => (
       <NetworkTile
@@ -705,8 +765,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'ServerStatsTile',
     name: 'Server Stats',
-    category: 'Info',
-    description: 'CPU / RAM / Disk bars for a host.',
+    description: 'How busy a computer is: processor, memory and disk.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: {
@@ -716,11 +775,11 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       diskEntityId: 'sensor.ha_disk',
     },
     schema: {
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      cpuEntityId: { kind: 'entity', label: 'CPU entity' },
-      memoryEntityId: { kind: 'entity', label: 'Memory entity' },
-      diskEntityId: { kind: 'entity', label: 'Disk entity' },
+      label: NAME,
+      icon: ICON,
+      cpuEntityId: { kind: 'entity', label: 'Processor' },
+      memoryEntityId: { kind: 'entity', label: 'Memory' },
+      diskEntityId: { kind: 'entity', label: 'Disk' },
     },
     render: (p) => (
       <ServerStatsTile
@@ -735,7 +794,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'WindCompassTile',
     name: 'Wind Compass',
-    category: 'Visualization',
     description: 'Compass with wind speed, direction and gusts.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -745,11 +803,11 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       directionEntityId: 'sensor.wind_direction',
     },
     schema: {
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      speedEntityId: { kind: 'entity', label: 'Speed entity' },
-      directionEntityId: { kind: 'entity', label: 'Direction entity' },
-      gustEntityId: { kind: 'entity', label: 'Gust entity', optional: true },
+      label: NAME,
+      icon: ICON,
+      speedEntityId: { kind: 'entity', label: 'Speed' },
+      directionEntityId: { kind: 'entity', label: 'Direction' },
+      gustEntityId: { kind: 'entity', label: 'Gusts', optional: true },
     },
     render: (p) => (
       <WindCompassTile
@@ -764,16 +822,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'SunMoonTile',
     name: 'Sun & Moon',
-    category: 'Visualization',
     description: 'The sun on its way over the horizon, daylight left, and the moon phase.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { icon: 'mdiWeatherSunny', sunEntityId: 'sun.sun', moonEntityId: 'sensor.moon_phase' },
     schema: {
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      sunEntityId: { kind: 'entity', label: 'Sun entity' },
-      moonEntityId: { kind: 'entity', label: 'Moon entity', optional: true },
+      label: NAME,
+      icon: ICON,
+      sunEntityId: { kind: 'entity', label: 'Sun', domains: ['sun'] },
+      moonEntityId: { kind: 'entity', label: 'Moon', domains: ['sensor'], optional: true },
     },
     render: (p) => (
       <SunMoonTile
@@ -787,7 +844,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'EnergyFlowTile',
     name: 'Energy Flow',
-    category: 'Visualization',
     description: 'What the house uses now, and a pipe to every source it comes from.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
@@ -799,12 +855,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       homeEntityId: 'sensor.home_consumption',
     },
     schema: {
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      gridEntityId: { kind: 'entity', label: 'Grid entity' },
-      solarEntityId: { kind: 'entity', label: 'Solar entity', optional: true },
-      batteryEntityId: { kind: 'entity', label: 'Battery entity', optional: true },
-      homeEntityId: { kind: 'entity', label: 'Home entity' },
+      label: NAME,
+      icon: ICON,
+      gridEntityId: { kind: 'entity', label: 'Grid', domains: ['sensor'] },
+      solarEntityId: { kind: 'entity', label: 'Solar', domains: ['sensor'], optional: true },
+      batteryEntityId: { kind: 'entity', label: 'Battery', domains: ['sensor'], optional: true },
+      homeEntityId: { kind: 'entity', label: 'Home', domains: ['sensor'] },
     },
     render: (p) => (
       <EnergyFlowTile
@@ -821,7 +877,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'AreaListTile',
     name: 'Area List',
-    category: 'Group',
     description: 'Rooms as a table: readings, sensors and switches, one row each.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
@@ -848,9 +903,9 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       }),
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      rows: { kind: 'rows', label: 'Rows', rowKind: 'area' },
+      label: NAME,
+      icon: ICON,
+      rows: { kind: 'rows', label: 'Rows', rowKind: 'table' },
     },
     render: (p) => (
       <AreaListTile label={p.label as string} icon={iconEl(p.icon)} rows={resolveAreaRows(p.rows)} />
@@ -859,7 +914,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'MultiMetricTile',
     name: 'Multi-Metric',
-    category: 'Group',
     description: 'A few readings that belong together, each with its day.',
     defaultColSpan: SIZE.W.w,
     defaultRowSpan: SIZE.W.h,
@@ -874,11 +928,16 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       ],
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      pill: { kind: 'string', label: 'Pill text', optional: true },
-      columns: { kind: 'number', label: 'Columns, at most', optional: true },
-      metrics: { kind: 'rows', label: 'Metrics', rowKind: 'multi-metric' },
+      label: NAME,
+      icon: ICON,
+      pill: { kind: 'string', label: 'A word in the corner', empty: 'None', optional: true },
+      columns: {
+        kind: 'number',
+        label: 'Beside each other, at most',
+        empty: 'As many as fit',
+        optional: true,
+      },
+      metrics: { kind: 'rows', label: 'Readings', rowKind: 'readings' },
     },
     render: (p) => (
       <MultiMetricTile
@@ -893,7 +952,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'StatusListTile',
     name: 'Status List',
-    category: 'Group',
     description: 'Doors, lights, pumps: which are open or on, for how long, and how many.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -908,10 +966,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       ],
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      pill: { kind: 'string', label: 'Pill', optional: true },
-      entries: { kind: 'rows', label: 'Entries', rowKind: 'status-list' },
+      label: NAME,
+      icon: ICON,
+      pill: {
+        kind: 'string',
+        label: 'A word in the corner',
+        empty: 'How many are open or on',
+        optional: true,
+      },
+      entries: { kind: 'rows', label: 'What is in the list', rowKind: 'states' },
     },
     render: (p) => (
       <StatusListTile
@@ -925,7 +988,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'PresenceListTile',
     name: 'Presence List',
-    category: 'Group',
     description: 'Who is home, where the others are, and since when.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
@@ -935,9 +997,9 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       personIds: ['person.user_1', 'person.user_2'],
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      personIds: { kind: 'rows', label: 'People', rowKind: 'presence' },
+      label: NAME,
+      icon: ICON,
+      personIds: { kind: 'rows', label: 'People', rowKind: 'people' },
     },
     render: (p) => (
       <PresenceListTile label={p.label as string} icon={iconEl(p.icon)} personIds={p.personIds as string[]} />
@@ -946,7 +1008,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'IrrigationTile',
     name: 'Irrigation',
-    category: 'Homestead',
     description: 'Sprinkler zones: which one runs, for how much longer, and a switch for each.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -959,12 +1020,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       ],
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      zones: { kind: 'rows', label: 'Zones', rowKind: 'irrigation' },
+      label: NAME,
+      icon: ICON,
+      zones: { kind: 'rows', label: 'Zones', rowKind: 'zones' },
       timerEntityId: {
         kind: 'entity',
-        label: 'Time left (timer or sensor)',
+        label: 'Time left',
         domains: ['timer', 'sensor'],
         optional: true,
       },
@@ -982,15 +1043,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'PersonTile',
     name: 'Person',
-    category: 'Info',
     description: 'One person: home, away or in a zone, since when, and their week.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'person.user_1', icon: 'mdiAccount' },
     schema: {
-      entityId: { kind: 'entity', label: 'Person entity', domains: ['person'] },
-      label: { kind: 'string', label: 'Label override', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['person'] },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <PersonTile
@@ -1003,21 +1063,16 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'SceneButtonTile',
     name: 'Scene Button',
-    category: 'Control',
     description: 'Runs a scene. From medium size up it lists what the scene sets.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'scene.movie_night', icon: 'mdiAutoFix' },
+    // No field for `status`: a scene is never abnormal, so it has done nothing for a long
+    // time. The prop stays because saved panes carry it.
     schema: {
-      entityId: { kind: 'entity', label: 'Scene entity', domains: ['scene'] },
-      label: { kind: 'string', label: 'Label override', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      status: {
-        kind: 'select',
-        label: 'Status color',
-        optional: true,
-        options: ['info', 'ok', 'warn', 'alarm', 'idle'],
-      },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['scene'] },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <SceneButtonTile
@@ -1031,16 +1086,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'CalendarTile',
     name: 'Calendar',
-    category: 'Info',
     description: 'The next event, and the ones after it grouped by day.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'calendar.home', icon: 'mdiCalendarMonth' },
     schema: {
-      entityId: { kind: 'entity', label: 'Calendar entity', domains: ['calendar'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      max: { kind: 'number', label: 'Max events', optional: true, hint: 'Leave empty to fill the pane' },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['calendar'] },
+      label: NAME,
+      icon: ICON,
+      max: { kind: 'number', label: 'Events, at most', empty: 'As many as fit', optional: true },
     },
     render: (p) => (
       <CalendarTile
@@ -1054,16 +1108,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'TodoListTile',
     name: 'Todo List',
-    category: 'Info',
     description: 'What is left to do, to tick off.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'todo.house_chores', icon: 'mdiCheckboxMultipleMarked', showCompleted: true },
     schema: {
-      entityId: { kind: 'entity', label: 'Todo entity', domains: ['todo'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      showCompleted: { kind: 'boolean', label: 'Show completed', optional: true },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['todo'] },
+      label: NAME,
+      icon: ICON,
+      showCompleted: shown('What is done as well'),
     },
     render: (p) => (
       <TodoListTile
@@ -1077,7 +1130,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'NotificationFeedTile',
     name: 'Notifications',
-    category: 'Info',
     description: 'What happened in the house, and what Home Assistant has to say. The serious ones marked.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -1086,14 +1138,22 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     schema: {
       entityIds: {
         kind: 'rows',
-        label: 'Watch only these (none: doors, locks, alarms and detectors)',
-        rowKind: 'simple-entities',
+        label: 'What it watches',
+        note: 'With nothing in the list it is every door, lock, alarm and detector of the house.',
+        rowKind: 'watched',
+        place: 'first',
         optional: true,
       },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      max: { kind: 'number', label: 'Max items', optional: true },
-      entityId: { kind: 'entity', label: 'Or a sensor with a list of its own', optional: true },
+      label: NAME,
+      icon: ICON,
+      max: { kind: 'number', label: 'Lines, at most', empty: 'As many as fit', optional: true },
+      entityId: {
+        kind: 'entity',
+        label: 'A sensor with a list of its own',
+        domains: ['sensor'],
+        place: 'more',
+        optional: true,
+      },
     },
     render: (p) => (
       <NotificationFeedTile
@@ -1108,7 +1168,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'VacuumTile',
     name: 'Vacuum',
-    category: 'Control',
     description: 'What the robot is doing, its battery, when it cleaned, and what to tell it.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
@@ -1118,12 +1177,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       batteryEntityId: 'sensor.living_room_vacuum_battery',
     },
     schema: {
-      entityId: { kind: 'entity', label: 'Vacuum entity', domains: ['vacuum'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['vacuum'] },
+      label: NAME,
+      icon: ICON,
       batteryEntityId: {
         kind: 'entity',
-        label: 'Battery sensor (found by itself for most)',
+        label: 'Battery',
         optional: true,
         domains: ['sensor'],
       },
@@ -1140,7 +1199,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'BeehiveTile',
     name: 'Beehive',
-    category: 'Homestead',
     description: 'A hive on a scale: weight, what it gained in a week, brood temperature, humidity.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -1152,16 +1210,16 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       humidityEntityId: 'sensor.beehive_humidity',
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      weightEntityId: { kind: 'entity', label: 'Weight entity' },
-      tempEntityId: { kind: 'entity', label: 'Temp entity', optional: true },
-      humidityEntityId: { kind: 'entity', label: 'Humidity entity', optional: true },
+      label: NAME,
+      icon: ICON,
+      weightEntityId: { kind: 'entity', label: 'Weight' },
+      tempEntityId: { kind: 'entity', label: 'Brood temperature', optional: true },
+      humidityEntityId: { kind: 'entity', label: 'Humidity', optional: true },
       brood: {
-        kind: 'json',
-        label: 'Brood temperature',
+        kind: 'range',
+        label: 'The brood should be between',
+        note: 'Off in winter: there is no brood then, and nothing to check.',
         optional: true,
-        hint: '{ "idealMin":90, "idealMax":96 }, or {} to check nothing (winter)',
       },
     },
     render: (p) => (
@@ -1178,15 +1236,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'TrashScheduleTile',
     name: 'Trash Schedule',
-    category: 'Homestead',
     description: 'Days until the next pickup, and which bin.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.trash_pickup', icon: 'mdiTrashCan' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <TrashScheduleTile
@@ -1199,15 +1256,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'GeneratorTile',
     name: 'Generator',
-    category: 'Homestead',
     description: 'Generator state, fuel level, last run, engine hours and its weekly test.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.generator', icon: 'mdiEngine' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <GeneratorTile
@@ -1220,15 +1276,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'MailboxTile',
     name: 'Mailbox',
-    category: 'Homestead',
     description: 'Packages and letters waiting, and the deliveries of the week.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.mailbox', icon: 'mdiMailbox' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <MailboxTile
@@ -1241,15 +1296,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'TimerTile',
     name: 'Timer',
-    category: 'Info',
     description: 'A kitchen timer: the time left, a dial, start, pause and cancel.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'timer.oven', icon: 'mdiTimerOutline' },
     schema: {
-      entityId: { kind: 'entity', label: 'Timer entity', domains: ['timer'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['timer'] },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <TimerTile
@@ -1262,15 +1316,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'HVACScheduleTile',
     name: 'HVAC Schedule',
-    category: 'Info',
-    description: '24-hour setpoint visualization.',
+    description: 'The plan of a day: which temperature when.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: { entityId: 'sensor.hvac_schedule_living_room', icon: 'mdiCalendarClock' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <HVACScheduleTile
@@ -1284,7 +1337,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'ClimateThermostatTile',
     name: 'Thermostat (full)',
-    category: 'Control',
     description:
       'The room, its target, mode, fan and humidity. With a room sensor it draws the day, without one a dial. Presets are in the details.',
     defaultColSpan: SIZE.M.w,
@@ -1299,17 +1351,17 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       showAction: true,
     },
     schema: {
-      entityId: { kind: 'entity', label: 'Climate entity', domains: ['climate'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      showModeButtons: { kind: 'boolean', label: 'Show mode buttons', optional: true },
-      showFanButtons: { kind: 'boolean', label: 'Show fan buttons', optional: true },
-      showPresetButtons: { kind: 'boolean', label: 'Show preset (wide panes)', optional: true },
-      showHumidity: { kind: 'boolean', label: 'Show humidity', optional: true },
-      showAction: { kind: 'boolean', label: 'Show what it is doing', optional: true },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['climate'] },
+      label: NAME,
+      icon: ICON,
+      showModeButtons: shown('Mode'),
+      showFanButtons: shown('Fan'),
+      showPresetButtons: shown('Preset, in a wide pane'),
+      showHumidity: shown('Humidity'),
+      showAction: shown('What it is doing now'),
       temperatureHistoryEntityId: {
         kind: 'entity',
-        label: 'Room temperature sensor (draws the trend)',
+        label: 'Room temperature',
         optional: true,
         domains: ['sensor'],
       },
@@ -1331,7 +1383,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'AirPurifierTile',
     name: 'Air Purifier',
-    category: 'Control',
     description: 'Fine dust and what it means, fan speed, presets and what is left of the filter.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -1345,13 +1396,13 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       filterLifeEntityId: 'sensor.air_filter_life',
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      fanEntityId: { kind: 'entity', label: 'Fan entity', domains: ['fan'] },
-      pm1EntityId: { kind: 'entity', label: 'PM1 entity', optional: true },
-      pm25EntityId: { kind: 'entity', label: 'PM2.5 entity' },
-      pm10EntityId: { kind: 'entity', label: 'PM10 entity', optional: true },
-      filterLifeEntityId: { kind: 'entity', label: 'Filter life entity', optional: true },
+      label: NAME,
+      icon: ICON,
+      fanEntityId: { kind: 'entity', label: 'Fan', domains: ['fan'] },
+      pm1EntityId: { kind: 'entity', label: 'PM1', optional: true },
+      pm25EntityId: { kind: 'entity', label: 'Fine dust, PM2.5' },
+      pm10EntityId: { kind: 'entity', label: 'PM10', optional: true },
+      filterLifeEntityId: { kind: 'entity', label: 'Filter life', optional: true },
     },
     render: (p) => (
       <AirPurifierTile
@@ -1368,7 +1419,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'LightFanTile',
     name: 'Light + Fan',
-    category: 'Control',
     description: 'A ceiling fan with a light in it: two lamps, a level and a history for each.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -1379,10 +1429,10 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       fanEntityId: 'fan.ceiling_fan',
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      lightEntityId: { kind: 'entity', label: 'Light entity', domains: ['light'] },
-      fanEntityId: { kind: 'entity', label: 'Fan entity', domains: ['fan'] },
+      label: NAME,
+      icon: ICON,
+      lightEntityId: { kind: 'entity', label: 'Light', domains: ['light'] },
+      fanEntityId: { kind: 'entity', label: 'Fan', domains: ['fan'] },
     },
     render: (p) => (
       <LightFanTile
@@ -1396,15 +1446,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'CurtainTile',
     name: 'Curtain',
-    category: 'Control',
     description: 'A window whose curtains stand where the real ones do, with position and open, stop, close.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'cover.living_room_curtains', icon: 'mdiCurtains' },
     schema: {
-      entityId: { kind: 'entity', label: 'Cover entity', domains: ['cover'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['cover'] },
+      label: NAME,
+      icon: ICON,
       ask: ASK,
     },
     render: (p) => (
@@ -1419,15 +1468,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'NASTile',
     name: 'NAS',
-    category: 'Info',
     description: 'How full the NAS is, what is free, throughput and users.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'sensor.nas_storage', icon: 'mdiNas' },
     schema: {
-      entityId: { kind: 'entity', label: 'Storage entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      entityId: { kind: 'entity', label: 'Entity' },
+      label: NAME,
+      icon: ICON,
     },
     render: (p) => (
       <NASTile entityId={p.entityId as string} label={p.label as string | undefined} icon={iconEl(p.icon)} />
@@ -1436,24 +1484,23 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'SpeedTestTile',
     name: 'Speed Test',
-    category: 'Info',
     description: 'The last speed test, the results of a week, and a button to run one.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'sensor.speedtest', icon: 'mdiSpeedometer' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
       runService: {
-        kind: 'json',
-        label: 'Run-test service',
+        kind: 'action',
+        label: 'What Run test does',
+        empty: 'Asks the sensor for a new test',
         optional: true,
-        hint: '{ "domain":"homeassistant", "service":"update_entity" }',
       },
-      downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
-      uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
-      pingEntityId: { kind: 'entity', label: 'Ping sensor', optional: true },
+      downloadEntityId: DOWNLOAD,
+      uploadEntityId: UPLOAD,
+      pingEntityId: PING,
     },
     render: (p) => (
       <SpeedTestTile
@@ -1470,18 +1517,17 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'StarlinkTile',
     name: 'Starlink',
-    category: 'Info',
     description: 'Starlink throughput, ping, uptime and how much of the sky is blocked.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'sensor.starlink', icon: 'mdiSatelliteUplink' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
-      uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
-      pingEntityId: { kind: 'entity', label: 'Ping sensor', optional: true },
+      label: NAME,
+      icon: ICON,
+      downloadEntityId: DOWNLOAD,
+      uploadEntityId: UPLOAD,
+      pingEntityId: PING,
     },
     render: (p) => (
       <StarlinkTile
@@ -1497,19 +1543,18 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'UDMTile',
     name: 'UDM',
-    category: 'Info',
-    description: 'UniFi gateway: throughput, WAN state, clients, uptime and load.',
+    description: 'The router: is the line up, how fast, how many are on it, how busy it is.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.udm', icon: 'mdiRouterNetwork' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      downloadEntityId: { kind: 'entity', label: 'Download sensor', optional: true },
-      uploadEntityId: { kind: 'entity', label: 'Upload sensor', optional: true },
-      cpuEntityId: { kind: 'entity', label: 'CPU sensor', optional: true },
-      memoryEntityId: { kind: 'entity', label: 'Memory sensor', optional: true },
+      label: NAME,
+      icon: ICON,
+      downloadEntityId: DOWNLOAD,
+      uploadEntityId: UPLOAD,
+      cpuEntityId: { kind: 'entity', label: 'Processor', optional: true },
+      memoryEntityId: { kind: 'entity', label: 'Memory', optional: true },
     },
     render: (p) => (
       <UDMTile
@@ -1526,7 +1571,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'VehicleTile',
     name: 'Vehicle',
-    category: 'Control',
     description: 'Charge or fuel, range and doors, with buttons to lock, warm up and start.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -1540,31 +1584,31 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       startEntityId: 'button.tesla_model3_remote_start',
     },
     schema: {
-      entityId: { kind: 'entity', label: 'Vehicle status entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      lockEntityId: { kind: 'entity', label: 'Lock entity', optional: true, domains: ['lock'] },
-      climateEntityId: { kind: 'entity', label: 'Climate entity', optional: true, domains: ['climate'] },
-      rangeEntityId: { kind: 'entity', label: 'Range sensor', optional: true, domains: ['sensor'] },
+      entityId: { kind: 'entity', label: 'Entity' },
+      label: NAME,
+      icon: ICON,
+      lockEntityId: { kind: 'entity', label: 'Doors', optional: true, domains: ['lock'] },
+      climateEntityId: { kind: 'entity', label: 'Climate', optional: true, domains: ['climate'] },
+      rangeEntityId: { kind: 'entity', label: 'Range', optional: true, domains: ['sensor'] },
       chargingEntityId: {
         kind: 'entity',
-        label: 'Charging sensor',
+        label: 'Charging',
         optional: true,
         domains: ['binary_sensor', 'sensor'],
       },
-      odometerEntityId: { kind: 'entity', label: 'Odometer sensor', optional: true, domains: ['sensor'] },
-      tiresEntityId: { kind: 'entity', label: 'Tire pressure sensor', optional: true, domains: ['sensor'] },
+      odometerEntityId: { kind: 'entity', label: 'Odometer', optional: true, domains: ['sensor'] },
+      tiresEntityId: { kind: 'entity', label: 'Tire pressure', optional: true, domains: ['sensor'] },
       startEntityId: {
         kind: 'entity',
-        label: 'Remote start entity',
+        label: 'Remote start',
         optional: true,
         domains: ['button', 'input_button', 'script', 'switch'],
       },
       startService: {
-        kind: 'json',
-        label: 'Remote start service (override)',
+        kind: 'action',
+        label: 'What Start does',
+        empty: 'Presses remote start',
         optional: true,
-        hint: '{ "domain":"button", "service":"press" }',
       },
     },
     render: (p) => (
@@ -1586,7 +1630,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'LaundryTile',
     name: 'Laundry',
-    category: 'Info',
     description: 'Washer and dryer: the time left, and a drum that turns while they run.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -1599,24 +1642,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       dryerExtras: [],
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      washerEntityId: { kind: 'entity', label: 'Washer entity' },
-      dryerEntityId: { kind: 'entity', label: 'Dryer entity' },
-      washerFinishEntityId: { kind: 'entity', label: 'Washer done-at sensor', optional: true },
-      dryerFinishEntityId: { kind: 'entity', label: 'Dryer done-at sensor', optional: true },
-      washerExtras: {
-        kind: 'json',
-        label: 'Washer extras',
-        optional: true,
-        hint: '[{ "label":"Door", "entityId":"binary_sensor.washer_door" }]',
-      },
-      dryerExtras: {
-        kind: 'json',
-        label: 'Dryer extras',
-        optional: true,
-        hint: '[{ "label":"Door", "entityId":"binary_sensor.dryer_door" }]',
-      },
+      label: NAME,
+      icon: ICON,
+      washerEntityId: { kind: 'entity', label: 'Washer' },
+      dryerEntityId: { kind: 'entity', label: 'Dryer' },
+      washerFinishEntityId: { kind: 'entity', label: 'Washer done at', optional: true },
+      dryerFinishEntityId: { kind: 'entity', label: 'Dryer done at', optional: true },
+      washerExtras: { kind: 'rows', label: 'More about the washer', rowKind: 'extras', optional: true },
+      dryerExtras: { kind: 'rows', label: 'More about the dryer', rowKind: 'extras', optional: true },
     },
     render: (p) => (
       <LaundryTile
@@ -1634,8 +1667,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'SankeyTile',
     name: 'Power Sankey',
-    category: 'Visualization',
-    description: 'Source → consumer flow ribbons with proportional widths.',
+    description: 'Power as ribbons, from where it is made to where it is used.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: {
@@ -1656,18 +1688,10 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       consumers: [{ entityId: 'sensor.home_consumption', label: 'Home' }],
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      sources: {
-        kind: 'json',
-        label: 'Sources',
-        hint: '[{ "entityId":"sensor.grid_power", "label":"Grid" }, ...]. A role of solar, grid or battery sets the color when the name does not.',
-      },
-      consumers: {
-        kind: 'json',
-        label: 'Consumers',
-        hint: '[{ "entityId":"sensor.home_consumption", "label":"Home" }, ...]',
-      },
+      label: NAME,
+      icon: ICON,
+      sources: { kind: 'rows', label: 'Where it comes from', rowKind: 'flows' },
+      consumers: { kind: 'rows', label: 'Where it goes', rowKind: 'flows' },
     },
     render: (p) => (
       <SankeyTile
@@ -1681,26 +1705,27 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'CountdownTile',
     name: 'Countdown',
-    category: 'Info',
     description: 'Days, or hours and minutes, until a date, with optional repeat.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.vacation_countdown', icon: 'mdiTimerOutline' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity', optional: true },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      targetIso: {
-        kind: 'string',
-        label: 'Target ISO',
-        optional: true,
-        hint: '2026-06-06, or with a time 2026-06-06T15:00:00',
-      },
+      label: NAME,
+      icon: ICON,
+      targetIso: { kind: 'date', label: 'Counts down to', place: 'first', optional: true },
       repeat: {
         kind: 'select',
-        label: 'Repeat',
+        label: 'Again',
+        empty: 'No',
+        place: 'first',
         optional: true,
-        options: ['none', 'daily', 'weekly', 'monthly', 'yearly'],
+        options: [
+          { value: 'daily', label: 'Every day' },
+          { value: 'weekly', label: 'Every week' },
+          { value: 'monthly', label: 'Every month' },
+          { value: 'yearly', label: 'Every year' },
+        ],
       },
     },
     render: (p) => (
@@ -1716,9 +1741,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'WeatherRadarTile',
     name: 'Weather Radar',
-    category: 'Visualization',
-    description:
-      'A radar map from another site (Windy, RainViewer, NOAA). Paste its embed link in the inspector.',
+    description: 'A radar map of another site, such as Windy. Its address goes in the settings.',
     defaultColSpan: SIZE.XL.w,
     defaultRowSpan: SIZE.XL.h,
     defaultProps: {
@@ -1727,13 +1750,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       iframeUrl: '',
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
       iframeUrl: {
         kind: 'string',
-        label: 'Iframe URL',
+        label: 'Address of the map',
+        empty: 'https://embed.windy.com/...',
+        note: 'Windy, RainViewer and others give you one behind Embed or Share.',
+        place: 'first',
         optional: true,
-        hint: 'e.g. https://embed.windy.com/embed.html?...',
       },
     },
     render: (p) => (
@@ -1747,23 +1772,22 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'ApplianceTile',
     name: 'Appliance',
-    category: 'Info',
     description:
       'One machine: the time left with its progress, temperatures, or since when it has been idle.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.dishwasher', icon: 'mdiDishwasher' },
     schema: {
-      entityId: { kind: 'entity', label: 'Appliance entity' },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      showCycle: { kind: 'boolean', label: 'Show cycle', optional: true },
-      showTimeRemaining: { kind: 'boolean', label: 'Show time remaining', optional: true },
-      showPower: { kind: 'boolean', label: 'Show power', optional: true },
-      showTemps: { kind: 'boolean', label: 'Show temps', optional: true },
-      showDoor: { kind: 'boolean', label: 'Show door', optional: true },
-      finishEntityId: { kind: 'entity', label: 'Done-at sensor', optional: true },
-      powerEntityId: { kind: 'entity', label: 'Power sensor', optional: true },
+      entityId: { kind: 'entity', label: 'Entity' },
+      label: NAME,
+      icon: ICON,
+      showCycle: shown('Program'),
+      showTimeRemaining: shown('Time left'),
+      showPower: shown('Power'),
+      showTemps: shown('Temperatures'),
+      showDoor: shown('Door'),
+      finishEntityId: { kind: 'entity', label: 'Done at', optional: true },
+      powerEntityId: { kind: 'entity', label: 'Power', optional: true },
     },
     render: (p) => (
       <ApplianceTile
@@ -1783,7 +1807,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'HomelabTile',
     name: 'Homelab',
-    category: 'Info',
     description: 'The computers of the house: load of each one, its day, and which one is down.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
@@ -1801,13 +1824,9 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       ],
     },
     schema: {
-      label: { kind: 'string', label: 'Label' },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      hosts: {
-        kind: 'json',
-        label: 'Hosts',
-        hint: '[{ "name":"HA", "cpuEntityId":"sensor.ha_cpu", "memoryEntityId":"sensor.ha_memory", "diskEntityId":"sensor.ha_disk", "uptimeEntityId":"sensor.ha_uptime", "statusEntityId":"binary_sensor.ha_up" }]',
-      },
+      label: NAME,
+      icon: ICON,
+      hosts: { kind: 'rows', label: 'Computers', rowKind: 'hosts' },
     },
     render: (p) => <HomelabTile label={p.label as string} icon={iconEl(p.icon)} hosts={p.hosts as never} />,
   },
@@ -1815,16 +1834,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'BlindsTile',
     name: 'Blinds',
-    category: 'Control',
     description: 'A window whose blind hangs where the real one does, with position and open, stop, close.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { entityId: 'cover.bedroom_blinds', icon: 'mdiBlinds' },
     schema: {
-      entityId: { kind: 'entity', label: 'Cover entity', domains: ['cover'] },
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
-      slatCount: { kind: 'number', label: 'Slats (left out, by height)', optional: true },
+      entityId: { kind: 'entity', label: 'Entity', domains: ['cover'] },
+      label: NAME,
+      icon: ICON,
+      slatCount: { kind: 'number', label: 'Slats', empty: 'By its height', optional: true },
       ask: ASK,
     },
     render: (p) => (
@@ -1840,9 +1858,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'WeeklyDigestTile',
     name: 'Weekly Digest',
-    category: 'Info',
-    description:
-      'Pulls weekly digest text from a custom endpoint. Default URL is empty so a SAMPLE digest renders out of the box; set your own URL in the inspector. Server must allow CORS from the HA origin.',
+    description: 'A text of your own from a server of yours, asked for again every hour.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: {
@@ -1853,16 +1869,25 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       demo: true,
     },
     schema: {
-      label: { kind: 'string', label: 'Label', optional: true },
-      icon: { kind: 'icon', label: 'Icon', optional: true },
+      label: NAME,
+      icon: ICON,
       url: {
         kind: 'string',
-        label: 'URL',
+        label: 'Address of the digest',
+        empty: 'http://my-server.local/digest',
+        note: 'Without one the pane shows a sample. The server has to allow requests from Home Assistant (CORS).',
+        place: 'first',
+        unsets: 'demo',
         optional: true,
-        hint: 'e.g. http://my-host.local:3000/api/digest/weekly (leave blank to show SAMPLE)',
       },
-      refreshMinutes: { kind: 'number', label: 'Refresh (min)', optional: true },
-      demo: { kind: 'boolean', label: 'Demo mode (skip fetch, show sample)', optional: true },
+      refreshMinutes: {
+        kind: 'number',
+        label: 'Asks again every',
+        empty: '60',
+        unit: 'minutes',
+        optional: true,
+      },
+      demo: { kind: 'boolean', label: 'Show a sample', optional: true },
     },
     render: (p) => (
       <WeeklyDigestTile
@@ -1877,16 +1902,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   {
     type: 'HeaderTile',
     name: 'Section Header',
-    category: 'Misc',
-    description: 'Plain text header for organizing tiles into named groups on a page.',
+    description: 'A title over the panes that belong together.',
     defaultColSpan: SIZE.HEADER.w,
     defaultRowSpan: SIZE.HEADER.h,
     defaultProps: { text: 'Section', accent: 'default' },
     // No field for `accent`: section rules are neutral now, so it does nothing
     // you can see. The prop stays because saved layouts carry it.
     schema: {
-      text: { kind: 'string', label: 'Text' },
-      subtitle: { kind: 'string', label: 'Subtitle', optional: true },
+      text: { kind: 'string', label: 'Title', place: 'first' },
+      subtitle: { kind: 'string', label: 'Line under it', empty: 'None', place: 'first', optional: true },
     },
     render: (p) => (
       <HeaderTile
@@ -1901,5 +1925,3 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
 export const TILE_BY_TYPE: Record<string, TileRegistryEntry> = Object.fromEntries(
   TILE_REGISTRY.map((t) => [t.type, t]),
 );
-
-export const TILE_CATEGORIES = ['Visualization', 'Control', 'Info', 'Group', 'Homestead'] as const;

@@ -237,7 +237,9 @@ export function offersOf(look: Look, house: House): Offer[] {
     people.length > 0
       ? fillList(look, people, label, house).props
       : look.compose?.([...house.things.values()], house);
-  const whole = ready ? [offer(look, { props: { label, icon: look.icon, ...ready }, parts: [] }, 200)] : [];
+  const whole = ready
+    ? [{ ...offer(look, { props: { label, icon: look.icon, ...ready }, parts: [] }, 200), isWhole: true }]
+    : [];
   const devices = house.devices.flatMap((device) => looksFor(device, house, [look]));
   // Then every entity it can be about that is not in there yet. A pane about a whole
   // machine once per machine: a hybrid is one car, with its battery and with its tank.

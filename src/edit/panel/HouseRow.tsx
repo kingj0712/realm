@@ -1,0 +1,154 @@
+import type { FC, PointerEvent, ReactNode } from 'react';
+import { mdiCheck, mdiChevronRight, mdiPlus } from '@mdi/js';
+import { Icon } from '../../components/Icon';
+import type { House, Thing } from '../../house';
+import { ICON_LIBRARY } from '../iconLookup';
+import { iconOf, leadOf, type Subject } from './bring';
+import { NowText } from './NowText';
+import { thingsOfRow, type Row } from './tree';
+
+// What a row puts on the page, if it is something.
+export const subjectOf = (row: Row): Subject | null =>
+  row.kind === 'area'
+    ? row.area
+    : row.kind === 'device'
+      ? row.device
+      : row.kind === 'thing'
+        ? row.thing
+        : null;
+
+export const isOpenable = (row: Row): row is Row & { isOpen: boolean } =>
+  'isOpen' in row && row.isOpen !== null;
+
+const countText = (n: number): string => (n === 1 ? '1 item' : `${n} items`);
+
+interface HouseRowProps {
+  row: Row;
+  house: House;
+  isStop: boolean;
+  // Entity ids that are on this page already.
+  used?: ReadonlySet<string>;
+  // In a list to choose from: the one that is chosen now.
+  isChosen?: boolean;
+  onPress: () => void;
+  // Without one there is no plus.
+  onAdd?: () => void;
+  onHold?: (e: PointerEvent<HTMLElement>) => void;
+}
+
+// One row of the house: a room, a device, something on it. The name, what it says now, a
+// tick when it is on this page, and a plus.
+export const HouseRow: FC<HouseRowProps> = ({
+  row,
+  house,
+  isStop,
+  used,
+  isChosen,
+  onPress,
+  onAdd,
+  onHold,
+}) => {
+  if (row.kind === 'head') {
+    return (
+      <div className="hrow-head" role="row">
+        <span role="columnheader">{row.text}</span>
+      </div>
+    );
+  }
+  if (row.kind === 'empty') {
+    return (
+      <div className="hrow-empty" role="row">
+        <span role="gridcell">{row.text}</span>
+      </div>
+    );
+  }
+  const isUsed = used !== undefined && thingsOfRow(row).some((thing) => used.has(thing.id));
+  const { name, now, icon } = partsOf(row, house);
+  const where = 'where' in row ? row.where : undefined;
+  const fold = isOpenable(row) ? row.isOpen : null;
+  const tab = isStop ? 0 : -1;
+  return (
+    <div
+      className={`hrow hrow--${row.kind}${isChosen ? ' is-chosen' : ''}`}
+      role="row"
+      aria-level={row.level}
+      aria-expanded={fold ?? undefined}
+      aria-selected={isChosen}
+      style={{ paddingLeft: (row.level - 1) * 20 }}
+    >
+      <span role="gridcell" className="hrow__cell">
+        <button
+          type="button"
+          data-row-main
+          className={`hrow__main${onHold ? ' drag-source' : ''}`}
+          tabIndex={tab}
+          onPointerDown={onHold}
+          onClick={onPress}
+        >
+          <span className={`hrow__fold${fold ? ' is-open' : ''}`}>
+            {fold !== null && <Icon path={mdiChevronRight} size={18} />}
+          </span>
+          {icon && (
+            <span className="hrow__icon">
+              <Icon path={ICON_LIBRARY[icon]} size={18} />
+            </span>
+          )}
+          <span className="hrow__text">
+            <span className="hrow__line">
+              <span className="hrow__name">{name}</span>
+              {isUsed && (
+                <span className="hrow__used" title="On this page">
+                  <Icon path={mdiCheck} size={14} />
+                  <span className="sr-only">, on this page</span>
+                </span>
+              )}
+            </span>
+            {where && <span className="hrow__where">{where}</span>}
+          </span>
+          {now}
+        </button>
+      </span>
+      {onAdd && (
+        <span role="gridcell">
+          <button
+            type="button"
+            className="ed-icon-btn hrow__add"
+            tabIndex={tab}
+            onClick={onAdd}
+            aria-label={`Add ${name}`}
+            title={row.kind === 'area' ? 'Add as a section' : 'Add to the page'}
+          >
+            <Icon path={mdiPlus} size={18} />
+          </button>
+        </span>
+      )}
+    </div>
+  );
+};
+
+type Shown = Exclude<Row, { kind: 'head' } | { kind: 'empty' }>;
+
+function partsOf(row: Shown, house: House): { name: string; now?: ReactNode; icon?: string } {
+  const nowOf = (thing: Thing | undefined) => thing && <NowText id={thing.id} />;
+  switch (row.kind) {
+    case 'area':
+      return { name: row.area.name, now: <span className="now">{countText(row.count)}</span> };
+    case 'group':
+      return { name: row.name, now: <span className="now">{countText(row.count)}</span> };
+    case 'more':
+      return { name: `${row.count} more` };
+    case 'device':
+      return {
+        name: row.device.name,
+        now: nowOf(leadOf(row.device, house)),
+        icon: iconOf(row.device, house),
+      };
+    case 'thing':
+      // On its device it stands under the name of it, and the device has the icon.
+      return {
+        name: row.name,
+        now: nowOf(row.thing),
+        icon: row.level < 3 ? iconOf(row.thing, house) : undefined,
+      };
+  }
+}

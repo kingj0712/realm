@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasOverlaps } from '../../layout/grid';
-import { after, neighborOf, settle, stepPanes, swapPartners, toSection } from './moves';
-import { panes, rectOf } from './testPanes';
+import { after, neighborOf, resizeAlone, settle, stepPanes, swapPartners, toSection } from './moves';
+import { drawing, panes, rectOf } from './testPanes';
 
 describe('a step', () => {
   it('goes one cell when that is free', () => {
@@ -106,4 +106,19 @@ it('finds the pane next to one that is gone', () => {
     ),
   ).toBe('e');
   expect(neighborOf([], items[0])).toBeNull();
+});
+
+it('gives a pane with rows of its own another height, and the page goes along', () => {
+  const page = panes('a...', 'H', 'bbcc');
+  const tall = resizeAlone(page, 'a', { w: 3, h: 8 })!;
+  expect(rectOf(tall, 'a')).toEqual([0, 0, 3, 8]);
+  expect(rectOf(tall, 'H1')).toEqual([0, 8, 12, 2]);
+  expect(rectOf(tall, 'b')[1]).toBe(10);
+  // And back up again.
+  expect(drawing(resizeAlone(tall, 'a', { w: 3, h: 4 })!)).toBe(drawing(page));
+  // Empty rows under it are used first.
+  expect(rectOf(resizeAlone(panes('a...', '....', 'b...'), 'a', { w: 6, h: 8 })!, 'b')[1]).toBe(8);
+  // With something beside it that is not enough.
+  expect(resizeAlone(panes('ab..', 'cccc'), 'a', { w: 3, h: 8 })).toBeNull();
+  expect(resizeAlone(panes('...a'), 'a', { w: 6, h: 4 })).toBeNull();
 });

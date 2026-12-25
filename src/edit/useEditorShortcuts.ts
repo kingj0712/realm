@@ -59,19 +59,20 @@ const isElsewhere = (e: Event): boolean =>
   isUnderDialog(e) ||
   !dashboardSync.engine.getState().canEdit;
 
-// Escape goes back one step at a time: what waits for a press, the panel, the selection.
-function stepBack(): boolean {
-  const { swapping, adding, panel } = canvasStore.getState();
+// Escape goes back one step at a time: what waits for a press, the settings of a pane, the
+// house under them, the selection.
+export function stepBack(): boolean {
+  const { swapping, adding, panel, add } = canvasStore.getState();
   const { selectedIds, actions } = getDashboardStore().getState();
   if (swapping || adding) setCanvas({ swapping: null, adding: false });
   else if (panel && selectedIds.length === 1) setCanvas({ panel: false });
+  else if (add) setCanvas({ add: null });
   else if (selectedIds.length > 0) actions.selectTile(null);
   else return false;
   return true;
 }
 
 interface Opens {
-  palette: () => void;
   help: () => void;
 }
 
@@ -120,7 +121,7 @@ export function useEditorShortcuts(opens: Opens): void {
         if (k === '/') {
           take();
           if (!isEditing) actions.setEditing(true);
-          open.current.palette();
+          setCanvas({ add: { from: 'house' }, panel: false });
           return;
         }
         if (k === '?' && isEditing) {

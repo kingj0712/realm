@@ -24,6 +24,8 @@ interface PopoverProps {
   onClose: () => void;
   // Where the focus goes when what opened it is gone by then.
   instead?: readonly string[];
+  // For a list of the house, which needs the room.
+  wide?: boolean;
   children: ReactNode;
 }
 
@@ -37,7 +39,15 @@ const CloseContext = createContext<() => void>(() => undefined);
 //   items as well.
 // - The layer behind it takes the click that closes it, so that click does not also press
 //   what is under it.
-export const Popover: FC<PopoverProps> = ({ label, anchor, align = 'start', onClose, instead, children }) => {
+export const Popover: FC<PopoverProps> = ({
+  label,
+  anchor,
+  align = 'start',
+  onClose,
+  instead,
+  wide,
+  children,
+}) => {
   const { ref, onKeyDown } = useDialogFocus(onClose, instead);
 
   // Under the button, or above it when the screen ends first. After every render, because
@@ -81,7 +91,7 @@ export const Popover: FC<PopoverProps> = ({ label, anchor, align = 'start', onCl
       >
         <div
           ref={ref}
-          className="ed-popover"
+          className={`ed-popover${wide ? ' ed-popover--wide' : ''}`}
           role="dialog"
           aria-label={label}
           tabIndex={-1}

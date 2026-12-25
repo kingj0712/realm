@@ -4,8 +4,7 @@ import {
   AlarmsConfig,
   Canvas,
   EditDock,
-  Inspector,
-  Palette,
+  Panel,
   RemapEntitiesModal,
   SampleBrowser,
   ShortcutSheet,
@@ -17,30 +16,27 @@ import {
   useEditorShortcuts,
   type LayoutItem,
 } from '../edit';
-import { useActiveTab, useDashboard, useDashboardActions, useIsEditing } from '../state';
+import { useActiveTab, useDashboardActions, useIsEditing } from '../state';
 import { StorageBar } from '../edit/StorageBar';
-import { useCanvas, useCanvasBusy } from '../edit/canvas/canvasStore';
+import { setCanvas } from '../edit/canvas/canvasStore';
 import { ConflictDialog, useConflictDialog } from '../edit/ConflictDialog';
 import { AskHost } from '../edit/ui/AskHost';
 import { TileErrorBoundary } from '../components/TileErrorBoundary';
 import type { GridTile } from '../layout/DashboardGrid';
 
 // The windows of edit mode. One at a time.
-type Window = 'palette' | 'alarms' | 'templates' | 'remap' | 'snapshots' | 'starter' | 'help';
+type Window = 'alarms' | 'templates' | 'remap' | 'snapshots' | 'starter' | 'help';
 
 export const Overview: FC = () => {
   const activeTab = useActiveTab();
   const isEditing = useIsEditing();
-  const selectedTileId = useDashboard((s) => s.selectedTileId);
   const { selectTile } = useDashboardActions();
   const [open, setOpen] = useState<Window | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const conflict = useConflictDialog();
   const storageBar = { onChoose: conflict.open, onOpenSnapshots: () => setOpen('snapshots') };
-  const wantsPanel = useCanvas((s) => s.panel);
-  const isBusy = useCanvasBusy();
 
-  useEditorShortcuts(useMemo(() => ({ palette: () => setOpen('palette'), help: () => setOpen('help') }), []));
+  useEditorShortcuts(useMemo(() => ({ help: () => setOpen('help') }), []));
 
   // Stable between renders: the grid memoizes each pane on this function, so
   // an inline one would re-render every tile on every frame of a resize.
@@ -63,18 +59,15 @@ export const Overview: FC = () => {
     [isEditing, selectTile],
   );
 
-  const selected = selectedTileId ? activeTab.items.find((i) => i.id === selectedTileId) : undefined;
-  const hasPanel = isEditing && wantsPanel && selected !== undefined;
-
   return (
     <div className={`overview${isEditing ? ' overview--editing' : ''}`}>
       <StorageBar place="page" {...storageBar} />
       <TabBar />
       <AlarmChips entityIds={activeTab.alarmEntities ?? []} />
-      <Canvas renderTile={renderTile} hasPanel={hasPanel} />
+      <Canvas renderTile={renderTile} />
       <StorageBar place="screen" {...storageBar} />
       <EditDock
-        onAddPane={() => setOpen('palette')}
+        onAddPane={() => setCanvas({ add: { from: 'house' }, panel: false })}
         onOpenAlarms={() => setOpen('alarms')}
         onOpenTemplates={() => setOpen('templates')}
         onReplaceDevices={() => setOpen('remap')}
@@ -83,15 +76,9 @@ export const Overview: FC = () => {
         onOpenHelp={() => setOpen('help')}
         onChooseVersion={conflict.open}
       />
-      {/* Out of the way while something is held, but still there: it has unsent text. */}
-      {hasPanel && (
-        <div className={`panel-place${isBusy ? ' is-away' : ''}`}>
-          <Inspector item={selected} />
-        </div>
-      )}
+      <Panel />
 
       {conflict.isOpen && <ConflictDialog onLater={conflict.later} />}
-      <Palette open={open === 'palette'} onClose={close} />
       <AlarmsConfig open={open === 'alarms'} onClose={close} />
       <SampleBrowser open={open === 'templates'} onClose={close} />
       <RemapEntitiesModal open={open === 'remap'} onClose={close} />

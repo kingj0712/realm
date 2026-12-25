@@ -1,0 +1,35 @@
+import { useId, type FC, type ReactNode } from 'react';
+
+interface FieldProps {
+  label: string;
+  note?: string;
+  // The control gets the id of the label's target.
+  children: (id: string) => ReactNode;
+}
+
+// A label over a control, and one line under it where the label cannot say it.
+export const Field: FC<FieldProps> = ({ label, note, children }) => {
+  const id = useId();
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>
+        {label}
+      </label>
+      {children(id)}
+      {note && <p className="field__note">{note}</p>}
+    </div>
+  );
+};
+
+// The same for something that is several controls.
+export const FieldSet: FC<{ label: string; note?: string; children: ReactNode }> = ({
+  label,
+  note,
+  children,
+}) => (
+  <fieldset className="field">
+    <legend className="field__label">{label}</legend>
+    {children}
+    {note && <p className="field__note">{note}</p>}
+  </fieldset>
+);

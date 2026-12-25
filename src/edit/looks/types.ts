@@ -93,6 +93,8 @@ export interface Offer extends Filled {
   look: Look;
   size: SizeClass;
   score: number;
+  // About the whole house: it found what it needs by itself.
+  isWhole?: boolean;
 }
 
 export type Pane = Pick<LayoutItem, 'type' | 'props'>;

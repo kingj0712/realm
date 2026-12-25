@@ -1,0 +1,422 @@
+import { useMemo, useState, type FC, type ReactNode } from 'react';
+import { mdiChevronDown, mdiChevronLeft, mdiClose } from '@mdi/js';
+import { Icon } from '../../components/Icon';
+import { useHouse, type House, type Thing } from '../../house';
+import { isSectionHeader } from '../../layout/sections';
+import { getDashboardStore, useActiveTab } from '../../state';
+import { resizeSelected } from '../canvas/commands';
+import { classOf, sizeName, sizesFor } from '../canvas/sizes';
+import { SpanPicture } from '../canvas/SpanPicture';
+import { tileDisplayName } from '../canvas/words';
+import { EntityPicker } from '../EntityPicker';
+import { findEntityIds } from '../entityRemap';
+import {
+  alsoOnDevice,
+  dropOn,
+  iconFor,
+  lookOfType,
+  mainOf,
+  placesOf,
+  type Look,
+  type Place,
+  type Props,
+} from '../looks';
+import { TILE_BY_TYPE } from '../tileRegistry';
+import { SIZE, type LayoutItem, type SizeClass } from '../types';
+import { bringOf, bringOffer, fromOf, putNext, type Subject } from './bring';
+import { FieldSet } from './fields/Field';
+import { IconField } from './fields/IconField';
+import { LimitsField } from './fields/LimitsField';
+import { RowsField } from './fields/RowsField';
+import { SchemaField } from './fields/SchemaField';
+import { TextField } from './fields/TextField';
+import { holdSubject } from './holdRow';
+import { HouseRow } from './HouseRow';
+import { LookGrid, useLookChoices } from './LookGrid';
+import { planOf } from './plan';
+import { withField } from './rowKinds';
+import { sectionLeft } from './sectionLeft';
+import type { Row } from './tree';
+
+// Four beside each other.
+const PICTURE_PX = 95;
+const FIRST_LOOKS = 8;
+const FIRST_LEFT = 5;
+
+const Group: FC<{ title?: string; aside?: ReactNode; children: ReactNode }> = ({
+  title,
+  aside,
+  children,
+}) => (
+  <section className="group" aria-label={title}>
+    {title && (
+      <div className="group__head">
+        <h3 className="group__title">{title}</h3>
+        {aside}
+      </div>
+    )}
+    {children}
+  </section>
+);
+
+// Change the settings of a pane. What belongs to one field is one undo step, however many
+// letters it takes.
+function update(item: LayoutItem, props: Props, key: string): void {
+  getDashboardStore()
+    .getState()
+    .actions.updateTile(item.id, (it) => ({ ...it, props }), `tile:${item.id}:prop:${key}`);
+}
+
+// ---- what it is about --------------------------------------------------------------------
+
+const About: FC<{ item: LayoutItem; prop: string; look: Look | undefined; house: House }> = ({
+  item,
+  prop,
+  look,
+  house,
+}) => {
+  const { schema } = TILE_BY_TYPE[item.type];
+  const id = typeof item.props[prop] === 'string' ? (item.props[prop] as string) : '';
+  const fits = useMemo(
+    () => (look?.main ? (thing: Thing) => look.main!(thing, house) > 0 : undefined),
+    [look, house],
+  );
+  const main = mainOf(item, house);
+  const best = useMemo(() => {
+    const device = main && house.devices.find((d) => d.id === main.deviceId);
+    if (!device || !fits) return undefined;
+    const own = device.things.filter((thing) => !thing.category && fits(thing));
+    return own.length > 1 ? own.map((thing) => ({ thing, from: device.name })) : undefined;
+  }, [main, fits, house]);
+  const pick = (next: string) => {
+    const thing = house.things.get(next);
+    // The same as dropping it there: the places beside it follow, and so do the limits.
+    const props = thing && dropOn(item, thing, house);
+    update(item, props ?? withField(item.props, prop, next), prop);
+  };
+  return (
+    <>
+      <EntityPicker
+        label="What it shows"
+        value={id}
+        fits={fits}
+        best={best}
+        empty="Choose what it shows"
+        onChange={pick}
+        onClear={
+          schema[prop].optional ? () => update(item, withField(item.props, prop, undefined), prop) : undefined
+        }
+      />
+      {id && <p className="field__id mono">{id}</p>}
+    </>
+  );
+};
+
+// ---- the places beside it -------------------------------------------------------------------
+
+const Parts: FC<{ item: LayoutItem; parts: readonly string[]; house: House }> = ({ item, parts, house }) => {
+  const { schema } = TILE_BY_TYPE[item.type];
+  const main = mainOf(item, house);
+  const places = new Map<string, Place>(placesOf(item, house).map((place) => [place.slot.prop, place]));
+  return (
+    <div className="parts">
+      {parts.map((prop) => {
+        const place = places.get(prop);
+        const { label, domains } = schema[prop];
+        const id = typeof item.props[prop] === 'string' ? (item.props[prop] as string) : '';
+        const thing = house.things.get(id);
+        const match = place?.slot.match;
+        return (
+          <FieldSet key={prop} label={place?.slot.name ?? label}>
+            <EntityPicker
+              label={place?.slot.name ?? label}
+              value={id}
+              domains={domains}
+              fits={match && ((one) => match(one, house) > 0)}
+              best={place?.options.slice(0, 6).map((option) => ({
+                thing: option,
+                from: fromOf(option, main, house),
+              }))}
+              note={thing && fromOf(thing, main, house)}
+              empty={place && place.options.length > 0 ? 'Choose' : 'Nothing yet'}
+              onChange={(next) => update(item, withField(item.props, prop, next), prop)}
+              onClear={() => update(item, withField(item.props, prop, undefined), prop)}
+            />
+          </FieldSet>
+        );
+      })}
+    </div>
+  );
+};
+
+// ---- what is left ------------------------------------------------------------------------------
+
+interface LeftOver {
+  key: string;
+  row: Row;
+  subject: Subject;
+  add: () => void;
+}
+
+// Things that are not on the page, with a plus: the rest of the device, the rest of the room.
+const Left: FC<{ title: string; all: readonly LeftOver[]; house: House }> = ({ title, all, house }) => {
+  const [isAll, setIsAll] = useState(false);
+  if (all.length === 0) return null;
+  const shown = isAll ? all : all.slice(0, FIRST_LEFT);
+  return (
+    <Group title={title}>
+      <div className="left" role="grid" aria-label={title}>
+        {shown.map(({ key, row, subject, add }) => (
+          <HouseRow
+            key={key}
+            row={row}
+            house={house}
+            isStop
+            onPress={add}
+            onAdd={add}
+            onHold={(e) => holdSubject(e, subject, house)}
+          />
+        ))}
+      </div>
+      {shown.length < all.length && (
+        <button type="button" className="ed-link" onClick={() => setIsAll(true)}>
+          {`${all.length - shown.length} more`}
+        </button>
+      )}
+    </Group>
+  );
+};
+
+const rowOf = (thing: Thing): Row => ({ kind: 'thing', key: thing.id, level: 1, thing, name: thing.short });
+
+const LeftOnDevice: FC<{ item: LayoutItem; house: House }> = ({ item, house }) => {
+  const items = useActiveTab().items;
+  const all = useMemo(() => {
+    const used = new Set(findEntityIds(items.map((it) => it.props)));
+    const left = alsoOnDevice(item, house).filter((thing) => !used.has(thing.id));
+    // What somebody looks at first, the settings and diagnostics after it.
+    return [...left.filter((t) => !t.category), ...left.filter((t) => t.category)].map((thing) => ({
+      key: thing.id,
+      row: rowOf(thing),
+      subject: thing,
+      add: () => {
+        const bring = bringOf(thing, house);
+        if (bring) putNext(bring, house);
+      },
+    }));
+  }, [item, items, house]);
+  return <Left title="Also on this device" all={all} house={house} />;
+};
+
+const LeftInRoom: FC<{ item: LayoutItem; house: House }> = ({ item, house }) => {
+  const items = useActiveTab().items;
+  const all = useMemo(
+    () =>
+      sectionLeft(item, items, house).map(({ thing, name, offer }) => ({
+        key: thing.id,
+        row: { ...rowOf(thing), name } as Row,
+        subject: thing,
+        add: () => putNext(bringOffer(offer, name, house), house),
+      })),
+    [item, items, house],
+  );
+  return <Left title="Also in this room" all={all} house={house} />;
+};
+
+// ---- size ------------------------------------------------------------------------------------------
+
+const ORDER: SizeClass[] = ['S', 'M', 'T', 'W', 'L', 'XL', 'BAND', 'BANNER'];
+
+const Sizes: FC<{ item: LayoutItem }> = ({ item }) => {
+  const sizes = sizesFor(item);
+  const now = classOf(item);
+  const [best] = sizes;
+  return (
+    <Group
+      title="Size"
+      aside={
+        now !== best && (
+          <button
+            type="button"
+            className="ed-link"
+            title={`What this look is made for: ${sizeName(best).toLowerCase()}`}
+            onClick={() => resizeSelected(best)}
+          >
+            Best fit
+          </button>
+        )
+      }
+    >
+      <div className="sizes" role="group" aria-label="Size">
+        {ORDER.filter((size) => sizes.includes(size)).map((size) => (
+          <button
+            key={size}
+            type="button"
+            className="size-card"
+            aria-pressed={size === now}
+            onClick={() => resizeSelected(size)}
+          >
+            <SpanPicture span={SIZE[size]} />
+            <span>{sizeName(size)}</span>
+          </button>
+        ))}
+      </div>
+      {!now && <p className="field__note">{`Now ${item.w} columns by ${item.h} rows, a size of its own.`}</p>}
+    </Group>
+  );
+};
+
+// ---- the face ---------------------------------------------------------------------------------------
+
+const Looks: FC<{ item: LayoutItem; house: House }> = ({ item, house }) => {
+  const choices = useLookChoices(item, house);
+  const [isAll, setIsAll] = useState(false);
+  if (choices.length < 2) return null;
+  const own = choices.findIndex(({ to }) => to === null);
+  const shown = isAll || own >= FIRST_LOOKS ? choices : choices.slice(0, FIRST_LOOKS);
+  return (
+    <Group
+      title="Look"
+      aside={
+        shown.length < choices.length && (
+          <button type="button" className="ed-link" onClick={() => setIsAll(true)}>
+            {`${choices.length - shown.length} more`}
+          </button>
+        )
+      }
+    >
+      <LookGrid item={item} choices={shown} width={PICTURE_PX} />
+    </Group>
+  );
+};
+
+// Everything about the pane that is selected, the first things first.
+//
+// Notes to self: which field stands in which group is plan.ts. Nothing is saved with a
+// button: the pane on the page is the preview, and Undo takes it back.
+export const PaneFace: FC<{ item: LayoutItem; onBack?: () => void; onClose: () => void }> = ({
+  item,
+  onBack,
+  onClose,
+}) => {
+  const house = useHouse();
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const meta = TILE_BY_TYPE[item.type];
+  const look = lookOfType(item.type);
+  const plan = planOf(item.type);
+  const isHeader = isSectionHeader(item);
+  const main = mainOf(item, house);
+  const { label: _own, ...nameless } = item.props;
+  const usualName = tileDisplayName({ type: item.type, props: nameless });
+
+  const field = (prop: string) => (
+    <SchemaField
+      key={prop}
+      prop={prop}
+      descriptor={meta.schema[prop]}
+      props={item.props}
+      about={plan.main ? (item.props[plan.main] as string | undefined) : undefined}
+      house={house}
+      wordShape={item.type === 'ButtonTile' ? 'button' : 'word'}
+      hasData={item.type !== 'SpeedTestTile'}
+      onChange={(props) => update(item, props, prop)}
+    />
+  );
+
+  return (
+    <>
+      <header className="panel__head">
+        {onBack && (
+          <button type="button" className="ed-back panel__back" onClick={onBack}>
+            <Icon path={mdiChevronLeft} size={18} />
+            <span>Add</span>
+          </button>
+        )}
+        <div className="panel__title">
+          <h2>{tileDisplayName(item)}</h2>
+        </div>
+        <button type="button" className="ed-icon-btn" onClick={onClose} aria-label="Close">
+          <Icon path={mdiClose} size={20} />
+        </button>
+      </header>
+      <div className="panel__body">
+        {!meta && <p className="field__note">This pane is of a kind that Realm no longer has.</p>}
+        {plan.main && (
+          <Group>
+            <About item={item} prop={plan.main} look={look} house={house} />
+          </Group>
+        )}
+        {/* What a list is about is the list, so that one is a group and not a field. */}
+        {plan.first
+          .filter((prop) => meta.schema[prop].kind === 'rows')
+          .map((prop) => (
+            <Group key={prop} title={meta.schema[prop].label}>
+              <RowsField
+                rowKind={meta.schema[prop].rowKind}
+                value={item.props[prop]}
+                house={house}
+                onChange={(rows) => update(item, withField(item.props, prop, rows), prop)}
+              />
+              {meta.schema[prop].note && <p className="field__note">{meta.schema[prop].note}</p>}
+            </Group>
+          ))}
+        {plan.first.some((prop) => meta.schema[prop].kind !== 'rows') && (
+          <Group>{plan.first.filter((prop) => meta.schema[prop].kind !== 'rows').map(field)}</Group>
+        )}
+        {isHeader && <LeftInRoom item={item} house={house} />}
+        {!isHeader && <Looks item={item} house={house} />}
+        {(plan.limits || plan.hasScale) && (
+          <Group title="Limits">
+            <LimitsField
+              props={item.props}
+              kind={plan.limits ?? 'both'}
+              hasScale={plan.hasScale}
+              thing={main}
+              onChange={(props) => update(item, props, 'limits')}
+            />
+          </Group>
+        )}
+        {plan.parts.length > 0 && (
+          <Group title={plan.main ? 'Also shown' : 'What it shows'}>
+            <Parts item={item} parts={plan.parts} house={house} />
+          </Group>
+        )}
+        {plan.name && (
+          <Group title="Name and icon">
+            <div className="name-row">
+              {plan.icon && (
+                <IconField
+                  value={item.props[plan.icon] as string | undefined}
+                  usual={look?.icon ?? (main && iconFor(main))}
+                  onChange={(name) => update(item, withField(item.props, plan.icon!, name), 'icon')}
+                />
+              )}
+              <TextField
+                label="Name"
+                value={item.props[plan.name] as string | undefined}
+                empty={usualName}
+                onChange={(name) => update(item, withField(item.props, plan.name!, name), 'label')}
+              />
+            </div>
+          </Group>
+        )}
+        {!isHeader && <Sizes item={item} />}
+        {main?.deviceId && <LeftOnDevice item={item} house={house} />}
+        {plan.more.length > 0 && (
+          <section className="group">
+            <button
+              type="button"
+              className="group__fold"
+              aria-expanded={isMoreOpen}
+              onClick={() => setIsMoreOpen(!isMoreOpen)}
+            >
+              <span className="group__title">More</span>
+              <Icon path={mdiChevronDown} size={18} />
+            </button>
+            {isMoreOpen && <div className="group__fields">{plan.more.map(field)}</div>}
+          </section>
+        )}
+      </div>
+    </>
+  );
+};

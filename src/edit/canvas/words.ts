@@ -1,6 +1,6 @@
 // What edit mode says about panes and places, in one spot. Pure.
 
-import { TILE_BY_TYPE } from '../tileRegistry';
+import { lookOfType } from '../looks';
 import type { LayoutItem } from '../types';
 import type { Box } from './geometry';
 import type { Landing } from './landing';
@@ -20,15 +20,14 @@ export function tileDisplayName(item: Pick<LayoutItem, 'type' | 'props'>): strin
     const value = item.props[key];
     if (typeof value === 'string' && value.trim()) return value.trim();
   }
-  const meta = TILE_BY_TYPE[item.type];
-  // The first field for a device is the one the pane is about.
-  const main = Object.keys(meta?.schema ?? {}).find((key) => meta.schema[key].kind === 'entity');
-  const id = main && item.props[main];
+  const look = lookOfType(item.type);
+  const id = look?.mainProp && item.props[look.mainProp];
   const name = typeof id === 'string' && id ? friendlyName(id) : undefined;
-  return name ?? meta?.name ?? 'pane';
+  return name ?? look?.name ?? 'pane';
 }
 
-export const typeName = (type: string): string => TILE_BY_TYPE[type]?.name ?? type;
+// The name of its look, the same word everywhere.
+export const typeName = (type: string): string => lookOfType(type)?.name ?? type;
 
 export const countOf = (n: number): string => (n === 1 ? '1 pane' : `${n} panes`);
 

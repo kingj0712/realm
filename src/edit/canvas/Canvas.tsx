@@ -29,28 +29,41 @@ import type { Edge } from './sizes';
 // How wide the panel at the right is, and the air between it and the pane it is about.
 const PANEL_PX = 440;
 const PANEL_GAP = 16;
+// Under this it comes from below (panel.css).
+const PANEL_BESIDE = 900;
+const PAGE_MARGIN = 24;
+// After this a pane has the size and the place it was given.
+const SETTLED_MS = 240;
+
+interface Sides {
+  left: number;
+  right: number;
+}
 
 // The pane the panel is about must not lie under it. So the canvas steps to the left, by
 // as much as it takes and as a whole: no pane gets another size, because the one that is
-// being changed is its own preview (visual-language.md 9.5).
+// being changed is its own preview (visual-language.md 9.5). On a wide screen there is
+// room for the whole canvas beside the panel. Then it stands there, whatever is selected.
 export function panelShift(
-  pane: { left: number; right: number },
-  room: { left: number; right: number },
-): number {
-  const covered = pane.right - (room.right - PANEL_PX);
-  if (covered <= 0) return 0;
+  grid: Sides,
+  room: Sides,
+  pane: Sides | null,
+): { shift: number; isDocked: boolean } {
+  const edge = room.right - PANEL_PX;
+  const whole = Math.max(0, grid.right + PAGE_MARGIN - edge);
+  if (grid.left - whole >= room.left + PAGE_MARGIN) return { shift: whole, isDocked: true };
+  const covered = pane ? pane.right - edge : 0;
+  if (!pane || covered <= 0) return { shift: 0, isDocked: false };
   // Its left edge stays on screen: the name of a pane says more than its end.
-  return Math.max(0, Math.min(covered + PANEL_GAP, pane.left - room.left));
+  return { shift: Math.max(0, Math.min(covered + PANEL_GAP, pane.left - grid.left)), isDocked: false };
 }
 
 interface CanvasProps {
   renderTile: (item: GridTile) => ReactNode;
-  // The panel is on screen.
-  hasPanel: boolean;
 }
 
 // The panes of the open tab, and in edit mode everything that can be done to them.
-export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
+export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
   const { id: tabId, items } = useActiveTab();
   const isEditing = useIsEditing();
   const selectedIds = useDashboard((s) => s.selectedIds);
@@ -87,11 +100,29 @@ export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
   // the focus is in a window or a field, which knows better.
   useEffect(() => {
     if (!goTo) return;
-    const pane = root.current?.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(goTo.id)}"]`);
-    if (!pane) return;
-    const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    pane.scrollIntoView({ block: 'nearest', behavior: isCalm ? 'instant' : 'smooth' });
-    pane.querySelector<HTMLElement>('[data-hold]')?.focus({ preventScroll: true });
+    let frame = 0;
+    let timer = 0;
+    let tries = 0;
+    const go = () => {
+      const pane = root.current?.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(goTo.id)}"]`);
+      if (!pane) {
+        // The grid draws a new pane one render after it is in the document.
+        if (tries++ < 10) frame = requestAnimationFrame(go);
+        return;
+      }
+      if (!goTo.stay) pane.querySelector<HTMLElement>('[data-hold]')?.focus({ preventScroll: true });
+      const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const show = () => pane.scrollIntoView({ block: 'nearest', behavior: isCalm ? 'instant' : 'smooth' });
+      frame = requestAnimationFrame(show);
+      // It grows into its place, and the page with it. Asked for only at the start, this
+      // would stop at the end the page had before, with half of the pane under the dock.
+      timer = window.setTimeout(show, SETTLED_MS);
+    };
+    go();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [goTo]);
 
   const layer = useCallback((m: GridMetrics) => {
@@ -159,22 +190,33 @@ export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
   // ---- stepping aside ----
   const [shift, setShift] = useState(0);
   const selected = selectedIds.length === 1 ? items.find((it) => it.id === selectedIds[0]) : undefined;
-  const wantsRoom = isEditing && hasPanel && !isBusy && selected !== undefined;
+  const wantsPane = useCanvas((s) => s.panel);
+  const wantsAdd = useCanvas((s) => s.add !== null);
+  const hasPanel = isEditing && (wantsAdd || (wantsPane && selected !== undefined));
   useEffect(() => {
     const measure = () => {
       const page = root.current?.parentElement?.getBoundingClientRect();
-      if (!wantsRoom || !selected || !page || metrics.current.width === 0) {
+      const { width } = metrics.current;
+      const isBeside = window.innerWidth >= PANEL_BESIDE;
+      if (!hasPanel || !page || width === 0 || !isBeside) {
         setShift(0);
+        setCanvas({ isDocked: false });
         return;
       }
-      const box = boxOf(selected, metrics.current);
-      const left = page.left + box.left;
-      setShift(panelShift({ left, right: left + box.width }, { left: page.left, right: window.innerWidth }));
+      const shell = root.current?.closest('.shell')?.getBoundingClientRect();
+      const box = selected && !isBusy ? boxOf(selected, metrics.current) : null;
+      const next = panelShift(
+        { left: page.left, right: page.left + width },
+        { left: shell?.left ?? 0, right: window.innerWidth },
+        box && { left: page.left + box.left, right: page.left + box.left + box.width },
+      );
+      setShift(next.shift);
+      setCanvas({ isDocked: next.isDocked });
     };
     measure();
     // Not the window: the sidebar of Home Assistant takes room as well.
     return root.current ? observeSize(root.current, measure) : undefined;
-  }, [wantsRoom, selected]);
+  }, [hasPanel, isBusy, selected]);
 
   return (
     <div

@@ -1,0 +1,477 @@
+/* The panel of edit mode: the frame, its two faces, and the groups in it
+   (visual-language.md 9.5). Notes to self:
+   - It lies over the canvas and under the top bar. Nothing on the page gets another size
+     because of it: the canvas steps aside by itself (Canvas.tsx).
+   - Side inset 16, groups 24 apart, a label 8 over its field. White space separates, and
+     no line does: there is one around the panel and that is enough.
+   - The accent is for what is chosen and for the keyboard. No color of a state in here. */
+.panel {
+  position: fixed;
+  top: calc(var(--notch-top) + var(--topbar-h));
+  right: 0;
+  bottom: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  background: var(--bg-overlay);
+  border-left: 1px solid var(--line-control);
+  color: var(--on-surface);
+  animation: panel-in var(--motion-slow) var(--ease-enter);
+  transition:
+    transform var(--motion-base) var(--ease-standard),
+    visibility var(--motion-base);
+}
+/* The house stands still under the settings, which slide over it. */
+.panel--pane {
+  z-index: 56;
+}
+.panel-place.is-away .panel {
+  transform: translateX(100%);
+  visibility: hidden;
+}
+@keyframes panel-in {
+  from {
+    transform: translateX(48px);
+    opacity: 0;
+  }
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  height: 56px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+}
+.panel__title {
+  flex: 1;
+  min-width: 0;
+}
+.panel__title h2 {
+  margin: 0;
+  overflow: hidden;
+  font: var(--type-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel__back {
+  width: auto;
+  flex: none;
+  margin-left: calc(-1 * var(--space-2));
+  padding-right: var(--space-2);
+}
+
+/* My home, Gallery: like the tabs of the page. */
+.panel__tabs {
+  display: flex;
+  flex: 1;
+  gap: var(--space-5);
+  align-self: stretch;
+}
+.panel__tab {
+  position: relative;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--on-surface-muted);
+  font: var(--type-nav);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+.panel__tab[aria-selected='true'] {
+  color: var(--on-surface);
+}
+.panel__tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: var(--track-caps-wide);
+  bottom: 12px;
+  left: 0;
+  height: var(--select-bar-w);
+  background: var(--accent);
+}
+@media (hover: hover) {
+  .panel__tab:hover {
+    color: var(--on-surface);
+  }
+}
+
+.panel__tools {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-3);
+}
+.stock__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.stock__head > .look-picture {
+  flex: none;
+}
+.stock__name {
+  margin: 0 0 var(--space-1);
+  font: var(--type-title);
+}
+.stock__says {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.panel__wide {
+  height: 40px;
+  max-width: none;
+}
+.panel__none {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+.panel__none p {
+  margin: 0;
+}
+.panel__hint {
+  flex: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line-divider);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+}
+
+.panel__body {
+  flex: 1;
+  min-height: 0;
+  /* The bar has its room at all times: with the text 16 from the edge, and nothing jumps
+     when a group is opened. */
+  padding: var(--space-1) var(--space-2) var(--space-6) var(--space-4);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* ---- groups ---- */
+
+.group + .group {
+  margin-top: var(--space-5);
+}
+.group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--lh-20);
+  margin-bottom: var(--space-3);
+}
+.group__title {
+  margin: 0;
+  font: var(--type-nav);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+.group > .field + .field,
+.group__fields > * + * {
+  margin-top: var(--space-4);
+}
+.parts > * + * {
+  margin-top: var(--space-2);
+}
+.group__fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+}
+.group__fold > svg {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.group__fold[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.group__fields {
+  padding-top: var(--space-2);
+}
+
+/* A press that is a word: Fit, 4 more. */
+.ed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  min-height: 28px;
+  margin: -4px calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--accent);
+  font: var(--type-body);
+  cursor: pointer;
+}
+.ed-link:disabled {
+  color: var(--on-surface-muted);
+  cursor: default;
+}
+@media (hover: hover) {
+  .ed-link:enabled:hover {
+    background: var(--bg-overlay-control);
+  }
+}
+
+/* ---- looks ---- */
+
+.look-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-2);
+}
+.look-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  color: var(--on-surface-variant);
+}
+.look-card__press {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+/* As dark as the page: the pane on it has the tone it has there. */
+.look-picture {
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-page);
+  border-radius: var(--radius-md);
+}
+.look-picture__pane {
+  display: block;
+  flex: none;
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+.look-picture *,
+.look-picture *::before,
+.look-picture *::after {
+  animation-play-state: paused !important;
+}
+/* Over the picture and not around it: the pane goes to its edge. */
+.look-picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: inherit;
+}
+.look-card.is-own .look-picture::after {
+  border: 2px solid var(--accent);
+}
+@media (hover: hover) {
+  .look-card:hover {
+    color: var(--on-surface);
+  }
+  .look-card:not(.is-own):hover .look-picture::after {
+    border-color: var(--line-required);
+  }
+}
+.look-card__name {
+  margin-top: var(--space-1h);
+  overflow: hidden;
+  font: var(--type-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.look-card.is-own .look-card__name {
+  color: var(--on-surface);
+}
+.look-card__about {
+  overflow: hidden;
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- the gallery ---- */
+
+.gallery {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-2) var(--space-6) var(--space-4);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.gallery__shelf + .gallery__shelf {
+  margin-top: var(--space-5);
+}
+.gallery__title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: var(--space-1) 0 var(--space-3);
+  background: var(--bg-overlay);
+  font: var(--type-nav);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+.look-grid--gallery {
+  gap: var(--space-4) var(--space-3);
+}
+.look-grid--gallery .look-card__name {
+  font: var(--type-body);
+}
+.gallery__near {
+  display: block;
+  width: 197px;
+  background: var(--bg-page);
+  border-radius: var(--radius-md);
+}
+
+/* ---- the pane that was just added ---- */
+
+.sel-card {
+  flex: none;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--line-control);
+}
+.sel-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.sel-card .look-grid {
+  margin-top: var(--space-3);
+}
+.sel-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.sel-card__name {
+  overflow: hidden;
+  font: var(--type-body);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sel-card__what {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+
+/* ---- sizes ---- */
+
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.size-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1h);
+  padding: var(--space-2) var(--space-1);
+  background: var(--bg-overlay-control);
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--on-surface-variant);
+  font: var(--type-meta);
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+.size-card[aria-pressed='true'] {
+  color: var(--on-surface);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.size-card[aria-pressed='true'] .span-picture__pane {
+  fill: var(--accent);
+}
+@media (hover: hover) {
+  .size-card:hover {
+    color: var(--on-surface);
+  }
+}
+
+@media (min-width: 900px) {
+  /* The dock stands in the middle of what is left of the page. */
+  .overview:has(.panel-place:not(.is-shut)) .edit-dock-place {
+    padding-right: calc(440px - max(var(--page-margin), (100vw - var(--page-max)) / 2));
+  }
+}
+/* A smaller screen: from below, with the pane it is about still in sight above it. The
+   house needs all of it, and there is nothing to drag it onto. */
+@media (max-width: 899px) {
+  .panel {
+    top: auto;
+    left: 0;
+    width: auto;
+    height: 62%;
+    height: 62dvh;
+    border-top: 1px solid var(--line-control);
+    border-left: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: var(--notch-bottom);
+    animation-name: panel-up;
+  }
+  .panel--add {
+    height: auto;
+    top: calc(var(--notch-top) + var(--topbar-h));
+    border-radius: 0;
+  }
+  .panel-place.is-away .panel {
+    transform: translateY(100%);
+  }
+  .look-grid {
+    justify-content: flex-start;
+  }
+}
+@keyframes panel-up {
+  from {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+}
+@media (pointer: coarse) {
+  .ed-link,
+  .group__fold {
+    min-height: 48px;
+  }
+  .ed-link {
+    margin-block: calc(-1 * var(--space-3));
+  }
+  .panel__wide {
+    height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+    transition: none;
+  }
+}

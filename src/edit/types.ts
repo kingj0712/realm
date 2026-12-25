@@ -37,17 +37,46 @@ export interface LayoutItem {
   props: Record<string, unknown>;
 }
 
+// What a field of the panel is. All of them are words, numbers and choices: whatever a
+// prop looks like when it is saved, nobody writes it down as JSON.
 export type PropKind =
-  'entity' | 'entity-multi' | 'string' | 'number' | 'boolean' | 'icon' | 'select' | 'json' | 'rows';
+  | 'entity'
+  | 'string'
+  | 'number'
+  | 'boolean'
+  | 'icon'
+  | 'select'
+  | 'date' // a day, with or without a time
+  | 'limits' // warn and alarm, above and below
+  | 'words' // what to call a state, and how serious it is
+  | 'action' // an action of Home Assistant of somebody's own
+  | 'range' // from and to
+  | 'rows';
+
+// The kinds of lists, see panel/rowKinds.ts.
+export type RowKind =
+  'readings' | 'states' | 'zones' | 'people' | 'table' | 'cells' | 'watched' | 'extras' | 'flows' | 'hosts';
 
 export interface PropDescriptor {
   kind: PropKind;
   label: string;
   optional?: boolean;
-  domains?: string[]; // for entity pickers
-  options?: string[]; // for select
-  rowKind?: 'area' | 'multi-metric' | 'status-list' | 'irrigation' | 'presence' | 'simple-entities';
-  hint?: string;
+  domains?: string[]; // which entities make sense here
+  options?: ReadonlyArray<{ value: string | boolean; label: string }>; // of a select
+  rowKind?: RowKind;
+  // What the pane does as long as nobody says anything, in the empty field.
+  empty?: string;
+  // One line under the field, where the label cannot say it.
+  note?: string;
+  // Behind a number.
+  unit?: string;
+  // A switch that is on as long as nobody says otherwise.
+  on?: boolean;
+  // Where the panel shows it, when that is not where its kind would go (panel/plan.ts):
+  // first, because the pane is about nothing without it, or under More.
+  place?: 'first' | 'more';
+  // Saying this takes back another one: with an address of its own a pane is no sample.
+  unsets?: string;
 }
 
 export type PropsSchema = Record<string, PropDescriptor>;
@@ -55,7 +84,6 @@ export type PropsSchema = Record<string, PropDescriptor>;
 export interface TileMeta {
   type: string;
   name: string;
-  category: 'Visualization' | 'Control' | 'Info' | 'Group' | 'Homestead' | 'Misc';
   description: string;
   defaultColSpan: number;
   // Rows a new pane of this type gets. Every registry entry sets it to one of
@@ -66,28 +94,6 @@ export interface TileMeta {
   defaultProps: Record<string, unknown>;
   schema: PropsSchema;
 }
-
-export const COL_SPAN_PRESETS = [
-  { label: 'XS', value: 2 },
-  { label: 'SM', value: 3 },
-  { label: 'MD', value: 4 },
-  { label: 'LG', value: 6 },
-  { label: 'XL', value: 8 },
-  { label: 'FULL', value: 12 },
-];
-
-// Heights in grid rows. A row is 20px plus an 8px gap, so a pane h rows tall
-// renders at 28h - 8 px (not 20h: the gaps between the rows it spans count).
-// Drag the corner resize handle for fine control; these are just convenient
-// snap-to-common-size shortcuts. They predate the size classes below and do
-// not line up with them (the Inspector moves to class buttons later).
-export const ROW_SPAN_PRESETS = [
-  { label: 'XS', value: 3 }, // 76px
-  { label: 'SM', value: 5 }, // 132px
-  { label: 'MD', value: 7 }, // 188px
-  { label: 'LG', value: 10 }, // 272px
-  { label: 'XL', value: 14 }, // 384px
-];
 
 export const DEFAULT_FALLBACK_ROW_SPAN = 7; // 188px when defaultRowSpan is unset
 

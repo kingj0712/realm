@@ -195,7 +195,7 @@ export const CanvasList: FC<{ width: number; renderTile: (item: GridTile) => Rea
     if (!goTo) return;
     const row = rowOf(goTo.id);
     row?.scrollIntoView({ block: 'nearest' });
-    row?.querySelector<HTMLElement>('.list-row__main')?.focus({ preventScroll: true });
+    if (!goTo.stay) row?.querySelector<HTMLElement>('.list-row__main')?.focus({ preventScroll: true });
   }, [goTo]);
 
   // The arrow keys change the order here.

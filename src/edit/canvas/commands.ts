@@ -14,7 +14,7 @@ import { SIZE, type LayoutItem, type SizeClass } from '../types';
 import { say, setCanvas } from './canvasStore';
 import { clipboard } from './clipboard';
 import { insertHeld, swapRects, type Landing } from './landing';
-import { after, atEnd, neighborOf, settle, stepPanes, toSection, type Direction } from './moves';
+import { after, atEnd, neighborOf, resizeAlone, settle, stepPanes, toSection, type Direction } from './moves';
 import { isSectionHeader, sectionOf, sectionsOf } from '../../layout/sections';
 import { closeRows, moveSection, openRows, stepSection, withSection } from './sections';
 import { reachableSpans, spanName } from './sizes';
@@ -139,8 +139,12 @@ export function moveSelectedToTab(tabId: string): void {
 export function resizeSelected(size: SizeClass): void {
   const { actions, selectedTileId } = store();
   if (!selectedTileId) return;
+  const key = `tile:${selectedTileId}:size`;
+  const next = resizeAlone(openItems(), selectedTileId, SIZE[size]);
   // It keeps its place, and neighbors in the way go to the next one that is free.
-  actions.updateTile(selectedTileId, SIZE[size], `tile:${selectedTileId}:size`);
+  if (next) actions.changeItems(() => next, key);
+  else actions.updateTile(selectedTileId, SIZE[size], key);
+  goTo(selectedTileId, true);
   say(spanName(SIZE[size]));
 }
 
@@ -241,13 +245,15 @@ export const removeTileWithUndo = (id: string): void => removeTiles([id]);
 
 // ---- something new ----
 
-// Bring a pane into view, with the keyboard on it.
-const goTo = (id: string | null): void => setCanvas({ goTo: id === null ? null : { id } });
+// Bring a pane into view, with the keyboard on it unless that has to stay.
+const goTo = (id: string | null, stay = false): void =>
+  setCanvas({ goTo: id === null ? null : { id, stay } });
 
-// Select what was just made.
-function show(items: readonly GridItem[]): void {
+// Select what was just made. `stay`: somebody adds one after the other from a list, with
+// the keyboard, and goes on there.
+function show(items: readonly GridItem[], stay = false): void {
   store().actions.selectTiles(items.map((it) => it.id));
-  goTo(items[0]?.id ?? null);
+  goTo(items[0]?.id ?? null, stay);
 }
 
 const asItem = (spec: NewTileSpec, id: string): LayoutItem => ({
@@ -273,9 +279,9 @@ export function placePane(spec: NewTileSpec, landing: Landing): string | null {
 }
 
 // The same without a pointer: the next free place after the selected pane.
-export function placeNext(spec: NewTileSpec): string {
+export function placeNext(spec: NewTileSpec, stay = false): string {
   const id = store().actions.addTile(spec);
-  goTo(id);
+  goTo(id, stay);
   say(`${nameOf(openItems().filter((it) => it.id === id))} added`);
   return id;
 }
@@ -290,13 +296,14 @@ export function edgeAfterSelected(): string | null {
 
 // A whole section, header first, in front of the one with this header or at the end.
 // Its rows count from 0.
-export function placeSection(panes: readonly LayoutItem[], before: string | null): void {
+export function placeSection(panes: readonly LayoutItem[], before: string | null, stay = false): void {
   if (panes.length === 0) return;
   store().actions.changeItems((items) => {
     const at = before === null ? undefined : items.find((it) => it.id === before);
     return at ? settle(items, panes, at.y, at.y) : atEnd(items, panes);
   });
-  show(panes.slice(0, 1));
+  show(panes.slice(0, 1), stay);
+  say(`${tileDisplayName(panes[0])} added, with ${countOf(panes.length - 1)}`);
 }
 
 // ---- the order on a phone ----

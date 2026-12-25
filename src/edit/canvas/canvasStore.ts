@@ -36,9 +36,14 @@ interface CanvasState {
   list: NarrowBreakpoint | null;
   // The fields of the selected pane are wanted on screen.
   panel: boolean;
+  // The other face of the panel is open: the house, or the gallery of looks. The fields of
+  // a pane lie over it. A new object asks for the keyboard to go there (again).
+  add: { from: 'house' | 'gallery' } | null;
+  // There is room for the panel beside the canvas, so nothing has to step aside.
+  isDocked: boolean;
   // A pane to bring into view and to give the keyboard. An object, so that the same pane
-  // can be asked for twice.
-  goTo: { id: string } | null;
+  // can be asked for twice. `stay`: only into view, the keyboard stays where it is.
+  goTo: { id: string; stay?: boolean } | null;
   // Read out by a screen reader. A new object every time, so the same words are said again.
   said: { text: string } | null;
 }
@@ -49,6 +54,8 @@ const IDLE: CanvasState = {
   adding: false,
   list: null,
   panel: false,
+  add: null,
+  isDocked: false,
   goTo: null,
   said: null,
 };

@@ -98,7 +98,7 @@ export function limitsFor(thing: Thing, house: House): Thresholds | undefined {
 
 // "mdi:water-pump" is mdiWaterPump here, if the library has it. Home Assistant has 7,000
 // of them and Realm carries the ones a house needs.
-const ours = (icon: unknown): string | undefined => {
+export const ourIcon = (icon: unknown): string | undefined => {
   if (typeof icon !== 'string' || !icon.startsWith('mdi:')) return undefined;
   const name = icon.slice(4).replace(/(^|-)([a-z0-9])/g, (_, __, letter: string) => letter.toUpperCase());
   return `mdi${name}` in ICON_LIBRARY ? `mdi${name}` : undefined;
@@ -224,7 +224,7 @@ const MACHINES: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 
 export function iconFor(thing: Thing): string {
-  const set = ours(thing.seen.attributes.icon);
+  const set = ourIcon(thing.seen.attributes.icon);
   if (set) return set;
   const { deviceClass = '', domain } = thing;
   if (isTankLevel(thing)) return all(thing, /\bsalt|softener\b/) ? 'mdiShakerOutline' : 'mdiBarrel';

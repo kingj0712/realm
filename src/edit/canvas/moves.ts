@@ -139,6 +139,28 @@ export function after<T extends Piece>(
   return settle(items, fresh, own.y, section?.bottom ?? bottomOf(items), cols);
 }
 
+// Another size for a pane that has its rows to itself: what is below moves down for it, or
+// comes up after it, as under a paragraph that gets longer. Null when something stands
+// beside it, or when it would go over the edge. Then it takes more than rows.
+export function resizeAlone<T extends Piece>(
+  items: readonly T[],
+  id: string,
+  span: { w: number; h: number },
+  cols = CANONICAL_COLS,
+): T[] | null {
+  const own = items.find((it) => it.id === id);
+  if (!own || own.x + span.w > cols) return null;
+  const others = items.filter((it) => it.id !== id);
+  const bottom = own.y + own.h;
+  if (others.some((it) => it.y < bottom && it.y + it.h > own.y)) return null;
+  const next = Math.min(Infinity, ...others.filter((it) => it.y >= bottom).map((it) => it.y));
+  // Rows that were empty under it are used before anything has to move.
+  const rows = span.h < own.h ? span.h - own.h : Math.max(0, own.y + span.h - next);
+  return items.map((it) =>
+    it.id === id ? { ...it, ...span } : it.y >= bottom && rows !== 0 ? { ...it, y: it.y + rows } : it,
+  );
+}
+
 // The pane that is nearest to where something was that is gone, for the focus.
 export function neighborOf(items: readonly GridItem[], gone: GridItem): string | null {
   let best: string | null = null;

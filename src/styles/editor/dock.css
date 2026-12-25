@@ -204,38 +204,3 @@
     }
   }
 }
-
-/* ---- the panel beside it ---- */
-
-/* The frame of 9.5: over the canvas, under the top bar, and out of the way while something
-   is held. The canvas steps aside by itself (Canvas.tsx). */
-.panel-place .inspector {
-  top: calc(var(--notch-top) + var(--topbar-h));
-  z-index: 55;
-  animation: panel-in var(--motion-slow) var(--ease-enter);
-  transition:
-    transform var(--motion-base) var(--ease-standard),
-    visibility var(--motion-base);
-}
-.panel-place.is-away .inspector {
-  transform: translateX(100%);
-  visibility: hidden;
-}
-@keyframes panel-in {
-  from {
-    transform: translateX(48px);
-    opacity: 0;
-  }
-}
-@media (min-width: 900px) {
-  /* In the middle of what is left of the page. */
-  .overview:has(.panel-place) .edit-dock-place {
-    padding-right: calc(440px - max(var(--page-margin), (100vw - var(--page-max)) / 2));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .panel-place .inspector {
-    animation: none;
-    transition: none;
-  }
-}

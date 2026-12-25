@@ -1,0 +1,86 @@
+import { useEffect, useRef, type FC, type KeyboardEvent } from 'react';
+import { isWindowOpen } from '../../components/useDialogFocus';
+import { useActiveTab, useDashboard, useIsEditing } from '../../state';
+import { setCanvas, useCanvas, useCanvasBusy } from '../canvas/canvasStore';
+import { stepBack } from '../useEditorShortcuts';
+import { AddFace } from './AddFace';
+import { PaneFace } from './PaneFace';
+
+// Keys that mean something on the canvas and something else on a button in here.
+const CANVAS_KEYS = /^(Arrow|Delete$|Backspace$)/;
+
+// The panel at the right with its two faces: something new, and the pane that is selected
+// (visual-language.md 9.5). The second lies over the first, so going back finds the house
+// as it was left.
+//
+// Notes to self:
+// - It is no window: the canvas goes on working beside it, and nothing behind it is inert.
+// - While something is held it steps aside with a transform and stays in the page. A finger's
+//   events belong to the row it came down on.
+export const Panel: FC = () => {
+  const isEditing = useIsEditing();
+  const items = useActiveTab().items;
+  const selectedId = useDashboard((s) => s.selectedTileId);
+  const wantsPane = useCanvas((s) => s.panel);
+  const add = useCanvas((s) => s.add);
+  const isDocked = useCanvas((s) => s.isDocked);
+  const isBusy = useCanvasBusy();
+  const root = useRef<HTMLElement | null>(null);
+  const selected = items.find((item) => item.id === selectedId);
+  const showsPane = isEditing && wantsPane && selected !== undefined;
+  const isOpen = isEditing && (showsPane || add !== null);
+
+  // When it closes with the keyboard in it, the keyboard goes back to what it is about.
+  const hadFocus = useRef(false);
+  useEffect(() => {
+    if (isOpen || !hadFocus.current) return;
+    hadFocus.current = false;
+    const page = root.current?.getRootNode() as Document | ShadowRoot | undefined;
+    const back = page?.querySelector<HTMLElement>(
+      '.pane-over[aria-pressed="true"], [data-testid="edit-add-tile"]',
+    );
+    back?.focus({ preventScroll: true });
+  }, [isOpen]);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    // To React a window that was opened in here is still in here. Its keys are its own.
+    if (isWindowOpen()) return;
+    if (e.key === 'Escape') {
+      if (stepBack()) e.stopPropagation();
+      return;
+    }
+    if (CANVAS_KEYS.test(e.key)) e.stopPropagation();
+  };
+
+  return (
+    <aside
+      ref={root}
+      className={`panel-place${isOpen ? '' : ' is-shut'}${isBusy && !isDocked ? ' is-away' : ''}`}
+      onKeyDown={onKeyDown}
+      onFocus={() => {
+        hadFocus.current = true;
+      }}
+      onBlur={(e) => {
+        if (isOpen && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) {
+          hadFocus.current = false;
+        }
+      }}
+    >
+      {isEditing && add && (
+        <section className="panel panel--add" aria-label="Add to the page" inert={showsPane}>
+          <AddFace onClose={() => setCanvas({ add: null })} />
+        </section>
+      )}
+      {showsPane && (
+        <section className="panel panel--pane" aria-label="Settings of the pane" data-testid="pane-panel">
+          <PaneFace
+            key={selected.id}
+            item={selected}
+            onBack={add ? () => setCanvas({ panel: false }) : undefined}
+            onClose={() => setCanvas({ panel: false, add: null })}
+          />
+        </section>
+      )}
+    </aside>
+  );
+};
