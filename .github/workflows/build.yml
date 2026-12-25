@@ -52,3 +52,33 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  # The Home Assistant side. On its own, so it runs next to the jobs above.
+  integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The newest Home Assistant, and the oldest one hacs.json promises.
+        requirements: [requirements.txt, requirements-oldest.txt]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+          cache-dependency-path: tests_integration/${{ matrix.requirements }}
+      - run: pip install -r tests_integration/${{ matrix.requirements }}
+      - name: Lint and format
+        if: matrix.requirements == 'requirements.txt'
+        run: |
+          ruff check custom_components tests_integration
+          ruff format --check custom_components tests_integration
+      - name: Tests
+        run: python -m pytest
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@2026.11.0

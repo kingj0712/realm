@@ -3,6 +3,7 @@ import { HashRouter, Routes, Route } from 'react-router-dom';
 import { HassProvider, createMockStore, type HassStore } from './hass';
 import { Shell } from './components/Shell';
 import { ToastHost } from './components/ToastHost';
+import { DashboardGate } from './components/DashboardGate';
 import { Overview } from './pages/Overview';
 import { ComponentsDemo } from './pages/ComponentsDemo';
 import { EntityDetail } from './pages/EntityDetail';
@@ -24,7 +25,14 @@ const App: FC<AppProps> = ({ store }) => {
       <HashRouter>
         <Shell>
           <Routes>
-            <Route path="/" element={<Overview />} />
+            <Route
+              path="/"
+              element={
+                <DashboardGate>
+                  <Overview />
+                </DashboardGate>
+              }
+            />
             <Route path="/components" element={<ComponentsDemo />} />
             <Route path="/entity/:entityId" element={<EntityDetail />} />
             <Route path="/room/:roomId" element={<RoomDetail />} />

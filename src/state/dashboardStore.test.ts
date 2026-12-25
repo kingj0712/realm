@@ -280,3 +280,43 @@ describe('persistence', () => {
     expect(mem.saved.state).toBe(saved);
   });
 });
+
+describe('a document from outside', () => {
+  it('is shown without an undo step, and takes the old undo steps with it', () => {
+    const { actions, items, store } = setup();
+    actions.updateTile('a', { w: 3 });
+    expect(store.getState().history.past).toHaveLength(1);
+    actions.replaceDocument(doc([tile('z', 0, 0, 4, 4)]));
+    expect(items().map((i) => i.id)).toEqual(['z']);
+    actions.undo();
+    expect(items().map((i) => i.id)).toEqual(['z']);
+  });
+
+  it('keeps the open tab while there is one, and the selection while its tile is there', () => {
+    const second = { id: 't2', name: 'Two', items: [tile('c', 0, 0, 4, 4)], alarmEntities: [] };
+    const { actions, store } = setup(doc([tile('a', 0, 0, 4, 4)], [second]));
+    actions.switchTab('t2');
+    actions.selectTile('c');
+    // The other device had its first tab open.
+    actions.replaceDocument(doc([tile('b', 0, 0, 4, 4)], [second]));
+    expect(store.getState().history.present.activeTabId).toBe('t2');
+    expect(store.getState().selectedTileId).toBe('c');
+    actions.replaceDocument(doc([], [{ ...second, items: [] }]));
+    expect(store.getState().selectedTileId).toBeNull();
+    actions.replaceDocument(doc([]));
+    expect(store.getState().history.present.activeTabId).toBe('t1');
+  });
+
+  it('restores a version that does not say which tab was open, on the tab that is', () => {
+    const second = { id: 't2', name: 'Two', items: [], alarmEntities: [] };
+    const { actions, store } = setup(doc([tile('a', 0, 0, 4, 4)], [second]));
+    actions.switchTab('t2');
+    const { activeTabId: _open, ...shared } = doc([tile('old', 0, 0, 4, 4)], [second]);
+    actions.restoreVersion(shared);
+    expect(store.getState().history.present.activeTabId).toBe('t2');
+    expect(store.getState().history.present.tabs[0].items[0].id).toBe('old');
+    actions.undo();
+    expect(store.getState().history.present.tabs[0].items[0].id).toBe('a');
+    expect(() => actions.restoreVersion({ version: 5 })).toThrow(/damaged/);
+  });
+});

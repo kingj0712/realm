@@ -25,6 +25,11 @@ export interface HassConfig {
   location_name: string;
   time_zone: string;
   version: string;
+  // 'NOT_RUNNING' | 'STARTING' | 'RUNNING' | 'STOPPING' | 'FINAL_WRITE'. While
+  // it is not RUNNING, integrations can still be missing that will be there.
+  state?: string;
+  // Every integration that is loaded, by domain. HA adds to it while running.
+  components?: string[];
 }
 
 export interface HassThemes {
@@ -84,6 +89,23 @@ export interface HassWsMessage {
   [key: string]: unknown;
 }
 
+// The part of hass.connection Realm uses (home-assistant-js-websocket).
+// Unlike `hass` itself this object stays the same for the life of the page.
+// Notes to self:
+// - resubscribe: false makes the caller responsible for subscribing again
+//   after a dropped link. src/state/sync/hassLink.ts says why Realm wants that.
+// - 'ready' fires on every (re)connect, 'disconnected' on every drop.
+export interface HassConnection {
+  connected?: boolean;
+  subscribeMessage: (
+    callback: (message: unknown) => void,
+    message: HassWsMessage,
+    options?: { resubscribe?: boolean },
+  ) => Promise<() => unknown>;
+  addEventListener?: (event: 'ready' | 'disconnected', listener: () => void) => void;
+  removeEventListener?: (event: 'ready' | 'disconnected', listener: () => void) => void;
+}
+
 // HA's own formatter for a state: translated, with the unit for numbers.
 // On hass from HA 2023.9. Pass `state` to format a value other than the
 // entity's current one (a history row, an option in a list).
@@ -115,17 +137,25 @@ export interface Hass {
 //   state change, so anything holding it would re-render constantly).
 // - locale, entities and formatEntityState feed the formatters in src/format
 //   (through HassStore.setEnv and the useHassEnv hook).
-// - callWS is declared for the live data sources (todo items, forecasts,
-//   websocket history). Nothing calls it yet.
+// - callWS and connection carry the dashboard to and from Home Assistant
+//   (src/state/sync). user helps there (who may edit), and so does config (is HA
+//   still starting), which also has the clock of the house.
+// - dockedSidebar and kioskMode decide whether the top bar shows a menu button
+//   (src/hass/haSidebar.ts).
 export interface HassLike {
   states?: Record<string, HassEntity>;
   callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
   callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
   locale?: HassLocale;
-  config?: { time_zone?: string };
   entities?: Record<string, HassEntityRegistryEntry>;
   formatEntityState?: HassFormatEntityState;
   callWS?: <T = unknown>(msg: HassWsMessage) => Promise<T>;
+  connection?: HassConnection;
+  user?: Pick<HassUser, 'is_admin'>;
+  config?: Partial<Pick<HassConfig, 'time_zone' | 'state' | 'components'>>;
+  // Home Assistant's own sidebar: 'docked' | 'always_hidden' | 'auto'.
+  dockedSidebar?: string;
+  kioskMode?: boolean;
 }
 
 export interface Route {

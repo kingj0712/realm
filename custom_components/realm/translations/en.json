@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add Realm",
+        "description": "Realm gets a place in the sidebar, and keeps its dashboard in Home Assistant so every device shows the same one."
+      }
+    }
+  },
+  "issues": {
+    "panel_in_yaml": {
+      "title": "Realm no longer needs its lines in configuration.yaml",
+      "description": "The Realm integration can show the panel by itself. `configuration.yaml` still adds the old one, so that is the one you see.\n\nDelete these lines under `panel_custom:`, and `panel_custom:` itself if nothing else is under it:\n\n```yaml\n- name: realm-panel\n  url_path: realm\n  # and the lines below it that belong to the same panel\n```\n\nThen restart Home Assistant. Your dashboard stays in the browser you made it in until you save it in Home Assistant: open Realm there and press the button at the top. The link below has all the steps."
+    },
+    "panel_address_taken": {
+      "title": "Another panel is using the address of Realm",
+      "description": "Something else in Home Assistant is already at `/realm`, so Realm cannot show its panel there. It does keep your dashboard.\n\nGive the other panel or dashboard a different address, then restart Home Assistant."
+    }
+  }
+}
