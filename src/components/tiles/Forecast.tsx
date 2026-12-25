@@ -88,8 +88,8 @@ export const Forecast: FC<{ days: readonly DayAhead[] }> = ({ days }) => {
             <>
               <span className="forecast__lo">{d.lo == null ? '' : temp(d.lo)}</span>
               {w !== 'narrow' && (
-                // An hour keeps the place of it.
-                <span className={spans ? 'forecast__track' : undefined}>
+                // An hour keeps the place of it, or its number would not stand at the edge.
+                <span className={`forecast__track${spans ? '' : ' is-empty'}`}>
                   {spans && (
                     <span
                       className="forecast__bar"

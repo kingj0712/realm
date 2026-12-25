@@ -188,6 +188,9 @@
   border-radius: var(--radius-sm);
   background: var(--ink-track);
 }
+.forecast__track.is-empty {
+  background: none;
+}
 .forecast--rows .forecast__bar {
   position: absolute;
   top: 0;

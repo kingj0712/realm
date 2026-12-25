@@ -157,6 +157,12 @@ describe('WeatherTile on a real Home Assistant', () => {
     expect(pane.all('.forecast__hi').slice(0, 3)).toEqual(['41\u00b0', '44\u00b0', '47\u00b0']);
     expect(pane.shape()).toBe(before);
     cleanup();
+    // In rows an hour has one number, and no bar from the one to the other.
+    const tall = mount(tile, weather(2), { w: 336, h: 328 });
+    await tall.answer(hourly);
+    expect(tall.all('.forecast__track.is-empty').length).toBeGreaterThan(3);
+    expect(tall.q('.forecast__bar')).toBeNull();
+    cleanup();
     // Two days and nothing else to show are still two days.
     const two = mount(tile, weather(1), L);
     await two.answer(daily);
