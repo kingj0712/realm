@@ -159,6 +159,10 @@ the dashboard.
 - Registers the `/realm` panel, unless `configuration.yaml` already does. Then it leaves that one
   alone, still stores the dashboard, and raises a repair that says which lines can go. Should
   something that is not Realm be at `/realm`, the repair says that instead.
+- Reloading the integration leaves the panel in the sidebar, and swaps its URL in one go when the
+  bundle is another one. The moment a panel is gone, the frontend sends every screen that shows it
+  to Home Assistant's own dashboard and leaves it there, which a tablet on a wall never recovers
+  from. Only disabling or removing the integration takes the panel away.
 - Removing the integration leaves the stored dashboard on disk. Adding it again finds it.
 - Storage goes through Home Assistant's `Store`, in `.storage/realm`, so it is in every backup.
   `Store` logs a failed write and carries on, so every save is read back before it is answered.

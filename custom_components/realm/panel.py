@@ -7,6 +7,7 @@ the way Realm was installed before this integration. That one is set up before u
 
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
@@ -43,11 +44,19 @@ def bundle_url() -> str:
     return f"{BUNDLE_URL}?v={sha256(BUNDLE.read_bytes()).hexdigest()[:12]}"
 
 
-async def async_show_panel(hass: HomeAssistant, module_url: str) -> bool:
-    """Put Realm in the sidebar. False when something else is at /realm already."""
-    if frontend.async_panel_exists(hass, PANEL_URL):
-        _raise_issue(hass)
-        return False
+async def async_show_panel(hass: HomeAssistant, module_url: str) -> None:
+    """Put Realm in the sidebar, unless something else is at /realm already."""
+    found = _panel_at_our_address(hass)
+    if found is not None and not _is_ours(found):
+        _raise_issue(hass, is_realm=found.get("name") == PANEL_ELEMENT)
+        return
+    if found is not None:
+        # Still there from before a reload, see async_unload_entry.
+        if found["module_url"] == module_url:
+            return
+        # Nothing may wait between here and the registration: a browser that looks
+        # in between finds no Realm and leaves for Home Assistant's own dashboard.
+        frontend.async_remove_panel(hass, PANEL_URL)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL,
@@ -56,29 +65,50 @@ async def async_show_panel(hass: HomeAssistant, module_url: str) -> bool:
         sidebar_icon=PANEL_ICON,
         module_url=module_url,
     )
-    return True
 
 
 @callback
-def async_hide_panel(hass: HomeAssistant, *, ours: bool) -> None:
-    """Undo async_show_panel. Leaves a panel alone that is not ours."""
-    if ours:
+def async_hide_panel(hass: HomeAssistant) -> None:
+    """Take Realm out of the sidebar. Leaves a panel alone that is not ours."""
+    found = _panel_at_our_address(hass)
+    if found is not None and _is_ours(found):
         frontend.async_remove_panel(hass, PANEL_URL)
-    # Without the integration the YAML panel is the only one there is, and "these
-    # lines can go" would be bad advice.
+
+
+@callback
+def async_withdraw_issue(hass: HomeAssistant) -> None:
+    """Take the advice back.
+
+    Without the integration the YAML panel is the only one there is, and "these
+    lines can go" would be bad advice.
+    """
     ir.async_delete_issue(hass, DOMAIN, ISSUE_PANEL)
 
 
+def _panel_at_our_address(hass: HomeAssistant) -> dict[str, Any] | None:
+    """Return what panel_custom was told about the panel at /realm, None without one.
+
+    Anything can sit there, a dashboard with that address for example. Then there
+    is nothing to tell and this is empty.
+    """
+    if not frontend.async_panel_exists(hass, PANEL_URL):
+        return None
+    config = hass.data[frontend.DATA_PANELS][PANEL_URL].config or {}
+    return config.get("_panel_custom", {})
+
+
+def _is_ours(found: dict[str, Any]) -> bool:
+    """Whether this integration put it there. Nobody else serves this file."""
+    return str(found.get("module_url")).startswith(BUNDLE_URL)
+
+
 @callback
-def _raise_issue(hass: HomeAssistant) -> None:
-    """Say which lines can go.
+def _raise_issue(hass: HomeAssistant, *, is_realm: bool) -> None:
+    """Say which lines can go, or that somebody else has our address.
 
     Not persistent: Home Assistant forgets it at a restart, and taking lines out of
     configuration.yaml needs one. So it is gone when they are.
     """
-    config = hass.data[frontend.DATA_PANELS][PANEL_URL].config or {}
-    # Anything can sit at /realm. Only point at the Realm lines if that is what it is.
-    is_realm = config.get("_panel_custom", {}).get("name") == PANEL_ELEMENT
     ir.async_create_issue(
         hass,
         DOMAIN,
