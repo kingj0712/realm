@@ -49,6 +49,12 @@ export const BREAKPOINTS: ReadonlyArray<{ bp: Breakpoint; minWidth: number; cols
   { bp: 'xs', minWidth: 0, cols: 4 },
 ];
 
+// Below this the canvas of edit mode is a list: a 12 column layout in fewer px has panes
+// too narrow to recognize, let alone to drag (visual-language.md 9.3).
+export const LIST_BELOW = 900;
+
+export const colsOf = (bp: Breakpoint): number => BREAKPOINTS.find((b) => b.bp === bp)!.cols;
+
 export function breakpointForWidth(width: number): { bp: Breakpoint; cols: number } {
   const hit = BREAKPOINTS.find((b) => width >= b.minWidth) ?? BREAKPOINTS[BREAKPOINTS.length - 1];
   return { bp: hit.bp, cols: hit.cols };
@@ -132,21 +138,22 @@ const fillLoneRows = <T extends Rect>(items: readonly T[], cols: number): T[] =>
     return beside ? it : { ...it, x: 0, w: cols };
   });
 
-// Derive a narrower layout from the canonical one. Tiles keep their reading
-// order and height; widths are scaled with scaleWidth and each tile is
-// placed at the first free slot at or below the previous tile's row, so the
-// result never overlaps and reads in the same order as the desktop layout.
-export function reflow<T extends GridItem>(
-  items: readonly T[],
+// The order panes come in on a screen of `toCols` columns, when nobody has said
+// otherwise. On a tablet's 8 columns the columns of the desktop survive, stacks and all.
+// On 6 and 4 they do not, and there the order is all that is left of the layout.
+export const reflowOrder = <T extends Rect>(items: readonly T[], toCols: number): T[] =>
+  toCols > 6 ? [...items].sort(byReadingOrder) : inStacks(items);
+
+// Panes laid out in the order they are given: heights stay, widths are scaled with
+// scaleWidth, and each one goes to the first free slot at or below the row of the one
+// before it. So the result never overlaps, and reads in that order.
+export function layInOrder<T extends GridItem>(
+  order: readonly T[],
   toCols: number,
   fromCols = CANONICAL_COLS,
 ): T[] {
-  if (toCols >= fromCols) return items.map((it) => ({ ...it }));
   const placed: T[] = [];
   let cursorY = 0;
-  // On a tablet's 8 columns the columns of the desktop survive, stacks and all. On 6
-  // and 4 they do not, and there the order is all that is left of the layout.
-  const order = toCols > 6 ? [...items].sort(byReadingOrder) : inStacks(items);
   for (const it of order) {
     const w = scaleWidth(it.w, toCols, fromCols);
     const slot = findFreeSlot(placed, w, it.h, toCols, cursorY);
@@ -154,6 +161,16 @@ export function reflow<T extends GridItem>(
     cursorY = slot.y;
   }
   return toCols > 6 ? placed : fillLoneRows(placed, toCols);
+}
+
+// Derive a narrower layout from the canonical one, in the reading order of the desktop.
+export function reflow<T extends GridItem>(
+  items: readonly T[],
+  toCols: number,
+  fromCols = CANONICAL_COLS,
+): T[] {
+  if (toCols >= fromCols) return items.map((it) => ({ ...it }));
+  return layInOrder(reflowOrder(items, toCols), toCols, fromCols);
 }
 
 // Make a layout valid for `cols`: clamp sizes/positions into bounds, then

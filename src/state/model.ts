@@ -33,7 +33,7 @@ export function activeTabOf(state: DashboardState): Tab {
   return state.tabs.find((t) => t.id === state.activeTabId) ?? state.tabs[0];
 }
 
-function isLayoutItem(value: unknown): value is LayoutItem {
+export function isLayoutItem(value: unknown): value is LayoutItem {
   const item = value as LayoutItem;
   return (
     !!item &&
