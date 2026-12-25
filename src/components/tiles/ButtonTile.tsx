@@ -13,11 +13,12 @@ import { useQuestion } from './useQuestion';
 import { useDateWord } from './useDateWord';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { factsOf } from './facts';
-import { ownWord, stateText } from '../../format/stateText';
+import { ownWord, shortText, stateText } from '../../format/stateText';
 import { formatSince } from '../../format/time';
 import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
+import { INSET_X } from '../pane/fit';
 import {
   Annunciator,
   Button,
@@ -38,6 +39,7 @@ import {
   useCommand,
   useLampLead,
   usePaneSize,
+  usePaneValue,
   useRoomBeside,
   useRoomInRow,
   useStateStory,
@@ -79,19 +81,8 @@ const STATES: Record<string, { all: readonly string[]; active: string }> = {
   lock: { all: ['unlocked', 'locked'], active: 'unlocked' },
 };
 const ON_OFF = { all: ['on', 'off'], active: 'on' } as const;
-// For half a phone, where the whole word would be cut.
-const SHORT: Record<string, Record<string, string>> = {
-  update: { on: 'Update', off: 'Up to date' },
-  alarm_control_panel: {
-    triggered: 'Alarm',
-    armed_home: 'Armed',
-    armed_away: 'Armed',
-    armed_night: 'Armed',
-    armed_vacation: 'Armed',
-    armed_custom_bypass: 'Armed',
-  },
-};
-
+// Between two buttons (--space-2).
+const ROW_GAP = 8;
 // Open says nothing about how far, and a valve can be open a third. Installing takes a
 // while, and some say how much of it is done.
 function howFar(entity: HassEntity): string | undefined {
@@ -165,7 +156,13 @@ export const ButtonTile: FC<ButtonTileProps> = ({
     ? buttonActions({ entity: live, stateLabel: states?.[state]?.buttonText, buttonText, service, sent })
     : [];
   // One beside the word in a short pane. The second one is in the details.
-  const shown = cls === 'S' ? actions.filter((action) => action === mainOf(actions)) : actions;
+  // Beside each other they are as wide as each other, and in half a phone ARM AWAY and
+  // ARM HOME both came out as ARM...
+  const widest = Math.max(0, ...actions.map((action) => buttonsWidth([action.label])));
+  const roomForAll = usePaneValue(
+    (box) => actions.length * (widest + ROW_GAP) - ROW_GAP <= box.w - 2 * INSET_X,
+  );
+  const shown = cls === 'S' || !roomForAll ? actions.filter((action) => action === mainOf(actions)) : actions;
   const line = pressOnly
     ? state === 'unknown'
       ? 'Not pressed yet'
@@ -189,7 +186,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   const active = !pressOnly && !isRestState(state);
   const wrong = now.status === 'warn' || now.status === 'alarm' ? now.status : null;
   const icons = lampIcons(icon, live);
-  const brief = states?.[state]?.pill ? undefined : SHORT[domain]?.[state];
+  const brief = states?.[state]?.pill ? undefined : shortText(live);
 
   // The service stands in for a value: it says which of two buttons is waiting.
   const send = (spec: CommandSpec) => command.send({ ...spec, value: spec.service });

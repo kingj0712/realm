@@ -102,12 +102,15 @@ export function fitForms(
 }
 
 // One step for every word of a set, so the word does not change size when the
-// state does. Words drop two steps at most.
+// state does. Words drop two steps at most, and the third one only when it saves the
+// word: in a tall pane of half a phone an open lock was UNLOCK...
 export function fitWords(words: readonly string[], room: number, from: Rung): Rung {
-  const start = RUNGS.indexOf(from);
-  const steps = RUNGS.slice(start, start + 3);
-  const fits = (rung: Rung) => words.every((word) => wordWidth(word, rung) <= room);
-  return steps.find(fits) ?? steps[steps.length - 1];
+  const steps = RUNGS.slice(RUNGS.indexOf(from));
+  // The arithmetic is a little over what the letters measure, and that decides nothing
+  // but the last step: there a word that nearly fits does.
+  const fits = (rung: Rung) =>
+    words.every((word) => wordWidth(word, rung) <= room * (rung === 'min' ? 1.05 : 1));
+  return steps.find(fits) ?? steps[Math.min(2, steps.length - 1)];
 }
 
 // Two vocabularies for one state: Leak detected and Clear, or Leak and Clear.

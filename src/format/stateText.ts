@@ -369,6 +369,21 @@ export function stateText(
   return entityStateText(subject, typeof second === 'object' ? second : {});
 }
 
+// The same in a word less, for half a phone, where the whole one would be cut.
+const SHORT: Record<string, Record<string, string>> = {
+  update: { on: 'Update', off: 'Up to date' },
+  alarm_control_panel: {
+    triggered: 'Alarm',
+    armed_home: 'Armed',
+    armed_away: 'Armed',
+    armed_night: 'Armed',
+    armed_vacation: 'Armed',
+    armed_custom_bypass: 'Armed',
+  },
+};
+export const shortText = ({ entity_id: id, state, attributes }: HassEntity): string | undefined =>
+  attributes.in_progress === true ? undefined : own(own(SHORT, domainOf(id)), state);
+
 // ---- what happened -------------------------------------------------------
 
 // The word of a state as the verb of a change. A word that is not in here goes behind a

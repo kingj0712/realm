@@ -213,6 +213,13 @@ describe('a Button pane', () => {
     expect(mount(<ButtonTile entityId="valve.trees" />, [all]).text('.context-line')).not.toContain('%');
   });
 
+  it('has one button that can be read rather than two that cannot', () => {
+    const panel = entity('alarm_control_panel.house', 'disarmed', { supported_features: 63 });
+    const at = (size: Size) => mount(<ButtonTile entityId={panel.entity_id} />, [panel], size).buttons();
+    expect(at(M)).toEqual(['Arm away', 'Arm home']);
+    expect(at(PHONE_M)).toEqual(['Arm away']);
+  });
+
   it('writes a moment so that it fits', () => {
     const backup = entity('sensor.next_backup', '2026-12-25T03:45:00+00:00', { device_class: 'timestamp' });
     const { text } = mount(<ButtonTile entityId={backup.entity_id} />, [backup], S);

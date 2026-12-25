@@ -4,7 +4,7 @@ import { MissingTile } from './MissingTile';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { useDateWord } from './useDateWord';
 import { useEntityDisplay, useHassEnv } from '../../hass';
-import { stateText } from '../../format/stateText';
+import { shortText, stateText } from '../../format/stateText';
 import { Icon } from '../Icon';
 import {
   Annunciator,
@@ -92,6 +92,7 @@ export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states 
 
   const active = isActive(state);
   const icons = entityIcons(entity);
+  const brief = customOf(state) ? undefined : shortText(entity);
 
   return (
     <>
@@ -111,7 +112,13 @@ export const StatusTile: FC<StatusTileProps> = ({ entityId, label, icon, states 
               }
               icon={icon ?? <Icon path={isRestState(state) ? icons.icon : icons.iconOn} />}
             />
-            <StateWord text={date ?? now.text} words={date ? undefined : words} active={active} lead={lead} />
+            <StateWord
+              text={date ?? now.text}
+              words={date ? undefined : words}
+              short={brief ? { text: brief } : undefined}
+              active={active}
+              lead={lead}
+            />
           </>
         }
         context={<ContextLine>{story.line}</ContextLine>}

@@ -82,7 +82,10 @@ describe('fitWords', () => {
     }
   });
 
-  it('drops two steps at most', () => {
+  it('drops two steps at most, unless the third one saves the word', () => {
+    // Half a phone, less the insets and the lamp.
+    expect(fitWords(['Unlocked', 'Locked'], 107, 'tall')).toBe('min');
+    expect(fitWords(['Up to date'], 107, 'tall')).toBe('min');
     expect(fitWords(['A very long state word'], 60, 'tall')).toBe('short');
     expect(fitWords(['A very long state word'], 60, 'regular')).toBe('min');
   });
