@@ -12,7 +12,7 @@ import { pushToast } from '../components/toasts';
 import { noticeToast } from '../edit/storageCopy';
 import { uid } from '../hass/uid';
 import { createDashboardStore, type DashboardActions, type DashboardStore } from './dashboardStore';
-import { freshDefault, isShippedDefault } from './defaults';
+import { freshDefault, isShippedDefault, withoutOldDefaults } from './defaults';
 import { activeTabOf, type Tab } from './model';
 import { localDashboardStorage } from './storage';
 import { createDashboardSync } from './sync/dashboardSync';
@@ -26,7 +26,7 @@ let instance: StoreApi<DashboardStore> | null = null;
 // dashboard lives in this browser.
 const pageId = uid();
 export const dashboardSync = createDashboardSync({
-  local: localDashboardStorage,
+  local: withoutOldDefaults(localDashboardStorage),
   cache: createDeviceCache(() => window.localStorage, pageId),
   clock: {
     now: () => Date.now(),

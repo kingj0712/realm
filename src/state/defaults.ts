@@ -3,7 +3,8 @@
 
 import { showcaseLayout } from '../edit/sampleLayouts';
 import { uid } from '../hass/uid';
-import { LAYOUT_VERSION, type DashboardState, type Tab } from './model';
+import { LAYOUT_VERSION, migrate, type DashboardState, type Tab } from './model';
+import type { DashboardStorage } from './storage';
 import { shapeFingerprint, type DashboardContent } from './sync/content';
 
 export function freshDefault(): DashboardState {
@@ -21,9 +22,9 @@ export function freshDefault(): DashboardState {
 // whether to move its dashboard to Home Assistant.
 //
 // Notes to self: a changed template or changed default props make a new
-// default. defaults.test.ts then fails and prints the line to add. Never
-// remove a line: somebody's browser still holds that one.
-const SHIPPED_DEFAULTS: ReadonlySet<string> = new Set([
+// default. defaults.test.ts then fails and prints the line to add, which goes
+// last. Never remove a line: somebody's browser still holds that one.
+const SHIPPED = [
   '19exnmhqwfy', // v0.9.0, one Overview tab
   'p21z2g99c5', // v0.10.0, Welcome and Demo
   '13et4xxmg09', // v0.12.0
@@ -38,8 +39,27 @@ const SHIPPED_DEFAULTS: ReadonlySet<string> = new Set([
   'q9hlzcjir7', // all panes on the new design
   '3ue6yy3l5m', // live data, notifications without a sensor
   'li9usr6o2y', // three ways to start instead of instructions
-]);
+];
+const SHIPPED_DEFAULTS: ReadonlySet<string> = new Set(SHIPPED);
 
 export function isShippedDefault(doc: DashboardContent): boolean {
   return SHIPPED_DEFAULTS.has(shapeFingerprint(doc));
+}
+
+// An untouched default of an older Realm is as good as no dashboard. Nobody put anything
+// in it, and what its first tab says about the editor is not true any more. So a browser
+// that holds one starts with the default of today.
+export function withoutOldDefaults(
+  storage: DashboardStorage,
+  printOf: (doc: DashboardContent) => string = shapeFingerprint,
+): DashboardStorage {
+  return {
+    ...storage,
+    loadState: () => {
+      const raw = storage.loadState();
+      const doc = migrate(raw);
+      const print = doc && printOf(doc);
+      return print && SHIPPED_DEFAULTS.has(print) && print !== SHIPPED.at(-1) ? null : raw;
+    },
+  };
 }
