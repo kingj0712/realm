@@ -14,6 +14,7 @@ import {
   evaluateThresholds,
   hasTrend,
   limitsOf,
+  LOW_MARKS,
   minSpanFor,
   rangeOf,
   readingOf,
@@ -48,8 +49,8 @@ export const DonutTile: FC<DonutTileProps> = ({
   label,
   icon,
   precision,
-  warnBelow = 25,
-  alarmBelow = 10,
+  warnBelow = LOW_MARKS.warn,
+  alarmBelow = LOW_MARKS.alarm,
 }) => {
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();

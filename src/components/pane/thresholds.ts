@@ -20,6 +20,10 @@ export interface Thresholds {
   inclusive?: boolean;
 }
 
+// Where a tank and a ring are low when nobody says anything. The panel shows these numbers
+// and a switch of the look writes them down, so there is one place for them.
+export const LOW_MARKS = { warn: 25, alarm: 10 } as const;
+
 // The range where nothing is wrong. An open side is null.
 export interface Band {
   lo: number | null;

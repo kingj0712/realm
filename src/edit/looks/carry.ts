@@ -4,7 +4,7 @@
 // What the new look has no place for stays in the `Kept` that comes back with it. The
 // editor holds on to that until the pane is deselected and hands it in again, so that
 // going back brings everything back.
-import type { Thresholds, ThresholdSide } from '../../components/pane/thresholds';
+import { LOW_MARKS, type Thresholds, type ThresholdSide } from '../../components/pane/thresholds';
 import type { House } from '../../house';
 import { sameJson } from '../../state/sync/content';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
@@ -44,9 +44,6 @@ export interface Carried {
   kept: Kept;
 }
 
-// The marks a tank and a ring draw when nobody says anything.
-const TANK_MARKS: Thresholds = { warn: { lt: 25 }, alarm: { lt: 10 }, inclusive: true };
-
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
 const number = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined);
@@ -62,7 +59,7 @@ function limitsIn(look: Look, props: Props, before: Kept['limits']): Kept['limit
   }
   if (!look.takes?.includes('low')) return before;
   const mark = (prop: string, name: 'warn' | 'alarm') =>
-    props[prop] === undefined ? TANK_MARKS[name]!.lt : number(props[prop]);
+    props[prop] === undefined ? LOW_MARKS[name] : number(props[prop]);
   // It has no place for limits above, so the ones from before are still true.
   const warn = side(before?.warn?.gt, mark('warnBelow', 'warn'));
   const alarm = side(before?.alarm?.gt, mark('alarmBelow', 'alarm'));

@@ -1,13 +1,12 @@
 // The limits of a pane as four numbers: warn and alarm, below and above. However the pane
 // keeps them (one prop, or two for a tank), the panel reads and writes them here. Pure.
-import { evaluateThresholds, limitsOf, type Thresholds } from '../../components/pane/thresholds';
+import { evaluateThresholds, limitsOf, LOW_MARKS, type Thresholds } from '../../components/pane/thresholds';
 import type { Props } from '../looks';
 
 export type Mark = 'warnBelow' | 'warnAbove' | 'alarmBelow' | 'alarmAbove';
 export type Marks = Partial<Record<Mark, number>>;
 
-// What a tank and a ring draw when nobody says anything (TankTile, DonutTile).
-const TANK_MARKS: Marks = { warnBelow: 25, alarmBelow: 10 };
+const TANK_MARKS: Marks = { warnBelow: LOW_MARKS.warn, alarmBelow: LOW_MARKS.alarm };
 
 const num = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;

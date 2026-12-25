@@ -1,5 +1,4 @@
 import { useMemo, useState, type FC, type KeyboardEvent } from 'react';
-import { useHouse } from '../../house';
 import { uid } from '../../hass/uid';
 import { HEADER_TYPE } from '../../layout/sections';
 import { madeWords } from './choice';
@@ -7,6 +6,7 @@ import { templatesFor, type FittedTemplate } from './fitted';
 import { makeTabs, sayMade } from './made';
 import { PageView, fitPage, useWidth } from './PageView';
 import { StartWindow, useSteps, type Step } from './StartWindow';
+import { useCalmHouse } from './useCalmHouse';
 
 // How high the small picture in a card is.
 const CARD_PX = 112;
@@ -16,7 +16,7 @@ const foundWords = ({ panes, of }: { panes: number; of: number }): string =>
 
 // "From a template": three finished pages with the devices of this house in them.
 export const Templates: FC<{ onClose: () => void }> = ({ onClose }) => {
-  const house = useHouse();
+  const house = useCalmHouse();
   const templates = useMemo(() => templatesFor(house), [house]);
   const [id, setId] = useState(templates[0].id);
   const [step, setStep] = useState<Step>('choose');

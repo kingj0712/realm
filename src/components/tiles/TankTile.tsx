@@ -17,6 +17,7 @@ import {
   evaluateThresholds,
   hasTrend,
   limitsOf,
+  LOW_MARKS,
   projectDepletion,
   readingOf,
   useMicroFits,
@@ -56,8 +57,8 @@ export const TankTile: FC<TankTileProps> = ({
   label,
   icon,
   capacity,
-  warnBelow = 25,
-  alarmBelow = 10,
+  warnBelow = LOW_MARKS.warn,
+  alarmBelow = LOW_MARKS.alarm,
 }) => {
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();

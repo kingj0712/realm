@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { mdiClose, mdiPlus, mdiViewDashboardOutline } from '@mdi/js';
 import { Icon } from '../../components/Icon';
-import { useHouse } from '../../house';
 import { uid } from '../../hass/uid';
 import { resolveIcon } from '../iconLookup';
 import {
@@ -27,13 +26,14 @@ import {
 import { makeTabs, sayMade } from './made';
 import { PageView, fitPage, useWidth } from './PageView';
 import { StartWindow, useSteps, type Step } from './StartWindow';
+import { useCalmHouse } from './useCalmHouse';
 
 type Tick = (sections: readonly SectionPlan[], on: boolean) => void;
 
 // "Build from my home": the floors and rooms at the left, the pages they make at the right.
 // Everything is ticked, so somebody in a hurry presses one button.
 export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
-  const house = useHouse();
+  const house = useCalmHouse();
   const plan = useMemo(() => buildHome(house), [house]);
   const [choice, setChoice] = useState(NO_CHOICE);
   const now = useMemo(() => chosen(plan, choice), [plan, choice]);

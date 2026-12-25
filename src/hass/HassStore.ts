@@ -100,14 +100,15 @@ function isAnotherUnit(before: HassEntity, now: HassEntity): boolean {
 }
 
 // What a device is, as opposed to what it says. Only these are in the house the editor
-// reads (src/house), so nothing else has to make it read it again.
+// reads (src/house), so nothing else has to make it read it again. Not the icon: many
+// change it with every state, a battery with its level, and one somebody chose themselves
+// is in the registry.
 const DESCRIBES = [
   'friendly_name',
   'device_class',
   'state_class',
   'unit_of_measurement',
   'supported_features',
-  'icon',
 ] as const;
 const isSilent = (state: string) => state === 'unknown' || state === 'unavailable';
 const isDescribedAnew = (before: HassEntity, now: HassEntity): boolean =>

@@ -280,6 +280,9 @@ describe('the house of the store', () => {
 
     store.syncFromLive({ 'light.real': live('off') });
     expect(houseOf(store)).toBe(real);
+    // A battery has another picture for every tenth.
+    store.syncFromLive({ 'light.real': live('off', { icon: 'mdi:battery-40' }) });
+    expect(houseOf(store)).toBe(real);
     store.syncFromLive({ 'light.real': live('off', { friendly_name: 'Lamp' }) });
     expect(houseOf(store).things.get('light.real')?.name).toBe('Lamp');
     store.syncFromLive({ 'light.real': live('unavailable', { friendly_name: 'Lamp' }) });
