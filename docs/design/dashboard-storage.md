@@ -34,14 +34,14 @@ so the panel has one case to handle.
 ### `realm/subscribe`
 
 Any signed-in user. Sends the current state at once, both messages below. After that, each change
-sends the one it is about. The frontend's connection resubscribes by itself after a dropped link,
-so a device that was offline is brought up to date by the same message. That is why there is no
-separate "get".
+sends the one it is about. After a dropped link the panel subscribes again, so a device that was
+offline is brought up to date by the same message. That is why there is no separate "get".
 
-It resubscribes once, and says nothing when that is refused. After a restart of Home Assistant
-the link is often back before Realm is set up, so the one attempt gets `unknown_command` and the
-device never hears of a change again. So the panel subscribes with `resubscribe: false` and does it
-itself: whenever the connection is ready, and again when a `component_loaded` event names `realm`.
+The panel does that itself, with `resubscribe: false`. The frontend's connection would do it too, but
+only once, and it says nothing when that is refused. After a restart of Home Assistant the link is
+often back before Realm is set up, so the one attempt gets `unknown_command` and the device would
+never hear of a change again. The panel tries whenever the connection is ready, again when
+`hass.config.components` starts to name `realm`, and otherwise after a growing pause.
 
 ```jsonc
 { "type": "dashboard", "revision": 12, "dashboard": { ... } | null, "can_edit": true, "origin": "k3f9..." | null }
@@ -120,11 +120,10 @@ as the dashboard. An older `version` is fine in a snapshot.
 
 ### Where that needs more than one line
 
-- **What is sent.** `version` and `tabs`, never `activeTabId`, also not in a snapshot. Snapshots are
-  renamed and deleted by `snapshot_id`, because every websocket message already has an `id`.
-- **After a dropped link** the panel subscribes again itself (`resubscribe: false`). The connection
-  would do it too, but gives up without a word when it is refused, and right after a restart of
-  Home Assistant it is refused: the link is back before Realm is.
+- **What is sent.** `version` and `tabs`, never `activeTabId`, also not in a snapshot.
+- **During a restart** Home Assistant takes the panel off the page and shows a wait of its own until
+  Realm is set up. Then it makes a new element. The store and the sync engine belong to the page and
+  not to the element, so unsaved edits, the open tab and edit mode are all still there.
 - **Nothing is sent on a guess.** After a dropped link, an error or no answer within 15 seconds,
   the panel first asks for the current state. Fingerprints of saves that were never answered are
   kept with the unsent edits, so a save that did arrive is recognized, also after a reload.
