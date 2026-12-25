@@ -175,6 +175,8 @@ describe('resolveDecimals, order of precedence', () => {
       });
     expect(['132.5', '0', '0.42', '1.5', '14.25', '132.5'].map((s) => at(s, 2))).toEqual([0, 0, 2, 2, 1, 1]);
     expect(['132.5', '0', '0.42', '1.5'].map((s) => at(s, undefined))).toEqual([0, 0, 2, 2]);
+    // And reads as it did the day before when it is as large again.
+    expect(['14.25', '140.5', '1204.5', '99.8'].map((s) => at(s, undefined))).toEqual([1, 0, 0, 0]);
   });
 
   it('does not jitter, neither with the size nor with a zero at the end', () => {

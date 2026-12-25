@@ -12,7 +12,8 @@
 //   nothing says whether somebody meant it.
 // - The magnitude rule is decided ONCE per key and remembered. If it followed
 //   the live value, a reading that wanders across 100 would flip between
-//   "99.8" and "100" and the digits would jitter.
+//   "99.8" and "100" and the digits would jitter. The one exception is a
+//   reading that would come out as a zero, for as long as it is that small.
 import type { HassEntity } from '../types';
 import { intlLanguage, type FormatLocale } from './locale';
 
@@ -109,7 +110,19 @@ function magnitudeDecimals(reference: number): number {
 
 // Magnitude decisions, remembered for the life of the page. Key: caller's key
 // plus the unit, so a sensor that changes unit gets a fresh decision.
-const decided = new Map<string, number>();
+//
+// Note to self on `fine`: a meter that was at 132 when the page opened begins at 0.42 the next
+// day, and that is no zero. In the evening it is at 140 again and has to read as it did the day
+// before, and not as 140.00 on a tablet nobody ever reloads.
+interface Decided {
+  usual: number;
+  fine?: { reference: number; decimals: number };
+}
+const decided = new Map<string, Decided>();
+
+// Ten times another one, which no jitter ever is. Zero says nothing about the size.
+const isOtherSize = (size: number, known: number): boolean =>
+  size > 0 && (size * 10 < known || size > known * 10);
 
 export interface DecimalsInput {
   // What the decision is remembered under. An entity id for a state; an
@@ -140,19 +153,24 @@ export function resolveDecimals(input: DecimalsInput): number {
 
   const cacheKey = `${input.key}|${unit ?? ''}`;
   const hit = decided.get(cacheKey);
-  // Never a zero for something that is not: 0.42 gal, of a meter that was at 132 before
-  // midnight.
-  const isLost = hit != null && !!reference && Math.abs(reference) < 0.5 * 10 ** -hit;
-  if (hit != null && !isLost) return hit;
+  const size = reference != null && Number.isFinite(reference) ? Math.abs(reference) : 0;
+  if (hit) {
+    const decimals = magnitudeDecimals(size);
+    const isLost = size > 0 && size < 0.5 * 10 ** -hit.usual;
+    if (size > 0 && decimals <= hit.usual) hit.fine = undefined;
+    else if (hit.fine ? isOtherSize(size, hit.fine.reference) : isLost)
+      hit.fine = { reference: size, decimals };
+    return hit.fine?.decimals ?? hit.usual;
+  }
   // Nothing to measure yet (no reading, text that is not a number, or a
   // plain 0): give the middle answer but do not remember it, so the first
   // real reading still gets to decide. Zero counts as "nothing" because it
   // has no magnitude: a rain gauge starts the day at 0, and remembering one
   // decimal from that printed 0.04 in as "0.0" for the rest of the session.
-  if (reference == null || !Number.isFinite(reference) || reference === 0) return 1;
-  const d = magnitudeDecimals(Math.abs(reference));
-  decided.set(cacheKey, d);
-  return d;
+  if (size === 0) return 1;
+  const usual = magnitudeDecimals(size);
+  decided.set(cacheKey, { usual });
+  return usual;
 }
 
 // What a reading has to say, for "34.00 min" and "46.20 psi": no decimal that was never
@@ -164,8 +182,7 @@ export function resolveDecimals(input: DecimalsInput): number {
 //   a specific gravity of 1.012, a price of 0.1234 for a kWh. A voltage and a frequency are
 //   about their last digit: 12.06 V is another battery than 12.1. So those have four.
 // - Under 1 the figures count from the first one that is not a zero. 0.0004 is not 0.000.
-// - A meter that was at 132 when the page opened begins at 0.42 the next day. So the size is
-//   asked again when it is ten times another one, which no jitter ever is.
+// - The size is asked again when it is ten times another one: the meter after midnight.
 const measured = new Map<string, { reference: number; digits: number }>();
 const digitsOf = (n: number): number => (String(n).split('.')[1] ?? '').length;
 const FINE = new Set(['voltage', 'frequency']);
@@ -177,8 +194,7 @@ function mostDecimals({ key, unit, deviceClass, reference, displayPrecision }: D
   const cacheKey = `${key}|${unit ?? ''}`;
   const known = measured.get(cacheKey);
   const size = Math.abs(reference);
-  const isOther =
-    !known?.reference || (size > 0 && (size * 10 < known.reference || size > known.reference * 10));
+  const isOther = !known?.reference || isOtherSize(size, known.reference);
   const now = {
     reference: isOther ? size : known.reference,
     digits: Math.max(known?.digits ?? 0, digitsOf(reference)),
