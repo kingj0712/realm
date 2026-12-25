@@ -13,7 +13,9 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     """Set up the lists."""
     async_add_entities(
         [
-            House("Refusing list", TodoListEntityFeature.UPDATE_TODO_ITEM, "Milk", "Eggs"),
+            House(
+                "Refusing list", TodoListEntityFeature.UPDATE_TODO_ITEM, "Milk", "Eggs"
+            ),
             House("Council pickups", TodoListEntityFeature(0), "Paper", "Glass"),
         ]
     )
