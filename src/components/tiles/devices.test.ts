@@ -151,6 +151,25 @@ describe('light color', () => {
     expect(chartFor(white, 5, 4).every((s) => s.kelvin != null)).toBe(true);
   });
 
+  it('gives every swatch a name of its own', () => {
+    const lights = [['hs'], ['hs', 'color_temp'], ['color_temp']].map((modes) =>
+      skillsOf({ supported_color_modes: modes, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500 }),
+    );
+    for (const skills of lights) {
+      for (const [columns, rows] of [
+        [4, 1],
+        [8, 1],
+        [5, 2],
+        [8, 3],
+        [8, 4],
+        [8, 5],
+      ]) {
+        const names = chartFor(skills, columns, rows).map((s) => s.name);
+        expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+      }
+    }
+  });
+
   it('marks the swatch the light shows, and none when no swatch is it', () => {
     const chart = chartFor(skillsOf({ supported_color_modes: ['hs'] }), 8, 1);
     expect(chart[closestTo(chart, [20, 75], null)].name).toBe('Orange');

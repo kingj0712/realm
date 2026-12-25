@@ -15,6 +15,7 @@ import {
   evaluateThresholds,
   hasTrend,
   minSpanFor,
+  rangeOf,
   readingOf,
   useListsFigures,
   useMicroFits,
@@ -116,7 +117,7 @@ export const SparklineTile: FC<SparklineTileProps> = ({
         }
         flex={
           drawn ? (
-            <TrendSlot {...trend} range={cls === 'M' && strip && stats.length > 0 ? day : undefined} />
+            <TrendSlot {...trend} range={strip && !listed ? rangeOf(day, reading) : undefined} />
           ) : undefined
         }
         attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}

@@ -278,6 +278,11 @@
   column-gap: var(--col-gap);
   margin-top: var(--stack-row);
 }
+/* The value right after its name. Pushed to the end of its half, 92 °F stood beside the
+   word HUMIDITY of the other one. */
+.hive-figures > .tag-row {
+  justify-content: flex-start;
+}
 .hive-line {
   margin-top: var(--stack-row);
 }

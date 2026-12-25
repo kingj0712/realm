@@ -7,6 +7,7 @@ import { joinUnitText } from '../../format/value';
 import {
   Hero,
   NumberContext,
+  SMALL_DIAL,
   Stats,
   TrendSlot,
   dayStats,
@@ -14,7 +15,9 @@ import {
   hasTrend,
   limitsOf,
   minSpanFor,
+  rangeOf,
   readingOf,
+  useDialFits,
   useListsFigures,
   usePaneSize,
   usePaneValue,
@@ -49,7 +52,7 @@ export const DonutTile: FC<DonutTileProps> = ({
 }) => {
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
-  const { cls, w } = usePaneSize();
+  const { cls } = usePaneSize();
   const [open, setOpen] = useState(false);
   const reading = display.missing ? null : readingOf(display.entity, env, precision);
   const historyId = reading ? entityId : '';
@@ -57,7 +60,7 @@ export const DonutTile: FC<DonutTileProps> = ({
   const day = useHistorySummary(historyId);
   // The small ring takes half the width of a trend, so it fits beside its number
   // in panes that are too narrow for one, down to the phone's.
-  const roomBeside = cls === 'S' && w !== 'narrow' && (reading?.text.length ?? 0) <= 4;
+  const roomBeside = useDialFits(reading?.text ?? '', reading?.unit);
   const listed = useListsFigures();
   // As the gauge: 168px in a tall pane too, the rest is for the trend.
   const size = usePaneValue((box) => {
@@ -79,8 +82,13 @@ export const DonutTile: FC<DonutTileProps> = ({
   const ring = { value: reading.value, status, limits: limitsOf(thresholds), format: reading.formatLimit };
   const figures = cls === 'XL' || (cls === 'W' && listed);
   const stats = figures ? dayStats(day, reading, env.locale, cls === 'XL') : [];
-  // The limits are on the ring, so the line is about the day.
-  const line = <NumberContext entity={entity} reading={reading} figures={stats.length > 0} />;
+  const drawn = cls !== 'M' && cls !== 'S' && hasTrend(points);
+  const printed = drawn && stats.length === 0 ? rangeOf(day, reading) : null;
+  // The limits are on the ring, so the line is about the day. Where the trend has its
+  // high and low, that is the change.
+  const line = (
+    <NumberContext entity={entity} reading={reading} figures={stats.length > 0 || printed != null} />
+  );
 
   return (
     <>
@@ -104,9 +112,10 @@ export const DonutTile: FC<DonutTileProps> = ({
         }
         primary={<Hero value={reading.text} shorter={reading.shorter} unit={reading.unit} />}
         context={line}
-        micro={roomBeside ? <Ring {...ring} size={62} /> : undefined}
+        micro={roomBeside ? <Ring {...ring} size={SMALL_DIAL} /> : undefined}
+        microPx={SMALL_DIAL}
         flex={
-          cls !== 'M' && hasTrend(points) ? (
+          drawn ? (
             <TrendSlot
               points={points}
               buckets={BUCKETS}
@@ -115,6 +124,7 @@ export const DonutTile: FC<DonutTileProps> = ({
               formatLimit={reading.formatLimit}
               thresholds={thresholds}
               minSpan={minSpanFor(reading.unit, reading.value)}
+              range={printed}
             />
           ) : undefined
         }

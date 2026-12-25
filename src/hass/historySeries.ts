@@ -29,6 +29,10 @@ export interface RawPoint {
 export interface HistoryPoint {
   t: number;
   v: number;
+  // The lowest and the highest reading inside it, when there was more than one. A pump
+  // that ran for five minutes is hardly there in the mean of twenty-four.
+  lo?: number;
+  hi?: number;
 }
 
 // One unbroken run of a state, for on/off, person and zone timelines.
@@ -213,8 +217,9 @@ export function resample(
   const out: HistoryPoint[] = [];
   for (let b = 0; b < count; b += 1) {
     const t = Math.round(startMs + b * bucketMs);
+    const spread = low[b] < high[b] ? { lo: low[b], hi: high[b] } : undefined;
     if (b === liveBucket && liveValue != null) {
-      out.push({ t, v: liveValue });
+      out.push({ t, v: liveValue, ...spread });
       continue;
     }
     if (held[b] <= 0) continue;
@@ -222,7 +227,7 @@ export function resample(
     // through sum/held can be off by one floating point step, which would
     // make an idle sensor look "changed" on every recompute.
     const v = low[b] === high[b] ? low[b] : Math.min(high[b], Math.max(low[b], sum[b] / held[b]));
-    out.push({ t, v });
+    out.push({ t, v, ...spread });
   }
   return out;
 }

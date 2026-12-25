@@ -251,6 +251,9 @@ const FlowDiagram: FC<{ flows: readonly Flow[]; format: PowerFormat }> = ({ flow
   // Its day, where every box is high enough for one and has the width beside its value.
   const valueW = (f: Flow) => numeralWidth(format.num(f.value).length, format.unit, 'min', 'short');
   const withDay = !compact && g.boxH >= 72 && flows.every((f) => valueW(f) + DAY_PX + 24 <= g.boxW);
+  // All of them say what they do, or none: one box with a word among three reads as the
+  // only one that does something.
+  const worded = g.twoLine && flows.every((f) => fits(f, g.boxW));
   const moving = flows.reduce((sum, f) => sum + f.value, 0);
   const share = (f: Flow) => (moving > 0 ? f.value / moving : 0);
   return (
@@ -305,7 +308,7 @@ const FlowDiagram: FC<{ flows: readonly Flow[]; format: PowerFormat }> = ({ flow
             )}
           </span>
           {withDay && <NodeDay entityId={f.entityId} format={format} />}
-          <span className={g.twoLine && fits(f, g.boxW) ? 'flow__word' : 'sr-only'}>{wordOf(f)}</span>
+          <span className={worded ? 'flow__word' : 'sr-only'}>{wordOf(f)}</span>
         </div>
       ))}
     </div>

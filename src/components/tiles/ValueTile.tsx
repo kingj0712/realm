@@ -37,6 +37,7 @@ import {
   hasStateHistory,
   hasTrend,
   minSpanFor,
+  rangeOf,
   readingOf,
   useHeld,
   useListsFigures,
@@ -193,10 +194,10 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
         }
         micro={roomBeside && hasTrend(points) ? <TrendSlot {...trend} micro /> : undefined}
         // The low and the high go under the plot only where nothing else in the
-        // pane says them: at M, when the line under the hero is a strip.
+        // pane says them: when the line under the hero is a strip and no figures are listed.
         flex={
           hasTrend(points) ? (
-            <TrendSlot {...trend} range={cls === 'M' && strip && stats.length > 0 ? day : undefined} />
+            <TrendSlot {...trend} range={strip && !listed ? rangeOf(day, reading) : undefined} />
           ) : undefined
         }
         attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}

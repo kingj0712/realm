@@ -168,16 +168,17 @@ const COLUMNS: ReadonlyArray<[rank: number, hue: number]> = [
 ];
 const huesFor = (count: number) => COLUMNS.filter(([rank]) => rank < count).map(([, hue]) => hue);
 
-// Whites for a light without a color temperature, warm to cool.
-const TINTED_WHITES: readonly Hs[] = [
-  [28, 62],
-  [29, 48],
-  [30, 35],
-  [32, 20],
-  [0, 0],
-  [215, 8],
-  [215, 16],
-  [215, 26],
+// Whites for a light without a color temperature, warm to cool. Each its own name: "click
+// Warm white" has to find one.
+const TINTED_WHITES: ReadonlyArray<[name: string, hs: Hs]> = [
+  ['Amber white', [28, 62]],
+  ['Candle white', [29, 48]],
+  ['Warm white', [30, 35]],
+  ['Soft white', [32, 20]],
+  ['White', [0, 0]],
+  ['Daylight white', [215, 8]],
+  ['Cool white', [215, 16]],
+  ['Ice white', [215, 26]],
 ];
 
 const evenly = (from: number, to: number, count: number) =>
@@ -187,15 +188,20 @@ function whitesFor({ white: range }: ColorSkills, count: number): Swatch[] {
   if (range) return evenly(range.min, range.max, count).map((k) => white(Math.round(k / 100) * 100));
   return evenly(0, TINTED_WHITES.length - 1, count)
     .map((i) => TINTED_WHITES[Math.round(i)])
-    .map((hs) => tint(hs[1] < 5 ? 'White' : hs[0] < 100 ? 'Warm white' : 'Cool white', hs));
+    .map(([name, hs]) => tint(name, hs));
 }
 
 // The chart a light gets: whites on top, then the same colors stronger row by row.
 // With one row there is a warm and a cool white in front of the colors.
 export function chartFor(skills: ColorSkills, columns: number, rows: number): Swatch[] {
   if (!skills.color) return whitesFor(skills, columns);
+  // Three strengths of red are "Pale red", "Red, 65%" and "Red".
   const row = (count: number, saturation: number) =>
-    huesFor(count).map((hue) => tint(colorName([hue, saturation]), [hue, saturation]));
+    huesFor(count).map((hue) => {
+      const name = colorName([hue, saturation]);
+      const plain = saturation === 100 || (saturation === 30 && name.startsWith('Pale'));
+      return tint(plain ? name : `${name}, ${saturation}%`, [hue, saturation]);
+    });
   if (rows < 2) {
     const warm = skills.white ? white(Math.max(2700, skills.white.min)) : tint('Warm white', [30, 50]);
     const cool = skills.white ? white(Math.min(5000, skills.white.max)) : tint('White', [0, 0]);

@@ -127,7 +127,8 @@ function retryDelay(failures: number): number {
   return Math.min(HISTORY_RETRY_MS * 2 ** (failures - 1), HISTORY_TTL_MS);
 }
 
-const samePoint = (a: HistoryPoint, b: HistoryPoint) => a.t === b.t && a.v === b.v;
+const samePoint = (a: HistoryPoint, b: HistoryPoint) =>
+  a.t === b.t && a.v === b.v && a.lo === b.lo && a.hi === b.hi;
 const sameSegment = (a: StateSegment, b: StateSegment) =>
   a.state === b.state && a.start === b.start && a.end === b.end;
 // Notes to self: the times move with the clock, and a summary whose numbers did

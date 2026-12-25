@@ -55,9 +55,11 @@ import {
   isKnownState,
   isPending,
   minSpanFor,
+  rangeOf,
   readingOf,
   useCommand,
   useHeld,
+  useListsFigures,
   usePaneSize,
   usePaneValue,
   useRoomBeside,
@@ -220,6 +222,8 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   const lineBeside = useRoomBeside(hero, 0, line.length * 6 + 18);
   const roomForScale = useRoomFor(32, 1);
   const roomForPlot = useRoomInRow(PLOT_MIN, stepperPx);
+  // The figures of the day beside the trend, or its low and high in its foot.
+  const lists = useListsFigures(1);
   // Rows of controls that stand under each other in this pane.
   const down = usePaneValue((box) => footRows(box, 3, touch));
   const hasMode = showMode && c.modes.length > 1;
@@ -302,6 +306,9 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
 
   // ---- what stands beside or over them ----
   const reading = sensor && readingOf(sensor, env);
+  const stats = reading ? dayStats(day, reading, locale, false) : [];
+  // At T the trend needs the height the figures would take.
+  const listed = stats.length > 0 && lists && cls !== 'T';
   const trend = reading && hasTrend(points) && roomForPlot && (
     <TrendSlot
       points={points}
@@ -311,9 +318,9 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
       formatLimit={reading.formatLimit}
       minSpan={minSpanFor(reading.unit, reading.value)}
       setpoint={c.mode === 'off' ? undefined : c.target}
+      range={listed ? undefined : rangeOf(day, reading)}
     />
   );
-  const stats = reading ? dayStats(day, reading, locale, false) : [];
   const plain = (v: number) => formatNumber(v, Number.isInteger(v) ? 0 : 1, locale);
   const known = settable || c.range != null;
   // With no history to draw, the thermostat itself is the picture. Its number is
@@ -428,12 +435,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
         flex={flex}
         // A week beside the list of its changes wants the whole width.
         flexAtXL={historic ? 'under' : 'side'}
-        // At T the trend needs the height, and it has the high and the low in it.
-        attrs={
-          trend && stats.length > 0 && cls !== 'T' && cls !== 'M' ? (
-            <Stats items={stats} as={cls === 'W' ? 'cells' : 'rows'} />
-          ) : undefined
-        }
+        attrs={trend && listed ? <Stats items={stats} as={cls === 'W' ? 'cells' : 'rows'} /> : undefined}
         footerAtS={tight ? 'under' : 'beside'}
         footerRows={3}
         footer={footer.length > 0 ? footer : undefined}

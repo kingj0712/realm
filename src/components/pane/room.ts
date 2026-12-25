@@ -25,6 +25,12 @@ import { paneSizeFor } from '../../layout/paneSize';
 export const FootContext = createContext(0);
 export const useFoot = () => useContext(FootContext);
 
+// How many figures stand beside each other in an L pane without a chart, or 0. BaseTile
+// knows that there is none. A column of rows would have to end somewhere there, and
+// nothing under it ends at the same place.
+export const OpenContext = createContext(0);
+export const OPEN_CELL = 96;
+
 // Is there `px` of height for the block under the hero? Only a regular pane can
 // say no: it is the one that gets dragged between 150 and 216px, and the one
 // where a footer takes half of what there is. Say how many `rows` of controls

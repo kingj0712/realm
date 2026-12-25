@@ -24,8 +24,11 @@ export interface RingRoom {
 
 // How big the ring of this pane is. `figures` = it has some to go beside it.
 export function useRingRoom(figures: boolean): RingRoom {
-  const { cls, w } = usePaneSize();
-  const beside = figures && (cls === 'M' || cls === 'T') && w !== 'narrow';
+  const { cls } = usePaneSize();
+  // Not at the price of a small ring: beside the 168px of the battery next to it, a disk
+  // of 114 was another kind of pane.
+  const besidePx = usePaneValue((box) => box.w - 2 * INSET_X - FIGURES_PX - COLUMN_GAP);
+  const beside = figures && (cls === 'M' || cls === 'T') && besidePx >= RING_LINE;
   const size = usePaneValue((box) => {
     const width = box.w - 2 * INSET_X - (beside ? FIGURES_PX + COLUMN_GAP : 0);
     return Math.floor(Math.min(RING_MAX, width, Math.floor(box.h) - FRAME) / 2) * 2;

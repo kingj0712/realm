@@ -14,13 +14,16 @@ import {
   hasTrend,
   limitsOf,
   minSpanFor,
+  rangeOf,
   readingOf,
+  useListsFigures,
   usePaneSize,
   usePaneValue,
   type Thresholds,
 } from '../pane';
 import { fractionOf } from '../pane/dialGeometry';
-import { stripIsLabeled } from '../pane/fit';
+import { LEAD_MIN, lineWidth, stripIsLabeled } from '../pane/fit';
+import { paneSizeFor } from '../../layout/paneSize';
 
 interface BarTileProps {
   entityId: string;
@@ -34,6 +37,8 @@ interface BarTileProps {
 }
 
 const BUCKETS = 96;
+// Px between two numbers under the bar.
+const LABEL_AIR = 4;
 
 // How far along its scale a level stands. The number says how much, the strip
 // under it how full; from regular height up the day goes under both.
@@ -49,6 +54,7 @@ export const BarTile: FC<BarTileProps> = ({
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
   const { cls } = usePaneSize();
+  const listed = useListsFigures();
   const [open, setOpen] = useState(false);
   const reading = display.missing ? null : readingOf(display.entity, env, precision);
   const historyId = reading ? entityId : '';
@@ -91,7 +97,7 @@ export const BarTile: FC<BarTileProps> = ({
               formatLimit={reading.formatLimit}
               thresholds={thresholds}
               minSpan={minSpanFor(reading.unit, reading.value)}
-              range={cls === 'M' && stats.length > 0 ? day : undefined}
+              range={listed ? undefined : rangeOf(day, reading)}
             />
           ) : undefined
         }
@@ -124,7 +130,7 @@ interface LevelStripProps {
 // nothing without limits; this one answers "how full", so the fill is the mark
 // and the scale is always there.
 const LevelStrip: FC<LevelStripProps> = ({ value, min, max, status, thresholds, format }) => {
-  const { h, w } = usePaneSize();
+  const { h } = usePaneSize();
   // A short pane has 28px left under its hero, which is the bar and its numbers.
   const labeled = usePaneValue(stripIsLabeled) || h === 'short';
   const at = (v: number) => Math.round(fractionOf(v, min, max) * 1000) / 10;
@@ -132,11 +138,19 @@ const LevelStrip: FC<LevelStripProps> = ({ value, min, max, status, thresholds, 
   const band = bandOf(thresholds);
   const edges = limits.filter((l) => l.value === band?.lo || l.value === band?.hi);
   // The ends first, they are the scale. Then the edges of what is normal, then
-  // the rest. One that would touch a number already placed is left out.
-  const gap = w === 'narrow' ? 20 : 11;
-  const labels: Array<{ at: number; value: number }> = [];
+  // the rest. One that would touch a number already placed is left out. Counted in px:
+  // as a share of the scale the alarm at 10 went without its number on a bar of 656px.
+  const px = usePaneValue((box) => {
+    const { cls } = paneSizeFor(box.w, box.h);
+    return cls === 'W' || cls === 'L' ? LEAD_MIN : Math.floor(box.w) - 24;
+  });
+  const labels: Array<{ at: number; value: number; from: number; to: number }> = [];
   for (const v of [min, max, ...[...edges, ...limits].map((l) => l.value)]) {
-    if (labels.every((l) => Math.abs(l.at - at(v)) >= gap)) labels.push({ at: at(v), value: v });
+    const wide = lineWidth(format(v));
+    const middle = Math.min(px - wide / 2, Math.max(wide / 2, (at(v) / 100) * px));
+    const [from, to] = [middle - wide / 2, middle + wide / 2];
+    if (labels.every((l) => from - l.to >= LABEL_AIR || l.from - to >= LABEL_AIR))
+      labels.push({ at: at(v), value: v, from, to });
   }
   return (
     <div className="level-strip" role="img" aria-label={`${format(min)} to ${format(max)}`}>

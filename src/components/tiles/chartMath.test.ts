@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DAY_MS, HOUR_MS, type StateSegment } from '../../hass/historySeries';
 import { daysFromHistory, daysFromList, summarizeDays } from './dailyValues';
 import { flowFits, flowGeometry, flowSeconds, pipeWidth } from './flowGeometry';
-import { plotLine, timeTicks, valueTicks } from './plotAxis';
+import { plotLine, plotSpread, timeTicks, valueTicks } from './plotAxis';
 import { mixOf, mixText, roleOf } from './powerRoles';
 import type { SankeyReading } from './sankeyInput';
 import { foldSmall, spreadLabels } from './sankeyLabels';
@@ -34,11 +34,31 @@ describe('plotLine', () => {
   });
 });
 
+describe('plotSpread', () => {
+  const HOUR = 3_600_000;
+  it('is as high as the readings moved, and nothing where there was one', () => {
+    const { floor, height } = plotSpread(
+      [
+        { t: 0, v: 2, lo: 1, hi: 5 },
+        { t: HOUR, v: 3 },
+      ],
+      HOUR,
+      2 * HOUR,
+    );
+    expect(floor.map(([, v]) => v).slice(0, 2)).toEqual([1, 3]);
+    expect(height.map(([, v]) => v).slice(0, 2)).toEqual([4, 0]);
+    expect(floor.map(([t]) => t)).toEqual(height.map(([t]) => t));
+  });
+});
+
 describe('valueTicks', () => {
   it('counts in ones, twos and fives, inside the scale', () => {
     expect(valueTicks(47.6, 62.4, 3)).toEqual({ values: [50, 55, 60], decimals: 0 });
     expect(valueTicks(1.2, 3.9, 5)).toEqual({ values: [1.5, 2, 2.5, 3, 3.5], decimals: 1 });
     expect(valueTicks(12.05, 12.55, 3)).toEqual({ values: [12.2, 12.4], decimals: 1 });
+    // One round number in it is no scale: two of the finer steps then.
+    expect(valueTicks(1.6, 2.9, 2).values).toHaveLength(2);
+    expect(valueTicks(1.6, 2.9, 1).values).toHaveLength(1);
   });
 
   it('never gives more than there is room for, whatever the numbers', () => {

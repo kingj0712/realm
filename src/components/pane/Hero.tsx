@@ -2,7 +2,17 @@ import { useContext, type FC } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { isTightUnit } from '../../format/value';
 import { Digits } from './Digits';
-import { fitForms, fitVocabulary, heroRoom, microFits, numeralWidth, wordWidth, type Rung } from './fit';
+import { paneSizeFor } from '../../layout/paneSize';
+import {
+  fitForms,
+  fitVocabulary,
+  fitsBeside,
+  heroRoom,
+  microFits,
+  numeralWidth,
+  wordWidth,
+  type Rung,
+} from './fit';
 import { LeadContext } from './leadContext';
 
 const DEGREES = new Set(['\u00b0', '\u00b0F', '\u00b0C']);
@@ -69,6 +79,18 @@ export const Hero: FC<HeroProps> = ({
 // out when that is a range strip, which takes any width.
 export function useMicroFits(value: string, unit: string = '', line: string = ''): boolean {
   return usePaneValue((box) => microFits(box, numeralWidth(value.length, unit, 'short', 'short'), line));
+}
+
+// The px of a small dial or ring beside a short pane's number, and whether it fits there.
+// One rule for both: at one width of the screen the battery kept its ring while the
+// gauge next to it lost its dial.
+export const SMALL_DIAL = 62;
+export function useDialFits(value: string, unit: string = '', line: string = ''): boolean {
+  return usePaneValue((box) => {
+    const { cls, w } = paneSizeFor(box.w, box.h);
+    const hero = numeralWidth(value.length, unit, 'short', 'short');
+    return cls === 'S' && w !== 'narrow' && fitsBeside(box, hero, SMALL_DIAL, line);
+  });
 }
 
 interface StateWordProps {

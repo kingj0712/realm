@@ -45,6 +45,8 @@ interface ThroughputInput {
   windowMs?: number;
   // Rows of controls under the trend.
   rows?: number;
+  // Px the pane has for it on top of the usual: it prints no line under its hero.
+  extra?: number;
 }
 
 interface Rate {
@@ -93,6 +95,7 @@ export function useThroughput({
   uploadEntityId = '',
   windowMs = DAY_MS,
   rows = 0,
+  extra = 0,
 }: ThroughputInput): Throughput {
   const { locale } = useHassEnv();
   const { w } = usePaneSize();
@@ -158,13 +161,16 @@ export function useThroughput({
       ) : undefined,
     line:
       hasTrend(downPoints) && !roomForMirror && roomForLine ? (
-        // Not from zero: with no numbers beside it, all it can show is the shape.
+        // Not from zero, so it says its low and its high. Beside the 24 h of the next
+        // pane a week on a trimmed axis read as a day with a bad line in it.
         <TrendSlot
           points={downPoints}
           buckets={BUCKETS}
           windowMs={windowMs}
           format={format}
           minSpan={(down?.value ?? 0) * 0.2}
+          range={downSpan}
+          extra={extra}
         />
       ) : undefined,
     stats,

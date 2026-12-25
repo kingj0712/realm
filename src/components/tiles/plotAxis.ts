@@ -13,24 +13,30 @@ export interface ValueTicks {
 
 const STEPS = [1, 2, 5];
 
-// Round values inside a scale, at most `most` of them and at least one when there
-// is a round one to be had: steps of 1, 2 or 5 times a power of ten.
+// Round values inside a scale, at most `most` of them: steps of 1, 2 or 5 times a power
+// of ten. One number is no scale, so where only one round one fits, two of the next
+// finer steps stand in for it.
 // Notes to self: the scale itself is not stretched to a round number. That is what
 // ECharts does, and in a low pane it drew 49 to 61 degrees on an axis of 0 to 100:
 // round numbers beside a flat line.
 export function valueTicks(min: number, max: number, most: number): ValueTicks {
   const span = max - min;
   if (!(span > 0) || !Number.isFinite(span) || most < 1) return { values: [], decimals: 0 };
+  let finer: ValueTicks | null = null;
   for (let power = Math.floor(Math.log10(span / most)); power < 300; power += 1) {
     for (const lead of STEPS) {
       const step = lead * 10 ** power;
       const from = Math.ceil(min / step - 1e-9);
       const to = Math.floor(max / step + 1e-9);
-      if (to - from + 1 > most) continue;
       const decimals = Math.max(0, -power);
-      const values: number[] = [];
-      for (let i = from; i <= to; i += 1) values.push(Number((i * step).toFixed(decimals)));
-      return { values, decimals };
+      const at = (i: number) => Number((i * step).toFixed(decimals));
+      const count = to - from + 1;
+      if (count > most) {
+        finer = { values: [at(from), at(to)], decimals };
+        continue;
+      }
+      if (count < 2 && most >= 2 && finer) return finer;
+      return { values: Array.from({ length: Math.max(0, count) }, (_, i) => at(from + i)), decimals };
     }
   }
   return { values: [], decimals: 0 };
@@ -50,6 +56,33 @@ export function plotLine(
     line.push([Math.min(now, p.t + bucketMs), p.v]);
   });
   return line;
+}
+
+// The lowest and the highest reading of every stretch, for the band behind the line. Two
+// lists with the same times: where the band begins, and how high it is. Holes as in the
+// line.
+export function plotSpread(
+  points: readonly HistoryPoint[],
+  bucketMs: number,
+  now: number,
+): { floor: Array<[t: number, v: number | null]>; height: Array<[t: number, v: number | null]> } {
+  const floor = plotLine(
+    points.map((p) => ({ t: p.t, v: p.lo ?? p.v })),
+    bucketMs,
+    now,
+  );
+  const top = plotLine(
+    points.map((p) => ({ t: p.t, v: p.hi ?? p.v })),
+    bucketMs,
+    now,
+  );
+  return {
+    floor,
+    height: top.map(([t, v], i) => {
+      const low = floor[i][1];
+      return [t, v == null || low == null ? null : v - low];
+    }),
+  };
 }
 
 export interface TimeTick {

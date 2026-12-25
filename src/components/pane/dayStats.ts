@@ -38,6 +38,13 @@ export function dayStats(
   return stats;
 }
 
+// The low and the high for the foot of a trend (TrendSlot's `range`). Null when there is
+// too little of the day to print them, and for a meter, which has neither.
+export const rangeOf = (
+  day: HistorySummary | null,
+  { meter }: Partial<Pick<Reading, 'meter'>>,
+): { lo: number; hi: number } | null => (knowsRange(day) && !meter ? { lo: day.lo, hi: day.hi } : null);
+
 // The same as the line under a hero: "H 61 L 49 in 24 h".
 export function dayRangeLine(day: HistorySummary | null, reading: Ranged): string {
   const range = dayRangeText(day, reading);

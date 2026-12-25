@@ -16,7 +16,7 @@ import { observeSize } from '../../layout/observeSize';
 import { bandOf, evaluateThresholds, limitsOf, type Thresholds } from '../pane';
 import { useMinute } from '../pane/clock';
 import { coveredSpan, labelsThatFit, spanLabel, trendScale, trendWindow } from '../pane/trend';
-import { plotLine, timeTicks, valueTicks } from './plotAxis';
+import { plotLine, plotSpread, timeTicks, valueTicks } from './plotAxis';
 
 echarts.use([
   LineChart,
@@ -64,14 +64,16 @@ const MIN_LEFT = 24; // the name of the window (24 h) stands in this corner
 const DIGIT_PX = 6; // one digit of the display face at 11px, with air
 const AXIS_H = 18; // the hours under the plot
 const Y_PITCH = 24; // least distance between two lines
+const TWO_LINES = 34; // px of plot from which there are two of them in any case
 const PLOT_TOP = 6; // half of a number that stands on the top edge
+const CORNER = 7; // px over the bottom edge that belong to the name of the window
 const X_PITCH = 58; // least distance between two hours
 const HOUR_HALF = 16; // half of the widest hour (12 PM)
 
 // How many lines and hours there is room for. Kept as one string, so a resize
 // draws again only when the answer changes.
 const roomFor = (w: number, h: number) =>
-  `${Math.min(5, Math.max(1, Math.floor((h - AXIS_H - PLOT_TOP) / Y_PITCH)))}|${Math.max(1, Math.floor(w / X_PITCH))}|${Math.round(h)}`;
+  `${Math.min(5, Math.max(h - AXIS_H - PLOT_TOP >= TWO_LINES ? 2 : 1, Math.floor((h - AXIS_H - PLOT_TOP) / Y_PITCH)))}|${Math.max(1, Math.floor(w / X_PITCH))}|${Math.round(h)}`;
 
 // The chart you can read a value off: round numbers up the side, round hours
 // under it, limits with their numbers, and the reading under the pointer.
@@ -149,18 +151,23 @@ export const PlotChart: FC<PlotChartProps> = ({
     const last = points[points.length - 1];
     const live = last.t + bucketMs >= now;
 
-    const values = points.map((p) => p.v);
+    // The real low and high of every stretch and not of the averages: the pane prints
+    // them beside this chart, and a line that never reaches its own High is a riddle.
+    const spread = plotSpread(points, bucketMs, now);
     const band = bandOf(thresholds);
-    const y = trendScale({ lo: Math.min(...values), hi: Math.max(...values), band, minSpan });
+    const y = trendScale({
+      lo: Math.min(...points.map((p) => p.lo ?? p.v)),
+      hi: Math.max(...points.map((p) => p.hi ?? p.v)),
+      band,
+      minSpan,
+    });
     const plotH = height - AXIS_H - PLOT_TOP;
     const up = (v: number) => ((v - y.min) / (y.max - y.min)) * plotH;
-    const marks = valueTicks(y.min, y.max, lines);
+    // Not in the bottom corner, which names the window.
+    const marks = valueTicks(y.min + (CORNER / plotH) * (y.max - y.min), y.max, lines);
     const limits = limitsOf(thresholds).filter((l) => l.value > y.min && l.value < y.max);
-    // Not where a limit already has a line and a number, and not in the bottom
-    // corner, which names the window.
-    const rungs = marks.values.filter(
-      (v) => up(v) > 7 && limits.every((l) => Math.abs(up(l.value) - up(v)) > 5),
-    );
+    // Not where a limit already has a line and a number.
+    const rungs = marks.values.filter((v) => limits.every((l) => Math.abs(up(l.value) - up(v)) > 5));
     const yText = (v: number) => formatNumber(v, marks.decimals, locale);
     const labeled = labelsThatFit(
       limits.map((l) => ({ ...l, at: 100 - (up(l.value) / plotH) * 100 })),
@@ -317,6 +324,27 @@ export const PlotChart: FC<PlotChartProps> = ({
             tooltip: { show: false },
             z: 5,
           },
+          // From the lowest to the highest reading of every stretch, behind the line. A
+          // pump that ran for five minutes is a tenth of itself in an average of
+          // twenty-four, and here it is a spike. ECharts draws a band as a second area
+          // that stands on an invisible first one.
+          ...[spread.floor, spread.height].map((edge, i) => ({
+            type: 'line' as const,
+            data: edge,
+            stack: 'spread',
+            stackStrategy: 'all' as const,
+            symbol: 'none',
+            silent: true,
+            smooth: 0.2,
+            smoothMonotone: 'x' as const,
+            lineStyle: { width: 0, opacity: 0 },
+            areaStyle:
+              i === 0
+                ? { opacity: 0 }
+                : { color: token('--status-active-bg-strong', 'rgba(14,165,233,0.24)'), opacity: 1 },
+            tooltip: { show: false },
+            z: 1,
+          })),
         ],
       },
       // Only the line and its limits are put in place of the old ones, the rest is

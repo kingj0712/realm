@@ -314,7 +314,7 @@
 /* With no chart to take the width, the figures would. A label and its value stay
    within one glance (4.8). */
 .pane[data-pane='W'] .tile__body--slots:not(.has-flex) > .tile__attrs,
-.pane[data-pane='L'] .tile__body--slots:not(.has-flex) > .tile__attrs {
+.pane[data-pane='L'] .tile__body--slots:not(.has-flex) > .tile__attrs > .stats--rows {
   max-width: 300px;
 }
 
@@ -465,6 +465,11 @@
 .hero--short .hero__num,
 .hero--min .hero__num {
   font-weight: var(--hero-weight);
+}
+/* The unit steps down with it: a 16px percent sign behind a 20px number is as heavy as
+   the number. */
+.hero--min {
+  --unit-size: var(--fs-caption);
 }
 .hero--muted .hero__num {
   color: var(--on-surface-muted);
@@ -1105,9 +1110,11 @@
   flex: none;
   margin-right: var(--space-2);
 }
-/* The foot of the mark on the baseline; Headline.tsx lifts it from there. */
+/* The foot of the mark on the baseline; Headline.tsx lifts it from there. As a block
+   it was a line of text with an image in it, and hung 6px low. */
+.headline__glyph,
 .headline__glyph > .status-glyph {
-  display: block;
+  display: flex;
 }
 .headline__glyph.is-long {
   align-self: flex-start;
@@ -1142,8 +1149,8 @@
   height: 0;
   overflow: visible;
 }
-/* Beside a short pane's number it needs its own width and no more. */
-.pane[data-pane='S'] .tile__body--slots:has(> .tile__micro > .ring) {
+/* Beside a short pane's number it needs its own width and no more. A dial as well. */
+.pane[data-pane='S'] .tile__body--slots:has(> .tile__micro > :is(.ring, .dial)) {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
@@ -1153,6 +1160,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
   gap: var(--stack-row) var(--col-gap);
+}
+/* From the left and no further (OpenContext). */
+.stats--open {
+  grid-template-columns: repeat(var(--across), minmax(0, 136px));
 }
 .stat-cell {
   min-width: 0;

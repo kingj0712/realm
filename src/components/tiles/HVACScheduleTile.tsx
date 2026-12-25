@@ -184,12 +184,13 @@ const ScheduleChart: FC<ScheduleChartProps> = ({ blocks, now, format, plain = fa
           blocks.map((b) => {
             const text = `${format(b.value)}\u00b0`;
             // Only where it fits on its own step. The colors and the list say the
-            // rest.
-            if (lineWidth(text) + 3 > ((b.to - b.from) / DAY_MIN) * width) return null;
+            // rest. Not on the step of now: that is the number of the pane, and the
+            // line at now goes through it.
+            if (b === current || lineWidth(text) + 6 > ((b.to - b.from) / DAY_MIN) * width) return null;
             return (
               <span
                 key={b.from}
-                className={`schedule__value${b === current ? ' is-now' : ''}`}
+                className="schedule__value"
                 style={{ left: `${x((b.from + b.to) / 2)}%`, top: `${y(b.value)}%` }}
               >
                 {text}

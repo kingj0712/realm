@@ -219,7 +219,12 @@ const DayBars: FC<DayBarsProps> = ({ days, format, unit, thresholds, average, pl
             );
           })}
           {!plain && average != null && (
-            <span className="day-bars__average" style={{ bottom: `${at(average)}%` }}>
+            // Across the bars it runs into the numbers that stand on them: a bar a little
+            // under the average has its number just there. Then it is a mark at the edge.
+            <span
+              className={`day-bars__average${every ? ' is-mark' : ''}`}
+              style={{ bottom: `${at(average)}%` }}
+            >
               <b>{format(average)}</b>
             </span>
           )}

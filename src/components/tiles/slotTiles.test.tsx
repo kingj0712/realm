@@ -6,7 +6,9 @@ import { HassProvider, HassStore } from '../../hass';
 import { DAY_MS, HOUR_MS, MINUTE_MS, type RawPoint } from '../../hass/historySeries';
 import { Pane } from '../../layout/PaneContext';
 import type { HassEntity } from '../../types';
+import { Stats } from '../pane';
 import { AlarmTile } from './AlarmTile';
+import { BaseTile } from './BaseTile';
 import { GaugeTile } from './GaugeTile';
 import { NetworkTile } from './NetworkTile';
 import { StatusTile } from './StatusTile';
@@ -224,6 +226,27 @@ describe('ValueTile context', () => {
     ]);
     expect(q('.range-strip')?.getAttribute('aria-label')).toBe('54, normal 40 to 80');
     expect(q('.tile--ok')).not.toBeNull();
+  });
+});
+
+describe('figures in a wide pane', () => {
+  it('stand in a row from the left where there is no chart, and in a column beside one', () => {
+    const temp = entity('sensor.temp', '54', { unit_of_measurement: '\u00b0F' });
+    const stats = (ui: ReactElement, history = {}) => {
+      const { q } = mount(ui, [temp, entity('sensor.down', '940', { unit_of_measurement: 'Mbps' })], {
+        size: L,
+        history,
+      });
+      const found = q('.tile__attrs .stats')?.className;
+      cleanup();
+      return found;
+    };
+    const day = { 'sensor.temp': hourly(24, (h) => 50 + h / 4) };
+    expect(stats(<ValueTile entityId="sensor.temp" />, day)).toBe('stats stats--rows');
+    const open = (
+      <BaseTile label="Router" primary="940" attrs={<Stats items={[{ label: 'Uptime', value: '42' }]} />} />
+    );
+    expect(stats(open)).toBe('stats stats--cells stats--open');
   });
 });
 
@@ -516,13 +539,17 @@ describe('StatusTile and AlarmTile history', () => {
       cleanup();
       return found;
     };
-    for (const size of [S, [336, 216], T, L, XL, [242, 104], [242, 216], [175, 104]] as Array<
-      [number, number]
-    >) {
+    for (const size of [S, [336, 216], T, L, XL, [242, 104], [242, 216]] as Array<[number, number]>) {
       const status = rung(<StatusTile entityId="binary_sensor.door" />, door, size);
       expect(rung(<AlarmTile entityId="binary_sensor.smoke" />, smoke, size), `clear ${size}`).toBe(status);
       expect(rung(<AlarmTile entityId="binary_sensor.leak" />, leak, size), `leak ${size}`).toBe(status);
     }
+    // In half a phone they match each other: LEAK beside HIGH WATER, two equal alarms.
+    const phone = [
+      <AlarmTile entityId="binary_sensor.leak" />,
+      <AlarmTile entityId="binary_sensor.leak" activeText="High water" />,
+    ].map((ui) => rung(ui, leak, [175, 104]));
+    expect(phone).toEqual(['min', 'min']);
   });
 
   it('looks the same open and closed in a pane with barely room for the strip', () => {

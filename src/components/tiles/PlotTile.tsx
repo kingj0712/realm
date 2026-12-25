@@ -60,7 +60,7 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
   const precision = props.precision ?? undefined;
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
-  const { cls, w } = usePaneSize();
+  const { cls } = usePaneSize();
   const [open, setOpen] = useState(false);
   const windowMs = (hours > 0 ? hours : 24) * HOUR_MS;
 
@@ -96,9 +96,6 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
     minSpan: minSpanFor(reading.unit, reading.value),
   };
   const range = stats.length === 0 ? dayRangeText(summary, reading) : null;
-  // At M the high and low stand in the header, and the 20px of their line go to the
-  // chart: that is the difference between two grid lines and three.
-  const inHeader = cls === 'M' && w !== 'narrow';
   const context =
     // NumberContext talks about the last 24 hours. Another window says its own.
     windowMs === DAY_MS ? (
@@ -116,8 +113,7 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
         status={evaluateThresholds(reading.value, thresholds)}
         onClick={() => setOpen(true)}
         primary={<Hero value={reading.text} shorter={reading.shorter} unit={reading.unit} />}
-        meta={inHeader && range ? range : undefined}
-        context={inHeader ? undefined : context}
+        context={context}
         flex={
           !hasTrend(points) ? undefined : roomForAxes ? (
             <PlotChart {...chart} unit={reading.unit} />

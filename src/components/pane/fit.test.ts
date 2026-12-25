@@ -248,8 +248,9 @@ describe('room for controls', () => {
   });
 
   it('drops the name in a button before it cuts the value', () => {
-    expect(nameFits('Mode', ['Off', 'Heat/Cool'], 152)).toBe(true);
-    expect(nameFits('Suction', ['Eco', 'Performance'], 151)).toBe(false);
+    expect(nameFits('Mode', 'Heat/Cool', 152)).toBe(true);
+    expect(nameFits('Suction', 'Auto', 151)).toBe(true);
+    expect(nameFits('Suction', 'Performance', 151)).toBe(false);
   });
 
   it('leaves the spec its 40px for a chart over a row of buttons, and 24 on a touch screen', () => {

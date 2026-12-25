@@ -1,8 +1,8 @@
-import type { FC, ReactNode } from 'react';
+import { useContext, type CSSProperties, type FC, type ReactNode } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { Digits } from './Digits';
 import { ROW_PX, roomUnderLead } from './fit';
-import { useFoot } from './room';
+import { OpenContext, useFoot } from './room';
 import type { Stat } from './statText';
 import { Unit } from './Unit';
 
@@ -55,11 +55,17 @@ const CELL_GAP = 8;
 export const Stats: FC<StatsProps> = ({ items, as }) => {
   const { cls, w } = usePaneSize();
   const foot = useFoot();
-  const cells = as ? as === 'cells' : w !== 'narrow' && (cls === 'T' || cls === 'XL' || cls === 'W');
+  // In a row from the left, whatever the pane asks for beside its chart. Over the
+  // buttons of a finger there is no height for one, and then it is a line after all.
+  const across = useContext(OpenContext);
+  const open = usePaneValue((box) => across > 0 && roomUnderLead(box, foot) >= CELL_PX);
+  const own = as ? as === 'cells' : w !== 'narrow' && (cls === 'T' || cls === 'XL' || cls === 'W');
+  const cells = open || (own && across === 0);
   // Cells under each other happen in one place, beside the slim tank of a phone.
   const room = usePaneValue((box) => {
     if (cls !== 'M' && cls !== 'L') return Infinity;
     const px = roomUnderLead(box, foot);
+    if (open) return across * Math.floor((px + CELL_GAP) / (CELL_PX + CELL_GAP));
     if (cells && w !== 'narrow') return Infinity;
     return Math.max(0, Math.floor(cells ? (px + CELL_GAP) / (CELL_PX + CELL_GAP) : px / ROW_PX));
   });
@@ -67,7 +73,10 @@ export const Stats: FC<StatsProps> = ({ items, as }) => {
   if (shown.length === 0) return null;
   const Item = cells ? StatCell : TagRow;
   return (
-    <div className={cells ? 'stats stats--cells' : 'stats stats--rows'}>
+    <div
+      className={`stats stats--${cells ? 'cells' : 'rows'}${open ? ' stats--open' : ''}`}
+      style={open ? ({ '--across': across } as CSSProperties) : undefined}
+    >
       {shown.map((item) => (
         <Item key={item.label} {...item} />
       ))}

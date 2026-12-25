@@ -10,6 +10,7 @@ import {
   Dial,
   Hero,
   NumberContext,
+  SMALL_DIAL,
   StateWord,
   Stats,
   TrendSlot,
@@ -22,9 +23,10 @@ import {
   hasTrend,
   limitsOf,
   minSpanFor,
+  rangeOf,
   readingOf,
+  useDialFits,
   useListsFigures,
-  useMicroFits,
   usePaneSize,
   usePaneValue,
   type Band,
@@ -72,7 +74,7 @@ export const GaugeTile: FC<GaugeTileProps> = ({
   const day = useHistorySummary(historyId);
   const band = bandOf(thresholds);
   const line = !reading ? '' : band ? bandText(band, reading.formatLimit) : dayRangeLine(day, reading);
-  const roomBeside = useMicroFits(reading?.text ?? '', reading?.unit, line);
+  const roomBeside = useDialFits(reading?.text ?? '', reading?.unit, line);
   const listed = useListsFigures();
   // In a tall pane something goes under the dial, so there it gets the 168px it
   // has in a regular one: a trend at T, the four figures (96 with their gap) at
@@ -159,8 +161,17 @@ export const GaugeTile: FC<GaugeTileProps> = ({
             />
           )
         }
-        micro={roomBeside ? <Dial {...dial} size={62} /> : undefined}
-        flex={cls !== 'M' && hasTrend(points) ? <TrendSlot {...trend} /> : undefined}
+        micro={roomBeside ? <Dial {...dial} size={SMALL_DIAL} /> : undefined}
+        microPx={SMALL_DIAL}
+        flex={
+          cls !== 'M' && hasTrend(points) ? (
+            // The dial has the high and the low under it. A strip has not.
+            <TrendSlot
+              {...trend}
+              range={cls === 'W' && band && !listed ? rangeOf(day, reading) : undefined}
+            />
+          ) : undefined
+        }
         attrs={stats.length > 0 ? <Stats items={stats} as={cls === 'XL' ? 'rows' : 'cells'} /> : undefined}
       />
       {modal}

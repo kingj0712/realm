@@ -3,12 +3,13 @@ import { BaseTile } from './BaseTile';
 import { HOST_LIMITS } from './hostLimits';
 import { RingSide, useRingRoom } from './ringSide';
 import { ValueTile } from './ValueTile';
-import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints } from '../../hass';
+import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
 import { formatNumber, parseNumber } from '../../format/value';
 import { EntityDetailModal } from '../EntityDetailModal';
 import {
   ContextLine,
   Hero,
+  SMALL_DIAL,
   Stats,
   TrendSlot,
   amountStat,
@@ -17,6 +18,7 @@ import {
   hasTrend,
   limitsOf,
   projectDepletion,
+  rangeOf,
   readingOf,
   usePaneSize,
   type Stat,
@@ -40,6 +42,7 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
   const { cls, w } = usePaneSize();
   const [open, setOpen] = useState(false);
   const points = useHistoryPoints(display.missing ? '' : entityId, BUCKETS, WINDOW_MS);
+  const month = useHistorySummary(display.missing ? '' : entityId, WINDOW_MS);
   const narrow = w === 'narrow';
   const attributes = display.missing ? {} : display.entity.attributes;
   // Notes to self: the attributes are called mbps and have always been printed
@@ -103,7 +106,8 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
         visual={<RingSide room={room} ring={drawn} figures={column} />}
         primary={<Hero value={percent} unit="%" />}
         context={line}
-        micro={!narrow ? <Ring {...ring} size={62} /> : undefined}
+        micro={!narrow ? <Ring {...ring} size={SMALL_DIAL} /> : undefined}
+        microPx={SMALL_DIAL}
         flex={
           // On a phone the figures take the room under the ring.
           cls !== 'M' && !(narrow && listed.length > 0) && hasTrend(points) ? (
@@ -115,6 +119,7 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
               formatLimit={reading.formatLimit}
               thresholds={thresholds}
               minSpan={10}
+              range={rangeOf(month, reading)}
             />
           ) : undefined
         }

@@ -15,6 +15,7 @@ import {
   Stats,
   WELL_MIN,
   readingOf,
+  useListsFigures,
   useMicroFits,
   usePaneSize,
   usePaneValue,
@@ -50,6 +51,7 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
   const { cls } = usePaneSize();
+  const listed = useListsFigures();
   const [open, setOpen] = useState(false);
   const { locale } = env;
   const perRow = Math.max(1, Math.round(cols));
@@ -86,18 +88,15 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
   const text = reading?.text ?? stateText(entity).text;
   const grid = { days, range, format, unit };
   const date = (ms: number) => formatDate(ms, { locale, year: false });
-  // The scale prints the highest and the lowest. These say when that was.
+  // The same cells as the bars of the same sensor: a value, and the day it was. Where
+  // they are listed the scale of the colors only says which end is which.
+  const exact = reading?.format ?? ((v: number) => format(Math.round(v)));
   const stats: Stat[] = [
-    { label: 'Average', value: reading?.format(sum.average) ?? format(Math.round(sum.average)) },
-    { label: 'Highest', value: date(sum.hi.from) },
-    { label: 'Lowest', value: date(sum.lo.from) },
+    { label: 'High', value: exact(sum.hi.value), unit: date(sum.hi.from) },
+    { label: 'Low', value: exact(sum.lo.value), unit: date(sum.lo.from) },
+    { label: 'Average', value: exact(sum.average) },
   ];
-  if (amount && cls !== 'T')
-    stats.splice(1, 0, {
-      label: 'Total',
-      value: format(Number(sum.total.toFixed(reading?.decimals ?? 0))),
-      unit,
-    });
+  if (amount && cls !== 'T') stats.push({ label: `Total, ${sum.count} d`, value: exact(sum.total), unit });
 
   const under = cls === 'S' && !roomBeside;
   return (
@@ -125,7 +124,7 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
           roomBeside ? (
             <ContextLine>{rangeLine}</ContextLine>
           ) : (
-            <HeatScale range={range} format={format} unit={unit} />
+            <HeatScale range={range} format={format} unit={unit} listed={listed} />
           )
         }
         micro={
@@ -160,17 +159,18 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
 };
 
 // Low end, ramp, high end with the unit: reads as "22 to 45 kWh".
-const HeatScale: FC<{ range: HeatmapRange; format: (v: number) => string; unit: string }> = ({
-  range,
-  format,
-  unit,
-}) => (
+const HeatScale: FC<{
+  range: HeatmapRange;
+  format: (v: number) => string;
+  unit: string;
+  // The two numbers stand in the figures.
+  listed: boolean;
+}> = ({ range, format, unit, listed }) => (
   <div className="heatmap-tile__legend">
-    <span className="heatmap-tile__legend-value">{format(range.min)}</span>
+    <span className="heatmap-tile__legend-value">{listed ? 'Low' : format(range.min)}</span>
     <span className="heatmap-tile__legend-bar" aria-hidden />
     <span className="heatmap-tile__legend-value">
-      {format(range.max)}
-      {unit && ` ${unit}`}
+      {listed ? 'High' : [format(range.max), unit].filter(Boolean).join(' ')}
     </span>
   </div>
 );
@@ -186,9 +186,6 @@ interface HeatGridProps {
   // Rows are weeks: room for the numbers and, in a wide pane, for the dates.
   weeks?: boolean;
 }
-
-// Above this the cell is bright enough to need dark ink for its number.
-const DARK_INK = 0.7;
 
 const HeatGrid: FC<HeatGridProps> = ({ days, range, format, unit, cols, names = false, weeks = false }) => {
   const { locale } = useHassEnv();
@@ -256,7 +253,7 @@ const HeatGrid: FC<HeatGridProps> = ({ days, range, format, unit, cols, names = 
           return (
             <span
               key={d.from}
-              className={`heatmap-tile__cell${today}${level > DARK_INK ? ' is-bright' : ''}`}
+              className={`heatmap-tile__cell${today}${d.value === range.max && rows > 1 ? ' is-peak' : ''}`}
               style={{ ...place, '--heat': level.toFixed(2) } as React.CSSProperties}
               title={title}
             >

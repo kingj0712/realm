@@ -177,6 +177,23 @@ describe('BarTile', () => {
     expect(text('.level-strip__labels')).toBe('1020');
   });
 
+  it('prints the number of a mark where there is width for it', () => {
+    const thresholds = { warn: { lt: 25 }, alarm: { lt: 10 } };
+    const labels = (size: Size) => {
+      const { container } = mount(
+        <BarTile entityId="sensor.salt" min={0} max={100} thresholds={thresholds} />,
+        [entity('sensor.salt', '22', { unit_of_measurement: '%' })],
+        { size },
+      );
+      const found = [...container.querySelectorAll('.level-strip__labels > *')].map((n) => n.textContent);
+      cleanup();
+      return found.sort((a, b) => Number(a) - Number(b));
+    };
+    expect(labels(S)).toEqual(['0', '10', '25', '100']);
+    // In half a phone the 10 would touch the 0.
+    expect(labels([175, 104])).toEqual(['0', '25', '100']);
+  });
+
   it('marks its limits and turns with them', () => {
     const thresholds = { warn: { gt: 12 }, alarm: { gt: 18 } };
     const { q, container } = mount(

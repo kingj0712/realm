@@ -44,6 +44,9 @@ interface TankTileProps {
 // A month, four samples a day: long enough to see a delivery.
 const WINDOW_MS = 30 * DAY_MS;
 const BUCKETS = 120;
+// The insets, the vessel and its gap, the well and the lane of its numbers, and 120px of
+// plot (spec 7.3).
+const PLOT_FROM = 24 + 112 + 40 + 120;
 
 export const TankTile: FC<TankTileProps> = ({
   entityId,
@@ -61,6 +64,7 @@ export const TankTile: FC<TankTileProps> = ({
   const recorded = useHistoryPoints(display.missing ? '' : entityId, BUCKETS, WINDOW_MS);
   // The body of the pane, which the vessel fills: the frame takes 48px.
   const vesselH = usePaneValue((box) => Math.max(80, Math.floor(box.h) - 48));
+  const roomForPlot = usePaneValue((box) => box.w >= PLOT_FROM);
   const raw = display.missing ? null : readingOf(display.entity, env);
   const full = parseCapacity(capacity, display.entity?.attributes.capacity_gal);
   const factor = raw && percentFactor(raw.unit, full);
@@ -179,8 +183,12 @@ export const TankTile: FC<TankTileProps> = ({
     windowMs: WINDOW_MS,
     format: reading.format,
     thresholds,
-    minSpan: 5,
+    // The scale of the glass beside it, so the 25 is the same 25.
+    scale: { min: 0, max: 100 },
   };
+  // Beside the vessel of a small laptop pane 70px are left, and a month of slow burning
+  // is a cliff in there. How much a day and how long until it is low says more.
+  const roomForTrend = roomForPlot || stats.length === 0;
   return (
     <>
       <BaseTile
@@ -201,7 +209,7 @@ export const TankTile: FC<TankTileProps> = ({
         micro={roomBeside && hasTrend(points) ? <TrendSlot {...trend} micro /> : undefined}
         // Beside the vessel a phone half pane has 87px left. That is no chart,
         // but it is two or three figures.
-        flex={w !== 'narrow' && hasTrend(points) ? <TrendSlot {...trend} /> : undefined}
+        flex={w !== 'narrow' && roomForTrend && hasTrend(points) ? <TrendSlot {...trend} /> : undefined}
         attrs={
           stats.length > 0 ? (
             // Rows only where the column is one cell wide. Across a 12 column strip

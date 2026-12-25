@@ -6,7 +6,14 @@ import { Named } from './Named';
 import { FILTER_DUE, GRADE_WORDS, PM25_LIMITS, gradeOf } from './airQuality';
 import { SPEED, fanPresetCommand, fanSpeedOf, hasSpeeds, turnSeconds } from './fan';
 import { FanSlider } from './FanSlider';
-import { DAY_MS, useEntity, useEntityDisplay, useHassEnv, useHistoryPoints } from '../../hass';
+import {
+  DAY_MS,
+  useEntity,
+  useEntityDisplay,
+  useHassEnv,
+  useHistoryPoints,
+  useHistorySummary,
+} from '../../hass';
 import { sentenceCase } from '../../format/stateText';
 import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
@@ -27,6 +34,7 @@ import {
   hasTrend,
   isPending,
   minSpanFor,
+  rangeOf,
   readingOf,
   switchCommand,
   useCommand,
@@ -88,6 +96,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
   };
   const reading = air.missing ? null : readingOf(air.entity, env, 0);
   const points = useHistoryPoints(reading ? pm25EntityId : '', BUCKETS, DAY_MS);
+  const day = useHistorySummary(reading ? pm25EntityId : '');
   const unit = reading?.unit ?? '';
   const roomForWord = useRoomAfter({ value: reading?.text ?? '', unit }, lead, GRADE_WORDS, hasTrend(points));
 
@@ -167,6 +176,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
       formatLimit: reading.formatLimit,
       thresholds: PM25_LIMITS,
       minSpan: minSpanFor(unit, reading.value),
+      range: rangeOf(day, reading),
       zero: true,
     };
   return (

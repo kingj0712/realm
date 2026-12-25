@@ -55,17 +55,39 @@
 .pane[data-pane-h='short'] .plot-chart__span {
   left: 0;
 }
-/* XL: a chart is what this pane is for, so it gets the full width and all of the
-   height under the hero. The figures move up beside the hero, onto its line. */
-.pane[data-pane='XL'] .tile__body--slots.has-attrs:has(> .tile__flex > .chart-first) {
+/* XL: the chart gets the full width and all of the height under the hero, and the
+   figures stand beside the hero, on its line. The same for every number with a trend: a
+   plot had them up there and the sparkline of the same sensor under its chart, with
+   400px of nothing beside its number. */
+.pane[data-pane='XL']
+  .tile__body--slots.has-attrs:not(.has-visual, .has-graphic, .flex-beside):has(
+    > .tile__flex > .chart-first
+  ) {
   grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: 'lead attrs' 'flex flex' 'foot foot';
   column-gap: var(--col-gap);
 }
-.pane[data-pane='XL'] .tile__body--slots:has(> .tile__flex > .chart-first) > .tile__attrs {
+.pane[data-pane='XL']
+  .tile__body--slots:not(.has-visual, .has-graphic, .flex-beside):has(> .tile__flex > .chart-first)
+  > .tile__attrs {
   margin-top: 0;
   align-self: end;
+}
+/* A strip under the number wants a width, and gets a cell. */
+.pane[data-pane='XL']
+  .tile__body--slots.has-attrs:has(> .tile__flex > .chart-first):has(
+    > .tile__lead :is(.range-strip, .level-strip)
+  ) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--col-gap-split);
+}
+
+/* Four of them in there are two and two, and not three and one. */
+.pane[data-pane='XL']
+  .tile__body--slots:has(> .tile__flex > .chart-first):has(> .tile__lead :is(.range-strip, .level-strip))
+  .stats--cells:has(> :nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* The same chart in the detail window and on the entity page. */
@@ -146,19 +168,13 @@
     background: var(--status-active-border);
   }
 }
-/* On its own ground, so the average line passes behind the digits. */
 .day-bars__num {
   position: absolute;
-  z-index: 1;
-  background: var(--bg-pane);
   left: 50%;
   bottom: calc(100% + 2px); /* clear of the lit edge */
   transform: translateX(-50%);
   font: var(--type-micro);
   color: var(--on-surface-variant);
-}
-.day-bars--well .day-bars__num {
-  background: var(--bg-well);
 }
 .day-bars__bar.is-today .day-bars__num {
   color: var(--on-surface);
@@ -168,6 +184,14 @@
   left: 0;
   right: 0;
   border-top: 1px solid var(--line-required);
+}
+.day-bars__average.is-mark {
+  left: 100%;
+  right: auto;
+  width: var(--space-1);
+}
+.day-bars__average.is-mark > b {
+  padding-left: var(--space-half);
 }
 .day-bars__average > b {
   position: absolute;
@@ -269,16 +293,24 @@
   position: absolute;
   inset: 0;
   background: var(--series-1);
-  opacity: calc(0.12 + var(--heat, 0) * 0.78);
+  /* It ends at 60% of the sky: up to there light digits keep 4.7:1 in every cell. It
+     used to go to 90%, with dark digits from somewhere in the middle on, and the same
+     2.6 was black on Monday and white on Tuesday. */
+  opacity: calc(0.1 + var(--heat, 0) * 0.5);
 }
 .heatmap-tile__cell > b {
   position: relative;
   font-weight: var(--weight-meta);
 }
-.heatmap-tile__cell.is-bright {
-  color: var(--on-status);
+/* The highest day has the lit top edge that the bars have, and its number bold. */
+.heatmap-tile__cell.is-peak::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--series-1);
 }
-.heatmap-tile__cell.is-bright > b {
+.heatmap-tile__cell.is-peak > b {
   font-weight: var(--weight-label);
 }
 /* A day with no reading: outlined, never filled. */
@@ -305,7 +337,9 @@
   flex: 1;
   height: 6px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(to right, transparent, var(--series-1)), var(--status-active-bg);
+  /* The same 10 to 60% as the cells. */
+  background: linear-gradient(to right, transparent -20%, var(--series-1));
+  opacity: 0.6;
 }
 
 /* ---- schedule ------------------------------------------------------------------- */
@@ -352,10 +386,6 @@
   transform: translate(-50%, -100%);
   font: var(--type-micro);
   color: var(--on-surface-variant);
-}
-.schedule__value.is-now {
-  color: var(--on-surface);
-  font-weight: var(--weight-label);
 }
 /* Now: neutral, like the dot at the end of a trend. */
 .schedule__now {

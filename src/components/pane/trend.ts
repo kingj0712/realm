@@ -43,11 +43,15 @@ export function trendScale({ lo, hi, band, minSpan = 0, zero = false }: TrendSca
   const mid = (lo + hi) / 2;
   let min = mid - span / 2;
   let max = mid + span / 2;
-  // One limit: bring it into view when the trace is anywhere near it. A limit
-  // far off would squash the trace into a line along the other edge.
+  // One limit: bring it into view when the trace is anywhere near it, also when the
+  // trace has left it behind. A limit far off would squash the trace into a line along
+  // the other edge.
   const near = span * 1.5;
-  if (band?.hi != null && band.hi - max < near) max = Math.max(max, band.hi);
-  if (band?.lo != null && min - band.lo < near) min = Math.min(min, band.lo);
+  for (const limit of [band?.lo, band?.hi]) {
+    if (limit == null) continue;
+    if (limit > max && limit - max < near) max = limit;
+    if (limit < min && min - limit < near) min = limit;
+  }
   const pad = (max - min) * 0.1;
   min -= pad;
   max += pad;

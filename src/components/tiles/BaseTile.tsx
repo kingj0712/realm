@@ -15,7 +15,7 @@ import {
 import { LeadContext } from '../pane/leadContext';
 import { MoreContext } from '../pane/moreContext';
 import { RequestLine } from '../pane/RequestLine';
-import { FootContext, useTouchPx } from '../pane/room';
+import { FootContext, OPEN_CELL, OpenContext, useTouchPx } from '../pane/room';
 import { StatusGlyph, type GlyphKind } from '../pane/StatusGlyph';
 
 // What a pane knows about its process. Notes to self (spec 6.2):
@@ -79,6 +79,9 @@ interface BaseTileProps {
   flex?: ReactNode; // the one block that grows. Not shown at S under a hero.
   attrs?: ReactNode; // <Stats>: under the hero at L, last at T and XL
   micro?: ReactNode; // S only: beside the hero. Ask useMicroFits() first.
+  // Its width, when it is not a trend: a dial or a ring is half as wide, and the number
+  // beside it keeps its size.
+  microPx?: number;
   graphic?: ReactNode; // left column: the tank. Not shown at S and W.
   // A round instrument (dial, ring, compass) whose center number IS the hero.
   // From regular height up it takes the place of primary and context, centered
@@ -110,7 +113,7 @@ interface BaseTileProps {
 
 // Shared and frozen, so handing one down does not re-render the hero.
 const PLACES = new Map<string, LeadPlace>();
-function placeOf(graphic: boolean, micro: boolean, split: boolean, half: boolean): LeadPlace {
+function placeOf(graphic: boolean, micro: boolean | number, split: boolean, half: boolean): LeadPlace {
   const key = `${graphic}|${micro}|${split}|${half}`;
   let place = PLACES.get(key);
   if (!place) {
@@ -127,6 +130,7 @@ type SlotProps = Pick<
   | 'flex'
   | 'attrs'
   | 'micro'
+  | 'microPx'
   | 'graphic'
   | 'visual'
   | 'footer'
@@ -150,6 +154,7 @@ const Slots: FC<SlotProps> = ({
   flex,
   attrs,
   micro,
+  microPx,
   graphic,
   visual,
   footer,
@@ -175,6 +180,11 @@ const Slots: FC<SlotProps> = ({
   // With the picture beside them at XL the figures share a column with the controls.
   // Three rows for a finger leave them nothing, and the last row was pushed off the pane.
   const roomBetween = usePaneValue((box) => roomUnderLead(box, foot) >= 3 * ROW_PX);
+  // Beside the widest graphic, the dial of a timer.
+  const pictured = graphic != null || visual != null;
+  const across = usePaneValue((box) =>
+    cls === 'L' ? Math.floor((box.w - 24 - (pictured ? 184 : 0) + 16) / (OPEN_CELL + 16)) : 0,
+  );
   const short = cls === 'S' || cls === 'W';
   const under = cls === 'S' && footerAtS === 'under' && rows.length > 0;
   // What was asked for, or why it did not work, for as long as that is news.
@@ -215,7 +225,9 @@ const Slots: FC<SlotProps> = ({
         ) : (
           show.lead && (
             <div className="tile__lead">
-              <LeadContext.Provider value={placeOf(show.graphic, show.micro, show.flex, half)}>
+              <LeadContext.Provider
+                value={placeOf(show.graphic, show.micro && (microPx ?? true), show.flex, half)}
+              >
                 {primary != null && <div className="tile__primary">{primary}</div>}
                 {line != null && <div className="tile__context">{line}</div>}
               </LeadContext.Provider>
@@ -224,7 +236,11 @@ const Slots: FC<SlotProps> = ({
         )}
         {show.micro && <div className="tile__micro">{micro}</div>}
         {show.flex && <div className="tile__flex">{flex}</div>}
-        {show.attrs && <div className="tile__attrs">{attrs}</div>}
+        {show.attrs && (
+          <OpenContext.Provider value={show.flex ? 0 : across}>
+            <div className="tile__attrs">{attrs}</div>
+          </OpenContext.Provider>
+        )}
         {rows.length > 0 && (
           <div className="tile__footer" onClick={swallow}>
             {/* The main row last, at the bottom edge. */}

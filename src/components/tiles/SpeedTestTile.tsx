@@ -47,6 +47,8 @@ const TEST_TIMEOUT_MS = 120_000;
 const RUN = 'Run test';
 // The two arrows of the hero and the gaps around them (HeroParts).
 const ARROWS_PX = 56;
+// The line under the hero and its gap.
+const LINE_PX = 20;
 
 // Notes to self: the default was button.press for everything. Sent to a sensor it does
 // nothing and says so nowhere, and the pane waited two minutes for a result.
@@ -72,7 +74,8 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({
 }) => {
   const display = useEntityDisplay(entityId);
   const { locale } = useHassEnv();
-  const { w } = usePaneSize();
+  const { cls, w } = usePaneSize();
+  const narrow = w === 'narrow';
   const [open, setOpen] = useState(false);
   const command = useCommand(entityId);
   const pingSensor = useEntity(pingEntityId ?? '');
@@ -86,9 +89,9 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({
     uploadEntityId,
     windowMs: WINDOW_MS,
     rows: 1,
+    extra: cls === 'M' && !narrow ? LINE_PX : 0,
   });
   const ping = pingText(entityId, pingSensor, display.entity?.attributes.ping, locale);
-  const narrow = w === 'narrow';
   const age = display.entity ? formatAge(lastRunOf(display.entity), { locale }) : '';
   // Under 200px the header has no room for the age, and when it ran matters more
   // than the ping.
@@ -99,6 +102,10 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({
     buttonsWidth([RUN]),
     line,
   );
+
+  // At M the button leaves 40px for the week, which is a line and nothing that says what
+  // it is. The ping moves up into the header, and the chart gets its well.
+  const lifted = cls === 'M' && !narrow && !flow.trend && flow.line != null;
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   // Gone, never mapped or offline: there is nothing to run a test on.
@@ -159,13 +166,18 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({
         status={status}
         quality={status === 'stale' ? 'stale' : undefined}
         icon={icon}
-        meta={testing ? undefined : age || (flow.known ? undefined : 'Never run')}
+        meta={
+          testing
+            ? undefined
+            : [lifted && ping, age].filter(Boolean).join(', ').replace(/^p/, 'P') ||
+              (flow.known ? undefined : 'Never run')
+        }
         word={testing ? 'Testing' : undefined}
         command={shown}
         onClick={() => setOpen(true)}
         // An old result, or one that is being replaced, is not the line right now.
         primary={flow.hero(!flow.known || testing || status === 'stale')}
-        context={line ? <ContextLine>{line}</ContextLine> : undefined}
+        context={line && !lifted ? <ContextLine>{line}</ContextLine> : undefined}
         flex={flow.trend ?? flow.line}
         attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}
         footer={roomForRun ? run : undefined}

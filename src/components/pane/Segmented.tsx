@@ -49,17 +49,21 @@ export const Segmented: FC<SegmentedProps> = ({
   const [form, setForm] = useState<'row' | 'button' | 'value'>('row');
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const labels = options.map((o) => o.label).join('\n');
+  const shown = options.find((o) => o.value === (requested ?? value));
+  const says = shown?.label ?? '';
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const all = labels.split('\n');
+    // The name next to what the button says now. Measured with the longest option it was
+    // left out in half a phone, and a button that says AUTO does not say of what.
     const fit = (w: number) =>
-      setForm(segmentsFit(all, w) ? 'row' : nameFits(label, all, w) ? 'button' : 'value');
+      setForm(segmentsFit(all, w) ? 'row' : nameFits(label, says, w) ? 'button' : 'value');
     // By hand first: the observer reports after the first paint (see ListSlot).
     if (el.clientWidth > 0) fit(el.clientWidth);
     return observeSize(el, fit);
-  }, [labels, label]);
+  }, [labels, label, says]);
 
   const close = useCallback(() => {
     setAnchor(null);
@@ -69,7 +73,6 @@ export const Segmented: FC<SegmentedProps> = ({
   const pick = (next: string) => {
     if (next !== (requested ?? value)) onSelect(next);
   };
-  const shown = options.find((o) => o.value === (requested ?? value));
   const state = `${pending ? ' is-pending' : ''}${requested != null && requested !== value ? ' is-asked' : ''}`;
 
   const name = showName && (

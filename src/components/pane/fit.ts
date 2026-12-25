@@ -130,8 +130,8 @@ export function fitVocabulary(
 export interface LeadPlace {
   // Beside a pane graphic (the tank).
   graphic: boolean;
-  // A trend sits to its right in a short pane.
-  micro: boolean;
+  // Something sits to its right in a short pane: a trend (true), or a dial of so many px.
+  micro: boolean | number;
   // There is a flex column to its right in a W or L pane.
   split: boolean;
   // XL with the picture beside it (flexAtXL="side"): it has the left cell only.
@@ -152,7 +152,9 @@ export const columnsAtL = (box: PaneBox): number => (box.w >= 632 ? 2 : 1);
 export function heroRoom(box: PaneBox, place: LeadPlace): number {
   const { cls, h, w } = paneSizeFor(box.w, box.h);
   let room = box.w - 2 * INSET_X;
-  if (cls === 'S') return place.micro ? room - MICRO_W - COL_GAP : room;
+  if (cls === 'S') {
+    return place.micro ? room - (place.micro === true ? MICRO_W : place.micro) - COL_GAP : room;
+  }
   if (place.graphic) {
     room -= w === 'narrow' ? GRAPHIC_W_NARROW + 8 : (h === 'tall' ? GRAPHIC_W_TALL : GRAPHIC_W) + COL_GAP;
   }
@@ -213,6 +215,8 @@ export const TREND_MIN = 28;
 // A flex slot this tall holds a trend with its well and its numbers. Between the
 // two there is still room for a bare line.
 export const WELL_MIN = TREND_MIN + WELL_PAD + TREND_FOOT;
+// And with one line of words under it but no well: 24px of line.
+export const TREND_FOOT_MIN = 24 + TREND_FOOT;
 
 // --touch-min in px, with a mouse and with a finger.
 export const TOUCH_FINE = 32;
@@ -309,10 +313,10 @@ export function listsFigures(box: PaneBox, foot: number = 0): boolean {
 const SEGMENT_MIN = 56;
 const SEGMENTS_MAX = 4;
 
-// Does one button have room for its name next to the longest thing it can say? If
-// not, the value is what stays. 12px in from each side, 6 between, a 16px arrow.
-export const nameFits = (name: string, labels: readonly string[], width: number): boolean =>
-  capsWidth(name) + Math.max(0, ...labels.map(capsWidth)) + 24 + 12 + 16 + 2 <= width;
+// Does one button have room for its name next to what it says? If not, the value is
+// what stays. 12px in from each side, 6 between, a 16px arrow.
+export const nameFits = (name: string, value: string, width: number): boolean =>
+  capsWidth(name) + capsWidth(value) + 24 + 12 + 16 + 2 <= width;
 
 // Do these options fit beside each other in `width` px? They are all as wide as
 // the widest, so one long word can turn the row into a single button. An

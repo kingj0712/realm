@@ -14,6 +14,7 @@ import {
   WELL_MIN,
   hasTrend,
   minSpanFor,
+  rangeOf,
   readingOf,
   useListsFigures,
   useMicroFits,
@@ -147,6 +148,7 @@ export const BeehiveTile: FC<BeehiveTileProps> = ({
     windowMs: WINDOW_MS,
     format: reading.format,
     minSpan: minSpanFor(reading.unit, reading.value),
+    range: figures.some((s) => s.label === 'High') ? null : rangeOf(week, reading),
   };
   const split = cls === 'XL' && trend && tempReading && hasTrend(warmth);
   const inFlex = cls === 'M' && trend && roomForFigures && figures.length > 0;
@@ -172,7 +174,7 @@ export const BeehiveTile: FC<BeehiveTileProps> = ({
         micro={trend && roomBeside ? <TrendSlot {...trend} micro /> : undefined}
         flex={
           split ? (
-            <div className="pane-split">
+            <div className="pane-split chart-first">
               <Recorder name="Weight">
                 <TrendSlot {...trend} />
               </Recorder>
