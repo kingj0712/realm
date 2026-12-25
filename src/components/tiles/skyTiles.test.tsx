@@ -377,6 +377,21 @@ describe('CalendarTile', () => {
     expect(all('.agenda__row.is-first')).toHaveLength(2);
   });
 
+  it('has its facts in the column of the hero, and in a strip in its line', () => {
+    const at = (size: Size) => {
+      const { text, q } = mount(
+        <CalendarTile entityId="calendar.home" />,
+        [calendar({ all_events: events.map((e) => ({ ...e, location: 'Main Street' })) })],
+        { size },
+      );
+      const found = [text('.context-line'), q('.stats') != null];
+      cleanup();
+      return found;
+    };
+    expect(at(L)).toEqual(['Tomorrow 06:00', true]);
+    expect(at([1152, 104])).toEqual(['Tomorrow 06:00, Main Street', false]);
+  });
+
   it('honors max', () => {
     const { all } = mount(<CalendarTile entityId="calendar.home" max={2} />, [
       calendar({ all_events: events }),

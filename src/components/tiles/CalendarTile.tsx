@@ -113,10 +113,11 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   const split = rest.length > 0 || (coming && max !== 1);
   // Alone in its pane, the event has room for all there is to know about it.
   // All three facts or none: the place is one of them, and in a pane without the height
-  // it goes in the line.
+  // it goes in the line. Not in a strip of 12 columns either, where a fact and its value
+  // stood 450px apart.
   const listsFacts = useListsFigures();
   const roomForFacts = useRoomFor(3 * ROW_PX);
-  const listed = cls === 'M' || cls === 'T' ? !split && roomForFacts : listsFacts;
+  const listed = cls === 'M' || cls === 'T' ? !split && roomForFacts : cls !== 'W' && listsFacts;
   // An address that does not fit is left out whole, here and in the line. The sheet
   // has it.
   const where = next?.where ?? '';
