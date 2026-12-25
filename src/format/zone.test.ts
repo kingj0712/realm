@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatClock, formatDate, formatWhen, calendarDaysBetween, parseHaDate } from './time';
-import { calendarDate, dayStart, floating, isoDay, partsAt, timeAt, viewZone } from './zone';
+import { calendarDate, dayStart, floating, houseDate, isoDay, partsAt, timeAt, viewZone } from './zone';
 import { dateStateOf } from './entityDate';
 import { splitDays } from '../components/pane/stateDays';
 import { nextTarget } from '../components/tiles/countdown';
@@ -85,6 +85,17 @@ describe('zones', () => {
         utc('2026-10-04T13:45:10'),
       );
     }
+  });
+});
+
+describe('houseDate', () => {
+  it('is the day it is in the house, on the calendar of whoever looks', () => {
+    // Eight in the evening in Detroit.
+    const now = utc('2026-12-25T01:00:00');
+    const at = (house_zone?: string) => houseDate(now, { language: 'en', house_zone }).toDateString();
+    expect(at()).toBe('Thu Dec 24 2026');
+    expect(at('Asia/Tokyo')).toBe('Fri Dec 25 2026');
+    expect(at('Pacific/Honolulu')).toBe('Thu Dec 24 2026');
   });
 });
 

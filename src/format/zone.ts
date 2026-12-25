@@ -119,6 +119,12 @@ export function dayStart(ms: number, days: number = 0, locale?: FormatLocale): n
   return timeAt(zone, year, month, day + days);
 }
 
+// The same on the clock of the house, which is where a day of its meters begins.
+export function houseDate(ms: number, locale?: FormatLocale): Date {
+  const { year, month, day } = partsAt(ms, houseZone(locale));
+  return new Date(year, month, day);
+}
+
 // The day `ms` is in as a floating date, for a sheet of the calendar.
 export function calendarDate(ms: number, locale?: FormatLocale): Date {
   const { year, month, day } = partsAt(ms, viewZone(locale));

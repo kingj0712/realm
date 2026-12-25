@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetDecimalsCache } from '../../format/value';
@@ -285,6 +285,69 @@ describe('HistoryBarsTile and HeatmapTile', () => {
     const { q, text } = mount(<HistoryBarsTile entityId="sensor.meter" />, [meter]);
     expect(q('.day-bars')).toBeNull();
     expect(text('.missing-state')).toContain('No days recorded yet');
+  });
+
+  // The same two against a Home Assistant that takes its time.
+  describe('on a real install', () => {
+    const live = (rows: () => Promise<RawPoint[]>, house_zone?: string) => {
+      const store = new HassStore();
+      store.setLiveHistoryProvider(rows);
+      store.setEnv({ locale: { language: 'en', house_zone } });
+      store.syncFromLive({ [meter.entity_id]: { ...meter, attributes: { unit_of_measurement: 'kWh' } } });
+      const { container } = render(
+        <HassProvider store={store}>
+          {[<HistoryBarsTile entityId={meter.entity_id} />, <HeatmapTile entityId={meter.entity_id} />].map(
+            (tile, i) => (
+              <Pane key={i} height={L[1]}>
+                {tile}
+              </Pane>
+            ),
+          )}
+        </HassProvider>,
+      );
+      const all = (selector: string) => [...container.querySelectorAll(selector)];
+      return { all, settle: () => act(() => vi.advanceTimersByTimeAsync(0)) };
+    };
+
+    it('shows the number while the days are on their way, and never that there are none', async () => {
+      const { all, settle } = live(async () => counted);
+      expect(all('.missing-state')).toEqual([]);
+      expect(all('.hero__num')).toHaveLength(2);
+      expect(all('.context-line, .day-bars, .heat-grid, .stats')).toEqual([]);
+      await settle();
+      expect(all('.day-bars__bar')).toHaveLength(3);
+      expect(all('.heatmap-tile__cell')).toHaveLength(3);
+    });
+
+    it('says once, in their place, that they are not to be had', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { all, settle } = live(() => Promise.reject(new Error('500')));
+      await settle();
+      expect(all('.missing-state')).toEqual([]);
+      expect(all('.context-line').map((line) => line.textContent)).toEqual([
+        'History not available',
+        'History not available',
+      ]);
+    });
+
+    it('has the days of the house for somebody who looks from another zone', async () => {
+      // 20:47 on Thursday here is 10:47 on Friday in Tokyo. Its Friday began at ten here.
+      const tokyo = new Date(2026, 11, 24, 10).getTime();
+      const rows = [
+        { t: tokyo - 2 * 24 * HOUR_MS, s: '10' },
+        { t: tokyo - 24 * HOUR_MS, s: '20' },
+        { t: tokyo, s: '4' },
+      ];
+      const { all, settle } = live(async () => rows, 'Asia/Tokyo');
+      await settle();
+      const titles = all('.day-bars__col').map((col) => col.getAttribute('title'));
+      expect(titles.map((title) => title?.replace(/\.0\s/, ' '))).toEqual([
+        'Wed, Dec 23: 10 kWh',
+        'Thu, Dec 24: 20 kWh',
+        'Fri, Dec 25: 4 kWh so far',
+      ]);
+      expect(all('.day-bars__axis span').map((name) => name.textContent)).toEqual(['Wed', 'Thu', 'Fri']);
+    });
   });
 });
 

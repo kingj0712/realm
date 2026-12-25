@@ -1,12 +1,21 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { dayTitle, isAmount, summarizeDays, useDailyValues, weekdayText, type DayValue } from './dailyValues';
+import {
+  NO_HISTORY,
+  dayTitle,
+  isAmount,
+  summarizeDays,
+  useDailyValues,
+  weekdayText,
+  type DayValue,
+} from './dailyValues';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { describeMissing } from '../../format/missing';
 import { stateText } from '../../format/stateText';
 import { formatDate } from '../../format/time';
+import { floating } from '../../format/zone';
 import { joinUnitText } from '../../format/value';
 import {
   ContextLine,
@@ -55,25 +64,27 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
   const { cls, w } = usePaneSize();
   const [open, setOpen] = useState(false);
   const { locale } = env;
-  const days = useDailyValues(
+  const { phase, data } = useDailyValues(
     display.missing ? null : display.entity,
     attributeKey || undefined,
     Math.max(1, Math.round(bars)),
   );
+  const days = data ?? [];
   const reading = display.missing ? null : readingOf(display.entity, env, precision);
   const amount = display.entity ? isAmount(display.entity) : false;
   const sum = summarizeDays(days, amount);
   const format = reading?.format ?? ((v: number) => String(Math.round(v)));
+  let line = phase === 'error' ? NO_HISTORY : '';
   // One day has no average, it is the number above it.
-  const line =
-    sum && sum.count > 1 ? `Average ${format(sum.average)} ${amount ? 'a day' : `in ${sum.count} d`}` : '';
+  if (sum && sum.count > 1) line = `Average ${format(sum.average)} ${amount ? 'a day' : `in ${sum.count} d`}`;
   const roomBeside = useMicroFits(reading?.text ?? '', reading?.unit, line);
   const roomForAxis = useRoomFor(WELL_MIN);
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
   const entity = display.entity;
-  if (!sum)
+  // Not while they are on their way: the number is there already.
+  if (!sum && phase === 'ready')
     return (
       <MissingTile
         label={friendly}
@@ -85,10 +96,10 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
   const unit = reading?.unit ?? '';
   const text = reading?.text ?? stateText(entity).text;
   const chart = { days, format, unit, thresholds };
-  const drawn = sum.count > 1;
+  const drawn = sum != null && sum.count > 1;
   const under = cls === 'S' && drawn && !roomBeside;
 
-  const date = (ms: number) => formatDate(ms, { locale, year: false });
+  const date = (ms: number) => formatDate(ms, { locale: floating(locale), year: false });
   const stats: Stat[] = drawn
     ? [
         { label: 'High', value: format(sum.hi.value), unit: date(sum.hi.from) },
@@ -191,7 +202,7 @@ const DayBars: FC<DayBarsProps> = ({ days, format, unit, thresholds, average, pl
     if (slot >= LETTER_PX) return weekdayText(d.from, 'narrow', locale);
     const roomBefore = (i + 1) * slot >= DATE_PX - 6;
     return (days.length - 1 - i) % (7 * weeks) === 0 && roomBefore
-      ? formatDate(d.from, { locale, year: false })
+      ? formatDate(d.from, { locale: floating(locale), year: false })
       : '';
   };
 
