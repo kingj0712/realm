@@ -77,6 +77,9 @@ async function open(page: Page, items: Item[]) {
       JSON.stringify({ version: 5, activeTabId: 't1', tabs: [{ id: 't1', name: 'Panes', items: list }] }),
     );
   }, items);
+  // By way of an empty page: the address is the same as the last time, and then the
+  // browser stays where it is and shows the panes from before.
+  await page.goto('about:blank');
   await page.goto('/#/');
   await expect(page.locator('.grid-tile').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

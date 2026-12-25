@@ -11,7 +11,6 @@ import {
   attrText,
   isKnownState,
   useLampLead,
-  usePaneSize,
   useStateStory,
 } from '../pane';
 
@@ -32,9 +31,6 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
   const display = useEntityDisplay(entityId);
   const [open, setOpen] = useState(false);
   const lead = useLampLead();
-  // Two alarms in two halves of a phone are equal alarms. LEAK at 24px beside HIGH
-  // WATER at 20 was not, so there every one has the size the longest gets.
-  const longest = usePaneSize().w === 'narrow' ? ['High water'] : [];
 
   const isActive = (state: string) => state === alarmWhen;
   const isAlarm = !display.missing && isActive(display.entity.state);
@@ -76,8 +72,8 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
             <Annunciator status={isAlarm ? 'alarm' : 'rest'} icon={icon} />
             <StateWord
               text={text}
-              words={[REST, long, ...longest]}
-              short={{ text: isAlarm ? short : REST, words: [REST, short, ...longest] }}
+              words={[REST, long]}
+              short={{ text: isAlarm ? short : REST, words: [REST, short] }}
               active={isAlarm}
               lead={lead}
             />

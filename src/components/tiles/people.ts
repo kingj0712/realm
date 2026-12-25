@@ -14,7 +14,7 @@ import {
 } from '../../hass';
 import type { FormatLocale } from '../../format/locale';
 import { stateText } from '../../format/stateText';
-import { formatElapsed, formatSince } from '../../format/time';
+import { formatAge, formatElapsed, formatSince } from '../../format/time';
 import type { HassEntity } from '../../types';
 import {
   amountStat,
@@ -97,16 +97,22 @@ export interface Person extends ListItem {
 }
 
 // The last thing that happened, as a person would say it: "User 1 came home 5:20
-// PM". Empty when it is not known who that was.
-export function lastMove(people: readonly Person[], locale?: FormatLocale): string {
+// PM". Empty when it is not known who that was. `short` for a narrow pane and
+// something that was not today: "User 1 came home 14 h ago".
+export function lastMove(
+  people: readonly Person[],
+  locale?: FormatLocale,
+  { short = false }: { short?: boolean } = {},
+): string {
   const moved = people.filter((p) => p.since != null && !p.unknown);
   if (moved.length === 0) return '';
   const last = moved.reduce((a, b) => (b.since! > a.since! ? b : a));
-  const when = formatSince(last.since!, { locale });
+  const when = short ? formatAge(last.since!, { locale }) : formatSince(last.since!, { locale });
   if (last.home) return `${last.name} came home ${when}`;
-  return last.word === last.words.rest
-    ? `${last.name} left ${when}`
-    : `${last.name} at ${last.word} since ${when}`;
+  if (last.word === last.words.rest) return `${last.name} left ${when}`;
+  return `${last.name} at ${last.word} ${
+    short ? `for ${formatElapsed(Date.now() - last.since!, { locale })}` : `since ${when}`
+  }`;
 }
 
 export interface PeoplePlan {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DAY_MS, HOUR_MS, MINUTE_MS, type StateSegment } from '../../hass/historySeries';
 import type { HassEntity } from '../../types';
 import {
@@ -23,6 +23,10 @@ import { dueText, isLate, planTodo, readTodoPlan } from './todo';
 // listTiles.test.tsx.
 const NOW = new Date(2026, 11, 24, 18, 0).getTime();
 const en = { language: 'en', time_format: '24' } as const;
+// What happened today is written without its day, so today has to be the 24th. These
+// tests passed on that day only.
+beforeAll(() => void vi.setSystemTime(NOW));
+afterAll(() => void vi.useRealTimers());
 
 // A history from [state, hours] pairs, oldest first, ending now.
 function story(...parts: Array<[state: string, hours: number]>): StateSegment[] {
@@ -86,6 +90,14 @@ describe('people', () => {
     expect(lastMove([person('Cy'), home], en)).toBe('Ann came home 17:55');
     expect(lastMove([person('Cy')], en)).toBe('Cy left 17:00');
     expect(lastMove([home, work], en)).toBe('Bo at Work since 17:58');
+    // Not today, and in half a phone.
+    const late = { since: NOW - 14 * HOUR_MS };
+    expect(lastMove([person('Ann', { home: true, word: 'Home', ...late })], en, { short: true })).toBe(
+      'Ann came home 14 h ago',
+    );
+    expect(lastMove([person('Bo', { word: 'Work', ...late })], en, { short: true })).toBe(
+      'Bo at Work for 14 h',
+    );
     // Nobody knows when.
     expect(lastMove([person('Cy', { since: null })], en)).toBe('');
   });

@@ -200,7 +200,9 @@ test.describe('on a touch screen', () => {
       [24, -140],
     ]);
     await expect(level).toHaveText('50');
-    // On purpose.
+    // On purpose. The two scrolls have taken the handle to the edge of the screen: how
+    // far they go is not the same on every system, and on CI it was past the edge.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await swipe(page, await center(), 40, 4);
     await expect(level).not.toHaveText('50');
     await expect(page.locator('.tile-modal')).toHaveCount(0);

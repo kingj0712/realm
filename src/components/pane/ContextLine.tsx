@@ -1,4 +1,7 @@
-import type { FC } from 'react';
+import { useContext, type FC } from 'react';
+import { usePaneValue } from '../../layout/PaneContext';
+import { heroRoom, lineWidth } from './fit';
+import { LeadContext } from './leadContext';
 
 // A number in running text, with its sign, tilde, separators or colon: 61,
 // ~38, +0.3, 1,250, 14:02. (No lookbehind: Safari before 16.4 cannot parse one.)
@@ -18,8 +21,20 @@ export const NumberText: FC<{ children: string }> = ({ children }) =>
 // words by themselves.
 // Notes to self: it is derived data, not a caption. If the text would be the
 // same tomorrow, it does not belong here.
-export const ContextLine: FC<{ children: string }> = ({ children }) => (
+// - `or` is the same said shorter, for a pane the line does not fit in: "User 1 came
+//   home 14 h ago" for "User 1 came home Thu 10:46 PM".
+export const ContextLine: FC<{ children: string; or?: string }> = ({ children, or }) =>
+  or == null ? <Line>{children}</Line> : <EitherLine or={or}>{children}</EitherLine>;
+
+const Line: FC<{ children: string }> = ({ children }) => (
   <div className="context-line">
     <NumberText>{children}</NumberText>
   </div>
 );
+
+const EitherLine: FC<{ children: string; or: string }> = ({ children, or }) => {
+  const place = useContext(LeadContext);
+  // Linux rounds every letter up to a whole px, which makes a line 4% longer.
+  const fits = usePaneValue((box) => lineWidth(children) * 1.05 <= heroRoom(box, place));
+  return <Line>{fits ? children : or}</Line>;
+};

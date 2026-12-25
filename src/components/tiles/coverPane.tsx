@@ -44,6 +44,7 @@ import {
   type CommandSpec,
   type CoverAction,
 } from '../pane';
+import { COL_GAP, INSET_X, lineWidth } from '../pane/fit';
 
 const open = (position: number) => `${position}% open`;
 const VERBS: Record<CoverAction, string> = { open: 'Open', stop: 'Stop', close: 'Close' };
@@ -99,6 +100,13 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, ask, draw
   const roomForDays = useRoomInRow(DAYS_MIN, threePx);
   // Beside the window a count and its label need this much, or they are cut.
   const roomForFigures = usePaneValue((box) => box.w >= 264);
+  // And so does the line under the number. The window takes 42% of the pane, up to
+  // 136px (controls.css); in the other sizes the line has the width to itself.
+  const textPx = usePaneValue((box) =>
+    cls === 'M' || cls === 'T'
+      ? Math.floor(box.w - 2 * INSET_X - Math.min(136, box.w * 0.42) - COL_GAP)
+      : Infinity,
+  );
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
@@ -115,11 +123,19 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, ask, draw
 
   // At both ends the word says it better than the number.
   const word = !moving && wanted == null && (at === 0 || at === 100);
+  const lines = word
+    ? [story.line, `For ${story.held}`]
+    : [
+        [describe(state), story.line.charAt(0).toLowerCase() + story.line.slice(1)].filter(Boolean).join(' '),
+        story.line,
+        `For ${story.held}`,
+      ];
+  // Nothing is known about how long: then the first one is empty, or the state alone.
   const line = moving
     ? describe(state)
-    : word
-      ? story.line
-      : [describe(state), story.line.charAt(0).toLowerCase() + story.line.slice(1)].filter(Boolean).join(' ');
+    : story.held
+      ? (lines.find((text) => lineWidth(text) <= textPx) ?? lines[lines.length - 1])
+      : lines[0];
 
   const picture = (mini: boolean) => (
     <span

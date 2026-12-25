@@ -1003,7 +1003,7 @@ const initialStates: Record<string, HassEntity> = {
 
   // CurtainTile
   'cover.living_room_curtains': ent('cover.living_room_curtains', 'open', {
-    friendly_name: 'Living Curtains',
+    friendly_name: 'Curtains',
     device_class: 'curtain',
     current_position: 80,
     supported_features: 15,

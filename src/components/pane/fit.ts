@@ -100,8 +100,8 @@ export function fitForms(
 
 // One step for every word of a set, so the word does not change size when the
 // state does. Words drop two steps at most.
-export function fitWords(words: readonly string[], room: number, height: PaneHeight): Rung {
-  const start = RUNGS.indexOf(height);
+export function fitWords(words: readonly string[], room: number, from: Rung): Rung {
+  const start = RUNGS.indexOf(from);
   const steps = RUNGS.slice(start, start + 3);
   const fits = (rung: Rung) => words.every((word) => wordWidth(word, rung) <= room);
   return steps.find(fits) ?? steps[steps.length - 1];
@@ -116,11 +116,11 @@ export function fitVocabulary(
   long: readonly string[],
   short: readonly string[],
   room: number,
-  height: PaneHeight,
+  from: Rung,
 ): { rung: Rung; form: 'long' | 'short' } {
-  const rung = fitWords(long, room, height);
+  const rung = fitWords(long, room, from);
   if (short.length === 0) return { rung, form: 'long' };
-  const shortRung = fitWords(short, room, height);
+  const shortRung = fitWords(short, room, from);
   const bigger = RUNGS.indexOf(shortRung) < RUNGS.indexOf(rung);
   const cut = long.some((word) => wordWidth(word, rung) > room);
   return bigger || cut ? { rung: shortRung, form: 'short' } : { rung, form: 'long' };

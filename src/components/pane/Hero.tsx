@@ -111,12 +111,16 @@ interface StateWordProps {
 // The pane's one big word: OPEN, CLEAR, RUNNING.
 export const StateWord: FC<StateWordProps> = ({ text, words, active = false, short, lead = 0 }) => {
   const place = useContext(LeadContext);
-  const { h } = usePaneSize();
+  const { h, w } = usePaneSize();
+  // Short panes in the halves of a phone have one size of word, the one HIGH WATER
+  // fits in. Each fitted by itself, a garage that is CLOSED stood in 24px over a LEAK
+  // in 20.
+  const from = h === 'short' && w === 'narrow' ? 'min' : h;
   const set = [text, ...(words ?? [])];
   const shortSet = short ? [short.text, ...(short.words ?? [])] : [];
   // One string, so a resize re-renders the word only when the answer changes.
   const answer = usePaneValue((box) => {
-    const { rung, form } = fitVocabulary(set, shortSet, heroRoom(box, place) - lead, h);
+    const { rung, form } = fitVocabulary(set, shortSet, heroRoom(box, place) - lead, from);
     return `${rung}|${form}`;
   });
   const [rung, form] = answer.split('|');
