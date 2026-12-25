@@ -185,7 +185,10 @@ test.describe('what makes Home Assistant hang up', () => {
   test('anything else is not sent again and again', async ({ open }) => {
     await store(dashboard(['Home']));
     const desk = await open();
-    desk.expectComplaints(/WebSocket connection to|ERR_/);
+    // The second one is Home Assistant's own page, now and then: it does not catch
+    // the "Connection lost" of what it was asking for itself at that moment. It does
+    // the same with its History page open and no Realm in sight.
+    desk.expectComplaints(/WebSocket connection to|ERR_/, /^page error: Object$/);
     await desk.edit();
     await countDrops(desk);
     // Every save turns into something it cannot parse.
