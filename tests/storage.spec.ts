@@ -559,6 +559,10 @@ test.describe('two people who set up a new Realm at the same time', () => {
     await expect(foot(phone)).toContainText('This dashboard was changed on another device.');
     await expect(foot(phone)).toContainText('This would add 1 tab');
     await expect(button(phone, 'Create')).toHaveCount(0);
+    // Whoever has gone on can still change the choice.
+    await button(phone, 'Go on').click();
+    await expect(button(phone, 'Add these as well')).toBeVisible();
+    await button(phone, 'Back').click();
     await button(phone, 'Show it').click();
     await expect(foot(phone)).toHaveCount(0);
     await phone.expectTabs(names(server)!);

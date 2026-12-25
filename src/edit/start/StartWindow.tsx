@@ -82,17 +82,15 @@ export const StartWindow: FC<StartWindowProps> = ({
           <p className="ed-window__says" role="status">
             {says}
           </p>
-          {isAnother ? (
-            <button type="button" className="btn" onClick={onClose}>
-              Show it
-            </button>
-          ) : isSteps && step === 'look' ? (
+          {/* Back first, also when there is another dashboard by now: "Show it" closes the
+              window, and with it goes what was chosen. It is in the first step. */}
+          {isSteps && step === 'look' ? (
             <button type="button" className="btn" onClick={() => onStep('choose')}>
               Back
             </button>
           ) : (
             <button type="button" className="btn" onClick={onClose}>
-              Cancel
+              {isAnother ? 'Show it' : 'Cancel'}
             </button>
           )}
           <button

@@ -127,6 +127,11 @@ test('a device is dropped, gets another look, and a limit', async ({ page }) => 
   await above.press('Enter');
   expect((await fresh(page))[0].props.thresholds).toEqual({ warn: { gt: 14 } });
   await expect(settings(page).locator('.ruler__says')).toHaveText('normal now');
+  // The number of now stands under the title of the group, also at the low end of the ruler.
+  const title = settings(page).getByRole('heading', { name: 'Limits' });
+  const reading = settings(page).locator('.ruler__now');
+  const [heading, now] = [(await title.boundingBox())!, (await reading.boundingBox())!];
+  expect(now.y).toBeGreaterThanOrEqual(heading.y + heading.height);
 
   // Each of these is one step back.
   await undo(page);

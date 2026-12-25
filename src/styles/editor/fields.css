@@ -261,13 +261,15 @@
 
 /* ---- limits ---- */
 
+/* The number of now stands over its place on the ruler, on the side with room. In the box of
+   the ruler and not above it: that is where the title of the group is. */
 .ruler {
-  padding-top: 24px;
+  position: relative;
+  padding-top: var(--space-6);
 }
-/* The number of now stands over its place on the ruler, on the side with room. */
 .ruler__now {
   position: absolute;
-  bottom: calc(100% + 8px);
+  top: 0;
   display: flex;
   align-items: baseline;
   gap: var(--space-1h);
@@ -285,9 +287,6 @@
 .ruler__says {
   font: var(--type-meta);
   color: var(--on-surface-muted);
-}
-.ruler {
-  position: relative;
 }
 .ruler__track {
   position: relative;
