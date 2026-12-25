@@ -8,10 +8,12 @@ import {
   HOUR_MS,
   useEntityDisplay,
   useHassEnv,
+  useHistoryPhase,
   useHistoryPoints,
   useHistorySummary,
 } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { notAvailable } from '../../format/missing';
 import { joinUnitText } from '../../format/value';
 import {
   ContextLine,
@@ -27,11 +29,12 @@ import {
   minSpanFor,
   readingOf,
   useListsFigures,
+  useMinute,
   usePaneSize,
   useRoomFor,
   type Thresholds,
 } from '../pane';
-import { spanLabel } from '../pane/trend';
+import { DATED_MS, drawnSpan } from '../pane/trend';
 
 interface PlotTileProps {
   entityId: string;
@@ -71,6 +74,8 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
   const historyId = reading && axes ? entityId : '';
   const points = useHistoryPoints(historyId, buckets, windowMs);
   const summary = useHistorySummary(historyId, windowMs);
+  const phase = useHistoryPhase(historyId, windowMs);
+  const now = useMinute();
   const listed = useListsFigures();
   // An hour axis under a plot takes 18px. A pane dragged very low has only room
   // for the line itself.
@@ -78,7 +83,7 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
 
   if (display.missing || !reading) return <ValueTile entityId={entityId} label={label} icon={icon} />;
   if (!axes) {
-    return <SparklineTile {...{ entityId, label, icon, precision, thresholds }} points={buckets} />;
+    return <SparklineTile {...{ entityId, label, icon, precision, thresholds, windowMs }} points={buckets} />;
   }
   const entity = display.entity;
   const friendly = label ?? (entity.attributes.friendly_name as string | undefined) ?? entityId;
@@ -96,13 +101,18 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
     minSpan: minSpanFor(reading.unit, reading.value),
   };
   const range = stats.length === 0 ? dayRangeText(summary, reading) : null;
+  const drawn = hasTrend(points);
+  const span = drawnSpan(points, now, windowMs, buckets);
   const context =
-    // NumberContext talks about the last 24 hours. Another window says its own.
+    phase === 'error' ? (
+      <ContextLine>{notAvailable('History')}</ContextLine>
+    ) : // NumberContext talks about the last 24 hours. Another window says its own.
     windowMs === DAY_MS ? (
       <NumberContext entity={entity} reading={reading} figures={stats.length > 0} />
     ) : range ? (
-      <ContextLine>{`${range} in ${spanLabel(windowMs)}`}</ContextLine>
+      <ContextLine>{`${range} in ${span}`}</ContextLine>
     ) : undefined;
+  const isDated = windowMs > DATED_MS;
 
   return (
     <>
@@ -111,12 +121,18 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
         label={friendly}
         icon={icon}
         status={evaluateThresholds(reading.value, thresholds)}
+        meta={isDated && drawn && roomForAxes && !range ? span : undefined}
         onClick={() => setOpen(true)}
         primary={<Hero value={reading.text} shorter={reading.shorter} unit={reading.unit} />}
         context={context}
         flex={
-          !hasTrend(points) ? undefined : roomForAxes ? (
-            <PlotChart {...chart} unit={reading.unit} />
+          !drawn ? (
+            // Its place, for as long as it is on its way.
+            phase === 'waiting' ? (
+              <div className="plot-chart chart-first" />
+            ) : undefined
+          ) : roomForAxes ? (
+            <PlotChart {...chart} unit={reading.unit} named={isDated} />
           ) : (
             <TrendSlot {...chart} />
           )
@@ -128,6 +144,7 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
           entityId={entityId}
           title={friendly}
           pill={joinUnitText(reading.text, reading.unit)}
+          windowMs={windowMs}
           onClose={() => setOpen(false)}
         />
       )}

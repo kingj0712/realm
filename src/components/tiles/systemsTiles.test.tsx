@@ -106,6 +106,33 @@ describe('NASTile', () => {
     expect(container.textContent).not.toMatch(/undefined|NaN|--/);
   });
 
+  it('keeps the ring where it is when the month comes in', async () => {
+    const store = new HassStore();
+    let answer!: (points: RawPoint[]) => void;
+    store.setLiveHistoryProvider(() => new Promise((resolve) => (answer = resolve)));
+    store.syncFromLive({ 'sensor.nas': nas('42') });
+    const { container } = render(
+      <HassProvider store={store}>
+        <Pane initial={{ w: L[0], h: L[1] }}>
+          <NASTile entityId="sensor.nas" />
+        </Pane>
+      </HassProvider>,
+    );
+    await wait(0);
+    const body = () => container.querySelector('.tile__body')!.className;
+    const waiting = body();
+    expect(waiting).toContain('has-flex');
+    // Not "58% free" first and something else a moment later.
+    expect(container.querySelector('.ring .context-line')?.textContent?.trim()).toBe('');
+    answer(steady(30, (ago) => 42 - ago / 2));
+    await wait(0);
+    expect(container.querySelector('.trend')).not.toBeNull();
+    expect(body()).toBe(waiting);
+    // Without a capacity in TB the line has when it is full, and not the same number again.
+    expect(container.querySelector('.ring .context-line')?.textContent).toBe('Full in ~4 months');
+    expect(container.querySelector('.stats')).toBeNull();
+  });
+
   it('is a warning from 85%, and never an alarm: nobody runs for a full disk', () => {
     const at = (state: string) => mount(<NASTile entityId="sensor.nas" />, [nas(state)]);
     expect(at('84').q('.tile--ok')).not.toBeNull();

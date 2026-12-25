@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetDecimalsCache } from '../../format/value';
@@ -92,6 +92,49 @@ describe('PlotTile', () => {
     });
     expect(text('.plot-chart__span')).toBe('24 h');
     expect(container.textContent).not.toMatch(/60m/i);
+  });
+
+  const month = { 'sensor.temp': hourly(30 * 24, (h) => (h === 300 ? 70 : h === 500 ? 30 : 50)) };
+
+  it('is a month when it is made small, and says so', () => {
+    const plot = <PlotTile entityId="sensor.temp" precision={0} hours={720} />;
+    // It was the last day, without a word about it.
+    expect(mount(plot, [temp], { history: month, size: S }).text('.context-line')).toBe('H 70 L 30 in 30 d');
+    cleanup();
+    expect(mount(plot, [temp], { history: month }).text('.context-line')).toBe('H 70 L 30 in 30 d');
+  });
+
+  it('has the name of a long window in the header, and not among the numbers of the axis', () => {
+    const plot = <PlotTile entityId="sensor.temp" precision={0} hours={720} />;
+    const { q, text } = mount(plot, [temp], { history: month, size: L });
+    expect(text('.tile__meta')).toBe('30 d');
+    expect(q('.plot-chart__span')).toBeNull();
+    cleanup();
+    // As far as it goes.
+    const twelve = { 'sensor.temp': month['sensor.temp'].slice(-12 * 24) };
+    expect(mount(plot, [temp], { history: twelve, size: L }).text('.tile__meta')).toMatch(/^1[23] d$/);
+  });
+
+  it('says that its history was refused, big and small, and keeps its place until then', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const size of [S, M, L]) {
+      const store = new HassStore();
+      store.setLiveHistoryProvider(() => Promise.reject(new Error('500')));
+      store.syncFromLive({ 'sensor.temp': temp });
+      const { container } = render(
+        <HassProvider store={store}>
+          <Pane initial={{ w: size[0], h: size[1] }}>
+            <PlotTile entityId="sensor.temp" hours={720} />
+          </Pane>
+        </HassProvider>,
+      );
+      const line = () => container.querySelector('.context-line')?.textContent;
+      expect(line()).toBeUndefined();
+      expect(container.querySelector('.tile__flex') !== null).toBe(size !== S);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(line()).toBe('History not available');
+      cleanup();
+    }
   });
 
   it('says how much there is when the recorder has less', () => {

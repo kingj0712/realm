@@ -10,7 +10,8 @@ import {
 } from '../../hass';
 import { notAvailable } from '../../format/missing';
 import { Segmented, Stats, dayStats, hasTrend, minSpanFor, readingOf, type Stat } from '../pane';
-import { spanLabel } from '../pane/trend';
+import { DATED_MS, drawnSpan, spanLabel } from '../pane/trend';
+import { useMinute } from '../pane/clock';
 
 const WEEK_MS = 7 * DAY_MS;
 // A point per quarter of an hour in a day, and in anything longer as many as there are px
@@ -47,6 +48,7 @@ export const EntityHistory: FC<EntityHistoryProps> = ({ entityId, windowMs = DAY
   const points = useHistoryPoints(id, buckets, span);
   const phase = useHistoryPhase(id, span);
   const summary = useHistorySummary(id, span);
+  const now = useMinute();
   if (!reading) return null;
   const choices = stretches(windowMs);
   const drawn = hasTrend(points);
@@ -79,6 +81,8 @@ export const EntityHistory: FC<EntityHistoryProps> = ({ entityId, windowMs = DAY
           formatLimit={reading.formatLimit}
           unit={reading.unit}
           minSpan={minSpanFor(reading.unit, reading.value)}
+          // Said by the choice over it, unless there is less than that.
+          named={span > DATED_MS && drawnSpan(points, now, span, buckets) === spanLabel(span)}
         />
       ) : (
         <div className="plot-chart">

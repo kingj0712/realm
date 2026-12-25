@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetDecimalsCache } from '../../format/value';
@@ -313,13 +313,73 @@ describe('TankTile', () => {
     expect(provider).toHaveBeenCalledWith('sensor.oil', NOW - 30 * DAY_MS, NOW);
   });
 
-  it('makes no estimate from a day of it, and falls back to the limits', () => {
-    const { q } = mount(<TankTile entityId="sensor.oil" />, [oil], {
-      history: { 'sensor.oil': hourly(24, (h) => 47 + h / 24) },
-    });
-    expect(q('.context-line')).toBeNull();
-    expect(q('.range-strip')).not.toBeNull();
+  it('makes no estimate from a day of it, and has no strip beside a glass with the same marks', () => {
+    const history = { 'sensor.oil': hourly(24, (h) => 47 + h / 24) };
+    const { q, text } = mount(<TankTile entityId="sensor.oil" />, [oil], { history });
+    expect(text('.context-line')).toBe('\u22121 vs 24 h');
+    expect(q('.range-strip')).toBeNull();
     expect(q('.tile__meta')).toBeNull();
+    cleanup();
+    // A short pane has no glass.
+    const short = mount(<TankTile entityId="sensor.oil" />, [oil], { history, size: S });
+    expect(short.q('.range-strip')).not.toBeNull();
+  });
+
+  // On a real install the month comes some time after the pane.
+  const live = (rows: () => Promise<RawPoint[]>, size: [number, number]) => {
+    const store = new HassStore();
+    store.setLiveHistoryProvider(rows);
+    store.syncFromLive({ 'sensor.oil': oil });
+    const { container } = render(
+      <HassProvider store={store}>
+        <Pane initial={{ w: size[0], h: size[1] }}>
+          <TankTile entityId="sensor.oil" />
+        </Pane>
+      </HassProvider>,
+    );
+    const line = () => container.querySelector('.tile__context')?.textContent?.trim();
+    return { container, line };
+  };
+
+  it('has one line under the number from the beginning, and no strip that gives way to it', async () => {
+    for (const size of [S, L]) {
+      const { container, line } = live(async () => month['sensor.oil'], size);
+      expect(container.querySelector('.range-strip')).toBeNull();
+      expect(container.querySelector('.tile__context')).not.toBeNull();
+      expect(line()).toBe('');
+      // Its place is kept, and nothing beside it moves.
+      const chart = () => container.querySelector('.tile__flex') !== null;
+      expect(chart()).toBe(size === L);
+      await act(async () => {});
+      expect(line()).toBe('~47 days left');
+      expect(chart()).toBe(size === L);
+      cleanup();
+    }
+  });
+
+  it('says that the month was refused', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { line } = live(() => Promise.reject(new Error('500')), L);
+    await act(async () => {});
+    expect(line()).toBe('History not available');
+  });
+
+  it('opens on the month, with what it has worked out from that', () => {
+    const { q } = mount(<TankTile entityId="sensor.oil" capacity="300 gal" />, [oil], { history: month });
+    act(() => fireEvent.click(q('.tile')!));
+    const all = (selector: string) =>
+      [...document.querySelectorAll(`.tile-modal ${selector}`)].map((n) => n.textContent);
+    expect(all('[role=radio]')).toEqual(['24 h', '7 d', '30 d']);
+    expect(document.querySelector('.tile-modal [aria-checked=true]')?.textContent).toBe('30 d');
+    expect(all('.stat-cell').slice(0, 4)).toEqual([
+      'Lasts~47days',
+      'Use3.0gal/day',
+      'Low in~22days',
+      'Empty~Feb 9',
+    ]);
+    expect(all('.stat-cell')).toContain('High77');
+    act(() => fireEvent.click(document.querySelector('.tile-modal [role=radio]')!));
+    expect(all('.stat-cell')).toContain('High48');
   });
 
   it('lights its range strip at the limit too', () => {
