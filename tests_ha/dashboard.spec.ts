@@ -88,7 +88,7 @@ test('a room somebody fills in Home Assistant is there to add at once', async ({
   await moveTo('kitchen');
   try {
     // Without a reload, in the open list. They come one after the other.
-    await expect(room).toContainText('2 items');
+    await expect(room).toContainText('2 devices');
     await page.getByRole('button', { name: 'Add Kitchen', exact: true }).first().click();
     await expect(page.locator('.sel-card')).toContainText('Section, 2 panes');
     await expect(desk.status).toHaveText('Saved');
