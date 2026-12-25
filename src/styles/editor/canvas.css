@@ -26,6 +26,17 @@
   transition-timing-function: var(--ease-standard);
 }
 
+.canvas-empty {
+  margin: var(--space-6) 0;
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+  text-align: center;
+}
+/* What is brought into view stops short of the bar at the top and the dock. */
+.dashboard-canvas--editing .grid-tile {
+  scroll-margin: calc(var(--topbar-h) + var(--space-7)) 0 80px;
+}
+
 /* ---- a pane ---- */
 
 .pane-over {

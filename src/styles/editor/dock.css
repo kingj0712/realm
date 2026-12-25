@@ -197,6 +197,12 @@
   .edit-dock__asks {
     padding: var(--space-2) var(--space-1);
   }
+  /* A list of keys, on a phone. */
+  @media (pointer: coarse) {
+    .dock-btn--help {
+      display: none;
+    }
+  }
 }
 
 /* ---- the panel beside it ---- */

@@ -66,8 +66,10 @@ describe('a free place', () => {
 
   it('under the last pane lines up with it', () => {
     expect(at(hold(items, 'a', 3.4, 9.2))).toEqual([[3, 8]]);
-    // Further down there is nothing to line up with.
-    expect(at(hold(items, 'a', 3, 16))![0][1]).toBe(16);
+    // Also when it is held much further down: that would leave a band of nothing.
+    expect(at(hold(items, 'a', 3, 40))).toEqual([[3, 8]]);
+    // On an empty tab that is the top.
+    expect(at(bring([], 3, 4, 5, 12))).toEqual([[3, 0]]);
   });
 });
 

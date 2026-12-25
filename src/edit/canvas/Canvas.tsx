@@ -86,7 +86,8 @@ export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
     if (!goTo) return;
     const pane = root.current?.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(goTo.id)}"]`);
     if (!pane) return;
-    pane.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pane.scrollIntoView({ block: 'nearest', behavior: isCalm ? 'instant' : 'smooth' });
     pane.querySelector<HTMLElement>('[data-hold]')?.focus({ preventScroll: true });
   }, [goTo]);
 
@@ -195,6 +196,9 @@ export const Canvas: FC<CanvasProps> = ({ renderTile, hasPanel }) => {
       }}
     >
       <DashboardGrid items={items} editor={editor} renderTile={renderTile} />
+      {isEditing && items.length === 0 && (
+        <p className="canvas-empty">Nothing here yet. Press Add pane, or drag one in from there.</p>
+      )}
     </div>
   );
 };

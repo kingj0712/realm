@@ -76,14 +76,18 @@ const isFree = (rects: readonly Rect[], others: readonly Rect[], cols: number): 
 const over = (r: Rect, p: Point): boolean => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 
 function nearestFree(q: Question, others: readonly Piece[], lead: GridItem): LayoutChange[] | null {
-  const { at, cols, stepX, held } = q;
+  const { cols, stepX, held } = q;
+  // Under the last pane there is only more of nothing, and a band of that in the middle of
+  // a dashboard is what this happens to leave. So further down is still right under it.
+  const lowest = bottomOf(others) + lead.y - Math.min(...held.rects.map((r) => r.y));
+  const at = { x: q.at.x, y: Math.min(q.at.y, lowest) };
   const tolX = near(lead.w, FURTHEST.cols);
   const tolY = near(lead.h, FURTHEST.rows);
   const columns = new Set([0, cols, ...others.flatMap((o) => [o.x, o.x + o.w])]);
   const rows = new Set([0, ...others.flatMap((o) => [o.y, o.y + o.h])]);
   let best: LayoutChange[] | null = null;
   let least = Infinity;
-  for (let y = Math.max(0, Math.ceil(at.y - tolY)); y <= at.y + tolY; y++) {
+  for (let y = Math.max(0, Math.ceil(at.y - tolY)); y <= Math.min(at.y + tolY, lowest); y++) {
     for (let x = Math.max(0, Math.ceil(at.x - tolX)); x <= at.x + tolX; x++) {
       const cost =
         Math.abs(x - at.x) * stepX +

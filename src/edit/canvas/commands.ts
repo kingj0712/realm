@@ -86,6 +86,7 @@ export function moveSelected(direction: Direction): void {
       return;
     }
     actions.changeItems((items) => moveSection(items, header.id, before, COLS), `nudge:${header.id}`);
+    goTo(header.id);
     say(`${tileDisplayName(header)} moved ${direction}`);
     return;
   }
@@ -98,6 +99,7 @@ export function moveSelected(direction: Direction): void {
     const byId = new Map(step.rects.map((r) => [r.id, r]));
     return items.map((it) => ({ ...it, ...byId.get(it.id) }));
   }, `nudge:${selectedIds.join()}`);
+  goTo(selectedIds.at(-1)!);
   const partner = step.kind === 'swapped' ? itemOf(step.with) : undefined;
   say(partner ? `Traded places with ${tileDisplayName(partner)}` : `Moved ${direction}`);
 }
