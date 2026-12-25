@@ -13,6 +13,7 @@ import {
   callService,
   firstMessage,
   importStatistics,
+  setState,
   stateOf,
   store,
   type StatisticsHour,
@@ -217,11 +218,21 @@ test('notifications come and go, and a lock that opens is in the feed', async ({
 
   await callService('lock.unlock', { entity_id: door });
   for (const id of ['feed', 'door']) await expect(desk.tile(id)).toContainText('Front Door unlocked');
+
+  // A leak goes on until it does not, and the pane knows the difference.
+  const leak = 'binary_sensor.basement_floor_wet';
+  const [headline, line] = ['.headline', '.context-line'].map((part) => desk.tile('feed').locator(part));
+  await setState(leak, 'on');
+  await expect(headline).toContainText('Basement Floor Wet');
+  await expect(line).toContainText('Ongoing since');
+  await setState(leak, 'off');
+  await expect(desk.tile('feed').locator('[aria-label="Alarm, cleared"]')).toHaveCount(1);
+  await expect(desk.tile('feed')).not.toContainText('Ongoing since');
   await desk.shot('53-feed');
 });
 
 test('thirty days of statistics are the numbers that were put in', async ({ open }) => {
-  const [shed, meter] = ['sensor.shed_temperature', 'sensor.water_meter'];
+  const [shed, meter, solar] = ['sensor.shed_temperature', 'sensor.water_meter', 'sensor.solar_meter'];
   // Home Assistant writes the row of an hour ten seconds after its end, and calls it an
   // error when there is one already.
   const sinceTheHour = Date.now() % HOUR;
@@ -257,6 +268,17 @@ test('thirty days of statistics are the numbers that were put in', async ({ open
       return { start, state: 5000 - left + counted, sum: counted - left };
     }),
   );
+  // Nine hours of sun a day, and offline in between: no row for the night.
+  const sunny = starts.filter((start) => hourAt(start) >= 8 && hourAt(start) < 17);
+  await importStatistics(
+    solar,
+    { unit: 'kWh', unitClass: 'energy' },
+    sunny.map((start, i): StatisticsHour => ({
+      start,
+      state: 800 - sunny.length + i + 1,
+      sum: i + 1 - sunny.length,
+    })),
+  );
   // What a day has to be, from the same hours.
   const perDay = (value: (ms: number) => number) => {
     const days = new Map<string, number[]>();
@@ -271,6 +293,7 @@ test('thirty days of statistics are the numbers that were put in', async ({ open
       pane('used', 'HistoryBarsTile', { entityId: meter, bars: 28, precision: 1 }, 'XL'),
       pane('map', 'HeatmapTile', { entityId: meter }, 'XL'),
       pane('month', 'PlotTile', { entityId: shed, hours: 720, precision: 2 }, 'XL'),
+      pane('solar', 'HistoryBarsTile', { entityId: solar, bars: 28 }, 'XL'),
     ]),
   );
   const desk = await open({ height: 1100 });
@@ -292,6 +315,7 @@ test('thirty days of statistics are the numbers that were put in', async ({ open
     ['warm', bars],
     ['used', bars],
     ['map', cells],
+    ['solar', bars],
   ]) {
     await expect(desk.tile(id).locator(selector), id).toHaveCount(28);
   }
@@ -300,6 +324,7 @@ test('thirty days of statistics are the numbers that were put in', async ({ open
     warm: await shown('warm', bars),
     used: await shown('used', bars),
     map: await shown('map', cells),
+    solar: await shown('solar', bars),
   };
   // Today is not over, and the readings of the recorder have their part in it.
   for (let ago = 27; ago >= 1; ago -= 1) {
@@ -309,7 +334,14 @@ test('thirty days of statistics are the numbers that were put in', async ({ open
     expect.soft(screens.warm.get(title), `warm ${title}`).toBeCloseTo(sum(measured) / measured.length, 1);
     expect.soft(screens.used.get(title), `used ${title}`).toBeCloseTo(sum(used), 0);
     expect.soft(screens.map.get(title), `map ${title}`).toBeCloseTo(sum(used), 0);
+    expect.soft(screens.solar.get(title), `solar ${title}`).toBeCloseTo(9, 0);
   }
+  // The number is today, and the 5000 of the meter one of the figures.
+  const used = desk.tile('used');
+  const soFar = Number(await used.locator('.hero__num').innerText());
+  expect(soFar).toBeCloseTo(screens.used.get(inWords(houseDate(0)))!, 0);
+  await expect(used.locator('.tile__meta')).toHaveText('Today');
+  await expect(used.locator('.stats')).toContainText('5,000');
 
   // The month as a line: its highest and lowest hour, which no average has.
   const month = starts.filter((start) => start >= Date.now() - 30 * 24 * HOUR);
@@ -319,6 +351,14 @@ test('thirty days of statistics are the numbers that were put in', async ({ open
   await expect.poll(() => figure('Low')).toBeCloseTo(Math.min(...month.map(warm)) - 0.5, 1);
   await desk.page.waitForTimeout(500);
   await desk.shot('54-statistics');
+
+  // Behind it the same days, and today by the hour beside what is usual.
+  const window = await details(desk, 'used');
+  await expect(window.locator('.day-window__days .day-bars__col')).toHaveCount(28);
+  await expect(window.locator('.hour-bars .day-bars__col')).toHaveCount(24);
+  await expect(window.locator('.day-bars__col > .hour-bars__usual')).toHaveCount(24);
+  await desk.page.waitForTimeout(500);
+  await desk.shot('54-statistics-window');
 });
 
 test('the connection is cut and restored: nothing empties, nothing doubles', async ({ open }) => {

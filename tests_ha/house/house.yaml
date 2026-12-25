@@ -44,7 +44,7 @@ template:
         device_class: door
         state: "{{ is_state('input_boolean.cellar_door', 'on') }}"
   - sensor:
-      # Thirty days of statistics are put behind these two (live.spec.ts).
+      # Thirty days of statistics are put behind these three (live.spec.ts).
       - name: Shed temperature
         unique_id: shed_temperature
         state: '12.5'
@@ -56,6 +56,13 @@ template:
         state: '5000'
         unit_of_measurement: L
         device_class: water
+        state_class: total_increasing
+      # One that is offline every night.
+      - name: Solar meter
+        unique_id: solar_meter
+        state: '800'
+        unit_of_measurement: kWh
+        device_class: energy
         state_class: total_increasing
       - name: Line download
         unique_id: line_download

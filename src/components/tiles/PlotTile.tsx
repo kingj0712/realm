@@ -129,7 +129,7 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
           !drawn ? (
             // Its place, for as long as it is on its way.
             phase === 'waiting' ? (
-              <div className="plot-chart chart-first" />
+              <div className="chart-first" />
             ) : undefined
           ) : roomForAxes ? (
             <PlotChart {...chart} unit={reading.unit} named={isDated} />
