@@ -268,7 +268,7 @@ test.describe('pane status', () => {
       const root = document.querySelector('realm-panel')!.shadowRoot!;
       const neutral = new Set(['rgb(226, 232, 240)', 'rgb(176, 188, 208)', 'rgb(138, 150, 172)']);
       return [...root.querySelectorAll('.grid-tile .tile:not(.tile--warn, .tile--alarm)')].flatMap((tile) =>
-        [...tile.querySelectorAll('.tile__icon, .tile__label, .tile__pill, .tile__meta, .tile__tag')]
+        [...tile.querySelectorAll('.tile__icon, .tile__label, .tile__word, .tile__meta, .tile__tag')]
           .filter((el) => !neutral.has(getComputedStyle(el).color))
           .map((el) => `${tile.querySelector('.tile__label')?.textContent}: ${el.className}`),
       );

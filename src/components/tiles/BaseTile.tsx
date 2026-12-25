@@ -39,8 +39,6 @@ interface BaseTileProps {
   // The state in one word, natural case: Closed, Idle, Heating. Leave it out
   // when the hero already says it.
   word?: string;
-  // The old name of `word`. Unmigrated tiles also put counts and ages in it.
-  pill?: string;
   // Counts, measures and ages: "5 recent", "129 of 275 gal". Hidden under
   // 200px wide.
   meta?: ReactNode;
@@ -104,7 +102,8 @@ interface BaseTileProps {
   // that wants the height more than the width.
   flexAtXL?: 'under' | 'side';
 
-  // Everything an unmigrated tile draws.
+  // Instead of the slots: a body that is one thing from edge to edge. A picture, a
+  // map, running text, or a missing state.
   children?: ReactNode;
 }
 
@@ -246,8 +245,7 @@ function glyphFor(p: BaseTileProps, status: TileStatus): GlyphKind | null {
   if (p.indicator === 'body') return null;
   if (status === 'alarm' || status === 'warn') return status;
   if (p.quality === 'offline' || p.quality === 'stale') return p.quality;
-  // Tiles that have not moved to MissingTile say it with a pill.
-  if (status === 'stale' && p.quality == null) return p.pill === 'unavail' ? 'offline' : 'stale';
+  if (status === 'stale') return 'stale';
   return p.advisory ? 'advisory' : null;
 }
 
@@ -258,7 +256,6 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
     icon,
     onClick,
     word,
-    pill,
     meta,
     tag,
     quality,
@@ -304,7 +301,7 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
   const glyph = glyphFor(props, status);
   const request = command && TAGS[command.phase];
   // One indicator: a request that is out is worth more than the state word.
-  const state = request ? undefined : (word ?? pill);
+  const state = request ? undefined : word;
   return (
     <div
       className={classes.join(' ')}
@@ -336,7 +333,7 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
         {(meta != null || state || tag || request || glyph) && (
           <span className="tile__aside">
             {meta != null && <span className="tile__meta">{meta}</span>}
-            {state && <span className="tile__pill">{state}</span>}
+            {state && <span className="tile__word">{state}</span>}
             {tag && <span className="tile__tag">{tag}</span>}
             {request && <span className="tile__tag tile__tag--operator">{request}</span>}
             {glyph && <StatusGlyph kind={glyph} blinking={blinking} />}

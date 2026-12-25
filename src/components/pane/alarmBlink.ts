@@ -38,7 +38,7 @@ const showing = new Map<string, number>();
 
 const isOver = (alarm: Alarm, now: number) => alarm.clearedAt != null && now - alarm.clearedAt >= CHATTER_MS;
 
-export function isBlinking(id: string, now: number = Date.now()): boolean {
+function isBlinking(id: string, now: number = Date.now()): boolean {
   const alarm = alarms.get(id);
   // Not known yet: this is the render that is about to start it.
   return !alarm || isOver(alarm, now) || now < alarm.blinkUntil;

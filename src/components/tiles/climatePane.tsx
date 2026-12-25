@@ -1,9 +1,9 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { mdiFire, mdiSnowflake } from '@mdi/js';
 import { BaseTile } from './BaseTile';
+import { SensorPlots } from '../SensorPlots';
 import { MissingTile } from './MissingTile';
 import { Named } from './Named';
-import { PlotTile } from './PlotTile';
 import { ClimateDial, DIAL_LEAST, dialSize } from './ClimateDial';
 import { ClimateScale } from './ClimateScale';
 import {
@@ -30,7 +30,6 @@ import {
 } from '../../hass';
 import { stateText } from '../../format/stateText';
 import { formatNumber } from '../../format/value';
-import { Pane } from '../../layout/PaneContext';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
 import {
@@ -374,11 +373,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
             </>
           }
         >
-          {historyId ? (
-            <Pane className="entity-detail__chart" nominalHeight={240}>
-              <PlotTile entityId={historyId} points={60} timeRange="24h" />
-            </Pane>
-          ) : undefined}
+          {historyId ? <SensorPlots sensors={[{ entityId: historyId }]} /> : undefined}
         </EntityDetailModal>
       )}
     </>

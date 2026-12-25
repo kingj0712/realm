@@ -127,7 +127,7 @@ describe('WeatherTile', () => {
     expect(mount(tile, [bare]).text('.stats')).toContain('Wind8');
     cleanup();
     const { text, q } = mount(tile, [weather({}, 'unavailable')]);
-    expect(text('.tile__pill')).toBe('Offline');
+    expect(text('.tile__word')).toBe('Offline');
     expect(q('.hero__num')).toBeNull();
   });
 });
@@ -150,7 +150,7 @@ describe('WindCompassTile', () => {
     expect(q('.wind-dial__marker')?.getAttribute('transform')).toMatch(/^rotate\(247 /);
     expect(text('.wind-dial .hero__num')).toBe('8.4');
     expect(all('.stat-cell')).toEqual(['FromWSW247\u00b0', 'Gusts14.2mph']);
-    expect(text('.tile__pill')).toBe('Gentle breeze');
+    expect(text('.tile__word')).toBe('Gentle breeze');
   });
 
   it('draws no marker without a direction, or without a wind', () => {
@@ -204,7 +204,7 @@ describe('SunMoonTile', () => {
   });
 
   it('is a missing pane without the sun', () => {
-    expect(mount(tile).text('.tile__pill')).toBe('Not found');
+    expect(mount(tile).text('.tile__word')).toBe('Not found');
   });
 });
 
@@ -224,12 +224,12 @@ describe('CameraTile', () => {
 
   it('marks recording with a word and never with a status', () => {
     const { q, text } = mount(tile, [camera('recording', { entity_picture: '/p.jpg' })]);
-    expect(text('.tile__pill')).toBe('Recording');
+    expect(text('.tile__word')).toBe('Recording');
     calm(q);
   });
 
   it('says nothing about a camera at rest', () => {
-    expect(mount(tile, [camera('idle', { entity_picture: '/p.jpg' })]).q('.tile__pill')).toBeNull();
+    expect(mount(tile, [camera('idle', { entity_picture: '/p.jpg' })]).q('.tile__word')).toBeNull();
   });
 
   it('prints the time of the picture once there is one, and drops it when it fails', () => {
@@ -276,7 +276,7 @@ describe('CalendarTile', () => {
     const { text, all } = mount(<CalendarTile entityId="calendar.home" />, [
       calendar({ all_events: events }),
     ]);
-    expect(text('.agenda__title')).toBe('Event 1');
+    expect(text('.headline')).toBe('Event 1');
     expect(text('.context-line')).toBe('Tomorrow 06:00');
     expect(all('.agenda__day')).toEqual(['Sat', 'Sat', 'Sun']);
     expect(all('.agenda__row.is-first')).toHaveLength(2);
@@ -292,10 +292,10 @@ describe('CalendarTile', () => {
   it('is quiet when nothing is planned, and says so when it is offline', () => {
     const empty = mount(<CalendarTile entityId="calendar.home" />, [calendar({}, 'off')]);
     expect(empty.text('.missing-state__line')).toBe('No upcoming events');
-    expect(empty.q('.tile__pill')).toBeNull();
+    expect(empty.q('.tile__word')).toBeNull();
     cleanup();
     const off = mount(<CalendarTile entityId="calendar.home" />, [calendar({}, 'unavailable')]);
-    expect(off.text('.tile__pill')).toBe('Offline');
+    expect(off.text('.tile__word')).toBe('Offline');
   });
 
   it('tells all it knows about a single event', () => {
@@ -330,7 +330,7 @@ describe('CountdownTile', () => {
   it('asks for a date when it has none, and names a gone entity', () => {
     expect(mount(<CountdownTile label="Trip" />).text('.missing-state__line')).toBe('No date set');
     cleanup();
-    expect(mount(<CountdownTile entityId="sensor.trip" />).text('.tile__pill')).toBe('Not found');
+    expect(mount(<CountdownTile entityId="sensor.trip" />).text('.tile__word')).toBe('Not found');
     cleanup();
     expect(mount(<CountdownTile targetIso="soon" />).text('.missing-state__line')).toBe('soon is not a date');
   });
@@ -385,7 +385,7 @@ describe('MailboxTile', () => {
     const { text, q } = mount(tile, [box({ packages: 0, mail: 0, last_delivery: old }, '0')]);
     expect(text('.hero-word')).toBe('Empty');
     expect(text('.context-line')).toBe('Last delivery Tue 13:47');
-    expect(q('.tile__pill')).toBeNull();
+    expect(q('.tile__word')).toBeNull();
   });
 
   it('lists the earlier deliveries of the week, and nothing without a history', () => {
@@ -459,7 +459,7 @@ describe('WeatherRadarTile', () => {
   it('frames the map, and asks for one in words when there is none', () => {
     const { q, text } = mount(<WeatherRadarTile iframeUrl="https://example.com/map" label="Radar" />);
     expect(q('iframe')?.getAttribute('title')).toBe('Radar');
-    expect(text('.tile__pill')).toBe('');
+    expect(text('.tile__word')).toBe('');
     cleanup();
     const empty = mount(<WeatherRadarTile iframeUrl=" " />);
     expect(empty.q('iframe')).toBeNull();

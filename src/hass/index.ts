@@ -20,5 +20,5 @@ export {
   type StateSegment,
 } from './historySeries';
 export { createLiveHistoryProvider } from './liveHistory';
-export { getEntityDisplayState, type EntityDisplayKind, type EntityDisplayState } from './entityDisplayState';
+export { getEntityDisplayState, type EntityDisplayState } from './entityDisplayState';
 export { useEntityDisplay } from './useEntityDisplay';

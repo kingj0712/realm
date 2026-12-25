@@ -163,7 +163,7 @@ describe('ValueTile', () => {
   it('shows a not-found pane, with the id, when the entity does not exist', () => {
     const { q } = mount(<ValueTile entityId="sensor.outdoor_humidity" label="Humidity" />);
     expect(q('.tile__label')?.textContent).toBe('Humidity');
-    expect(q('.tile__pill')?.textContent).toBe('Not found');
+    expect(q('.tile__word')?.textContent).toBe('Not found');
     expect(q('.missing-state__line')?.textContent).toBe('sensor.outdoor_humidity is missing');
     expect(q('.missing-state__action')?.textContent).toBe('Remap');
     expect(q('.hero__num')).toBeNull();
@@ -176,7 +176,7 @@ describe('ValueTile', () => {
     offline.last_changed = new Date(2026, 11, 24, 14, 2).toISOString();
     const { q } = mount(<ValueTile entityId="sensor.outdoor_temperature" />, [offline]);
     expect(q('.tile')?.classList.contains('tile--stale')).toBe(true);
-    expect(q('.tile__pill')?.textContent).toBe('Offline');
+    expect(q('.tile__word')?.textContent).toBe('Offline');
     expect(q('.tile__label')?.textContent).toBe('Outdoor');
     expect(q('.missing-state__line')?.textContent).toBe('Offline since 14:02');
   });
@@ -188,7 +188,7 @@ describe('ValueTile', () => {
     cleanup();
     const second = mount(<ValueTile entityId="" label="New pane" />);
     expect(second.q('.missing-state')?.getAttribute('data-missing')).toBe('no-entity');
-    expect(second.q('.tile__pill')).toBeNull();
+    expect(second.q('.tile__word')).toBeNull();
     expect(second.q('.missing-state__action')?.textContent).toBe('Choose device');
   });
 
@@ -255,7 +255,7 @@ describe('StatusTile', () => {
       door('unavailable'),
     ]);
     expect(q('.hero-word')).toBeNull();
-    expect(q('.tile__pill')?.textContent).toBe('Offline');
+    expect(q('.tile__word')?.textContent).toBe('Offline');
     // A garage door guards the house, so losing it is a warning.
     expect(q('.tile')?.classList.contains('tile--warn')).toBe(true);
   });
@@ -293,7 +293,7 @@ describe('AlarmTile', () => {
     expect(q('.hero-word')).toBeNull();
     expect(q('.tile')?.classList.contains('tile--warn')).toBe(true);
     expect(q('.tile')?.classList.contains('tile--ok')).toBe(false);
-    expect(q('.tile__pill')?.textContent).toBe('Offline');
+    expect(q('.tile__word')?.textContent).toBe('Offline');
     expect(q('.missing-state__line')?.textContent).toBe('Offline since 14:02');
   });
 
@@ -320,7 +320,7 @@ describe('AlarmTile', () => {
     const { q, container } = mount(<AlarmTile entityId="binary_sensor.gone" label="Leak" />);
     expect(container.textContent).not.toContain('n/a');
     expect(container.textContent).not.toContain('unavail');
-    expect(q('.tile__pill')?.textContent).toBe('Not found');
+    expect(q('.tile__word')?.textContent).toBe('Not found');
     expect(q('.missing-state__line')?.textContent).toBe('binary_sensor.gone is missing');
   });
 });
@@ -442,18 +442,18 @@ describe('SpeedTestTile', () => {
     const { q } = mount(<SpeedTestTile entityId="sensor.speedtest" />, [
       speedtest({ download: 942.1, upload: 35.8, last_run: hoursAgo(24 * 30) }, 'running'),
     ]);
-    expect(q('.tile__pill')?.textContent).toBe('Testing');
+    expect(q('.tile__word')?.textContent).toBe('Testing');
     expect(q('.tile')?.classList.contains('tile--info')).toBe(true);
   });
 
   it('shows a missing pane with a rows ghost when the entity is gone or offline', () => {
     const gone = mount(<SpeedTestTile entityId="sensor.speedtest" />);
-    expect(gone.q('.tile__pill')?.textContent).toBe('Not found');
+    expect(gone.q('.tile__word')?.textContent).toBe('Not found');
     expect(gone.q('.missing-state__ghost--rows')).not.toBeNull();
     expect(gone.container.textContent).not.toContain('n/a');
     cleanup();
     const offline = mount(<SpeedTestTile entityId="sensor.speedtest" />, [speedtest({}, 'unavailable')]);
-    expect(offline.q('.tile__pill')?.textContent).toBe('Offline');
+    expect(offline.q('.tile__word')?.textContent).toBe('Offline');
     expect(offline.q('.hero-parts')).toBeNull();
     // Nothing to press when there is nothing to run the test on.
     expect(offline.q('.btn')).toBeNull();

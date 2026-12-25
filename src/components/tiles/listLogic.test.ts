@@ -15,7 +15,7 @@ import { fitTable, tableOf, type TableCell } from './areaTable';
 import { byDay, isDay, lastDay, type FeedEvent } from './feed';
 import { homeStats, lastMove, planPeople, readPeoplePlan, stayedPut, type Person } from './people';
 import { planMetrics, readMetricPlan } from './metrics';
-import { asManyAsFit } from './statusList';
+import { fitLine } from '../pane/fitLine';
 import { dueText, isLate, planTodo, readTasks, readTodoPlan, type TodoItem } from './todo';
 
 // The arithmetic of the list panes. What the panes themselves say is in
@@ -241,11 +241,11 @@ describe('to do', () => {
   });
 
   it('names as many as fit, whole', () => {
-    expect(asManyAsFit(['Trash', 'Lawn'], 200)).toBe('Trash, Lawn');
-    expect(asManyAsFit(['Take out trash', 'Mow the lawn', 'Order propane'], 150)).toBe(
+    expect(fitLine(['Trash', 'Lawn'], 200, { more: true })).toBe('Trash, Lawn');
+    expect(fitLine(['Take out trash', 'Mow the lawn', 'Order propane'], 150, { more: true })).toBe(
       'Take out trash, +2 more',
     );
-    expect(asManyAsFit([], 100)).toBe('');
+    expect(fitLine([], 100, { more: true })).toBe('');
   });
 });
 

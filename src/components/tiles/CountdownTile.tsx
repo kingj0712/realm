@@ -7,7 +7,7 @@ import { formatClock, formatDate, formatDuration } from '../../format/time';
 import { ContextLine, Hero, StateWord, usePaneValue } from '../pane';
 import { heroRoom } from '../pane/fit';
 import { clockText, nextTarget, timeLeft, type Repeat, type TimeLeft } from './countdown';
-import { fitLine } from './fitLine';
+import { fitLine } from '../pane/fitLine';
 import { SpanHero } from './SpanHero';
 import { useTime } from './useTime';
 import { WeekGrid } from './WeekGrid';

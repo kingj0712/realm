@@ -1,7 +1,7 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { factLine, pingText, useThroughput } from './throughput';
+import { factLine, pingText, speedPlots, useThroughput } from './throughput';
 import { DAY_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
@@ -162,6 +162,8 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({
           title={friendly}
           pill={testing ? 'Testing' : age}
           controls={run}
+          // A test every few hours: a day of them is no picture yet.
+          plots={{ sensors: speedPlots(downloadEntityId, uploadEntityId, pingEntityId), hours: 7 * 24 }}
           onClose={() => setOpen(false)}
         />
       )}

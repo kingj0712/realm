@@ -371,10 +371,3 @@ export function formatElapsed(ms: number, opts: { locale?: FormatLocale } = {}):
   if (total < 24 * 60) return amount(Math.floor(total / 60), 'hour', locale);
   return amount(Math.floor(total / (24 * 60)), 'day', locale);
 }
-
-// "48 min left". In another language the word is dropped and the duration
-// stands alone, which is better than an English word in a translated pane.
-export function formatRemaining(ms: number, opts: { locale?: FormatLocale } = {}): string {
-  const text = formatDuration(ms, opts);
-  return isEnglish(opts.locale) ? `${text} left` : text;
-}

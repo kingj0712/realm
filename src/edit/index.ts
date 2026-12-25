@@ -14,4 +14,4 @@ export { findEntityIds, replaceEntityIds, looksLikeEntityId, tallyEntityUsage } 
 export { SAMPLE_LAYOUTS, type SampleLayout } from './sampleLayouts';
 export { TILE_REGISTRY, TILE_BY_TYPE, TILE_CATEGORIES } from './tileRegistry';
 export { ICON_LIBRARY, ICON_NAMES, resolveIcon } from './iconLookup';
-export type { LayoutItem, DashboardLayout, TileMeta, PropDescriptor, PropsSchema } from './types';
+export type { LayoutItem, TileMeta, PropDescriptor, PropsSchema } from './types';

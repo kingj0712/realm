@@ -77,7 +77,8 @@ describe('days from a list', () => {
 
   it('takes the newest ones, and nothing from something that is no list', () => {
     expect(daysFromList([1, 2, 3, 4], NOW, 2).map((d) => d.value)).toEqual([3, 4]);
-    for (const raw of [5, 'abc', { a: 1 }, null, undefined]) expect(daysFromList(raw, NOW, 7)).toEqual([]);
+    for (const raw of [5, 'abc', { 0: 22, length: 1 }, null, undefined, true])
+      expect(daysFromList(raw, NOW, 7)).toEqual([]);
   });
 });
 

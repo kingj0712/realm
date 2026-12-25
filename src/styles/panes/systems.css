@@ -57,40 +57,6 @@
 
 /* ---- ring ------------------------------------------------------------------- */
 
-/* The ring of the donut pane (Ring.tsx, charts.css). Notes to self: the same block is
-   on the charts branch. When both are merged, one copy is enough. */
-.ring {
-  position: relative;
-  flex: none;
-}
-.ring__svg {
-  display: block;
-  overflow: visible;
-}
-.ring__center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.ring__center .unit {
-  --unit-size: var(--unit-regular);
-}
-.ring__center > .unit {
-  margin-left: 0;
-}
-/* The line hangs under the number and does not push it off the center. */
-.ring__center > .context-line {
-  height: 0;
-  overflow: visible;
-}
-/* Beside a short pane's number it needs its own width and no more. */
-.pane[data-pane='S'] .tile__body--slots:has(> .tile__micro > .ring) {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
 /* A ring and what goes with it, side by side: the ring is as tall as the pane, and
    its figures start on its left edge's line, not centered in what is left. */
 .ring-side {

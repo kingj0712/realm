@@ -3,6 +3,7 @@ import { mdiMinus, mdiPlus } from '@mdi/js';
 import { Icon } from '../Icon';
 import { Digits } from './Digits';
 import type { Setpoint } from './setpoint';
+import { Unit } from './Unit';
 
 interface StepperProps {
   // What it sets: Target, Speed.
@@ -46,7 +47,7 @@ export const Stepper: FC<StepperProps> = ({
       {text != null && (
         <span className={`stepper__value${setpoint.asked ? ' is-asked' : ''}`} aria-live="polite">
           <Digits>{text}</Digits>
-          {unit && <span className={unit === '%' ? 'unit unit--tight' : 'unit'}>{unit}</span>}
+          <Unit>{unit}</Unit>
         </span>
       )}
       {button(1, setpoint.canRaise)}

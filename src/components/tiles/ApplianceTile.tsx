@@ -2,7 +2,6 @@ import { useState, type FC, type ReactNode } from 'react';
 import { mdiFridge, mdiSnowflake } from '@mdi/js';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { Ring } from './Ring';
 import { RingSide, useRingRoom } from './ringSide';
 import { leftParts, phaseOf, programOf, readCycle } from './cycle';
 import { MINUTE_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
@@ -31,6 +30,7 @@ import {
   useStateWindow,
   type Stat,
   type StripTone,
+  Ring,
 } from '../pane';
 
 interface ApplianceTileProps {

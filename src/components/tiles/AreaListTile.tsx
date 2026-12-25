@@ -407,7 +407,8 @@ export const AreaListTile: FC<AreaListTileProps> = ({ label, icon, pill, rows = 
         label={label}
         status={status}
         icon={hero ? undefined : icon}
-        indicator={hero ? 'body' : 'header'}
+        // The mark goes in the header: the word under it is about the lights, and what
+        // is past its limit is some room's temperature.
         word={pill ?? (hero ? undefined : summary?.text)}
         meta={!pill && !summary ? line : undefined}
         operable={toggles.length > 0}
@@ -415,10 +416,7 @@ export const AreaListTile: FC<AreaListTileProps> = ({ label, icon, pill, rows = 
         primary={
           hero && summary ? (
             <>
-              <Annunciator
-                status={status === 'alarm' || status === 'warn' ? status : summary.active ? 'active' : 'rest'}
-                icon={icon}
-              />
+              <Annunciator status={summary.active ? 'active' : 'rest'} icon={icon} />
               <StateWord
                 text={summary.text}
                 words={summary.words}

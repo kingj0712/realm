@@ -37,7 +37,9 @@ interface PlotTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
-  precision?: number;
+  // Decimals, 1 when left out. null = as many as the sensor's other panes show
+  // (format/value.ts).
+  precision?: number | null;
   // How many points the line is drawn with: the window cut into that many
   // averages.
   points?: number;
@@ -54,7 +56,8 @@ interface PlotTileProps {
 // pointer. The number and its line come first, as in every pane; the chart gets
 // all the rest, and at XL the full width.
 export const PlotTile: FC<PlotTileProps> = (props) => {
-  const { entityId, label, icon, precision = 1, points: buckets = 60, hours = 24, thresholds } = props;
+  const { entityId, label, icon, points: buckets = 60, hours = 24, thresholds } = props;
+  const precision = props.precision === undefined ? 1 : (props.precision ?? undefined);
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
   const { cls, w } = usePaneSize();

@@ -151,7 +151,7 @@ describe('PresenceListTile', () => {
 
   it('says where in words next to the faces of a short pane too', () => {
     const { all, text } = mount(<PresenceListTile personIds={ids} />, two, { size: S });
-    expect(text('.tile__pill')).toBe('1 home');
+    expect(text('.tile__word')).toBe('1 home');
     expect(all('.faces__one .sr-only')).toEqual(['Home', 'Work', 'Not found']);
   });
 
@@ -314,7 +314,7 @@ describe('NotificationFeedTile', () => {
     expect(text('.context-line')).toBe('12 min ago');
     expect(all('.feed__text')).toEqual(['Basement water leak', 'Dryer finished']);
     expect(all('.feed__day')).toEqual(['Yesterday']);
-    expect(text('.tile__pill')).toBe('1 alarm');
+    expect(text('.tile__word')).toBe('1 alarm');
     // A log is not an alarm: it does not know whether the leak is still there.
     expect(q('.tile')!.className).toContain('tile--idle');
   });
@@ -323,7 +323,7 @@ describe('NotificationFeedTile', () => {
     const { text, q } = mount(<NotificationFeedTile entityId="sensor.log" />, [log(items.slice(2))]);
     expect(text('.headline')).toBe('Basement water leak');
     expect(q('.headline__glyph [aria-label="Alarm"]')).not.toBeNull();
-    expect(text('.tile__pill')).toBe('');
+    expect(text('.tile__word')).toBe('');
   });
 
   it('keeps to the most it was asked for', () => {
@@ -438,7 +438,7 @@ describe('MultiMetricTile', () => {
       boiler,
     );
     expect(q('.tile')!.className).toContain('tile--idle');
-    expect(text('.tile__pill')).toBe('Firing');
+    expect(text('.tile__word')).toBe('Firing');
   });
 
   it('gives a high and a low only for a day it knows', () => {

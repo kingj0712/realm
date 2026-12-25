@@ -1,5 +1,6 @@
 import { useContext, type FC } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
+import { isTightUnit } from '../../format/value';
 import { Digits } from './Digits';
 import { fitForms, fitVocabulary, heroRoom, microFits, numeralWidth, wordWidth, type Rung } from './fit';
 import { LeadContext } from './leadContext';
@@ -10,7 +11,7 @@ const DEGREES = new Set(['\u00b0', '\u00b0F', '\u00b0C']);
 // line the way a thermostat prints them, everything else is on the baseline.
 function unitClasses(unit: string): string {
   if (DEGREES.has(unit)) return 'unit unit--deg';
-  return unit === '%' ? 'unit unit--tight' : 'unit';
+  return isTightUnit(unit) ? 'unit unit--tight' : 'unit';
 }
 
 interface HeroProps {

@@ -3,7 +3,8 @@
 import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
 import type { GlyphKind } from '../pane';
-import { FRAME, FRAME_SHORT, GROUP_GAP, NUMERAL_PX, lineWidth, roomUnderLead } from '../pane/fit';
+import { fitLine } from '../pane/fitLine';
+import { FRAME, FRAME_SHORT, GROUP_GAP, NUMERAL_PX, roomUnderLead } from '../pane/fit';
 
 export interface ListItem {
   id: string;
@@ -75,24 +76,14 @@ export function rollUp(items: readonly ListItem[]): RollUp {
   };
 }
 
-// As many of these as fit in one context line of `room` px, whole, and then how
-// many more: "Take out trash, Mow lawn, +1 more". Not even one fits: it ends in an
-// ellipsis, like any name.
-export function asManyAsFit(all: readonly string[], room: number): string {
-  for (let n = all.length; n > 0; n -= 1) {
-    const left = all.length - n;
-    const text = all.slice(0, n).join(', ') + (left > 0 ? `, +${left} more` : '');
-    if (lineWidth(text) <= room) return text;
-  }
-  return all[0] ?? '';
-}
-
 // Which ones, for a pane with no room for rows: "Front 4 min, Patio 35 min".
 export function whichOnes(items: readonly ListItem[], room: number): string {
   const noted = items.filter((i) => i.active);
   const silent = items.filter((i) => i.unknown);
   const say = (i: ListItem) => (i.held ? `${i.name} ${i.held}` : i.name);
-  return asManyAsFit([...noted.map(say), ...silent.map((i) => `${i.name} ${lower(i.word)}`)], room);
+  return fitLine([...noted.map(say), ...silent.map((i) => `${i.name} ${lower(i.word)}`)], room, {
+    more: true,
+  });
 }
 
 export interface ListPlan {

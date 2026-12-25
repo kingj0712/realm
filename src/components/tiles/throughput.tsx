@@ -1,3 +1,4 @@
+import type { SensorPlot } from '../SensorPlots';
 import type { ReactNode } from 'react';
 import { mdiArrowDown, mdiArrowUp } from '@mdi/js';
 import {
@@ -191,3 +192,11 @@ export function factLine(unit: string, facts: ReadonlyArray<string | null | unde
   const line = facts.filter((s) => s).join(', ');
   return unit ? [unit, line].filter((s) => s).join(', ') : line.charAt(0).toUpperCase() + line.slice(1);
 }
+
+// The sensors of a connection, as many as it has, for the detail window.
+export const speedPlots = (down?: string, up?: string, ping?: string): SensorPlot[] =>
+  [
+    { entityId: down, label: 'Download' },
+    { entityId: up, label: 'Upload' },
+    { entityId: ping, label: 'Ping' },
+  ].flatMap(({ entityId, label }) => (entityId ? [{ entityId, label }] : []));

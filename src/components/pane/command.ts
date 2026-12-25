@@ -48,16 +48,16 @@ export interface CommandView {
   readonly reason?: string;
 }
 
-export const PENDING_AFTER_MS = 1000;
-export const CONFIRMED_MS = 600;
-export const DELIVERED_MS = 2000;
-export const FAILED_MS = 10_000;
+const PENDING_AFTER_MS = 1000;
+const CONFIRMED_MS = 600;
+const DELIVERED_MS = 2000;
+const FAILED_MS = 10_000;
 
 // How long a device gets to report. A garage door takes its time.
 const TIMEOUT_MS = 10_000;
 const SLOW: Record<string, number> = { cover: 60_000, valve: 60_000, lock: 45_000, vacuum: 45_000 };
 
-export const IDLE: CommandView = Object.freeze({ phase: 'idle' });
+const IDLE: CommandView = Object.freeze({ phase: 'idle' });
 
 const sentByPane = new WeakSet<object>();
 

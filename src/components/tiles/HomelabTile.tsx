@@ -31,6 +31,7 @@ import {
   useMinute,
   usePaneValue,
   type Reading,
+  Unit,
 } from '../pane';
 import { FRAME, FRAME_SHORT, INSET_X } from '../pane/fit';
 
@@ -245,7 +246,7 @@ const HostView: FC<HostViewProps> = ({ host, form, metrics, trendPx = 0, beside 
                 <span className="host__pair-name">{NAMES[l.key]}</span>
                 <span className="host__pair-value">
                   {l.reading.text}
-                  <span className="unit unit--tight">%</span>
+                  <Unit>%</Unit>
                 </span>
               </span>
               <LoadMeter load={l} as="bar" />

@@ -24,7 +24,7 @@ import { heroRoom, numeralWidth } from '../pane/fit';
 import { compassPoint } from './windMath';
 import { FORECAST_MIN, Forecast } from './Forecast';
 import { readForecast, type ForecastDay } from './forecastDays';
-import { fitLine } from './fitLine';
+import { fitLine } from '../pane/fitLine';
 import { HeroNote, useNoteFits } from './HeroNote';
 import { WeatherGlyph } from './WeatherGlyph';
 
@@ -35,7 +35,7 @@ interface WeatherTileProps {
 }
 
 // The secondary figures, the most asked for first. The units always come from
-// the entity: guessing mph for a metric install, or calling an inHg reading PSI,
+// the entity: guessing mph for a metric install, or calling an inHg reading psi,
 // is worse than showing no unit.
 function weatherStats(entity: HassEntity, format: (id: string, v: number, unit?: string) => string): Stat[] {
   const { attributes } = entity;

@@ -710,40 +710,6 @@
   color: var(--on-surface-muted);
 }
 
-/* ---- ring ------------------------------------------------------------------- */
-
-.ring {
-  position: relative;
-  flex: none;
-}
-.ring__svg {
-  display: block;
-  overflow: visible;
-}
-.ring__center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.ring__center .unit {
-  --unit-size: var(--unit-regular);
-}
-.ring__center > .unit {
-  margin-left: 0;
-}
-/* The line hangs under the number and does not push it off the center. */
-.ring__center > .context-line {
-  height: 0;
-  overflow: visible;
-}
-/* Beside a short pane's number it needs its own width and no more. */
-.pane[data-pane='S'] .tile__body--slots:has(> .tile__micro > .ring) {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
 /* ---- bar --------------------------------------------------------------------- */
 
 .level-strip {

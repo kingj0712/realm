@@ -92,9 +92,9 @@ describe('BaseTile status', () => {
   };
 
   it.each(['ok', 'info', 'idle'] as const)('draws no mark on a normal pane (%s)', (status) => {
-    const q = draw(status, { pill: 'Closed' });
+    const q = draw(status, { word: 'Closed' });
     expect(q('.status-glyph')).toBeNull();
-    expect(q('.tile__pill')?.textContent).toBe('Closed');
+    expect(q('.tile__word')?.textContent).toBe('Closed');
   });
 
   it('marks a warning and an alarm with a shape that has a name', () => {
@@ -113,10 +113,10 @@ describe('BaseTile status', () => {
     expect(draw('alarm', { indicator: 'body' })('.status-glyph')).toBeNull();
   });
 
-  it('reads the old "unavail" pill as offline and any other stale pane as old', () => {
-    expect(draw('stale', { pill: 'unavail' })('.status-glyph--offline')).not.toBeNull();
+  it('marks an offline pane as offline and any other stale pane as old', () => {
+    expect(draw('stale', { quality: 'offline' })('.status-glyph--offline')).not.toBeNull();
     cleanup();
-    expect(draw('stale', { pill: '7 mo ago' })('.status-glyph--stale')).not.toBeNull();
+    expect(draw('stale', { word: '7 mo ago' })('.status-glyph--stale')).not.toBeNull();
   });
 
   it('shows a notice without calling the pane abnormal', () => {
@@ -316,8 +316,8 @@ describe('BaseTile slots', () => {
     expect(shown(336, 104, { ...dial, attrs: undefined })).toEqual(['lead']);
   });
 
-  it('still draws children the old way when there is no primary', () => {
-    const { container } = render(<BaseTile label="Old">body</BaseTile>);
+  it('draws children edge to edge when there is no primary', () => {
+    const { container } = render(<BaseTile label="Radar">body</BaseTile>);
     expect(container.querySelector('.tile__body')?.textContent).toBe('body');
     expect(container.querySelector('.tile__body--slots')).toBeNull();
   });
@@ -372,7 +372,7 @@ describe('BaseTile with controls', () => {
     const read = (command: CommandView) => {
       const { container } = mount(command);
       const text = (s: string) => container.querySelector(s)?.textContent ?? null;
-      const found = [text('.context-line'), text('.tile__tag'), text('.tile__pill')];
+      const found = [text('.context-line'), text('.tile__tag'), text('.tile__word')];
       cleanup();
       return found;
     };

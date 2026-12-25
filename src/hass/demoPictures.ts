@@ -38,8 +38,8 @@ export const FRONT_PORCH = frame(
     `<path d="M486 186V214" stroke="#22262a" stroke-width="5"/><path d="M474 176Q474 168 482 168H500V188H474Z" fill="#c3c8cc"/>` +
     `<g fill="#3c4247"><ellipse cx="236" cy="300" rx="34" ry="24"/><ellipse cx="204" cy="318" rx="30" ry="22"/><ellipse cx="478" cy="300" rx="34" ry="24"/><ellipse cx="512" cy="318" rx="32" ry="22"/></g>` +
     `<path d="M0 318H640V360H0Z" fill="#9aa0a5"/><path d="M0 331H640M0 345H640" stroke="#777d83" stroke-width="2"/>` +
-    `<g fill="#c9ced2"><path d="M0 0H18V360H0Z"/><path d="M622 0H640V360H622Z"/><path d="M18 262H112V270H18ZM528 262H622V270H528Z"/><path d="M106 262H112V318H106ZM528 262H534V318H528Z"/></g>` +
-    `<path d="M36 270V318M58 270V318M80 270V318M560 270V318M582 270V318M604 270V318" stroke="#b4babf" stroke-width="5"/>`,
+    `<g fill="#c9ced2"><path d="M0 262H112V270H0ZM528 262H640V270H528Z"/><path d="M106 262H112V318H106ZM528 262H534V318H528Z"/></g>` +
+    `<path d="M14 270V318M36 270V318M58 270V318M80 270V318M560 270V318M582 270V318M604 270V318M626 270V318" stroke="#b4babf" stroke-width="5"/>`,
 );
 
 // Over the back garden: the fence, a shed, raised beds and a fire pit.

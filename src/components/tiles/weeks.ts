@@ -30,12 +30,12 @@ export function firstWeekday(locale: FormatLocale | undefined): number {
 const addDays = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
 
 // The first day of the week `d` is in.
-export function weekStart(d: Date, first: number): Date {
+function weekStart(d: Date, first: number): Date {
   return addDays(d, -((d.getDay() - first + 7) % 7));
 }
 
 // `weeks` weeks of seven dates, starting with the week of `from`.
-export function weeksFrom(from: Date, weeks: number, first: number): Date[][] {
+function weeksFrom(from: Date, weeks: number, first: number): Date[][] {
   const start = weekStart(from, first);
   return Array.from({ length: weeks }, (_, w) =>
     Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)),

@@ -19,7 +19,7 @@ export type Rung = 'tall' | 'regular' | 'short' | 'min';
 const RUNGS: readonly Rung[] = ['tall', 'regular', 'short', 'min'];
 export const NUMERAL_PX: Record<Rung, number> = { tall: 56, regular: 44, short: 32, min: 20 };
 // A caps word at 600 is far heavier than a numeral, so it sits a step lower.
-export const WORD_PX: Record<Rung, number> = { tall: 44, regular: 32, short: 24, min: 20 };
+const WORD_PX: Record<Rung, number> = { tall: 44, regular: 32, short: 24, min: 20 };
 const UNIT_PX: Record<PaneHeight, number> = { short: 12, regular: 16, tall: 20 };
 
 const NUMERAL_EM = 0.58;
@@ -39,16 +39,16 @@ const UNIT_GAP = 4;
 // --pane-inset-x, --micro-w, --graphic-w (and its -tall and -narrow), --col-gap,
 // --lead-min.
 export const INSET_X = 12;
-export const MICRO_W = 132;
-export const GRAPHIC_W = 96;
-export const GRAPHIC_W_TALL = 112;
-export const GRAPHIC_W_NARROW = 56;
+const MICRO_W = 132;
+const GRAPHIC_W = 96;
+const GRAPHIC_W_TALL = 112;
+const GRAPHIC_W_NARROW = 56;
 export const COL_GAP = 16;
 export const LEAD_MIN = 200;
 // The widest a lead column gets beside a chart, as a share of the body.
-export const LEAD_SHARE = 0.45;
+const LEAD_SHARE = 0.45;
 // Under this pane width a short pane has no room for a trend beside its hero.
-export const MICRO_MIN_PANE = 264;
+const MICRO_MIN_PANE = 264;
 
 export function numeralWidth(chars: number, unit: string, rung: Rung, height: PaneHeight): number {
   const tight = unit === '%' || unit === '\u00b0';

@@ -1,11 +1,10 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
-import { PlotTile } from './PlotTile';
+import { SensorPlots } from '../SensorPlots';
 import { TileModal } from './TileModal';
 import { ValueTile } from './ValueTile';
 import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
 import { formatDelta } from '../../format/value';
-import { Pane } from '../../layout/PaneContext';
 import {
   ContextLine,
   Hero,
@@ -218,17 +217,13 @@ export const BeehiveTile: FC<BeehiveTileProps> = ({
           size="lg"
         >
           <div className="entity-detail">
-            {[
-              { id: weightEntityId, name: 'Weight', on: true },
-              { id: tempEntityId, name: 'Temperature', on: tempReading != null },
-              { id: humidityEntityId, name: 'Humidity', on: damp != null },
-            ]
-              .filter((s) => s.on)
-              .map((s) => (
-                <Pane key={s.id} className="entity-detail__chart" nominalHeight={240}>
-                  <PlotTile entityId={s.id} label={s.name} points={96} timeRange="24h" />
-                </Pane>
-              ))}
+            <SensorPlots
+              sensors={[
+                { entityId: weightEntityId, label: 'Weight', on: true },
+                { entityId: tempEntityId, label: 'Temperature', on: tempReading != null },
+                { entityId: humidityEntityId, label: 'Humidity', on: damp != null },
+              ].filter((s) => s.on)}
+            />
           </div>
         </TileModal>
       )}

@@ -68,13 +68,13 @@
 .pane[data-pane-w='narrow'] .tile__header {
   gap: var(--space-1);
 }
-.pane[data-pane-w='narrow'] .tile__pill {
+.pane[data-pane-w='narrow'] .tile__word {
   letter-spacing: var(--track-caps-narrow);
   margin-right: calc(-1 * var(--track-caps-narrow));
 }
 /* An abnormal pane keeps the mark and drops the word: the body says it. */
-.pane[data-pane-w='narrow'] .tile--warn .tile__pill,
-.pane[data-pane-w='narrow'] .tile--alarm .tile__pill {
+.pane[data-pane-w='narrow'] .tile--warn .tile__word,
+.pane[data-pane-w='narrow'] .tile--alarm .tile__word {
   display: none;
 }
 
@@ -423,6 +423,13 @@
 }
 .tile__primary:has(> .hero--tall) > .lamp {
   margin-bottom: 8px;
+}
+
+/* Units print exactly as Home Assistant reports them (kW, kWh, Mbps): capitals turned
+   kWh into KWH and make mW and MW the same thing. The gap to the number is the unit's
+   own margin (--unit-gap, tokens.css), and 78% and 247° have none (Unit.tsx). */
+.unit--tight {
+  margin-left: 0;
 }
 
 .hero {
@@ -1049,6 +1056,88 @@
 }
 .state-detail > * {
   height: 184px;
+}
+
+/* ---- a sentence as the hero (Headline.tsx) ------------------------------------- */
+
+.headline {
+  font-family: var(--font-display);
+  font-weight: var(--weight-label);
+  line-height: 1;
+  color: var(--on-surface);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* The line box of 1 would cut the tail of a g in a box that clips. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+}
+.headline.is-long {
+  align-self: flex-end;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.1;
+  white-space: normal;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+/* A headline under the tall step takes its row down with it, or it stands on the
+   floor of a 56px row with a hole under the header. */
+.pane[data-pane-h='tall'] .tile__primary:has(> .headline:not(.is-tall)) {
+  --hero-step: var(--hero-regular);
+}
+/* Two lines of 16px are as high as the hero row of a short pane. */
+.pane[data-pane-h='short'] .headline.is-long {
+  line-height: 1;
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+}
+.headline__glyph {
+  flex: none;
+  margin-right: var(--space-2);
+}
+/* The foot of the mark on the baseline; Headline.tsx lifts it from there. */
+.headline__glyph > .status-glyph {
+  display: block;
+}
+.headline__glyph.is-long {
+  align-self: flex-start;
+}
+
+/* ---- ring (Ring.tsx) ---------------------------------------------------------- */
+
+.ring {
+  position: relative;
+  flex: none;
+}
+.ring__svg {
+  display: block;
+  overflow: visible;
+}
+.ring__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ring__center .unit {
+  --unit-size: var(--unit-regular);
+}
+.ring__center > .unit {
+  margin-left: 0;
+}
+/* The line hangs under the number and does not push it off the center. */
+.ring__center > .context-line {
+  height: 0;
+  overflow: visible;
+}
+/* Beside a short pane's number it needs its own width and no more. */
+.pane[data-pane='S'] .tile__body--slots:has(> .tile__micro > .ring) {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 /* ---- stats (4.8) -------------------------------------------------------------- */

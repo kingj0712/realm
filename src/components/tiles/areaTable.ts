@@ -150,10 +150,10 @@ const MARK = 14 + 4;
 const SWITCH = 36;
 const DOT = 16;
 export const GAP = 16;
-export const GAP_TIGHT = 12;
+const GAP_TIGHT = 12;
 
 // Px of one reading: 0.6em a digit, and its unit in the label face.
-export const readingPx = (text: string, unit: string, px: number) =>
+const readingPx = (text: string, unit: string, px: number) =>
   Math.ceil(text.length * 0.6 * px + (unit ? lineWidth(unit) + (unit === '%' ? 1 : 4) : 0));
 
 // How the cells are drawn: the size of the numbers, headings over the columns, the
@@ -267,7 +267,7 @@ export interface AreaPlan {
   rowPx: number;
 }
 
-export const HEAD_PX = 20;
+const HEAD_PX = 20;
 // Under this a switch has no room, and the cell shows its state instead.
 export const SWITCH_ROW = 32;
 // Rooms in columns, in a short wide pane with too many for cards.

@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { shareOf } from './sliderMath';
 import { evaluateThresholds, limitsOf, type Thresholds } from './thresholds';
+import { Unit } from './Unit';
 
 interface MeterProps {
   // What is measured: Fuel, Filter, CPU.
@@ -65,7 +66,7 @@ export const Meter: FC<MeterProps> = ({
       {bar}
       <span className="meter__value">
         {text}
-        {unit && <span className={unit === '%' ? 'unit unit--tight' : 'unit'}>{unit}</span>}
+        <Unit>{unit}</Unit>
       </span>
     </div>
   );

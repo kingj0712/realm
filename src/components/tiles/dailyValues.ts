@@ -105,7 +105,7 @@ export function daysFromHistory(
 }
 
 // Is this a meter? Home Assistant says so, there is nothing to guess.
-export const isCounter = (entity: HassEntity): boolean =>
+const isCounter = (entity: HassEntity): boolean =>
   attrText(entity, 'state_class')?.startsWith('total') === true;
 
 // `attribute` names the list. When the entity has something under that name it is

@@ -171,7 +171,7 @@ describe('ButtonTile', () => {
       size: S,
     });
     expect(text('.hero-word')).toBe('Closed');
-    expect(text('.tile__pill')).toBe('');
+    expect(text('.tile__word')).toBe('');
     fireEvent.click(view.getByRole('button', { name: 'Open Garage' }));
     expect(calls).toEqual([['cover.open_cover', undefined]]);
     expect(text('.context-line')).toBe('Opening');
@@ -398,7 +398,7 @@ describe('StatusListTile', () => {
       many.map((_, i) => door(`d${i}`, i === 0 ? 'on' : 'off', HOUR_MS)),
     );
     expect(q('.hero-word')).toBeNull();
-    expect(text('.tile__pill')).toBe('1 open');
+    expect(text('.tile__word')).toBe('1 open');
     expect(all('.row')).toHaveLength(7);
   });
 

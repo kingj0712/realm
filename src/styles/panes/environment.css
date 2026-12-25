@@ -661,36 +661,6 @@
   min-height: 0;
   display: flex;
 }
-.agenda__title {
-  font-family: var(--font-display);
-  font-weight: var(--weight-label);
-  line-height: 1;
-  color: var(--on-surface);
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* The line box of 1 would cut the tail of a g in a box that clips. */
-.tile__primary > .agenda__title {
-  padding-bottom: 0.2em;
-  margin-bottom: -0.2em;
-}
-/* A title that is not at the tall step takes the row down with it, or it stands on
-   the floor of a 56px row with a hole under the header. */
-.pane[data-pane-h='tall'] .tile__primary:has(> .agenda__title:not(.is-tall)) {
-  --hero-step: var(--hero-regular);
-}
-.agenda__title.is-long {
-  align-self: flex-end;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.1;
-  white-space: normal;
-  padding-bottom: 0;
-  margin-bottom: 0;
-}
 .agenda__row {
   display: grid;
   grid-template-columns: var(--agenda-day-w) var(--agenda-time-w) minmax(0, 1fr);
@@ -984,7 +954,7 @@
 
 /* Recording: a small lit mark before the word. Not red, nothing is wrong. */
 .camera.is-live .hero-word::before,
-.tile:has(> .tile__body > .camera.is-live) .tile__pill::before {
+.tile:has(> .tile__body > .camera.is-live) .tile__word::before {
   content: '';
   display: inline-block;
   width: var(--space-2);
@@ -994,7 +964,7 @@
   background: var(--status-active);
   vertical-align: 0.12em;
 }
-.tile:has(> .tile__body > .camera.is-live) .tile__pill::before {
+.tile:has(> .tile__body > .camera.is-live) .tile__word::before {
   width: var(--space-1h);
   height: var(--space-1h);
   margin-right: var(--space-1h);

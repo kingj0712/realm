@@ -25,8 +25,8 @@ export interface MachinePlan {
   daysBeside: boolean;
 }
 
-export const MACHINE_GAP = 32;
-export const ROW_GAP = 16;
+const MACHINE_GAP = 32;
+const ROW_GAP = 16;
 const NAME = 16;
 const LINE = 16;
 const ROW = 20;

@@ -1,7 +1,6 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { HOST_LIMITS } from './hostLimits';
-import { Ring } from './Ring';
 import { RingSide, useRingRoom } from './ringSide';
 import { ValueTile } from './ValueTile';
 import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints } from '../../hass';
@@ -21,6 +20,7 @@ import {
   readingOf,
   usePaneSize,
   type Stat,
+  Ring,
 } from '../pane';
 
 interface NASTileProps {

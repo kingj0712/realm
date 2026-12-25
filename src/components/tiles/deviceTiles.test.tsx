@@ -577,7 +577,7 @@ describe('VehicleTile', () => {
     cleanup();
     const plugged = mount(<VehicleTile entityId="sensor.car" />, [low(true)]);
     expect(plugged.q('.tile--warn')).toBeNull();
-    expect(plugged.text('.tile__pill')).toBe('Charging');
+    expect(plugged.text('.tile__word')).toBe('Charging');
   });
 });
 
@@ -600,7 +600,7 @@ describe('TimerTile', () => {
     const { text, q } = mount(<TimerTile entityId="timer.egg" />, [running]);
     await wait(5 * MINUTE_MS);
     expect(text('.hero__num')).toBe('0:00');
-    expect(text('.tile__pill')).toBe('Done');
+    expect(text('.tile__word')).toBe('Done');
     // It ran out. That is what it is for.
     expect(q('.tile--warn, .tile--alarm')).toBeNull();
   });

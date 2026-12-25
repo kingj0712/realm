@@ -1046,14 +1046,6 @@
   height: 20px;
 }
 
-/* The wide panes of the Components page, under the small ones of the same tile. */
-.demo-grid--wide {
-  grid-template-columns: repeat(auto-fill, minmax(min(600px, 100%), 1fr));
-}
-.demo-grid + .demo-grid {
-  margin-top: var(--space-2);
-}
-
 /* ---- reduced motion: stays last ------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {

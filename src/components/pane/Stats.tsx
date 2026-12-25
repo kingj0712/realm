@@ -4,9 +4,7 @@ import { Digits } from './Digits';
 import { ROW_PX, roomUnderLead } from './fit';
 import { useFoot } from './room';
 import type { Stat } from './statText';
-
-const Unit: FC<{ unit?: string }> = ({ unit }) =>
-  unit ? <span className={unit === '%' ? 'unit unit--tight' : 'unit'}>{unit}</span> : null;
+import { Unit } from './Unit';
 
 // Only what starts with a number is set in the readout face. "~Feb 13" is text
 // with a number in it, "None" is a word and also steps back a tone.
@@ -20,13 +18,13 @@ const Value: FC<{ base: string } & Omit<Stat, 'label'>> = ({ base, value, unit }
   return (
     <span className={className}>
       {typeof value === 'string' && className === base ? <Digits>{value}</Digits> : value}
-      <Unit unit={unit} />
+      <Unit>{unit}</Unit>
     </span>
   );
 };
 
 // Label over value. For a row of two to four under a chart.
-export const StatCell: FC<Stat> = ({ label, value, unit }) => (
+const StatCell: FC<Stat> = ({ label, value, unit }) => (
   <div className="stat-cell">
     <div className="stat-cell__label">{label}</div>
     <Value base="stat-cell__value" value={value} unit={unit} />

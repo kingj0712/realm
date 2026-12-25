@@ -1,7 +1,7 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { factLine, useThroughput } from './throughput';
+import { speedPlots, factLine, useThroughput } from './throughput';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { sentenceCase, stateText } from '../../format/stateText';
 import type { HassEntity } from '../../types';
@@ -176,7 +176,13 @@ export const ConnectionPane: FC<ConnectionPaneProps> = ({
         attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}
       />
       {open && (
-        <EntityDetailModal entityId={entityId} title={friendly} pill={text} onClose={() => setOpen(false)} />
+        <EntityDetailModal
+          entityId={entityId}
+          title={friendly}
+          pill={text}
+          plots={{ sensors: speedPlots(downloadEntityId, uploadEntityId) }}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
   );

@@ -74,7 +74,6 @@
   /* Derived roles per hue: solid (the hex), on-solid, bg 12%, bg-strong 24%,
      border 30%. No other alphas on a status hue. */
   --status-ok-bg: rgba(34, 197, 94, 0.12);
-  --status-ok-border: rgba(34, 197, 94, 0.3);
   --status-warn-bg: rgba(245, 158, 11, 0.12);
   --status-warn-bg-strong: rgba(245, 158, 11, 0.24);
   --status-warn-border: rgba(245, 158, 11, 0.3);
@@ -86,8 +85,6 @@
   --status-active-border: rgba(14, 165, 233, 0.3);
   --status-info-bg: var(--status-active-bg); /* migration alias */
   --status-info-border: var(--status-active-border); /* migration alias */
-  --status-idle-bg: rgba(100, 116, 139, 0.1);
-  --status-idle-border: rgba(100, 116, 139, 0.2);
   /* Marks and glyphs on a solid status fill: 7.08:1 on red, 9.12:1 on amber, 7.07:1 on sky */
   --on-status: var(--surface-container-lowest);
   --tag-bg: rgba(255, 255, 255, 0.08); /* DEMO, SETUP, SAMPLE */

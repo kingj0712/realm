@@ -1,9 +1,9 @@
 import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
+import { SensorPlots } from '../SensorPlots';
 import { HOST_LIMITS, type HostMetric } from './hostLimits';
 import { HostTrend } from './HostTrend';
 import { MissingTile } from './MissingTile';
-import { PlotTile } from './PlotTile';
 import { TileModal } from './TileModal';
 import {
   DAY_MS,
@@ -15,7 +15,6 @@ import {
   type HistorySummary,
 } from '../../hass';
 import { formatDelta } from '../../format/value';
-import { Pane } from '../../layout/PaneContext';
 import {
   Meter,
   Stats,
@@ -29,6 +28,7 @@ import {
   useRoomFor,
   type Reading,
   type Stat,
+  Unit,
 } from '../pane';
 import { INSET_X, LEAD_MIN, numeralWidth, type Rung } from '../pane/fit';
 
@@ -135,7 +135,7 @@ export const ServerStatsTile: FC<ServerStatsTileProps> = ({
               <span key={m.key} className={`host-stats__num${m.reading ? '' : ' hero--muted'}`}>
                 <span className="sr-only">{m.name} </span>
                 <span className="hero__num">{m.reading?.text ?? '--'}</span>
-                {m.reading && <span className="unit unit--tight">{m.reading.unit}</span>}
+                <Unit>{m.reading?.unit}</Unit>
               </span>
             ))}
           </span>
@@ -171,13 +171,9 @@ export const ServerStatsTile: FC<ServerStatsTileProps> = ({
       {open && (
         <TileModal title={label} onClose={() => setOpen(false)} size="lg">
           <div className="entity-detail">
-            {metrics
-              .filter((m) => m.reading)
-              .map((m) => (
-                <Pane key={m.key} className="entity-detail__chart" nominalHeight={240}>
-                  <PlotTile entityId={m.entityId} label={m.name} points={96} timeRange="24h" />
-                </Pane>
-              ))}
+            <SensorPlots
+              sensors={metrics.filter((m) => m.reading).map((m) => ({ entityId: m.entityId, label: m.name }))}
+            />
           </div>
         </TileModal>
       )}

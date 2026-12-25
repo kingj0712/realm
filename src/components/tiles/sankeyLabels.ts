@@ -6,7 +6,7 @@ import type { SankeyReading } from './sankeyInput';
 export const LINE_PX = 20;
 export const PAIR_PX = 38;
 
-export const OTHER_LABEL = 'Other';
+const OTHER_LABEL = 'Other';
 
 // Middle of each label. A label sits at the middle of its node unless its neighbor
 // needs the room, then the two move apart as little as they can. `centers` go down

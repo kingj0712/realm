@@ -243,52 +243,6 @@
 
 /* ---- notifications ------------------------------------------------------------------ */
 
-.headline {
-  font-family: var(--font-display);
-  font-weight: var(--weight-label);
-  line-height: 1;
-  color: var(--on-surface);
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  /* The line box of 1 would cut the tail of a g in a box that clips. */
-  padding-bottom: 0.2em;
-  margin-bottom: -0.2em;
-}
-.headline.is-long {
-  align-self: flex-end;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.1;
-  white-space: normal;
-  padding-bottom: 0;
-  margin-bottom: 0;
-}
-/* A headline under the tall step takes its row down with it, or it stands on the
-   floor of a 56px row with a hole under the header. */
-.pane[data-pane-h='tall'] .tile__primary:has(> .headline:not(.is-tall)) {
-  --hero-step: var(--hero-regular);
-}
-/* Two lines of 16px are as high as the hero row of a short pane. */
-.pane[data-pane-h='short'] .headline.is-long {
-  line-height: 1;
-  padding-bottom: 0.2em;
-  margin-bottom: -0.2em;
-}
-.headline__glyph {
-  flex: none;
-  margin-right: var(--space-2);
-}
-/* The foot of the mark on the baseline; the tile lifts it from there. */
-.headline__glyph > .status-glyph {
-  display: block;
-}
-.headline__glyph.is-long {
-  align-self: flex-start;
-}
-
 .feed {
   flex: 1;
   min-width: 0;

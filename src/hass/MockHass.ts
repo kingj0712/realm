@@ -349,8 +349,8 @@ const initialStates: Record<string, HassEntity> = {
     unit_of_measurement: '%',
   }),
   'sensor.boiler_pressure': ent('sensor.boiler_pressure', '14.2', {
-    friendly_name: 'Boiler PSI',
-    unit_of_measurement: 'PSI',
+    friendly_name: 'Boiler Pressure',
+    unit_of_measurement: 'psi',
   }),
   'sensor.boiler_supply_temp': ent('sensor.boiler_supply_temp', '162.4', {
     friendly_name: 'Supply Temp',

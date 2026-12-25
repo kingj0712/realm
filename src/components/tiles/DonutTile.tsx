@@ -1,6 +1,5 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
-import { Ring } from './Ring';
 import { ValueTile } from './ValueTile';
 import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
@@ -19,6 +18,7 @@ import {
   useListsFigures,
   usePaneSize,
   usePaneValue,
+  Ring,
 } from '../pane';
 import { DIAL_MAX } from '../pane/dialGeometry';
 

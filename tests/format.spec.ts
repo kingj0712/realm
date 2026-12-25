@@ -199,16 +199,16 @@ test.describe('Realm dashboard, formats and missing states', () => {
 
     const gone = tile(page, 'value-gone');
     await expect(gone.locator('.tile__label')).toHaveText('Pond temp');
-    await expect(gone.locator('.tile__pill')).toHaveText('Not found');
+    await expect(gone.locator('.tile__word')).toHaveText('Not found');
     await expect(gone.locator('.missing-state__line')).toHaveText('sensor.not_in_this_house is missing');
     await expect(gone.locator('.missing-state__id')).toHaveText('sensor.not_in_this_house');
     await expect(gone.locator('.hero__num')).toHaveCount(0);
 
     const empty = tile(page, 'value-empty');
     await expect(empty.locator('.missing-state__line')).toHaveText('No device chosen');
-    await expect(empty.locator('.tile__pill')).toHaveCount(0);
+    await expect(empty.locator('.tile__word')).toHaveCount(0);
 
-    await expect(tile(page, 'alarm-gone').locator('.tile__pill')).toHaveText('Not found');
+    await expect(tile(page, 'alarm-gone').locator('.tile__word')).toHaveText('Not found');
     await expect(tile(page, 'speed-gone').locator('.missing-state__ghost--rows')).toBeVisible();
 
     // None of the old vocabulary is left on these panes.
@@ -368,14 +368,14 @@ test.describe('Realm dashboard, formats and missing states', () => {
     // An offline smoke detector is a warning with the time it dropped, never
     // the green CLEAR it used to be.
     const smoke = tile(page, 'alarm-clear');
-    await expect(smoke.locator('.tile__pill')).toHaveText('Offline');
+    await expect(smoke.locator('.tile__word')).toHaveText('Offline');
     await expect(smoke.locator('.missing-state__line')).toHaveText('Offline since 14:02');
     await expect(smoke.locator('.tile')).toHaveClass(/tile--warn/);
     await expect(smoke.locator('.hero-word')).toHaveCount(0);
 
     // Unknown is "no data yet", not a calm Closed.
     const garage = tile(page, 'status-closed');
-    await expect(garage.locator('.tile__pill')).toHaveText('No data');
+    await expect(garage.locator('.tile__word')).toHaveText('No data');
     await expect(garage.locator('.missing-state__line')).toHaveText('Waiting for first reading');
     await expect(garage.locator('.hero-word')).toHaveCount(0);
 

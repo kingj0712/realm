@@ -28,6 +28,7 @@ import {
   readingOf,
   usePaneValue,
   type Thresholds,
+  Unit,
 } from '../pane';
 import { Digits } from '../pane/Digits';
 import { INSET_X, capsWidth, lineWidth } from '../pane/fit';
@@ -88,7 +89,7 @@ const isPast = (m: Metric): m is Metric & { status: 'warn' | 'alarm' } =>
   m.status === 'warn' || m.status === 'alarm';
 
 // The number on the right edge of its column and the unit on the left edge of the next
-// one, so 162.4 °F and 14.2 PSI line up by their points.
+// one, so 162.4 °F and 14.2 psi line up by their points.
 const Value: FC<{ metric: Metric }> = ({ metric }) => (
   <span className="metric__value">
     {isPast(metric) && <StatusGlyph kind={metric.status} size={14} />}
@@ -97,9 +98,7 @@ const Value: FC<{ metric: Metric }> = ({ metric }) => (
         <span className="metric__num">
           <Digits>{metric.reading.text}</Digits>
         </span>
-        {metric.unit && (
-          <span className={metric.unit === '%' ? 'unit unit--tight' : 'unit'}>{metric.unit}</span>
-        )}
+        <Unit>{metric.unit}</Unit>
       </>
     ) : (
       <span className={`metric__word${metric.unknown ? ' is-unknown' : ''}`}>{metric.word}</span>

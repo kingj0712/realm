@@ -33,9 +33,9 @@ export interface HostRoom {
 }
 
 const LINE = 20;
-export const HOST_GAP = 16;
+const HOST_GAP = 16;
 // Two columns are two things: the gap of --col-gap-split.
-export const HOST_COLUMN_GAP = 32;
+const HOST_COLUMN_GAP = 32;
 // Label, a bar worth looking at, value.
 const CARD_MIN = 132;
 const BLOCK_MIN = 200;

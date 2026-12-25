@@ -6,7 +6,7 @@ import { clockFit } from './clockFit';
 import { clockText, nextTarget, timeLeft } from './countdown';
 import { deliveries } from './deliveries';
 import { parseDigest, readPayload } from './digest';
-import { fitLine } from './fitLine';
+import { fitLine } from '../pane/fitLine';
 import { forecastScale, readForecast } from './forecastDays';
 import { firstWeekday, monthWeeks, weeksAround } from './weeks';
 import { compassPoint, windName } from './windMath';

@@ -11,7 +11,7 @@
 //   class, and a size can sit in a dependency list.
 import { GRID_MARGIN, ROW_HEIGHT, type Rect } from './grid';
 
-export const PANE_BREAKS = {
+const PANE_BREAKS = {
   height: { regular: 150, tall: 280 },
   // Under 200 is compact mode: no header icon, no meta, one column of content.
   width: { regular: 200, wide: 480 },

@@ -159,7 +159,7 @@ describe('SpeedTestTile', () => {
     // Home Assistant says that it runs: the state word takes over.
     set('sensor.st', { state: 'running' });
     expect(q('.tile__tag')).toBeNull();
-    expect(text('.tile__pill')).toBe('Testing');
+    expect(text('.tile__word')).toBe('Testing');
     expect(q('.btn.is-busy')).not.toBeNull();
     // The old numbers are not the line right now.
     expect(q('.hero-parts.hero--muted')).not.toBeNull();
@@ -513,7 +513,7 @@ describe('ApplianceTile', () => {
     expect(text('.ring .hero')).toBe('32');
     expect(text('.ring .unit')).toBe('min');
     expect(text('.ring .context-line')).toBe('Done 21:19');
-    expect(text('.tile__pill')).toBe('Running');
+    expect(text('.tile__word')).toBe('Running');
     expect(text('.tile__meta')).toBe('Normal');
     expect(all('.stat-cell')).toEqual(['Power1,400W', 'Running for58min']);
     // 58 of 90 minutes.

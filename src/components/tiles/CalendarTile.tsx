@@ -5,10 +5,19 @@ import { MINUTE_MS, useEntityDisplay, useHassEnv } from '../../hass';
 import { describeMissing } from '../../format/missing';
 import { formatDate, formatDuration } from '../../format/time';
 import { EntityDetailModal } from '../EntityDetailModal';
-import { ContextLine, ListSlot, Stats, usePaneSize, usePaneValue, useMinute, type Stat } from '../pane';
+import {
+  ContextLine,
+  Headline,
+  ListSlot,
+  Stats,
+  usePaneSize,
+  usePaneValue,
+  useMinute,
+  type Stat,
+} from '../pane';
 import { heroRoom, lineWidth } from '../pane/fit';
 import { dayOf, isOn, readAgenda, timeOf, whenLine, type AgendaEvent } from './agenda';
-import { fitLine } from './fitLine';
+import { fitLine } from '../pane/fitLine';
 import { SpanText } from './SpanHero';
 import { useSlotSize } from './useSlotSize';
 
@@ -19,30 +28,6 @@ interface CalendarTileProps {
   // At most this many events. Left out, as many as the pane has room for.
   max?: number;
 }
-
-// The title of the next event: the big thing on the pane, but a sentence and not
-// a state, so natural case in whole steps. A step under
-// the numerals of its class, like a state word.
-const TITLE_STEPS = { short: [24, 20], regular: [32, 24, 20], tall: [44, 32, 24, 20] } as const;
-
-const EventTitle: FC<{ children: string; split: boolean }> = ({ children, split }) => {
-  const { h } = usePaneSize();
-  // 0 = too long at any step. A regular row is as high as two lines of the smallest,
-  // so there it wraps; in a short pane it ends in dots.
-  const px = usePaneValue((box) => {
-    const room = heroRoom(box, { graphic: false, micro: false, split });
-    return TITLE_STEPS[h].find((s) => (lineWidth(children) * 1.04 * s) / 12 <= room) ?? 0;
-  });
-  return (
-    <span
-      className={`agenda__title${px === 0 && h !== 'short' ? ' is-long' : ''}${px === 44 ? ' is-tall' : ''}`}
-      style={{ fontSize: `calc(${px || 20}px * var(--canvas-scale))` }}
-      title={children}
-    >
-      {children}
-    </span>
-  );
-};
 
 // The rest of the calendar, a line per event. The day is printed once for all of
 // its events, so the days stand out as groups without a heading of their own and
@@ -144,7 +129,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
         // The other sizes count what is left at the end of their list.
         meta={cls === 'S' && rest.length > 0 ? `${rest.length} more` : undefined}
         onClick={() => setOpen(true)}
-        primary={<EventTitle split={split}>{next.title}</EventTitle>}
+        primary={<Headline split={split}>{next.title}</Headline>}
         context={<ContextLine>{line}</ContextLine>}
         flex={split ? <Agenda events={rest} now={now} /> : undefined}
         attrs={listed && facts.length > 0 ? <Stats items={facts} as="rows" /> : undefined}

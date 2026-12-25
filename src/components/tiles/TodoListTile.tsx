@@ -4,7 +4,6 @@ import { Icon } from '../Icon';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { TileModal } from './TileModal';
-import { asManyAsFit } from './statusList';
 import {
   TASK_PX,
   TASK_PX_XL,
@@ -31,6 +30,7 @@ import {
   usePaneValue,
   useTouchPx,
   type Command,
+  fitLine,
 } from '../pane';
 import { INSET_X } from '../pane/fit';
 
@@ -111,9 +111,10 @@ export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, sho
     done: showDone,
   } = readTodoPlan(usePaneValue((box) => planTodo(box, todo.length, showCompleted ? done.length : 0, touch)));
   const names = usePaneValue((box) =>
-    asManyAsFit(
+    fitLine(
       todo.map((i) => i.summary),
       box.w - 2 * INSET_X,
+      { more: true },
     ),
   );
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;

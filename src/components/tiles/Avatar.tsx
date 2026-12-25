@@ -13,7 +13,7 @@ interface AvatarProps {
   size: AvatarSize;
 }
 
-export function initialsOf(name: string): string {
+function initialsOf(name: string): string {
   return (
     name
       .trim()

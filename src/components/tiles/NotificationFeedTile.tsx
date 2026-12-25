@@ -18,8 +18,7 @@ import {
 import { DAY_MS, MINUTE_MS, useEntityDisplay, useHassEnv } from '../../hass';
 import { describeMissing } from '../../format/missing';
 import { uses12HourClock } from '../../format/time';
-import { ContextLine, ListSlot, StatusGlyph, useMinute, usePaneSize, usePaneValue } from '../pane';
-import { heroRoom, lineWidth } from '../pane/fit';
+import { ContextLine, Headline, ListSlot, StatusGlyph, useMinute, usePaneSize, usePaneValue } from '../pane';
 
 interface NotificationFeedTileProps {
   entityId: string;
@@ -28,42 +27,6 @@ interface NotificationFeedTileProps {
   // At most this many. Left out, as many as the pane has room for.
   max?: number;
 }
-
-const GLYPH_PX = 28;
-
-// A sentence as the big thing on a pane: natural case, a step under the numerals of
-// its class, in whole steps. Too long for all of them, it takes two lines.
-const STEPS = { short: [24, 20], regular: [32, 24, 20], tall: [44, 32, 24, 20] } as const;
-
-const Headline: FC<{ event: FeedEvent; split: boolean }> = ({ event, split }) => {
-  const { h } = usePaneSize();
-  const glyph = event.level === 'info' ? null : event.level;
-  const px = usePaneValue((box) => {
-    const room = heroRoom(box, { graphic: false, micro: false, split }) - (glyph ? GLYPH_PX : 0);
-    return STEPS[h].find((s) => (lineWidth(event.text) * 1.04 * s) / 12 <= room) ?? 0;
-  });
-  const long = px === 0;
-  return (
-    <>
-      {glyph && (
-        <span
-          className={`headline__glyph${long ? ' is-long' : ''}`}
-          // Its middle on the middle of the capitals, whatever size those are.
-          style={long ? undefined : { transform: `translateY(${10 - Math.round(px * 0.35)}px)` }}
-        >
-          <StatusGlyph kind={glyph} size={20} />
-        </span>
-      )}
-      <span
-        className={`headline${long ? ' is-long' : ''}${px === 44 ? ' is-tall' : ''}`}
-        style={{ fontSize: `calc(${px || (h === 'short' ? 16 : 20)}px * var(--canvas-scale))` }}
-        title={event.text}
-      >
-        {event.text}
-      </span>
-    </>
-  );
-};
 
 // When, how serious, what. Nothing serious is a small dim dot: the eye runs down
 // the column and stops at the marks.
@@ -179,7 +142,11 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({ entityId, 
         word={summary.serious || undefined}
         meta={!summary.serious && summary.events.length > 1 ? `${summary.events.length} in 24 h` : undefined}
         onClick={() => setOpen(true)}
-        primary={<Headline event={newest} split={lines.length > 0} />}
+        primary={
+          <Headline split={lines.length > 0} glyph={newest.level === 'info' ? null : newest.level}>
+            {newest.text}
+          </Headline>
+        }
         context={<ContextLine>{whenText(newest, now, locale)}</ContextLine>}
         flex={lines.length > 0 && cls !== 'S' ? list : undefined}
         attrs={cls === 'L' ? ticks : undefined}

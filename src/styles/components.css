@@ -156,48 +156,85 @@
   margin: 0 0 var(--space-5) 0;
 }
 
-/* Demo sections */
+/* The Components page: a heading per group, and under it a page of four cells like
+   the dashboard's, in which each pane type takes as many as it has variants. */
+.demo-group__title {
+  font: var(--type-title);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+  margin: var(--space-6) 0 var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line-control);
+}
+.demo-group {
+  display: grid;
+  gap: 0 var(--space-2);
+}
+/* Title, note, panes: three rows of the group's own grid, so the panes of two
+   sections beside each other start on one line. */
 .demo-section {
+  min-width: 0;
   margin-bottom: var(--space-5);
 }
-
+.demo-group > .demo-section {
+  display: grid;
+  grid-row: span 3;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+}
+@media (min-width: 640px) {
+  .demo-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .demo-section:not(.demo-section--1) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1200px) {
+  .demo-group {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .demo-section.demo-section--2 {
+    grid-column: span 2;
+  }
+  .demo-section.demo-section--3 {
+    grid-column: span 3;
+  }
+}
+/* Names of components, so in the case they have in the code. */
 .demo-section__title {
   font: var(--type-title);
-  margin: 0 0 var(--space-2) 0;
+  margin: 0 0 var(--space-2);
   color: var(--on-surface);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-wide);
 }
 
 .demo-section__note {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  margin: 0 0 var(--space-2) 0;
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
+  font: var(--type-body);
+  color: var(--on-surface-variant);
+  max-width: 72ch;
+  margin: 0 0 var(--space-3);
+}
+.demo-section__note:empty {
+  margin: 0;
 }
 
-/* The catalog shows each pane at about its dashboard size. Notes to self:
-   - 240px columns: at 180 the longest header (Basement water leak, ACTIVE) lost
-     its end, and this page has no .grid-tile container, so the narrow-pane
-     rules at the end of the file never help here.
-   - 104px is the short pane of the dashboard. */
+/* 300px and up: on a desktop that makes four columns of 336, which is the width a
+   small pane has on the dashboard. */
 .demo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: var(--space-2);
 }
-/* Panes that are made for half a screen: charts and diagrams. */
 .demo-grid--wide {
-  grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(600px, 100%), 1fr));
 }
-.demo-pane {
-  display: flex;
-  flex-direction: column;
+/* A second grid is the same tile again at another size. */
+.demo-grid + .demo-grid {
+  margin-top: var(--space-2);
 }
-.demo-pane > .tile {
-  flex: 1;
-  min-height: 104px;
+.demo-grid + .demo-section__note {
+  margin-top: var(--space-3);
 }
 
 /* BaseTile chrome */
@@ -373,9 +410,8 @@
 }
 /* The state word. Plain capitals, no box: a box with a word in it is a tag or a
    button. Bright when something is on, one tone down at rest, muted when the
-   data is not live. It keeps its old class name because every unmigrated tile
-   and half the tests know it as the pill. */
-.tile__pill {
+   data is not live. */
+.tile__word {
   font: var(--type-label);
   letter-spacing: var(--track-caps);
   /* The tracking after the last letter would leave the word 1px short of the
@@ -385,14 +421,14 @@
   white-space: nowrap;
   color: var(--on-surface-variant);
 }
-.tile--info .tile__pill,
-.tile--warn .tile__pill,
-.tile--alarm .tile__pill {
+.tile--info .tile__word,
+.tile--warn .tile__word,
+.tile--alarm .tile__word {
   color: var(--on-surface);
 }
-.tile--stale .tile__pill,
-.tile--offline .tile__pill,
-.tile--setup .tile__pill {
+.tile--stale .tile__word,
+.tile--offline .tile__word,
+.tile--setup .tile__word {
   color: var(--on-surface-muted);
 }
 /* Tag: operator and setup states only (DEMO, SETUP, SAMPLE). 16px tall, no
@@ -408,18 +444,16 @@
   color: var(--on-surface);
 }
 
-/* Legacy body (every tile until it moves to slots). Notes to self:
-   - It starts right under the header, like the slotted panes (spec V7), and
-     spare height collects at the bottom. It used to center, and then a speed
-     test floated in the middle of its pane beside a network pane that did not.
-     A pane with a lot of room left is the wrong size, not one to center.
-   - Three round instruments still center, in the rule below.
-   - Do not add justify-content: center to a tile's body: once content overflows
-     it spills out of both ends and cuts off the hero. The one exception is the
-     render-error placeholder (`.tile-error .tile__body`, see the note there). */
-/* Notes to self: a tile's root element must not add its own padding-top. The
-   pane's head gap (--pane-head-gap: 4px short, 8px regular and tall) is the
-   one space between the header row and the body. */
+/* The body. A slotted one is a grid (pane.css); this is what is under it, and all
+   there is for a picture, a map, running text or a missing state. Notes to self:
+   - It starts right under the header and spare height collects at the bottom
+     (spec V7). A pane with a lot of room left is the wrong size, not one to center.
+   - Do not add justify-content: center: once content overflows it spills out of
+     both ends and cuts off the hero. The one exception is the render-error
+     placeholder (`.tile-error .tile__body`, see the note there).
+   - What goes in it must not add its own padding-top. The pane's head gap
+     (--pane-head-gap: 4px short, 8px regular and tall) is the one space between
+     the header row and the body. */
 .tile__body {
   flex: 1;
   display: flex;
@@ -431,126 +465,6 @@
   min-height: 0;
   overflow: hidden;
 }
-/* Whole rows only: a list that is taller than its pane drops the rows that do
-   not fit instead of cutting one in half. How it works: the list may shrink to
-   the body (min-height: 0) and wraps its rows like a multi-column list; every
-   row is 100% wide, so the second "column" starts past the right edge, where
-   the list's own overflow hides it. When everything fits there is only one
-   column and nothing changes.
-   - Rows are still in the DOM, just out of view. "+N more" needs a row count,
-     which is the ListSlot's job later; this only stops the mid-row cut.
-   - overflow: clip (where supported) rather than hidden alone: a hidden box
-     still scrolls sideways when a keyboard user tabs to an out-of-view row
-     button, which would swap the visible rows for the hidden ones.
-   - Not for .digest-tile (running text, it has its own excerpt and fade).
-   - Add a list tile's root class here when a new list type is built. */
-.tile__body > .area-list-tile,
-.tile__body > .presence-list,
-.tile__body > .calendar-tile,
-.tile__body > .todo-tile,
-.tile__body > .notif-feed,
-.tile__body > .irrigation-tile {
-  min-height: 0;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  overflow: hidden;
-  overflow: clip;
-}
-.tile__body > .area-list-tile > *,
-.tile__body > .presence-list > *,
-.tile__body > .calendar-tile > *,
-.tile__body > .todo-tile > *,
-.tile__body > .notif-feed > *,
-.tile__body > .irrigation-tile > * {
-  width: 100%;
-}
-/* Whole rows only: a list that is taller than its pane drops the rows that do
-   not fit instead of cutting one in half. How it works: the list may shrink to
-   the body (min-height: 0) and wraps its rows like a multi-column list; every
-   row is 100% wide, so the second "column" starts past the right edge, where
-   the list's own overflow hides it. When everything fits there is only one
-   column and nothing changes.
-   - Rows are still in the DOM, just out of view. "+N more" needs a row count,
-     which is the ListSlot's job later; this only stops the mid-row cut.
-   - overflow: clip (where supported) rather than hidden alone: a hidden box
-     still scrolls sideways when a keyboard user tabs to an out-of-view row
-     button, which would swap the visible rows for the hidden ones.
-   - Not for .digest-tile (running text, it has its own excerpt and fade).
-   - Add a list tile's root class here when a new list type is built. */
-.tile__body > .calendar-tile,
-.tile__body > .homelab-tile {
-  min-height: 0;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  overflow: hidden;
-  overflow: clip;
-}
-.tile__body > .calendar-tile > *,
-.tile__body > .homelab-tile > * {
-  width: 100%;
-}
-/* The round instrument that is still here: the ring. Auto margins and not
-   justify-content, because they resolve to 0 when the content does not fit: the
-   pane is then cut at the bottom and not at both ends. (`safe center` needs
-   Safari 17.6.) */
-.tile__body > .donut-tile {
-  margin-top: auto;
-  margin-bottom: auto;
-}
-/* Whole rows only: a list that is taller than its pane drops the rows that do
-   not fit instead of cutting one in half. How it works: the list may shrink to
-   the body (min-height: 0) and wraps its rows like a multi-column list; every
-   row is 100% wide, so the second "column" starts past the right edge, where
-   the list's own overflow hides it. When everything fits there is only one
-   column and nothing changes.
-   - Rows are still in the DOM, just out of view. "+N more" needs a row count,
-     which is the ListSlot's job later; this only stops the mid-row cut.
-   - overflow: clip (where supported) rather than hidden alone: a hidden box
-     still scrolls sideways when a keyboard user tabs to an out-of-view row
-     button, which would swap the visible rows for the hidden ones.
-   - Add a list tile's root class here when a new list type is built. */
-.tile__body > .area-list-tile,
-.tile__body > .status-list-tile,
-.tile__body > .presence-list,
-.tile__body > .todo-tile,
-.tile__body > .notif-feed,
-.tile__body > .irrigation-tile,
-.tile__body > .homelab-tile {
-  min-height: 0;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  overflow: hidden;
-  overflow: clip;
-}
-.tile__body > .area-list-tile > *,
-.tile__body > .status-list-tile > *,
-.tile__body > .presence-list > *,
-.tile__body > .todo-tile > *,
-.tile__body > .notif-feed > *,
-.tile__body > .irrigation-tile > *,
-.tile__body > .homelab-tile > * {
-  width: 100%;
-}
-/* The round instruments: compass, sun arc. Auto margins and not
-   justify-content, because they resolve to 0 when the content does not fit: the
-   pane is then cut at the bottom and not at both ends. (`safe center` needs
-   Safari 17.6.) */
-.tile__body > .wind-tile,
-.tile__body > .sunmoon-tile {
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-/* Components page: one pane across the whole width */
-.demo-grid--multi {
-  grid-template-columns: 1fr;
-}
-
-/* MediaPlayerTile */
-.demo-grid--media {
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-}
-
 /* ===== Edit mode ===== */
 
 /* Overview grid (responsive 4/8/12 columns) */
@@ -2101,40 +2015,6 @@
   }
 }
 
-/* ===== Composite tile detail modals ===== */
-/* Common: bigger body text, more breathing room than tile microtext. */
-.thermo-modal,
-.vehicle-modal,
-.sankey-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  font-family: var(--font-body);
-}
-
-/* ===== Composite tile detail modals ===== */
-/* Common: bigger body text, more breathing room than tile microtext. */
-.laundry-modal,
-.sankey-modal,
-.homelab-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  font-family: var(--font-body);
-}
-
-/* ===== Composite tile detail modals ===== */
-/* Common: bigger body text, more breathing room than tile microtext. */
-.thermo-modal,
-.laundry-modal,
-.vehicle-modal,
-.homelab-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  font-family: var(--font-body);
-}
-
 /* ===== Snapshots modal ===== */
 .snap-modal {
   display: flex;
@@ -2979,56 +2859,21 @@
   }
 }
 
-/* Notes to self, for every *__unit class in this file: units print exactly as
-   Home Assistant reports them (kW, kWh, Mbps). No text-transform: uppercase
-   turned kWh into KWH and makes mW and MW the same thing. The gap to the number
-   is the unit's own margin (--unit-gap).
-   Units that attach to the number: 78% and 247 degrees, but 54.3 °F. The class
-   comes from unitClass() in format/value.ts. Down here so it wins over the
-   *__unit rules above by source order. */
-.unit--tight {
-  margin-left: 0;
-}
-
 /* Reduced motion (prefers-reduced-motion: reduce).
    Notes to self: this block has to stay LAST in the file. It wins by source
    order, using the same selectors as the animated rules above, so a rule
    added below it would switch its animation back on.
 
-   Only the loops stop. Each one keeps a still version of its cue: an alarm chip is
-   a steady ring, REC is a steady dot, the equalizer is four
-   bars that do not move. One cue has no still version yet, see the energy
-   flow note below.
+   Only the loops stop, and each keeps a still version of its cue. The loops of the
+   panes are stopped at the end of the stylesheet they are in (pane.css and the ones
+   in panes/).
 
-   The one-shots (toast-in, scene-flash, grid-tile-flash, spark-reveal) are
-   left alone on purpose. They are short and run once, on a tap or as a chart
-   first paints. PlotTile's ECharts draw-in is set in JS, not here. */
+   The one-shots (toast-in, grid-tile-flash, a control's green line) are left alone
+   on purpose: they are short and run once. */
 @media (prefers-reduced-motion: reduce) {
-  /* Alarm chip: hold the ring at the top of the pulse. (The alarm pane's still
-     version is in pane.css.) */
+  /* Alarm chip: hold the ring at the top of the pulse. */
   .alarm-chip {
     animation: none;
     box-shadow: 0 0 0 2px var(--status-alarm-border);
-  }
-
-  /* Vacuum ring and the radar placeholder's sweep: drawn, not
-     turning. The state text beside each still says what it is doing. */
-  .vacuum-tile__spinner,
-  .radar-tile__sweep {
-    animation: none;
-  }
-
-  /* Laundry drum and the radar placeholder's sweep: drawn, not turning. The state
-     text beside each still says what it is doing. */
-  .laundry-tile__drum--spinning,
-  .radar-tile__sweep {
-    animation: none;
-  }
-
-  /* Vacuum ring and laundry drum: drawn, not
-     turning. The state text beside each still says what it is doing. */
-  .vacuum-tile__spinner,
-  .laundry-tile__drum--spinning {
-    animation: none;
   }
 }

@@ -91,7 +91,7 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
         <button
           type="button"
           className="row-editor__add"
-          onClick={() => add({ entityId: 'switch.irrigation_zone_1', label: 'NEW ZONE' })}
+          onClick={() => add({ entityId: 'switch.irrigation_zone_1', label: 'New zone' })}
         >
           + ADD ZONE
         </button>
@@ -195,7 +195,7 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
         <button
           type="button"
           className="row-editor__add"
-          onClick={() => add({ entityId: 'sensor.outdoor_temperature', label: 'NEW', precision: 1 })}
+          onClick={() => add({ entityId: 'sensor.outdoor_temperature', label: 'New', precision: 1 })}
         >
           + ADD METRIC
         </button>
@@ -282,7 +282,7 @@ export const RowEditor: FC<RowEditorProps> = ({ rowKind, value, onChange }) => {
         <button
           type="button"
           className="row-editor__add"
-          onClick={() => add({ label: 'NEW ROW', cells: [] })}
+          onClick={() => add({ label: 'New row', cells: [] })}
         >
           + ADD ROW
         </button>

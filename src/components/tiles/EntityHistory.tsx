@@ -17,7 +17,9 @@ export const EntityHistory: FC<{ entityId: string }> = ({ entityId }) => {
   const points = useHistoryPoints(reading ? entityId : '', BUCKETS, DAY_MS);
   const day = useHistorySummary(reading ? entityId : '');
   if (!reading || !hasTrend(points)) return null;
+  // "High 47, low 47, average 47" is one fact, and the flat line has said it.
   const stats = dayStats(day, reading, env.locale, true);
+  const flat = stats.length > 1 && stats[0].value === stats[1].value;
   return (
     <div className="entity-history">
       <PlotChart
@@ -29,7 +31,7 @@ export const EntityHistory: FC<{ entityId: string }> = ({ entityId }) => {
         unit={reading.unit}
         minSpan={minSpanFor(reading.unit, reading.value)}
       />
-      {stats.length > 0 && <Stats items={stats} as="cells" />}
+      {stats.length > 0 && !flat && <Stats items={stats} as="cells" />}
     </div>
   );
 };

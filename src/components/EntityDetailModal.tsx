@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from 'react';
 import { TileModal } from './tiles/TileModal';
 import { EntityHistory } from './tiles/EntityHistory';
+import { SensorPlots, type SensorPlot } from './SensorPlots';
 import { StateDetail } from './StateDetail';
 import { parseNumber } from '../format/value';
 import { useEntity } from '../hass';
@@ -15,6 +16,8 @@ interface EntityDetailModalProps {
   // short pane has room for its lamp and nothing else, so this is where the rest
   // of them are.
   controls?: ReactNode;
+  // The sensors the pane draws from beside its own entity, each with its plot.
+  plots?: { sensors: readonly SensorPlot[]; hours?: number };
   // Optional override: when provided, replaces the default chart+attributes body.
   // Weather/Camera tiles use this to show their own extended views.
   children?: ReactNode;
@@ -30,6 +33,7 @@ export const EntityDetailModal: FC<EntityDetailModalProps> = ({
   pill,
   onClose,
   controls,
+  plots,
   children,
 }) => {
   const entity = useEntity(entityId);
@@ -47,6 +51,7 @@ export const EntityDetailModal: FC<EntityDetailModalProps> = ({
                 <EntityHistory entityId={entityId} />
               </Pane>
             )}
+            {plots && <SensorPlots {...plots} />}
             {entity && (
               <div className="entity-detail__attrs">
                 <div className="entity-detail__attrs-head">ATTRIBUTES</div>

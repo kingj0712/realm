@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import type { TileStatus } from './BaseTile';
 import { DAY_MS, useHistoryPoints } from '../../hass';
-import { StatusGlyph, TrendSlot, hasTrend, minSpanFor, type Reading, type Thresholds } from '../pane';
+import { StatusGlyph, TrendSlot, hasTrend, minSpanFor, type Reading, type Thresholds, Unit } from '../pane';
 import { Digits } from '../pane/Digits';
 
 // What the two tables (rooms, metrics) have in common.
@@ -20,7 +20,7 @@ export const Figure: FC<FigureProps> = ({ text, unit, status }) => (
     <span className="figure__num">
       <Digits>{text}</Digits>
     </span>
-    {unit && <span className={unit === '%' ? 'unit unit--tight' : 'unit'}>{unit}</span>}
+    <Unit>{unit}</Unit>
   </span>
 );
 

@@ -176,7 +176,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         kind: 'json',
         label: 'State map',
         optional: true,
-        hint: '{ "on": {"text":"OPEN","status":"warn"}, "off": {"text":"CLOSED","status":"ok"} }',
+        hint: '{ "on": {"text":"Open","status":"warn"}, "off": {"text":"Closed","status":"ok"} }',
       },
     },
     render: (p) => (
@@ -1844,7 +1844,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     description: 'Plain text header for organizing tiles into named groups on a page.',
     defaultColSpan: SIZE.HEADER.w,
     defaultRowSpan: SIZE.HEADER.h,
-    defaultProps: { text: 'SECTION HEADER', accent: 'default' },
+    defaultProps: { text: 'Section', accent: 'default' },
     // No field for `accent`: section rules are neutral now, so it does nothing
     // you can see. The prop stays because saved layouts carry it.
     schema: {

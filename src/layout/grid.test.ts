@@ -90,6 +90,21 @@ describe('reflow', () => {
     expect(out.map((o) => o.id)).toEqual(['header', 'a', 'b', 'c', 'footer']);
   });
 
+  it('keeps a stack together where the columns are gone', () => {
+    // Two alarms in one column beside a list and a camera, then the next band.
+    const band = [
+      { id: 'leak', x: 0, y: 0, w: 3, h: 4 },
+      { id: 'sump', x: 0, y: 4, w: 3, h: 4 },
+      { id: 'doors', x: 3, y: 0, w: 3, h: 8 },
+      { id: 'camera', x: 6, y: 0, w: 6, h: 8 },
+      { id: 'smoke', x: 0, y: 8, w: 3, h: 4 },
+    ];
+    const at = (cols: number) => reflow(band, cols).map((i) => `${i.id} ${i.x},${i.y}`);
+    expect(at(4)).toEqual(['leak 0,0', 'sump 2,0', 'doors 0,4', 'camera 0,12', 'smoke 0,20']);
+    // Eight columns are a quarter each, like twelve: the stack stays a stack.
+    expect(at(8)).toEqual(['leak 0,0', 'doors 2,0', 'camera 4,0', 'sump 0,4', 'smoke 0,8']);
+  });
+
   it('does not mutate its input', () => {
     const copy = structuredClone(desktop);
     reflow(desktop, 4);

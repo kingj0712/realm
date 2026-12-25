@@ -1,9 +1,10 @@
 import type { FC, ReactNode } from 'react';
-import { Digits } from '../pane/Digits';
-import { dialGeometry } from '../pane/dialGeometry';
-import { NUMERAL_PX, fitForms } from '../pane/fit';
-import type { Limit } from '../pane';
-import type { TileStatus } from './BaseTile';
+import { Digits } from './Digits';
+import { Unit } from './Unit';
+import { dialGeometry } from './dialGeometry';
+import { NUMERAL_PX, fitForms } from './fit';
+import type { Limit } from './thresholds';
+import type { TileStatus } from '../tiles/BaseTile';
 
 interface RingProps {
   value: number; // 0 to 100
@@ -108,9 +109,9 @@ export const Ring: FC<RingProps> = ({
             <span className="hero__num">
               <Digits>{[text, ...shorter][form]}</Digits>
             </span>
-            {tight && <span className="unit unit--tight">{unit}</span>}
+            {tight && <Unit>{unit}</Unit>}
           </span>
-          {unit && !tight && <span className="unit">{unit}</span>}
+          {!tight && <Unit>{unit}</Unit>}
           {size >= 140 && line}
         </div>
       )}
