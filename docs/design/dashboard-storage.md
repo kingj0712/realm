@@ -26,11 +26,21 @@ Two halves, built against this file:
 
 All under `realm/`. Errors use Home Assistant's normal error shape, `{ code, message }`.
 
+Every command answers `unknown_command` when Realm is not installed, still starting, disabled or
+removed. The first of those is Home Assistant's own answer, the others are made to look the same,
+so the panel has one case to handle.
+
 ### `realm/subscribe`
 
-Any signed-in user. Sends the current state at once, then again after every change. The
-frontend's connection resubscribes by itself after a dropped link, so a device that was
-offline is brought up to date by the same message. That is why there is no separate "get".
+Any signed-in user. Sends the current state at once, both messages below. After that, each change
+sends the one it is about. The frontend's connection resubscribes by itself after a dropped link,
+so a device that was offline is brought up to date by the same message. That is why there is no
+separate "get".
+
+It resubscribes once, and says nothing when that is refused. After a restart of Home Assistant
+the link is often back before Realm is set up, so the one attempt gets `unknown_command` and the
+device never hears of a change again. So the panel subscribes with `resubscribe: false` and does it
+itself: whenever the connection is ready, and again when a `component_loaded` event names `realm`.
 
 ```jsonc
 { "type": "dashboard", "revision": 12, "dashboard": { ... } | null, "can_edit": true, "origin": "k3f9..." | null }
@@ -39,7 +49,13 @@ offline is brought up to date by the same message. That is why there is no separ
 
 `revision` is 0 and `dashboard` is null until something is saved. `can_edit` is about the user on
 this connection. `origin` is the `client_id` of the save that caused the event, null on the
-first message, so a device can tell its own echo from someone else's edit.
+first message, so a device can tell its own echo from someone else's edit. The echo comes before
+the answer to the save. Reloading the integration sends both messages again on the subscriptions
+that are open, as if they were new.
+
+A revision says which document a save was based on, nothing more. After a backup is restored the
+same number can belong to another document, so the first message is always taken as it is, also when
+its revision is the one the device already has.
 
 ### `realm/dashboard/save`
 
@@ -47,22 +63,38 @@ Administrators. `{ dashboard, base_revision, client_id }`, answers `{ revision }
 
 The answer comes after the document is on disk. Error codes:
 
-| code             | when                                                                              |
-| ---------------- | --------------------------------------------------------------------------------- |
-| `conflict`       | `base_revision` is not the current revision. Nothing is written.                  |
-| `outdated`       | The document's `version` is older than the stored one (a stale bundle on a tablet) |
-| `invalid_format` | Not a dashboard: no tabs, a tab without an id, a name or an item list             |
-| `too_large`      | Over 2 MB as JSON                                                                 |
-| `unauthorized`   | Not an administrator                                                              |
+| code             | when                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `conflict`       | `base_revision` is not the current revision. Nothing is written.                           |
+| `outdated`       | The document's `version` is older than the stored one (a stale bundle on a tablet)         |
+| `invalid_format` | Not a dashboard: no version number, no tabs, a tab without an id, a name or an item list   |
+| `too_large`      | Over 2 MB as JSON: 2,097,152 bytes of UTF-8, the way `JSON.stringify` writes it            |
+| `write_failed`   | The file could not be written (disk full, shutting down). Nothing changed, try again later |
+| `unauthorized`   | Not an administrator                                                                       |
+
+`outdated` goes before `conflict`: a stale bundle is usually behind on both, and cannot keep
+"mine" anyway.
+
+The answer to a save can get lost with the link. Sending the same document again, with the same
+old base, answers the current revision instead of `conflict` as long as it is the one that is
+stored. A device is never in conflict with itself.
+
+The panel checks the size before it sends. Home Assistant closes the connection on a message over
+4 MB, so that one never gets as far as `too_large`.
 
 The server checks the envelope only. Tiles are the panel's business: a tile type the server
 has never heard of is not an error.
 
 ### `realm/snapshots/save`, `realm/snapshots/rename`, `realm/snapshots/delete`
 
-Administrators. `{ snapshot }`, `{ id, name }`, `{ id }`. One snapshot at a time, so two devices
+Administrators. `{ snapshot }`, `{ snapshot_id, name }`, `{ snapshot_id }`, each answers null. (Not
+`id`: every websocket message has an `id` of its own.) One snapshot at a time, so two devices
 adding one each both keep theirs. At most 50; the 51st is refused with `too_many`, never by
-dropping an old one. Saving an id that exists replaces it.
+dropping an old one. A new one goes on top. Saving an id that exists replaces it, in its place.
+
+The other codes: `not_found` for an id that is not there (someone else deleted it), and
+`invalid_format`, `too_large`, `write_failed` and `unauthorized` as above, with the snapshot's `state`
+as the dashboard. An older `version` is fine in a snapshot.
 
 ## In the panel
 
@@ -86,6 +118,11 @@ dropping an old one. Saving an id that exists replaces it.
 - Serves the bundle itself from a URL that carries a hash of the file, so an update reaches
   every browser without clearing a cache.
 - Registers the `/realm` panel, unless `configuration.yaml` already does. Then it leaves that one
-  alone, still stores the dashboard, and raises a repair that says which lines can go.
+  alone, still stores the dashboard, and raises a repair that says which lines can go. Should
+  something that is not Realm be at `/realm`, the repair says that instead.
 - Removing the integration leaves the stored dashboard on disk. Adding it again finds it.
 - Storage goes through Home Assistant's `Store`, in `.storage/realm`, so it is in every backup.
+  `Store` logs a failed write and carries on, so every save is read back before it is answered.
+- A file from a newer Realm, or one the disk will not give up, stops the setup: starting empty would
+  write over it. A damaged file is set aside by `Store` (`.storage/realm.corrupt.*`, with a repair),
+  and Realm starts at revision 0.
