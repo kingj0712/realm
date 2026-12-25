@@ -23,8 +23,10 @@ import {
   moveInOrder,
   moveSelected,
   pastePanes,
+  redoLast,
   removeSelected,
   stepSize,
+  undoLast,
 } from './canvas/commands';
 import type { Direction } from './canvas/moves';
 import { singleKeys } from './shortcuts';
@@ -72,6 +74,15 @@ export function stepBack(): boolean {
   return true;
 }
 
+// Edit mode with nothing selected and nothing open. Only then a bare E ends it: somebody
+// who types "Heating" and has lost the field lands on the page, and at the second letter
+// all of it would be gone.
+function isAtRest(): boolean {
+  const { swapping, adding, panel, add } = canvasStore.getState();
+  const { selectedIds } = getDashboardStore().getState();
+  return selectedIds.length === 0 && !swapping && !adding && !panel && !add;
+}
+
 interface Opens {
   help: () => void;
 }
@@ -98,11 +109,11 @@ export function useEditorShortcuts(opens: Opens): void {
         if (!isEditing) return;
         if (k === 'z') {
           take();
-          if (e.shiftKey) actions.redo();
-          else actions.undo();
+          if (e.shiftKey) redoLast();
+          else undoLast();
         } else if (k === 'y') {
           take();
-          actions.redo();
+          redoLast();
         } else if (k === 'd' && selectedIds.length > 0) {
           // Also stops the browser's bookmark shortcut.
           take();
@@ -114,8 +125,10 @@ export function useEditorShortcuts(opens: Opens): void {
 
       if (!e.altKey && singleKeys.get()) {
         if (k === 'e' && !e.shiftKey) {
+          // Home Assistant would search for an entity.
           take();
-          actions.setEditing(!isEditing);
+          if (!isEditing) actions.setEditing(true);
+          else if (isAtRest()) actions.setEditing(false);
           return;
         }
         if (k === '/') {

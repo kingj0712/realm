@@ -4,6 +4,7 @@
 
 import { pushToast } from '../components/toasts';
 import { dashboardSync, getDashboardStore } from '../state';
+import { withUndo } from './canvas/commands';
 import { replacement } from './storageCopy';
 import { ask } from './ui/ask';
 
@@ -22,19 +23,7 @@ export async function replaceDashboard(what: 'reset' | 'import', run: () => void
   // second before it is sent.
   run();
   store.getState().actions.saveSnapshot(snapshot, before);
-  const after = store.getState().history.present;
-  pushToast({
-    ...done,
-    action: {
-      label: 'Undo',
-      run: () => {
-        const now = store.getState();
-        // Looking at another tab is not a change. Anything else is, and then
-        // this would undo that instead.
-        if (now.history.present.tabs === after.tabs) now.actions.undo();
-      },
-    },
-  });
+  withUndo(done);
 }
 
 // A file somebody picked.

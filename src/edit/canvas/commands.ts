@@ -5,17 +5,18 @@
 // "The selection" is what is selected, and a header that is selected alone stands for its
 // whole section (editor.md section 5).
 
-import { pushToast } from '../../components/toasts';
+import { pushToast, type ToastRequest } from '../../components/toasts';
 import { uid } from '../../hass/uid';
 import { CANONICAL_COLS, repairLayout, type GridItem } from '../../layout/grid';
 import { orderOn, withOrder, type NarrowBreakpoint } from '../../layout/phoneOrder';
 import { activeTabOf, getDashboardStore, type NewTileSpec } from '../../state';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
-import { say, setCanvas } from './canvasStore';
+import { canvasStore, say, setCanvas } from './canvasStore';
+import { changeBetween, done } from './changes';
 import { clipboard } from './clipboard';
 import { insertHeld, swapRects, type Landing } from './landing';
 import { after, atEnd, neighborOf, resizeAlone, settle, stepPanes, toSection, type Direction } from './moves';
-import { isSectionHeader, sectionOf, sectionsOf } from '../../layout/sections';
+import { isSectionHeader, sectionOf, sectionsOf, type Piece } from '../../layout/sections';
 import { closeRows, moveSection, openRows, stepSection, withSection } from './sections';
 import { reachableSpans, spanName } from './sizes';
 import { countOf, tileDisplayName } from './words';
@@ -46,24 +47,84 @@ const nameOf = (panes: readonly LayoutItem[]): string =>
 const freshCopy = (items: readonly LayoutItem[]): LayoutItem[] =>
   items.map(({ layouts: _layouts, ...it }) => ({ ...it, id: uid(), props: structuredClone(it.props) }));
 
+// ---- there and back ----
+
+// Takes the message down that offers to undo something.
+let takeDown: (() => void) | null = null;
+
 // A toast that takes it back. Only as long as nothing else has changed: after that it
 // would undo whatever was done next.
-export function offerUndo(title: string, detail?: string): void {
-  const done = store().history.present;
-  pushToast({
-    kind: 'info',
-    title,
-    detail,
-    durationMs: UNDO_TOAST_MS,
+export function withUndo(toast: Omit<ToastRequest, 'action'>): void {
+  const made = store().history.present;
+  takeDown?.();
+  takeDown = pushToast({
+    ...toast,
     action: {
       label: 'Undo',
       run: () => {
-        const now = store();
         // Looking at another tab is no change.
-        if (now.history.present.tabs === done.tabs) now.actions.undo();
+        if (store().history.present.tabs === made.tabs) undoLast();
       },
     },
   });
+}
+export const offerUndo = (title: string, detail?: string): void =>
+  withUndo({ kind: 'info', title, detail, durationMs: UNDO_TOAST_MS });
+
+export const undoLast = (): void => step('undo');
+export const redoLast = (): void => step('redo');
+
+// Undo, and go where it happened. What comes back above the part of the page somebody looks
+// at has not come back for them, and they press again.
+function step(way: 'undo' | 'redo'): void {
+  const { history, actions } = store();
+  const other = way === 'undo' ? history.past.at(-1) : history.future[0];
+  if (!other) return;
+  const change =
+    way === 'undo' ? changeBetween(other, history.present) : changeBetween(history.present, other);
+  // Its button is about something that is over.
+  takeDown?.();
+  takeDown = null;
+  actions[way]();
+  if (!change) return;
+  const { verb, what, panes } = change;
+  const isBack = way === 'undo' && verb === 'delete';
+  say(
+    isBack
+      ? `${what} ${panes.length > 1 ? 'are' : 'is'} back`
+      : `${way === 'undo' ? 'Undone' : 'Redone'}: ${done(change)}`,
+  );
+  const [first] = panes;
+  if (!first) return;
+  const items = openItems();
+  const here = panes.filter((pane) => items.some((it) => it.id === pane.id));
+  const stay = isInTools();
+  if (here.length > 0) {
+    // A title stands for all of its section.
+    actions.selectTiles(isSectionHeader(first, COLS) ? [first.id] : here.map((it) => it.id));
+    goTo(here[0].id, stay);
+  } else goTo(nextTo(items, first), stay);
+}
+
+// The keyboard is on a button of the dock or in the panel, where the next step is.
+function isInTools(): boolean {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el?.closest('.edit-dock, .panel-place') != null;
+}
+
+// Where to go on when a pane is gone: what stands beside it, or in a list the one after it.
+function nextTo(
+  items: readonly LayoutItem[],
+  gone: LayoutItem,
+  before: readonly LayoutItem[] = [...items, gone],
+): string | null {
+  const { list } = canvasStore.getState();
+  if (!list) return neighborOf(items, gone);
+  const order = orderOn(before, list);
+  const at = order.findIndex((it) => it.id === gone.id);
+  const isLeft = (it: LayoutItem) => items.some((one) => one.id === it.id);
+  return (order.slice(at + 1).find(isLeft) ?? order.slice(0, at).filter(isLeft).at(-1))?.id ?? null;
 }
 
 // ---- moving ----
@@ -245,7 +306,7 @@ export function removeTiles(ids: readonly string[], { headerOnly = false } = {})
       : `Deleted ${nameOf(gone)}`,
   );
   // The keyboard goes on from the pane that stands next to where it was.
-  goTo(neighborOf(openItems(), first));
+  goTo(nextTo(openItems(), first, items));
 }
 export const removeSelected = (): void => removeTiles(store().selectedIds);
 
@@ -261,6 +322,13 @@ function show(items: readonly GridItem[], stay = false): void {
   store().actions.selectTiles(items.map((it) => it.id));
   goTo(items[0]?.id ?? null, stay);
 }
+
+// A new title says "Section", and what it should say is the next thing somebody does. So
+// its settings open, with the keyboard in the field. Of nothing else: whoever fills a page
+// adds one thing after the other.
+const askName = (pane: Piece): void => {
+  if (isSectionHeader(pane, COLS)) setCanvas({ panel: true, enter: {} });
+};
 
 const asItem = (spec: NewTileSpec, id: string): LayoutItem => ({
   id,
@@ -279,7 +347,9 @@ export function placePane(spec: NewTileSpec, landing: Landing): string | null {
   if (!rect || (landing.kind !== 'free' && landing.kind !== 'row')) return null;
   const pane = asItem(spec, rect.id);
   store().actions.changeItems((items) => insertHeld(items, [pane], landing));
-  show([pane]);
+  // Of a title the keyboard goes on to its name, and not to where it stands.
+  show([pane], isSectionHeader(pane, COLS));
+  askName(pane);
   say(`${tileDisplayName(pane)} added`);
   return pane.id;
 }
@@ -288,6 +358,7 @@ export function placePane(spec: NewTileSpec, landing: Landing): string | null {
 export function placeNext(spec: NewTileSpec, stay = false): string {
   const id = store().actions.addTile(spec);
   goTo(id, stay);
+  askName({ ...spec, x: 0, y: 0, id });
   say(`${nameOf(openItems().filter((it) => it.id === id))} added`);
   return id;
 }

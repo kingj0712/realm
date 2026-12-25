@@ -16,11 +16,13 @@ import {
   placeNext,
   placePane,
   placeSection,
+  redoLast,
   removeSelected,
   removeTiles,
   resizeSelected,
   steppedOrder,
   stepSize,
+  undoLast,
 } from './commands';
 import { panes } from './testPanes';
 
@@ -110,6 +112,60 @@ it('the toast does not undo what was done after it', () => {
   actions.renameTab(store.getState().history.present.activeTabId, 'Other');
   toasts.at(-1)!.action!.run();
   expect(ids()).not.toContain('a');
+});
+
+describe('undo goes where it happened', () => {
+  let shown: ToastRequest[] = [];
+  beforeEach(() => {
+    stop();
+    shown = [];
+    stop = subscribeToasts(
+      (toast) => shown.push(toast),
+      (gone) => (shown = shown.filter((toast) => toast !== gone)),
+    );
+  });
+  const goTo = () => canvasStore.getState().goTo?.id;
+
+  it('selects what came back, and takes the message down', () => {
+    actions.selectTile('b');
+    removeSelected();
+    expect(goTo()).toBe('a');
+    expect(shown).toHaveLength(1);
+    undoLast();
+    expect(shown).toHaveLength(0);
+    expect(store.getState().selectedIds).toEqual(['b']);
+    expect(goTo()).toBe('b');
+    expect(said()).toMatch(/ is back$/);
+    redoLast();
+    expect(ids()).not.toContain('b');
+    expect(said()).toMatch(/^Redone: deleted /);
+  });
+
+  it('is a section again, or the place beside something that is gone', () => {
+    actions.selectTile('H1');
+    removeSelected();
+    undoLast();
+    expect(store.getState().selectedTileId).toBe('H1');
+    expect(said()).toMatch(/and its 4 panes are back$/);
+    actions.selectTile('d');
+    const id = placeNext({ type: 'ValueTile', w: 3, h: 4, props: {} });
+    undoLast();
+    expect(ids()).not.toContain(id);
+    expect(ids()).toContain(goTo());
+    expect(said()).toMatch(/^Undone: added /);
+  });
+
+  it('goes on with the next row in a list, and not with what is near on a desk', () => {
+    // On the phone c comes first.
+    moveInOrder('c', -1, 'xs');
+    moveInOrder('c', -1, 'xs');
+    canvasStore.setState({ list: 'xs' });
+    removeTiles(['c']);
+    expect(goTo()).toBe('a');
+    removeTiles(['f']);
+    expect(goTo()).toBe('e');
+    canvasStore.setState({ list: null });
+  });
 });
 
 it('a copy goes behind the pane it was made of, and is what is selected', () => {

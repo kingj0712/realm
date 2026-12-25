@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FC } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type FC } from 'react';
 import {
   mdiBellOutline,
   mdiContentPaste,
@@ -15,10 +15,17 @@ import {
   mdiViewDashboardOutline,
 } from '@mdi/js';
 import { Icon } from '../components/Icon';
-import { getDashboardStore, useCanEdit, useDashboard, useDashboardActions } from '../state';
+import {
+  getDashboardStore,
+  useCanEdit,
+  useDashboard,
+  useDashboardActions,
+  type DashboardState,
+} from '../state';
 import { setCanvas, useCanvas, useCanvasBusy } from './canvas/canvasStore';
 import { clipboard } from './canvas/clipboard';
-import { nameOfPane, pastePanes } from './canvas/commands';
+import { changeBetween, doing } from './canvas/changes';
+import { nameOfPane, pastePanes, redoLast, undoLast } from './canvas/commands';
 import { downloadDashboard } from './download';
 import { importDashboard, replaceDashboard } from './replaceDashboard';
 import { SaveStatus } from './SaveStatus';
@@ -116,15 +123,21 @@ const Waiting: FC = () => {
   );
 };
 
+// "Undo: delete Pump", so that nobody has to press it to find out.
+function wordsFor(what: 'Undo' | 'Redo', before: DashboardState, after: DashboardState): string {
+  const change = changeBetween(before, after);
+  return change ? `${what}: ${doing(change)}` : what;
+}
+
 // The commands of edit mode, at the bottom of the screen and over the canvas, so nothing
 // moves when they come. While a pane is held the dock makes way: it lies where the page
 // has to scroll.
 export const EditDock: FC<EditDockProps> = (props) => {
   const { onAddPane, onOpenHelp, onOpenSnapshots, onChooseVersion } = props;
   const isEditing = useDashboard((s) => s.isEditing);
-  const canUndo = useDashboard((s) => s.history.past.length > 0);
-  const canRedo = useDashboard((s) => s.history.future.length > 0);
-  const { undo, redo } = useDashboardActions();
+  const { past, present, future } = useDashboard((s) => s.history);
+  const undoes = useMemo(() => past.length > 0 && wordsFor('Undo', past.at(-1)!, present), [past, present]);
+  const redoes = useMemo(() => future.length > 0 && wordsFor('Redo', present, future[0]), [present, future]);
   const canEdit = useCanEdit();
   const isBusy = useCanvasBusy();
   const isWaiting = useCanvas((s) => s.swapping !== null || s.adding);
@@ -150,10 +163,10 @@ export const EditDock: FC<EditDockProps> = (props) => {
             <button
               type="button"
               className="dock-btn dock-btn--icon"
-              onClick={undo}
-              disabled={!canUndo}
-              aria-label="Undo"
-              title="Undo"
+              onClick={undoLast}
+              disabled={!undoes}
+              aria-label={undoes || 'Undo'}
+              title={undoes || 'Undo'}
               data-testid="edit-undo"
             >
               <Icon path={mdiUndo} size={20} />
@@ -161,10 +174,10 @@ export const EditDock: FC<EditDockProps> = (props) => {
             <button
               type="button"
               className="dock-btn dock-btn--icon"
-              onClick={redo}
-              disabled={!canRedo}
-              aria-label="Redo"
-              title="Redo"
+              onClick={redoLast}
+              disabled={!redoes}
+              aria-label={redoes || 'Redo'}
+              title={redoes || 'Redo'}
               data-testid="edit-redo"
             >
               <Icon path={mdiRedo} size={20} />

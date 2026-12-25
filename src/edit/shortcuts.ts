@@ -12,7 +12,7 @@ export interface ShortcutGroup {
 
 // The ones the switch turns off: a letter or a sign, pressed alone.
 export const SINGLE_KEYS: readonly Shortcut[] = [
-  { keys: ['E'], does: 'Start and stop editing' },
+  { keys: ['E'], does: 'Start editing, and stop when nothing is selected' },
   { keys: ['/'], does: 'Add a pane' },
   { keys: ['?'], does: 'Show this list' },
 ];
