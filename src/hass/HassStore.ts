@@ -96,10 +96,10 @@ function errorText(e: unknown): string {
 }
 
 // Somebody picked another unit for this entity. One that is offline may have none for a
-// moment, and then there is nothing to compare.
+// moment, and that is no other one, going or coming back.
 function isAnotherUnit(before: HassEntity, now: HassEntity): boolean {
-  const unit = now.attributes?.unit_of_measurement;
-  return typeof unit === 'string' && unit !== before.attributes.unit_of_measurement;
+  const [was, is] = [before.attributes.unit_of_measurement, now.attributes?.unit_of_measurement];
+  return typeof was === 'string' && typeof is === 'string' && was !== is;
 }
 
 // Per-entity pub/sub keyed by entity_id. Designed to back useSyncExternalStore:

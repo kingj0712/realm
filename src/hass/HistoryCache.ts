@@ -363,13 +363,15 @@ export class HistoryCache {
   // A figure per day, today last, see daysOf(). Or why there is none: "no days recorded"
   // is something else than "not asked yet", and a pane says the one and not the other.
   days(entityId: string, { count, meter, zone }: DaysWanted): readonly HistoryDay[] | 'waiting' | 'error' {
-    const entry = this.series.get(entityId);
-    if (entityId && this.usesLive(entityId) && !entry?.hours?.length && !isAnswered(entry)) {
-      return entry && entry.failures > 0 ? 'error' : 'waiting';
+    const windowMs = daysWindow(count);
+    if (entityId && this.usesLive(entityId)) {
+      const entry = this.series.get(entityId);
+      if (!entry || !isComplete(entry, windowMs)) return 'waiting';
+      if (!isAnswered(entry) && !entry.hours?.length) return 'error';
     }
     return this.read(
       entityId,
-      daysWindow(count),
+      windowMs,
       `d:${count}:${meter}:${zone}`,
       NO_DAYS,
       (series, now, hours) => {
@@ -408,8 +410,8 @@ export class HistoryCache {
     let hours = NO_HOURS;
     if (this.usesHours(entityId, { windowMs, states })) {
       // A day of a month, and the month a moment later, is a chart that jumps. The pane
-      // says what it says without a history until both are in.
-      if (!entry.hours && !entry.short) return empty;
+      // says what it says without a history until all of it is in.
+      if (!isComplete(entry, windowMs)) return empty;
       hours = hoursBefore(entry);
     }
     if (entry.points.length + hours.length === 0) return empty;
@@ -900,8 +902,12 @@ export class HistoryCache {
 }
 
 // Has the recorder told us anything? What came in by itself since does not count.
-const isAnswered = (entry: SeriesEntry | undefined): boolean =>
-  entry !== undefined && entry.coveredFrom !== Infinity;
+const isAnswered = (entry: SeriesEntry): boolean => entry.coveredFrom !== Infinity;
+
+// Is everything in that a window this long can get? The hours, or the readings over all of
+// it. When those were refused there is nothing to wait for.
+const isComplete = ({ hours, short, failures, coveredFrom }: SeriesEntry, windowMs: number): boolean =>
+  (hours !== null && !short) || failures > 0 || coveredFrom <= Date.now() - windowMs;
 
 // An hour on top: the clocks may have gone back in between, and the first day is to be
 // there from its midnight.

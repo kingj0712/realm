@@ -375,6 +375,34 @@ describe('the days', () => {
     expect(found.filter((day) => day.value != null)).toHaveLength(9);
   });
 
+  it('are waited for beside a pane that has its day already', async () => {
+    let release!: (value: RawPoint[]) => void;
+    for (const state_class of ['measurement', undefined]) {
+      let calls = 0;
+      const { store } = house({
+        entity: oil({ state_class }),
+        statistics: () => ({}),
+        // The day at once, and what is asked for after that when the test says so.
+        readings: (from) =>
+          (calls += 1) === 1 ? [{ t: from, s: '90' }] : new Promise((resolve) => (release = resolve)),
+      });
+      store.subscribeHistory(ID, () => {});
+      await settle();
+      expect(store.getHistory(ID, 24)).toHaveLength(24);
+      store.subscribeHistory(ID, () => {}, 28 * DAY_MS + HOUR_MS);
+      expect(days(store, 28)).toBe('waiting');
+      await settle();
+      // By now it is known that there are no statistics. One day is still not the answer.
+      expect(days(store, 28)).toBe('waiting');
+      if (state_class) expect(store.getHistoryPoints(ID, 28, 28 * DAY_MS)).toEqual([]);
+      release([{ t: T0 - 8.5 * DAY_MS, s: '40' }]);
+      await settle();
+      const found = days(store, 28);
+      if (typeof found === 'string') throw new Error(found);
+      expect(found.filter((day) => day.value != null)).toHaveLength(9);
+    }
+  });
+
   it('are there when the answer adds nothing to what came in meanwhile', async () => {
     let release!: (value: RawPoint[]) => void;
     const { store, sync } = house({
@@ -429,8 +457,10 @@ describe('what changes around it', () => {
     expect(askedHours).toEqual([720, 720]);
     // Offline it has no unit, and that is no other one.
     sync({ ...oil({ unit_of_measurement: undefined }, 'unavailable') });
+    sync({ ...oil({ unit_of_measurement: 'gal' }, '274'), last_changed: new Date(T0 + 1).toISOString() });
     await settle();
     expect(asked).toHaveLength(2);
+    expect(store.getHistoryPoints(ID, 120, MONTH)).toHaveLength(120);
   });
 
   it('asks for what happened as soon as the connection is back', async () => {
@@ -456,10 +486,14 @@ describe('what changes around it', () => {
     store.subscribeHistory(ID, () => {}, MONTH);
     await settle();
     expect(asked).toEqual([720]);
-    sync(oil());
+    sync({ ...oil(), last_changed: new Date(T0).toISOString() });
     await settle();
+    // The ten days it had stay, and at the next tick the month is there.
+    expect(store.getHistoryPoints(ID, 120, MONTH).length).toBeGreaterThan(38);
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
     expect(askedHours).toEqual([720]);
-    expect(asked).toEqual([720, 24]);
+    expect(asked).toEqual([720]);
+    expect(store.getHistoryPoints(ID, 120, MONTH)).toHaveLength(120);
   });
 
   it('asks for nothing about a sample', async () => {
