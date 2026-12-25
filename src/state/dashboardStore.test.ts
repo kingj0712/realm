@@ -35,9 +35,15 @@ function setup(
 ) {
   const mem = memoryDashboardStorage(saved, snapshots);
   const clock = { t: 1_000_000 };
-  const store = createDashboardStore({ storage: mem.storage, makeDefault: defaultDoc, now: () => clock.t });
+  const repairs: Array<[moved: number, snapshot: string]> = [];
+  const store = createDashboardStore({
+    storage: mem.storage,
+    makeDefault: defaultDoc,
+    now: () => clock.t,
+    onRepaired: (...repair) => repairs.push(repair),
+  });
   const items = () => activeTabOf(store.getState().history.present).items;
-  return { store, mem, clock, items, actions: store.getState().actions };
+  return { store, mem, clock, items, repairs, actions: store.getState().actions };
 }
 
 describe('loading', () => {
@@ -71,10 +77,11 @@ describe('loading', () => {
   });
 
   it('repairs stacked tiles on load and keeps the original as a snapshot', () => {
-    const { items, store, mem } = setup(doc([tile('a', 0, 0, 6, 4), tile('b', 0, 0, 6, 4)]));
+    const { items, store, mem, repairs } = setup(doc([tile('a', 0, 0, 6, 4), tile('b', 0, 0, 6, 4)]));
     expect(hasOverlaps(items())).toBe(false);
     const snaps = store.getState().snapshots;
     expect(snaps[0].name).toMatch(/Before overlap repair \(1 pane moved\)/);
+    expect(repairs).toEqual([[1, snaps[0].name]]);
     expect(snaps[0].state.tabs[0].items[1]).toMatchObject({ x: 0, y: 0 });
     expect(mem.saved.snapshots).toEqual(snaps);
   });

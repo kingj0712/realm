@@ -226,6 +226,14 @@ export function replacement(
   };
 }
 
+// A page that is not the way somebody left it says why, and how to get the other one back.
+export const repairedToast = (moved: number, snapshot: string): ToastRequest => ({
+  kind: 'info',
+  title: `${moved === 1 ? '1 pane was' : `${moved} panes were`} moved`,
+  detail: `Panes lay over each other. The dashboard as it was is in Snapshots: "${snapshot}".`,
+  durationMs: 15_000,
+});
+
 const CODE_REASONS: Partial<Record<string, string>> = {
   offline: 'There is no connection to Home Assistant.',
   timeout: 'Home Assistant did not answer.',

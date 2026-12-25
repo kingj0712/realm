@@ -9,7 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
 import { pushToast } from '../components/toasts';
-import { noticeToast } from '../edit/storageCopy';
+import { noticeToast, repairedToast } from '../edit/storageCopy';
 import { uid } from '../hass/uid';
 import { createDashboardStore, type DashboardActions, type DashboardStore } from './dashboardStore';
 import { freshDefault, isShippedDefault, withoutOldDefaults } from './defaults';
@@ -44,7 +44,11 @@ export const dashboardSync = createDashboardSync({
 // to have finished evaluating.
 export function getDashboardStore(): StoreApi<DashboardStore> {
   if (!instance) {
-    instance = createDashboardStore({ storage: dashboardSync.storage, makeDefault: freshDefault });
+    instance = createDashboardStore({
+      storage: dashboardSync.storage,
+      makeDefault: freshDefault,
+      onRepaired: (moved, snapshot) => pushToast(repairedToast(moved, snapshot)),
+    });
     dashboardSync.attachStore(instance);
   }
   return instance;

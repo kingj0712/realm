@@ -127,12 +127,16 @@ export interface DashboardStoreOptions {
   storage: DashboardStorage;
   makeDefault: () => DashboardState;
   now?: () => number;
+  // Panes that lay over each other were moved apart on the way in, and the dashboard as it
+  // was is this snapshot.
+  onRepaired?: (moved: number, snapshot: string) => void;
 }
 
 interface InitialLoad {
   state: DashboardState;
   snapshots: LayoutSnapshot[];
   changed: boolean;
+  repaired?: { moved: number; snapshot: string };
 }
 
 // Load, migrate and repair the saved document. Anything that had to change
@@ -156,7 +160,12 @@ function loadInitial(storage: DashboardStorage, makeDefault: () => DashboardStat
     createdAt: new Date(now).toISOString(),
     state: structuredClone(base),
   };
-  return { state: repaired.state, snapshots: [backup, ...snapshots], changed: true };
+  return {
+    state: repaired.state,
+    snapshots: [backup, ...snapshots],
+    changed: true,
+    repaired: { moved: repaired.moved, snapshot: backup.name },
+  };
 }
 
 function replaceTab(doc: DashboardState, tabId: string, fn: (tab: Tab) => Tab): DashboardState {
@@ -197,6 +206,7 @@ export function createDashboardStore({
   storage,
   makeDefault,
   now = Date.now,
+  onRepaired,
 }: DashboardStoreOptions): StoreApi<DashboardStore> {
   const initial = loadInitial(storage, makeDefault, now());
 
@@ -506,6 +516,7 @@ export function createDashboardStore({
     storage.saveState(initial.state);
     storage.saveSnapshots(initial.snapshots);
   }
+  if (initial.repaired) onRepaired?.(initial.repaired.moved, initial.repaired.snapshot);
 
   return store;
 }

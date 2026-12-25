@@ -134,6 +134,9 @@ test.describe('grid behavior', () => {
     });
     await page.reload();
     await expect(page.locator('.tab-bar__label', { hasText: 'Damaged' })).toBeVisible();
+    // It is not the page somebody left, so it says what happened, and once.
+    const toast = page.locator('.toast', { hasText: '1 pane was moved' });
+    await expect(toast).toContainText('"Before overlap repair (1 pane moved)"');
     expect(overlapping(await settledTileBoxes(page))).toEqual([]);
 
     const snapshotNames = await page.evaluate(() =>
@@ -142,6 +145,9 @@ test.describe('grid behavior', () => {
       ),
     );
     expect(snapshotNames.some((n) => n.startsWith('Before overlap repair'))).toBe(true);
+    await page.reload();
+    await expect(page.locator('.tab-bar__label', { hasText: 'Damaged' })).toBeVisible();
+    await expect(toast).toHaveCount(0);
   });
 
   test('a new pane lands in a free place and is selected', async ({ page }) => {
