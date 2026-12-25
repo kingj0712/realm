@@ -75,11 +75,29 @@ function iconEl(name: unknown): ReactNode {
   return path ? <Icon path={path} /> : undefined;
 }
 
+const isRecord = (row: unknown): row is Record<string, unknown> =>
+  typeof row === 'object' && row !== null && !Array.isArray(row);
+
+// The props with nothing but rows in their lists. In a file that somebody has edited by hand
+// there can be an empty one, and a list has no use for it. The same object when all is well.
+function withSoundRows({ schema }: TileMeta, props: Record<string, unknown>): Record<string, unknown> {
+  let sound = props;
+  for (const [prop, { kind, rowKind }] of Object.entries(schema)) {
+    const rows = props[prop];
+    if (kind !== 'rows' || !Array.isArray(rows)) continue;
+    // A person, or something to watch, is an id and nothing else.
+    const isRow =
+      rowKind === 'people' || rowKind === 'watched' ? (r: unknown) => typeof r === 'string' : isRecord;
+    if (!rows.every(isRow)) sound = { ...sound, [prop]: rows.filter(isRow) };
+  }
+  return sound;
+}
+
 // Helper for cells inside AreaListTile rows: resolve icon strings to JSX.
 function resolveAreaCells(cells: unknown): AreaCell[] {
   if (!Array.isArray(cells)) return [];
-  return cells.map((c) => {
-    const cell = { ...(c as Record<string, unknown>) };
+  return cells.filter(isRecord).map((c) => {
+    const cell = { ...c };
     if (typeof cell.icon === 'string') {
       const path = resolveIcon(cell.icon as string);
       cell.icon = path ? <Icon path={path} size={14} /> : undefined;
@@ -90,10 +108,9 @@ function resolveAreaCells(cells: unknown): AreaCell[] {
 
 function resolveAreaRows(rows: unknown): AreaRow[] {
   if (!Array.isArray(rows)) return [];
-  return rows.map((r) => {
-    const row = r as Record<string, unknown>;
-    return { label: row.label as string, cells: resolveAreaCells(row.cells) };
-  });
+  return rows
+    .filter(isRecord)
+    .map((row) => ({ label: row.label as string | undefined, cells: resolveAreaCells(row.cells) }));
 }
 
 // Fields that many types have. A field that says how it is when nobody says anything saves
@@ -1923,5 +1940,5 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
 ];
 
 export const TILE_BY_TYPE: Record<string, TileRegistryEntry> = Object.fromEntries(
-  TILE_REGISTRY.map((t) => [t.type, t]),
+  TILE_REGISTRY.map((t) => [t.type, { ...t, render: (props) => t.render(withSoundRows(t, props)) }]),
 );

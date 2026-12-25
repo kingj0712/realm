@@ -15,10 +15,12 @@
 import type { HassEntity } from '../../types';
 import { parseNumber } from '../../format/value';
 import type { PowerRole } from './powerRoles';
+import { rowName } from './rowName';
 
 export interface SankeyNodeSpec {
   entityId: string;
-  label: string;
+  // Left out, the name in Home Assistant.
+  label?: string;
   // What kind of supply it is, which decides its color. Left out, the name says
   // (powerRoles.ts).
   role?: PowerRole;
@@ -65,7 +67,7 @@ function read(node: SankeyNodeSpec, ent: EntityLike | null | undefined): SankeyR
   const unit = ent?.attributes?.unit_of_measurement;
   return {
     entityId: node.entityId,
-    label: node.label,
+    label: rowName(node.label, ent, node.entityId),
     ...(node.role && { role: node.role }),
     value: v,
     unit: typeof unit === 'string' ? unit : '',

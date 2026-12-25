@@ -45,7 +45,7 @@ export interface ToggleCell {
 export type AreaCell = ValueCell | BinaryCell | ToggleCell;
 
 export interface AreaRow {
-  label: string;
+  label?: string;
   cells: AreaCell[];
 }
 

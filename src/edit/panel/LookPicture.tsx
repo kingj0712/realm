@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import { TileErrorBoundary } from '../../components/TileErrorBoundary';
 import { Pane } from '../../layout/PaneContext';
 import { lookOfType, sizesOf, type Props } from '../looks';
-import { TILE_BY_TYPE } from '../tileRegistry';
+import { DrawnPane } from '../DrawnPane';
 import { SIZE, type SizeClass } from '../types';
 
 // px at the full width of the page: a cell of 3 columns by 4 rows, and the gutter.
@@ -42,7 +42,7 @@ export const LookPicture: FC<LookPictureProps> = ({ type, props, width }) => {
       >
         <TileErrorBoundary tileType={type} settings={props}>
           <Pane initial={{ w: box.width, h: box.height }} height={box.height} inert>
-            {TILE_BY_TYPE[type]?.render(props)}
+            <DrawnPane type={type} props={props} />
           </Pane>
         </TileErrorBoundary>
       </span>

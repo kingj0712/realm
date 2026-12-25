@@ -1,5 +1,6 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
+import { rowName } from './rowName';
 import { MissingTile } from './MissingTile';
 import { RowAxis } from './RowAxis';
 import { TileModal } from './TileModal';
@@ -46,7 +47,7 @@ import {
 
 interface StatusListEntry {
   entityId: string;
-  label: string;
+  label?: string;
   // Which entity state means "active" / "tripped" / "open". Default: 'on'.
   // Everything a lock says but Locked counts as on, and a cover that is not closed.
   activeWhen?: 'on' | 'off';
@@ -132,7 +133,8 @@ function useLines(entries: readonly StatusListEntry[]): Line[] {
               : activeStatus === 'alarm'
                 ? 'alarm'
                 : 'active';
-      const base = { id: `${i}|${entityId}`, name: label, words, segments, tone };
+      const name = rowName(label, entity, entityId);
+      const base = { id: `${i}|${entityId}`, name, words, segments, tone };
       if (missing || !entity) {
         return {
           ...base,

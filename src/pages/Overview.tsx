@@ -22,6 +22,8 @@ import { StorageBar } from '../edit/StorageBar';
 import { setCanvas } from '../edit/canvas/canvasStore';
 import { ConflictDialog, useConflictDialog } from '../edit/ConflictDialog';
 import { AskHost } from '../edit/ui/AskHost';
+import { DrawnPane } from '../edit/DrawnPane';
+import { PageErrorBoundary } from '../edit/PageErrorBoundary';
 import { TileErrorBoundary } from '../components/TileErrorBoundary';
 import type { GridTile } from '../layout/DashboardGrid';
 
@@ -32,16 +34,22 @@ type Window = 'alarms' | 'templates' | 'replace' | 'snapshots' | 'home' | 'help'
 // draw every pane again on every frame of a resize.
 const renderPane = (item: GridTile) => {
   const { type, props } = item as LayoutItem;
-  const meta = TILE_BY_TYPE[type];
-  if (!meta) return <div className="grid-tile__missing">Realm no longer has this kind of pane: {type}</div>;
+  if (!TILE_BY_TYPE[type])
+    return <div className="grid-tile__missing">Realm no longer has this kind of pane: {type}</div>;
   return (
     <TileErrorBoundary tileType={type} settings={props}>
-      {meta.render(props)}
+      <DrawnPane type={type} props={props} />
     </TileErrorBoundary>
   );
 };
 
-export const Overview: FC = () => {
+export const Overview: FC = () => (
+  <PageErrorBoundary>
+    <Dashboard />
+  </PageErrorBoundary>
+);
+
+const Dashboard: FC = () => {
   const activeTab = useActiveTab();
   const isEditing = useIsEditing();
   const [open, setOpen] = useState<Window | null>(null);

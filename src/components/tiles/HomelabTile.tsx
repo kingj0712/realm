@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
+import { rowName } from './rowName';
 import { HOST_LIMITS, type HostMetric } from './hostLimits';
 import { HostTrend } from './HostTrend';
 import { MissingTile } from './MissingTile';
@@ -44,7 +45,7 @@ import {
 import { FRAME, FRAME_SHORT, INSET_X } from '../pane/fit';
 
 interface HomelabHost {
-  name: string;
+  name?: string;
   cpuEntityId: string;
   memoryEntityId: string;
   diskEntityId?: string;
@@ -144,8 +145,8 @@ function useHosts(hosts: readonly HomelabHost[]): Host[] {
             : [];
         });
     return {
-      id: `${i}|${h.name}`,
-      name: h.name,
+      id: `${i}|${h.name ?? ''}`,
+      name: rowName(h.name, cpu ?? memory, h.cpuEntityId || h.memoryEntityId || 'Computer'),
       cpuEntityId: h.cpuEntityId ?? '',
       memoryEntityId: h.memoryEntityId ?? '',
       down,

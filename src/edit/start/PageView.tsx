@@ -16,7 +16,7 @@ import { breakpointForWidth, reflow } from '../../layout/grid';
 import { observeSize } from '../../layout/observeSize';
 import { sameJson } from '../../state/sync/content';
 import { boxOf, type Box } from '../canvas/geometry';
-import { TILE_BY_TYPE } from '../tileRegistry';
+import { DrawnPane } from '../DrawnPane';
 import type { LayoutItem } from '../types';
 
 // Panes before they are on a dashboard: the real ones, live, at the size they will have,
@@ -34,7 +34,6 @@ import type { LayoutItem } from '../types';
 
 const PreviewPane = memo<{ item: LayoutItem; box: Box }>(
   ({ item, box }) => {
-    const meta = TILE_BY_TYPE[item.type];
     return (
       <div
         className="page-view__pane"
@@ -42,7 +41,7 @@ const PreviewPane = memo<{ item: LayoutItem; box: Box }>(
       >
         <Pane initial={{ w: box.width, h: box.height }}>
           <TileErrorBoundary tileType={item.type} settings={item.props}>
-            {meta?.render(item.props)}
+            <DrawnPane type={item.type} props={item.props} />
           </TileErrorBoundary>
         </Pane>
       </div>

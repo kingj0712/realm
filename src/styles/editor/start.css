@@ -386,6 +386,22 @@
   font: var(--type-body);
   color: var(--on-surface-variant);
 }
+/* In the place of a page that cannot be drawn. */
+.page-error__ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 var(--pane-inset-x);
+}
+.page-error__ways .btn {
+  height: var(--touch-always);
+}
+.page-error__why {
+  margin: var(--space-5) 0 0;
+  padding: 0 var(--pane-inset-x);
+  color: var(--on-surface-muted);
+  overflow-wrap: anywhere;
+}
 /* The columns of the page itself: a half and two quarters. */
 .start__ways {
   display: grid;

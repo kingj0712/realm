@@ -355,6 +355,35 @@ test('the rows of a list: another order, one more, one less, one changed', async
   expect(await names()).toEqual(['Return', 'Supply', expect.any(String)]);
 });
 
+test('a row without a name, and a row that is none, are no reason not to draw a list', async ({ page }) => {
+  const door = { entityId: 'binary_sensor.back_door', label: 'Back' };
+  const list = pane('list', 0, 0, 3, 8, {
+    type: 'StatusListTile',
+    props: { label: 'Doors', entries: [door] },
+  });
+  // From an export that somebody has edited by hand.
+  const table = pane('table', 3, 0, 6, 8, {
+    type: 'AreaListTile',
+    props: {
+      label: 'Rooms',
+      rows: [null, { label: 'Den', cells: [null, { type: 'toggle', entityId: 'light.den' }] }],
+    },
+  });
+  await open(page, [list, table]);
+  await expect(tile(page, 'table')).toContainText(/den/i);
+  await tile(page, 'list').click();
+  await settings(page).locator('.frow__main').first().click();
+  await settings(page).getByRole('textbox', { name: 'Name' }).first().fill('');
+  // The name of Home Assistant, as the empty field says.
+  await expect(tile(page, 'list')).toContainText(/back door/i);
+  await expect(tile(page, 'list')).not.toContainText(/cannot be shown/i);
+  await tile(page, 'table').click();
+  await expect(settings(page)).toContainText('Den');
+  await page.reload();
+  await expect(tile(page, 'table')).toContainText(/den/i);
+  await expect(tile(page, 'list')).toContainText(/back door/i);
+});
+
 test('what was being typed is saved, also when the next thing is a drag', async ({ page }) => {
   await open(page);
   await tile(page, 'two').click();

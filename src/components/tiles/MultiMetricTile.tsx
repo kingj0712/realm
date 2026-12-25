@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
+import { rowName } from './rowName';
 import { MissingTile } from './MissingTile';
 import { TileModal } from './TileModal';
 import { TrendCell } from './TableCells';
@@ -35,7 +36,7 @@ import { INSET_X, capsWidth, lineWidth } from '../pane/fit';
 
 interface MetricSpec {
   entityId: string;
-  label: string;
+  label?: string;
   precision?: number;
   // Override entity's unit_of_measurement.
   unit?: string;
@@ -66,7 +67,8 @@ function useMetrics(specs: readonly MetricSpec[]): Metric[] {
   return specs.map(({ entityId, label, precision, unit, thresholds }, i): Metric => {
     const entity = entities[i];
     const { missing } = classify(entityId, entity);
-    const base = { id: `${i}|${entityId}`, entityId, label, thresholds, reading: null, unit: '' };
+    const name = rowName(label, entity, entityId);
+    const base = { id: `${i}|${entityId}`, entityId, label: name, thresholds, reading: null, unit: '' };
     if (missing || !entity) {
       return { ...base, word: missing?.pill ?? 'No device', unknown: true, status: 'idle' };
     }

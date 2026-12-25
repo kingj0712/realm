@@ -18,12 +18,14 @@ export function membersOf(look: Look, props: Props): Array<{ entityId: string; l
   if (!Array.isArray(list)) return [];
   return list.flatMap((entry) => {
     if (typeof entry === 'string') return [{ entityId: entry }];
+    // Out of a file that somebody has edited by hand.
+    if (typeof entry !== 'object' || entry === null) return [];
     const { entityId, label, cells } = entry as {
       entityId?: string;
       label?: string;
-      cells?: Array<{ entityId?: string }>;
+      cells?: Array<{ entityId?: string } | null>;
     };
-    const id = entityId ?? cells?.find((cell) => cell.entityId)?.entityId;
+    const id = entityId ?? cells?.find((cell) => cell?.entityId)?.entityId;
     return id ? [{ entityId: id, label }] : [];
   });
 }
