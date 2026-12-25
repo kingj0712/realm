@@ -112,9 +112,12 @@ as the dashboard. An older `version` is fine in a snapshot.
   it asks by itself after Done. A version that comes in during the answer gets its own question.
   The question says what is different: tabs, sections that went to another tab, panes, the order on a
   phone and alarms, against the version both started from. A side is never without a line, and where
-  both say the same the amount tells them apart. Two versions in which only the ids are different
-  (two people pressed Create on the same house) are one dashboard: nobody is asked, and theirs is
-  taken once nobody is editing.
+  both say the same the amount tells them apart.
+- **No conflict** when there is nothing to choose between. Two versions in which only the ids are
+  different (two people pressed Create on the same house) are one dashboard: whoever is editing keeps
+  the panes under their hand and saves on top, any other device takes the stored one, with the tab of
+  the same name open. A version with the content this device started from (somebody changed a thing
+  and took it back) only brings a new number to save on top of.
 - **Reset, Import and restoring a snapshot** are ordinary edits, so on a shared dashboard they reach
   every device. All three ask first, in the same words, keep a snapshot of what was there ("Before
   reset", "Before import", "Before restore") and offer Undo in a toast, because a phone has no

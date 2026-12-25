@@ -283,11 +283,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   // Two people pressed Create on the same house at the same moment. Every pane is the same
   // and only the ids are not, so there is nothing to choose between.
-  const isTwin = (doc: DashboardState): boolean =>
-    place === 'shared' &&
-    current !== null &&
-    current.tabs.length === doc.tabs.length &&
-    shapeFingerprint(current) === shapeFingerprint(doc);
+  const isTwin = (doc: DashboardState, of: DashboardState | null): boolean =>
+    of !== null && of.tabs.length === doc.tabs.length && shapeFingerprint(of) === shapeFingerprint(doc);
 
   // Only this browser has it, and Home Assistant has room for it. Also true
   // when Home Assistant lost a dashboard this device still remembers.
@@ -362,8 +359,14 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         known = theirs;
         theirs = null;
         remember();
-      } else if (!editing && (!isUnsaved() || isTwin(theirs.doc))) {
+      } else if (!editing && (!isUnsaved() || isTwin(theirs.doc, current))) {
         adopt(theirs);
+      } else if (place === 'shared' && isTwin(theirs.doc, current)) {
+        // The panes under the hand stay the ones they are. What is stored counts as this one, and
+        // the next edit builds on it. The other ids come with the next message after Done.
+        known = { revision: theirs.revision, doc: current };
+        theirs = null;
+        remember();
       }
     }
     if (!mayEdit && !editing && !flight && isUnsaved()) setAside();
@@ -778,15 +781,20 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     // Compared for being different, not for being higher: a restored backup
     // brings an older revision back. The same number with other content means
     // the count started over.
-    const isNews =
-      seen.revision !== known.revision || (known.doc !== null && !sameContent(seen.doc, known.doc));
+    // And somebody who changed a thing and took it back has changed nothing: only the number is
+    // new then, and what is unsaved here goes on top of it. While somebody is at work that is
+    // also true of a twin.
+    const isBusy = editing || isUnsaved();
+    const isNews = known.doc
+      ? !sameContent(seen.doc, known.doc) && !(isBusy && isTwin(seen.doc, known.doc))
+      : seen.revision !== known.revision;
     if (isNews) {
       const isNext = !wasLost && seen.revision >= known.revision;
       if (!isNext && !isUnsaved() && !sameContent(seen.doc, current!)) keepLost(wasLost);
       theirs = seen;
       rememberUnsent();
     } else {
-      known = seen;
+      known = { revision: seen.revision, doc: known.doc ?? seen.doc };
       theirs = null;
       remember();
     }

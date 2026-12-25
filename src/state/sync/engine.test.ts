@@ -1648,6 +1648,37 @@ describe('snapshots', () => {
   });
 });
 
+describe('somebody who changed a thing and took it back', () => {
+  it('has changed nothing, so nobody is asked, and what is unsaved here goes on top', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    await page.link.drop();
+    page.engine.edit(doc('mine'));
+    await page.link.comeBack();
+    // Two revisions later, with what this page started from.
+    await page.link.stored(3, doc('one'));
+    expect(page.phase()).toBe('dirty');
+    page.engine.setEditing(false);
+    await page.clock.pass(SAVE_DELAY_MS);
+    expect(page.link.saves.at(-1)).toMatchObject({ base: 3 });
+    await page.link.saves.at(-1)!.ok(4);
+    expect(page.phase()).toBe('saved');
+    expect(page.screen()).toBe('mine');
+  });
+
+  it('takes a version back that was already waiting', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    page.engine.edit(doc('mine'));
+    await page.link.stored(2, doc('theirs'));
+    expect(page.phase()).toBe('conflict');
+    await page.link.stored(3, doc('one'));
+    expect(page.phase()).toBe('dirty');
+    await page.clock.pass(SAVE_DELAY_MS);
+    expect(page.link.saves.at(-1)).toMatchObject({ base: 3 });
+  });
+});
+
 describe('two dashboards in which only the ids are different', () => {
   const made = (...ids: string[]): DashboardState => ({
     ...doc('Home'),
@@ -1665,14 +1696,44 @@ describe('two dashboards in which only the ids are different', () => {
     expect(page.link.snapshotCalls).toHaveLength(0);
   });
 
-  it('wait until nobody is editing: the panes under the hand would be others', async () => {
+  it('are one while somebody is editing too, and the panes under the hand stay the ones they are', async () => {
     const page = await openSaved();
     page.engine.setEditing(true);
     page.engine.edit(made('mine'));
     await page.link.stored(2, made('theirs'));
+    expect(page.phase()).toBe('saved');
+    expect(page.engine.getState().newerWaiting).toBe(false);
     expect(page.engine.document()!.tabs[0].id).toBe('mine');
     page.engine.setEditing(false);
     expect(page.phase()).toBe('saved');
+    await page.clock.pass(SAVE_DELAY_MS);
+    expect(page.link.saves).toHaveLength(0);
+  });
+
+  it('take the next edit on top, also after the connection was gone', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs'));
+    await page.link.drop();
+    page.engine.edit(made('mine', 'more'));
+    await page.link.comeBack();
+    // The same message once more: what is stored, under ids this page has never seen.
+    await page.link.stored(2, made('theirs'));
+    expect(page.phase()).not.toBe('conflict');
+    await page.clock.pass(SAVE_DELAY_MS);
+    expect(page.link.saves.at(-1)).toMatchObject({ base: 2 });
+    await page.link.saves.at(-1)!.ok(3);
+    expect(page.phase()).toBe('saved');
+  });
+
+  it('get the ids of the stored one with the next message when nobody is editing', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs'));
+    page.engine.setEditing(false);
+    await page.link.stored(2, made('theirs'));
     expect(page.engine.document()!.tabs[0].id).toBe('theirs');
   });
 
