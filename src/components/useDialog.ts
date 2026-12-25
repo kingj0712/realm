@@ -10,7 +10,7 @@ const FOCUSABLE = 'button:not(:disabled), a[href], input, select, textarea, [tab
 // Notes to self:
 // - Focus goes to the dialog itself, not to a button. This one can open by
 //   itself, and a key press meant for the page must not answer it.
-// - Keys do not leave the dialog. The editor shortcuts listen on window, and
+// - Keys do not leave the dialog. The editor shortcuts listen on document, and
 //   Ctrl+Z behind an open question would change what is being asked about.
 export function useDialog(
   ref: RefObject<HTMLElement | null>,

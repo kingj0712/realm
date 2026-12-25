@@ -84,3 +84,51 @@ test('pressing Realm in the sidebar goes back to the dashboard', async ({ browse
   expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe('/history');
   await desk.close();
 });
+
+test('E is for editing, and every other key is still for Home Assistant', async ({ browser }) => {
+  const desk = await openDevice(browser);
+  const { page } = desk;
+  const heard = () => page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  // The way Home Assistant does it: on window, and saying that it has dealt with it.
+  await page.evaluate(() => {
+    const keys: string[] = [];
+    (window as unknown as { heard: string[] }).heard = keys;
+    window.addEventListener('keydown', (e) => {
+      keys.push(e.key);
+      e.preventDefault();
+    });
+  });
+  // A new listener on window is behind Realm's anyway. In a real one it is in
+  // front, because Home Assistant is there first, so put the panel back in.
+  await page.evaluate(() => {
+    window.fakeHa.closePanel();
+    window.fakeHa.openPanel();
+  });
+  await desk.expectTabs(['Home']);
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-testid="edit-banner"]')).toBeVisible();
+  await page.keyboard.press('c');
+  expect(await heard()).toEqual(['c']);
+
+  // With a dialog of Home Assistant's on top, E is not for Realm.
+  await page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.append(document.createElement('button'));
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+  await page.keyboard.press('e');
+  expect(await heard()).toEqual(['c', 'e']);
+  await expect(page.locator('[data-testid="edit-banner"]')).toBeVisible();
+  await desk.close();
+});
+
+test('E reaches Home Assistant when this person cannot edit', async ({ browser }) => {
+  const guest = await openDevice(browser, { admin: false });
+  await guest.page.evaluate(() => {
+    window.addEventListener('keydown', (e) => (document.title = e.key));
+  });
+  await guest.page.keyboard.press('e');
+  await expect(guest.page).toHaveTitle('e');
+  await guest.close();
+});

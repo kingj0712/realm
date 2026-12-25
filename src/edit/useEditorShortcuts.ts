@@ -1,4 +1,4 @@
-// Overview keyboard shortcuts. One window listener, registered once; it reads
+// Overview keyboard shortcuts. One listener, registered once; it reads
 // the store at key-press time, so it never goes stale and never re-binds.
 //
 //   E                 toggle edit mode
@@ -14,6 +14,12 @@
 // Everything is skipped while the user is typing in a field, so native text
 // undo and arrow keys keep working there, and for someone who may not change
 // the dashboard.
+//
+// Note to self: Home Assistant has shortcuts of its own, on window, and E is one
+// of them (it searches for an entity). It was there first, so on window it also
+// hears a key first. On document Realm does, and a key that Realm uses stops
+// there. The others still reach Home Assistant, and so does E for someone who
+// cannot edit.
 
 import { useEffect, useRef } from 'react';
 import { dashboardSync, getDashboardStore } from '../state';
@@ -49,24 +55,30 @@ export function useEditorShortcuts({ onOpenPalette }: { onOpenPalette: () => voi
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isTypingTarget()) return;
+      // Something of Home Assistant's is open on top. Realm has no <dialog>.
+      if (e.composedPath().some((node) => node instanceof HTMLDialogElement)) return;
       if (!dashboardSync.engine.getState().canEdit) return;
       const store = getDashboardStore();
       const { isEditing, selectedTileId, actions } = store.getState();
       const k = e.key.toLowerCase();
       const mod = e.metaKey || e.ctrlKey;
+      const take = () => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
 
       if (mod && !e.altKey) {
         if (!isEditing) return;
         if (k === 'z') {
-          e.preventDefault();
+          take();
           if (e.shiftKey) actions.redo();
           else actions.undo();
         } else if (k === 'y') {
-          e.preventDefault();
+          take();
           actions.redo();
         } else if (k === 'd' && selectedTileId) {
           // Also stops the browser's bookmark shortcut.
-          e.preventDefault();
+          take();
           actions.duplicateTile(selectedTileId);
         }
         return;
@@ -74,12 +86,12 @@ export function useEditorShortcuts({ onOpenPalette }: { onOpenPalette: () => voi
       if (e.altKey || e.metaKey || e.ctrlKey) return;
 
       if (k === 'e' && !e.shiftKey) {
-        e.preventDefault();
+        take();
         actions.setEditing(!isEditing);
         return;
       }
       if (k === '/') {
-        e.preventDefault();
+        take();
         if (!isEditing) actions.setEditing(true);
         openPalette.current();
         return;
@@ -91,19 +103,19 @@ export function useEditorShortcuts({ onOpenPalette }: { onOpenPalette: () => voi
       if (!isEditing || !selectedTileId) return;
 
       if (k === 'delete' || k === 'backspace') {
-        e.preventDefault();
+        take();
         removeTileWithUndo(selectedTileId);
         return;
       }
       const step = ARROWS[k];
       if (step) {
         // Stop the page scrolling while a tile is being nudged.
-        e.preventDefault();
+        take();
         if (e.shiftKey) actions.resizeTileBy(selectedTileId, step[0], step[1]);
         else actions.moveTileBy(selectedTileId, step[0], step[1]);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
 }
