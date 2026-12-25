@@ -480,3 +480,65 @@ export async function recordedNumbers(entityId: string, sinceMs: number): Promis
   );
   return rows.map(({ state }) => Number(state)).filter(Number.isFinite);
 }
+
+// ---- statistics ----
+
+export interface StatisticsHour {
+  // Epoch ms, on the hour.
+  start: number;
+  // Of something that is measured.
+  mean?: number;
+  min?: number;
+  max?: number;
+  // Of something that is counted: what the meter showed at the end of it, and the total.
+  state?: number;
+  sum?: number;
+}
+
+// The hours of a sensor from before the container existed, by the way Home Assistant has
+// for it. Waits until they can be read, because the recorder does it in its own time.
+export async function importStatistics(
+  entityId: string,
+  kind: { unit: string; unitClass: string },
+  hours: readonly StatisticsHour[],
+): Promise<void> {
+  const counts = hours[0].sum != null;
+  const socket = await Socket.open('admin');
+  await socket.call('recorder/import_statistics', {
+    metadata: {
+      statistic_id: entityId,
+      source: 'recorder',
+      name: null,
+      unit_of_measurement: kind.unit,
+      unit_class: kind.unitClass,
+      has_sum: counts,
+      mean_type: counts ? 0 : 1,
+    },
+    stats: hours.map((hour) => ({ ...hour, start: new Date(hour.start).toISOString() })),
+  });
+  const giveUp = Date.now() + 20_000;
+  for (;;) {
+    const rows = await socket.call<Record<string, unknown[] | undefined>>(
+      'recorder/statistics_during_period',
+      {
+        start_time: new Date(hours[0].start).toISOString(),
+        statistic_ids: [entityId],
+        period: 'hour',
+        types: ['state', 'mean'],
+      },
+    );
+    if ((rows[entityId]?.length ?? 0) >= hours.length) break;
+    if (Date.now() > giveUp) throw new Error(`The statistics of ${entityId} did not arrive`);
+    await wait(200);
+  }
+  socket.close();
+}
+
+// The first message of a subscription, as somebody else who asks.
+export async function firstMessage<T>(type: string, data: Json): Promise<T> {
+  const socket = await Socket.open('admin');
+  await socket.call(type, data);
+  while (socket.events.length === 0) await wait(20);
+  socket.close();
+  return socket.events[0] as T;
+}
