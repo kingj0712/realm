@@ -108,8 +108,13 @@ export function timeAt(
   };
   // Twice: near a clock change the first guess is read with the offset of the other
   // side of it.
-  const guess = wanted - ahead(wanted);
-  return wanted - ahead(guess);
+  const before = ahead(wanted - ahead(wanted));
+  const found = wanted - before;
+  const after = ahead(found);
+  // No clock ever showed it: they went forward over it. Then it is the moment they did, as
+  // it is for Date. In Chile that is a midnight, and the day began at eleven the evening
+  // before, under the name of the day before.
+  return after === before ? found : wanted - Math.min(before, after);
 }
 
 // Midnight of the day `ms` is in, or `days` days further on.

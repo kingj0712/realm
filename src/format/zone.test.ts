@@ -88,6 +88,20 @@ describe('zones', () => {
   });
 });
 
+describe('a time no clock ever showed', () => {
+  it('is the moment the clocks went forward, and in the day that was asked for', () => {
+    // In Chile summer time begins at midnight: that day begins at one.
+    const zone = 'America/Santiago';
+    const sixth = timeAt(zone, 2026, 8, 6);
+    expect(sixth).toBe(utc('2026-09-06T04:00:00'));
+    expect(houseDate(sixth, { language: 'en', house_zone: zone }).toDateString()).toBe('Sun Sep 06 2026');
+    expect(timeAt(zone, 2026, 8, 7) - sixth).toBe(23 * 3_600_000);
+    // As Date has it for the zone of the browser.
+    expect(timeAt('America/New_York', 2026, 2, 8, 2, 30)).toBe(utc('2026-03-08T07:30:00'));
+    expect(timeAt('Australia/Lord_Howe', 2026, 9, 4, 2, 15)).toBe(utc('2026-10-03T15:45:00'));
+  });
+});
+
 describe('houseDate', () => {
   it('is the day it is in the house, on the calendar of whoever looks', () => {
     // Eight in the evening in Detroit.
