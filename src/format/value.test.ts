@@ -147,6 +147,36 @@ describe('resolveDecimals, order of precedence', () => {
     expect(decimalsFor(entity, { displayPrecision: 0 })).toBe(0);
   });
 
+  it.each<[text: string, state: string, unit: string, deviceClass: string | null, set: number]>([
+    ['0.0004', '0.0004', 'gal/min', 'volume_flow_rate', 4],
+    ['1.012', '1.012', 'SG', null, 3],
+    ['0.1234', '0.1234', 'USD/kWh', null, 4],
+    ['1,204.4', '1204.383', 'kWh', 'energy', 3],
+    ['12.06', '12.06', 'V', 'voltage', 2],
+    ['50.02', '50.02', 'Hz', 'frequency', 2],
+    ['120.4', '120.41', 'V', 'voltage', 2],
+    // A price, also without the class for it. And three letters that are none.
+    ['123.45', '123.45', 'USD', null, 2],
+    ['12.50', '12.5', 'EUR', null, 2],
+    ['12.50', '12.5', '$', null, 2],
+    ['1,250', '1250.4', 'RPM', null, 2],
+  ])('shows what somebody has set a finer precision for: %s', (text, state, unit, deviceClass, set) => {
+    const entity = sensor('sensor.fine', state, { unit_of_measurement: unit, device_class: deviceClass });
+    const decimals = decimalsFor(entity, { displayPrecision: set });
+    expect(formatNumber(Number(state), decimals, { language: 'en', number_format: 'comma_decimal' })).toBe(
+      text,
+    );
+  });
+
+  it('is no zero after midnight for a meter that was large the day before', () => {
+    const at = (state: string, set: number | undefined) =>
+      decimalsFor(sensor(`sensor.day${set}`, state, { unit_of_measurement: 'gal' }), {
+        displayPrecision: set,
+      });
+    expect(['132.5', '0', '0.42', '1.5', '14.25', '132.5'].map((s) => at(s, 2))).toEqual([0, 0, 2, 2, 1, 1]);
+    expect(['132.5', '0', '0.42', '1.5'].map((s) => at(s, undefined))).toEqual([0, 0, 2, 2]);
+  });
+
   it('does not jitter, neither with the size nor with a zero at the end', () => {
     const at = (state: string) =>
       decimalsFor(sensor('sensor.y', state, { unit_of_measurement: 'L' }), { displayPrecision: 2 });

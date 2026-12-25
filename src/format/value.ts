@@ -140,7 +140,10 @@ export function resolveDecimals(input: DecimalsInput): number {
 
   const cacheKey = `${input.key}|${unit ?? ''}`;
   const hit = decided.get(cacheKey);
-  if (hit != null) return hit;
+  // Never a zero for something that is not: 0.42 gal, of a meter that was at 132 before
+  // midnight.
+  const isLost = hit != null && !!reference && Math.abs(reference) < 0.5 * 10 ** -hit;
+  if (hit != null && !isLost) return hit;
   // Nothing to measure yet (no reading, text that is not a number, or a
   // plain 0): give the middle answer but do not remember it, so the first
   // real reading still gets to decide. Zero counts as "nothing" because it
@@ -155,26 +158,52 @@ export function resolveDecimals(input: DecimalsInput): number {
 // What a reading has to say, for "34.00 min" and "46.20 psi": no decimal that was never
 // measured, and three figures at most. Both are remembered, or the digits would jitter: the
 // first reading says how large it is, and the longest one so far how fine.
+//
+// Notes to self, where three are not enough:
+// - Three decimals or more in Home Assistant are seldom a default. Somebody wants to see them:
+//   a specific gravity of 1.012, a price of 0.1234 for a kWh. A voltage and a frequency are
+//   about their last digit: 12.06 V is another battery than 12.1. So those have four.
+// - Under 1 the figures count from the first one that is not a zero. 0.0004 is not 0.000.
+// - A meter that was at 132 when the page opened begins at 0.42 the next day. So the size is
+//   asked again when it is ten times another one, which no jitter ever is.
 const measured = new Map<string, { reference: number; digits: number }>();
 const digitsOf = (n: number): number => (String(n).split('.')[1] ?? '').length;
+const FINE = new Set(['voltage', 'frequency']);
 
-function mostDecimals({ key, unit, deviceClass, reference }: DecimalsInput): number {
+function mostDecimals({ key, unit, deviceClass, reference, displayPrecision }: DecimalsInput): number {
   // Prices have cents, also 12.50.
-  if (deviceClass === 'monetary' || reference == null || !Number.isFinite(reference)) return MAX_DECIMALS;
+  if (deviceClass === 'monetary' || isCurrency(unit)) return MAX_DECIMALS;
+  if (reference == null || !Number.isFinite(reference)) return MAX_DECIMALS;
   const cacheKey = `${key}|${unit ?? ''}`;
   const known = measured.get(cacheKey);
+  const size = Math.abs(reference);
+  const isOther =
+    !known?.reference || (size > 0 && (size * 10 < known.reference || size > known.reference * 10));
   const now = {
-    reference: known?.reference || Math.abs(reference),
+    reference: isOther ? size : known.reference,
     digits: Math.max(known?.digits ?? 0, digitsOf(reference)),
   };
   measured.set(cacheKey, now);
-  const figures = now.reference >= 100 ? 0 : now.reference >= 10 ? 1 : now.reference >= 1 ? 2 : 3;
+  const figures = (displayPrecision ?? 0) > 2 || FINE.has(deviceClass ?? '') ? 4 : 3;
+  // Where the first figure stands: 2 for 132, 0 for 1.5, -4 for 0.0004.
+  const first = now.reference > 0 ? Math.floor(Math.log10(now.reference)) : -1;
   // What everything of a kind has, it has as well: 46.0 psi beside 46.2.
   const usual =
     (deviceClass ? DEVICE_CLASS_DECIMALS.get(deviceClass) : undefined) ??
     (unit ? UNIT_DECIMALS.get(unit) : undefined) ??
     0;
-  return Math.max(usual, Math.min(figures, now.digits));
+  return Math.max(usual, Math.min(Math.max(0, figures - 1 - first), now.digits));
+}
+
+// "USD", "EUR", "$": not every price has the class that says it is one.
+let currencies: ReadonlySet<string> | null = null;
+function isCurrency(unit: string | null | undefined): boolean {
+  if (!unit) return false;
+  if (/^\p{Sc}$/u.test(unit)) return true;
+  if (!/^[A-Z]{3}$/.test(unit)) return false;
+  // RPM and AQI are three letters as well.
+  currencies ??= new Set(Intl.supportedValuesOf?.('currency') ?? ['USD', 'EUR', 'GBP', 'CAD', 'AUD']);
+  return currencies.has(unit);
 }
 
 export interface EntityDecimalsOptions {
