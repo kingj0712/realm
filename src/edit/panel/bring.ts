@@ -1,11 +1,13 @@
 // From the panel onto the page: what a thing, a device or a room becomes there, what it is
 // called on the way, and putting it down, by a drag or by a press alike.
-import type { Area, Device, House, Thing } from '../../house';
+import { EMPTY_HOUSE, type Area, type Device, type House, type Thing } from '../../house';
+import { mdiPageLayoutHeader } from '@mdi/js';
 import { uid } from '../../hass/uid';
 import { CANONICAL_COLS } from '../../layout/grid';
 import { sectionOf, sectionsOf } from '../../layout/sections';
 import { activeTabOf, getDashboardStore } from '../../state';
-import { edgeAfterSelected, placeNext, placePane, placeSection } from '../canvas/commands';
+import { say, setCanvas } from '../canvas/canvasStore';
+import { edgeAfterSelected, nameOfPane, placeNext, placePane, placeSection } from '../canvas/commands';
 import type { DropPlace } from '../canvas/externalDrag';
 import { findEntityIds } from '../entityRemap';
 import { ICON_LIBRARY, resolveIcon } from '../iconLookup';
@@ -13,6 +15,7 @@ import {
   dropOn,
   firstLook,
   iconFor,
+  lookById,
   looksFor,
   lookOfType,
   specOf,
@@ -22,6 +25,7 @@ import {
 } from '../looks';
 import { buildSection, layOutSection, nameInRoom, type SectionPlan } from '../sections';
 import type { LayoutItem } from '../types';
+import { stockOf } from './stock';
 
 export type Subject = Thing | Device | Area;
 const isArea = (subject: Subject): subject is Area => 'devices' in subject;
@@ -73,6 +77,13 @@ export function bringOf(subject: Subject, house: House): Bring | null {
   }
   const offer = firstLook(subject, house);
   return offer ? bringOffer(offer, subject.name, house) : null;
+}
+
+// A title for what comes under it. Its name is asked for as soon as it stands there.
+export function bringTitle(): Bring {
+  const { ready } = stockOf(lookById('header')!, EMPTY_HOUSE);
+  const { w, h } = specOf(ready!);
+  return { kind: 'pane', label: 'New section', icon: mdiPageLayoutHeader, w, h, offer: ready! };
 }
 
 // ---- names ------------------------------------------------------------------------------
@@ -140,22 +151,28 @@ export function putAt(bring: Bring, subject: Subject | null, place: DropPlace, h
 // selected: its settings are where the next one is.
 export function putBeside(bring: Bring, house: House): void {
   const { actions, selectedIds } = getDashboardStore().getState();
-  putNext(bring, house);
+  const made = putNext(bring, house);
   actions.selectTiles(selectedIds);
+  if (!made) return;
+  // The page shows both, where the panel leaves room for them.
+  setCanvas({ beside: made });
+  const [first] = selectedIds;
+  say(`${nameOfPane(made)} added${first ? ` after ${nameOfPane(first)}` : ''}`);
 }
 
 // The same without a pointer: after what is selected. The keyboard stays in the list.
-export function putNext(bring: Bring, house: House): void {
+// Gives back the id of the pane.
+export function putNext(bring: Bring, house: House): string | null {
   if (bring.kind === 'section') {
     placeSection(layOutSection(bring.plan, uid), edgeAfterSelected(), true);
-    return;
+    return null;
   }
   const items = openItems();
   const sections = sectionsOf(items);
   const last = getDashboardStore().getState().selectedIds.at(-1);
   const section = (last && sectionOf(sections, last)) || sections.at(-1);
   const text = section?.header?.props.text;
-  placeNext(specOf(namedFor(bring.offer, typeof text === 'string' ? text : '', house)), true);
+  return placeNext(specOf(namedFor(bring.offer, typeof text === 'string' ? text : '', house)), true);
 }
 
 // ---- what a row of the tree says ------------------------------------------------------------

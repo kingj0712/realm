@@ -1901,7 +1901,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
   },
   {
     type: 'HeaderTile',
-    name: 'Section Header',
+    name: 'Section header',
     description: 'A title over the panes that belong together.',
     defaultColSpan: SIZE.HEADER.w,
     defaultRowSpan: SIZE.HEADER.h,
@@ -1910,7 +1910,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     // you can see. The prop stays because saved layouts carry it.
     schema: {
       text: { kind: 'string', label: 'Title', place: 'first' },
-      subtitle: { kind: 'string', label: 'Line under it', empty: 'None', place: 'first', optional: true },
+      subtitle: { kind: 'string', label: 'Subtitle', empty: 'None', place: 'first', optional: true },
     },
     render: (p) => (
       <HeaderTile

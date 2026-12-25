@@ -1,10 +1,10 @@
 import { type FC, type MouseEvent } from 'react';
-import { useDashboard, useDashboardActions } from '../../state';
+import { activeTabOf, useDashboard, useDashboardActions } from '../../state';
 import { CANONICAL_COLS } from '../../layout/grid';
 import type { LayoutItem } from '../types';
 import { canvasStore, say, setCanvas, useCanvas, type Busy } from './canvasStore';
 import { nameOfPane, swapPanes } from './commands';
-import { isSectionHeader } from '../../layout/sections';
+import { isSectionHeader, sectionOf, sectionsOf } from '../../layout/sections';
 import { spanName } from './sizes';
 import { countOf, isStay, landingWords, tileDisplayName, typeName } from './words';
 
@@ -51,6 +51,12 @@ export const PaneOver: FC<PaneOverProps> = ({ item, isSelected, isStop, isPartne
   const adding = useCanvas((s) => s.adding);
   const isHeader = isSectionHeader(item, CANONICAL_COLS);
   const isAlone = useDashboard((s) => s.selectedTileId === item.id);
+  // How many it stands over, which is what a title is to somebody who cannot see it.
+  const under = useDashboard((s) => {
+    if (!isHeader) return 0;
+    const { items } = activeTabOf(s.history.present);
+    return (sectionOf(sectionsOf(items, CANONICAL_COLS), item.id)?.items.length ?? 1) - 1;
+  });
 
   const press = (e: MouseEvent) => {
     e.stopPropagation();
@@ -65,9 +71,11 @@ export const PaneOver: FC<PaneOverProps> = ({ item, isSelected, isStop, isPartne
     }
     // Enter selects it, and once more goes to its settings. With the first one the arrows
     // still have to move the pane.
-    const isAgain = e.detail === 0 && isAlone && canvasStore.getState().panel;
+    // Everybody presses a title twice to rename it.
+    const isAgain =
+      (e.detail === 0 && isAlone && canvasStore.getState().panel) || (isHeader && e.detail === 2);
     selectTile(item.id);
-    setCanvas(isAgain ? { enter: {} } : { panel: true });
+    setCanvas(isAgain ? { panel: true, enter: {} } : { panel: true });
   };
 
   const cls = ['pane-over'];
@@ -81,7 +89,11 @@ export const PaneOver: FC<PaneOverProps> = ({ item, isSelected, isStop, isPartne
         data-hold={item.id}
         tabIndex={isStop ? 0 : -1}
         aria-pressed={isSelected}
-        aria-label={`${tileDisplayName(item)}, ${typeName(item.type)}, ${spanName(item)}`}
+        aria-label={
+          isHeader
+            ? `${tileDisplayName(item)}, section, ${countOf(under)}`
+            : `${tileDisplayName(item)}, ${typeName(item.type)}, ${spanName(item)}`
+        }
         onClick={press}
       />
       {busy && <HeldWords busy={busy} item={item} />}

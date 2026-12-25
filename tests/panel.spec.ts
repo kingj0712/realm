@@ -253,8 +253,20 @@ test('the gallery asks what it should show, and a look can be dragged as well', 
   ]);
   await undo(page);
 
+  // One step back is all the looks, with the keyboard on the one somebody came from.
+  await find.click();
+  await page.keyboard.press('Escape');
+  await expect(find).toHaveValue('');
+  await page.keyboard.press('Escape');
+  const tank = page.getByRole('button', { name: 'Tank', exact: true });
+  await expect(tank).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(find).toBeFocused();
+  await expect(find).toHaveValue('');
+
   // One about the whole house is ready.
   await page.getByRole('button', { name: 'All looks' }).click();
+  await expect(tank).toBeFocused();
   await page.getByRole('searchbox', { name: 'Search the looks' }).fill('clock');
   await page.getByRole('button', { name: 'Clock', exact: true }).click();
   await page.getByRole('button', { name: 'Add to the page' }).click();
@@ -378,6 +390,103 @@ test('an alarm that is given a number becomes a number, in one step', async ({ p
   await expect(tile(page, 'pump')).not.toContainText(/clear/i);
   await undo(page);
   expect(await saved(page)).toEqual([pump]);
+});
+
+test('no word ends edit mode, wherever the keyboard is', async ({ page }) => {
+  await open(page);
+  const dock = page.locator('[data-testid="edit-dock"]');
+  await add(page);
+  await page.keyboard.type('heating');
+  await page.getByRole('button', { name: 'Clear the search' }).click();
+  // The cross is gone, and the keyboard is where the next word belongs.
+  await expect(search(page)).toBeFocused();
+  await page.keyboard.type('boiler');
+  await expect(search(page)).toHaveValue('boiler');
+  await expect(row(page, 'Boiler')).toBeVisible();
+
+  await tile(page, 'two').click();
+  await page.keyboard.type('here');
+  await expect(dock).toBeVisible();
+  // With nothing open and nothing selected E is the way out, as it was the way in.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+  await page.keyboard.press('e');
+  await expect(dock).toHaveCount(0);
+  await page.keyboard.press('e');
+  await expect(dock).toBeVisible();
+});
+
+test('a new section is on top of the house, and gets its name at once', async ({ page }) => {
+  await open(page);
+  await add(page);
+  const at = (await tile(page, 'Other').boundingBox())!;
+  await drag(page, row(page, 'New section').locator('[data-row-main]'), [300, at.y + 6]);
+  await expect(page.locator('.drag-chip')).toContainText('New section');
+  await page.mouse.up();
+  await expect(settings(page).getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
+  await page.keyboard.type('Heating');
+  let [made] = await fresh(page);
+  expect(made).toMatchObject({ type: 'HeaderTile', y: 6, props: { text: 'Heating' } });
+  await expect(page.getByRole('button', { name: 'Heating, section, 0 panes' })).toBeVisible();
+
+  // Twice on a title is how it is renamed everywhere.
+  await settings(page).getByRole('button', { name: 'Close' }).click();
+  await tile(page, made.id).dblclick({ position: { x: 40, y: 30 } });
+  await page.keyboard.type('Water');
+  [made] = await fresh(page);
+  expect(made.props.text).toBe('Water');
+  await expect(page.locator('[data-testid="edit-dock"]')).toBeVisible();
+  // Whoever looks for one finds it by any name.
+  await settings(page).getByRole('button', { name: 'Close' }).click();
+  await add(page);
+  await search(page).fill('header');
+  await expect(row(page, 'New section')).toBeVisible();
+});
+
+test('what is added out of the settings says so, and the keyboard goes to the next', async ({ page }) => {
+  await open(
+    page,
+    [
+      header('Basement', 0),
+      pane('one', 0, 2, 3, 4),
+      pane('boiler', 3, 2, 3, 4, { props: { entityId: 'sensor.boiler_pressure', label: 'boiler' } }),
+    ],
+    1366,
+    768,
+  );
+  await tile(page, 'boiler').click();
+  const rest = settings(page).getByRole('region', { name: 'Also on this device' });
+  const rows = rest.getByRole('row');
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+  const first = await rows.first().locator('.hrow__name').innerText();
+  await rows
+    .first()
+    .getByRole('button', { name: `Add ${first}` })
+    .click();
+  // In its place, with a tick, while the next one waits under the keyboard.
+  await expect(rows.first()).toContainText('Added');
+  await expect(rows).toHaveCount(count);
+  await expect(rows.nth(1).locator('.hrow__add')).toBeFocused();
+  await expect(page.locator('[data-testid="canvas-says"]')).toContainText('added after boiler');
+  // The panel lies over a third of this page, and both panes are beside it.
+  const [made] = await fresh(page, [
+    pane('Basement', 0, 0, 0, 0),
+    pane('one', 0, 0, 0, 0),
+    pane('boiler', 0, 0, 0, 0),
+  ]);
+  const edge = (await settings(page).boundingBox())!.x;
+  for (const id of ['boiler', made.id]) {
+    await expect
+      .poll(async () => {
+        const box = (await tile(page, id).boundingBox())!;
+        return box.x >= 0 && box.x + box.width <= edge;
+      })
+      .toBe(true);
+  }
+  await page.keyboard.press('Enter');
+  await expect(rest.getByText('Added')).toHaveCount(Math.min(2, count));
+  await expect(rest.getByText('Added')).toHaveCount(0);
+  expect((await saved(page)).length).toBe(5);
 });
 
 test('on a wide screen the panel stands beside the page, and stays there while something is dragged', async ({

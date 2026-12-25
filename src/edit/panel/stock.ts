@@ -5,6 +5,8 @@ import { interestOf } from '../looks/about';
 import { TILE_BY_TYPE } from '../tileRegistry';
 
 const PURPOSES: ReadonlyArray<{ value: Purpose; label: string }> = [
+  // First, because a page begins with it. At the end, after sixty looks, nobody found it.
+  { value: 'section', label: 'Sections' },
   { value: 'readings', label: 'Readings' },
   { value: 'states', label: 'States' },
   { value: 'controls', label: 'Controls' },
@@ -77,7 +79,7 @@ export function stockOf(look: Look, house: House): Stock {
 
 // A header, a radar map, a digest: nothing in the house has to do with them.
 function plain(look: Look): Offer | undefined {
-  if (look.purpose !== 'page') return undefined;
+  if (look.purpose !== 'page' && look.purpose !== 'section') return undefined;
   const { defaultProps } = TILE_BY_TYPE[look.type];
   return { look, props: structuredClone(defaultProps), parts: [], size: look.sizes[0], score: 1 };
 }

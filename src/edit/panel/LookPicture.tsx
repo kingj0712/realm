@@ -24,9 +24,12 @@ export const LookPicture: FC<LookPictureProps> = ({ type, props, width }) => {
   const look = lookOfType(type);
   const sizes = look ? sizesOf(look, props) : [];
   const size: SizeClass = sizes.includes('M') ? 'M' : (sizes[0] ?? 'M');
-  const box = boxOf(size);
   const frame = boxOf('M');
-  const scale = width / Math.max(box.width, frame.width);
+  // A title goes across the whole page, and as small as that it is a hair on a black
+  // ground. So of that one the beginning, as large as it is.
+  const isTitle = size === 'HEADER';
+  const box = isTitle ? { width, height: boxOf(size).height } : boxOf(size);
+  const scale = isTitle ? 1 : width / Math.max(box.width, frame.width);
   return (
     <span
       className="look-picture"

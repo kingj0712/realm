@@ -74,6 +74,10 @@
   gap: var(--space-3);
   padding: 0 var(--space-4) var(--space-3);
 }
+/* A place for the keys, and no box. */
+.stock {
+  display: contents;
+}
 .stock__head {
   display: flex;
   align-items: center;

@@ -8,6 +8,13 @@ import { specOf } from '../looks';
 import { bringOf, putAt, takenBy, type Bring, type Subject } from './bring';
 import { hintDone } from './hint';
 
+// The same for something that is about nothing in the house, so no pane can take it.
+export function holdBring(e: PointerEvent<HTMLElement>, bring: Bring, house: House): void {
+  if (e.button !== 0) return;
+  const { label, icon, w, h } = bring;
+  beginExternalDrag(e, { label, icon, w, h, onDrop: (place) => putAt(bring, null, place, house) });
+}
+
 // `known`: what it becomes, when that is not simply the first guess.
 export function holdSubject(
   e: PointerEvent<HTMLElement>,

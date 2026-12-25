@@ -33,7 +33,7 @@ export interface Members {
 }
 
 // What a pane is for, for the gallery.
-export type Purpose = 'readings' | 'states' | 'controls' | 'devices' | 'lists' | 'house' | 'page';
+export type Purpose = 'section' | 'readings' | 'states' | 'controls' | 'devices' | 'lists' | 'house' | 'page';
 
 export interface Look {
   id: string;

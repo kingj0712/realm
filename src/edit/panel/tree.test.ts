@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleHouse, type Thing } from '../../house';
 import { bigHouse } from '../../house/fixtures';
-import { choiceRows, foundRows, keepFor, openAtFirst, treeRows, type Row } from './tree';
+import { choiceRows, foundRows, isAboutSections, keepFor, openAtFirst, treeRows, type Row } from './tree';
 
 const house = sampleHouse();
 const none: ReadonlySet<string> = new Set();
@@ -22,6 +22,8 @@ const says = (row: Row): string => {
       return `${at}${row.count} more`;
     case 'empty':
       return row.text;
+    case 'new':
+      return `+ ${row.name}`;
   }
 };
 const drawn = (rows: readonly Row[]) => rows.map(says);
@@ -119,6 +121,11 @@ describe('a search', () => {
     const areas = [...house.areas, { id: 'sauna', name: 'Sauna', devices: [], things: [] }];
     expect(drawn(foundRows({ ...house, areas }, 'sauna'))).toEqual(['Nothing found for "sauna"']);
   });
+});
+
+it('knows somebody who looks for a title by any of its names', () => {
+  expect(['new', 'section', 'sec', 'header', 'Heading', 'title'].map(isAboutSections)).not.toContain(false);
+  expect(['', 'se', 'heating', 'den', 'ade'].map(isAboutSections)).not.toContain(true);
 });
 
 describe('a list to choose from', () => {

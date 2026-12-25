@@ -21,6 +21,8 @@ interface Base {
 }
 export type Row =
   | (Base & { kind: 'head'; text: string })
+  // A title for the page, which is not in the house and is looked for here all the same.
+  | (Base & { kind: 'new'; name: string })
   | (Base & { kind: 'area'; area: Area; isOpen: boolean; count: number; where?: string })
   // Things without a room, by kind. Nothing to put on a page as a whole.
   | (Base & { kind: 'group'; name: string; isOpen: boolean; count: number })
@@ -160,6 +162,11 @@ function groupsOf(house: House): Group[] {
     ),
   ];
 }
+
+// Over everything else, and when somebody looks for one.
+export const NEW_SECTION: Row = { kind: 'new', key: 'new section', level: 1, name: 'New section' };
+export const isAboutSections = (query: string): boolean =>
+  query.trim().length > 2 && ' new section header title heading'.includes(` ${query.trim().toLowerCase()}`);
 
 // What is open before anybody opened anything: the only room, or the devices of a house
 // that has none.

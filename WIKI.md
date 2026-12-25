@@ -33,7 +33,7 @@ Realm should be **the easiest HA dashboard to customize and the most fun to use*
 ### Active backlog — pull from here when planning rounds
 
 **Path to fork-and-customize (anyone can use this, not just the author):**
-- [x] **First run**: a new installation has an empty tab that shows three ways to start, and a Showcase tab. The instructions of the old Welcome tab are gone. `src/edit/start/StartPage.tsx`. Every pane there is, is on the `/components` page.
+- [x] **First run**: a new installation has an empty tab that shows three ways to start. The instructions of the old Welcome tab are gone. `src/edit/start/StartPage.tsx`. Every pane there is, is on the `/components` page.
 - [x] **Generic defaults** — done in round 12. Demo people now use `person.user_1` / `person.user_2` style IDs instead of author-specific examples.
 - [x] **Templates**: Smart Home Starter, Homestead Ops and Showcase (`src/edit/sampleLayouts.ts`), with the devices of the house in them and a live picture before one is made. `src/edit/start/Templates.tsx`.
 - [x] **Deploy target configuration** — done in v0.9.1: `REALM_DEPLOY_TARGET` env var overrides the hardcoded HA share path.
@@ -524,7 +524,7 @@ Lightweight manual sanity check. Targeted at "is anything visibly broken before 
 - [ ] Build from my home: the picture follows every tick, a press leaves a pane out, Create makes what the line at the bottom says. Also on a phone, and in a house without rooms.
 - [ ] Snapshots: save, restore, rename and delete each work, and a restored one is really there.
 - [ ] Export downloads a file, and Import takes it back without a complaint.
-- [ ] Reset dashboard: asks first, then there is an empty Home tab with the three ways to start, and the Showcase.
+- [ ] Reset dashboard: asks first, then there is an empty Home tab with the three ways to start (the demo has the Showcase as well).
 - [ ] Shared dashboard, on two devices with the integration: an edit on one shows on the other, each keeps its own tab, and a reload never shows the start page first.
 
 **Catch-alls:**

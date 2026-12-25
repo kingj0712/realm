@@ -1123,7 +1123,7 @@ export const LOOKS: readonly Look[] = [
     id: 'header',
     type: 'HeaderTile',
     name: 'Section header',
-    purpose: 'page',
+    purpose: 'section',
     slots: [],
     sizes: ['HEADER'],
     fits: () => 0,

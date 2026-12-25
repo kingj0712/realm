@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FC, type PointerEvent, type 
 import { mdiChevronLeft, mdiPlus } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import { useTouchPx } from '../../components/pane';
+import { isWindowOpen } from '../../components/useDialogFocus';
 import { SamplesShown } from '../../hass';
 import { useHouse, type House } from '../../house';
 import { beginExternalDrag } from '../canvas/externalDrag';
@@ -107,6 +108,16 @@ const Stock: FC<{ look: Look; house: House; onBack: () => void }> = ({ look, hou
   const [query, setQuery] = useState('');
   const isCoarse = useTouchPx() > 32;
   const list = useRef<RowListHandle | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  // The picture that was pressed is gone, and the keyboard goes on in what came instead.
+  // With a finger the field would bring up the keyboard of the screen.
+  useEffect(() => {
+    const field = root.current?.querySelector<HTMLElement>('[role="searchbox"], .btn--primary');
+    const back = root.current?.querySelector<HTMLElement>('.panel__back');
+    ((!isCoarse && field) || back)?.focus({ preventScroll: true });
+    // Only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const { ready, offers } = useMemo(() => stockOf(look, house), [look, house]);
   const asked = query.trim();
   const { rows, offerOf } = useMemo(
@@ -119,7 +130,16 @@ const Stock: FC<{ look: Look; house: House; onBack: () => void }> = ({ look, hou
   const { description, type, defaultProps } = TILE_BY_TYPE[look.type];
   const px = isCoarse ? { head: 40, row: 48, found: 56 } : { head: 36, row: 36, found: 48 };
   return (
-    <>
+    <div
+      ref={root}
+      className="stock"
+      onKeyDown={(e) => {
+        // One step back is all the looks, and not the page.
+        if (e.key !== 'Escape' || isWindowOpen()) return;
+        e.stopPropagation();
+        onBack();
+      }}
+    >
       <div className="panel__tools">
         <button type="button" className="ed-back panel__back" onClick={onBack}>
           <Icon path={mdiChevronLeft} size={18} />
@@ -193,7 +213,7 @@ const Stock: FC<{ look: Look; house: House; onBack: () => void }> = ({ look, hou
           }}
         </RowList>
       )}
-    </>
+    </div>
   );
 };
 const STOCK_PX = 132;
@@ -208,12 +228,22 @@ export const Gallery: FC = () => {
   const all = useMemo(() => shelves(query), [query]);
   const pages = useRef<HTMLDivElement | null>(null);
   const scrolled = useRef(0);
+  // The look somebody comes back from, where the keyboard goes on.
+  const left = useRef<string | null>(null);
   const { ref: shelf, width } = usePictures(GAP, 2, LEAST_PX);
   useEffect(() => {
-    if (!look && pages.current) pages.current.scrollTop = scrolled.current;
+    if (look || !pages.current) return;
+    pages.current.scrollTop = scrolled.current;
+    if (left.current === null) return;
+    pages.current.querySelector<HTMLElement>(`[data-look="${left.current}"]`)?.focus({ preventScroll: true });
+    left.current = null;
   }, [look]);
+  const back = () => {
+    left.current = look?.id ?? null;
+    setLook(null);
+  };
 
-  if (look) return <Stock look={look} house={house} onBack={() => setLook(null)} />;
+  if (look) return <Stock look={look} house={house} onBack={back} />;
   return (
     <>
       <div className="panel__tools">
@@ -251,6 +281,7 @@ export const Gallery: FC = () => {
                     <button
                       type="button"
                       className="look-card__press drag-source"
+                      data-look={one.id}
                       aria-label={one.name}
                       title={TILE_BY_TYPE[one.type].description}
                       onPointerDown={(e) => holdLook(e, one, house)}

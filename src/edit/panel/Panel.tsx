@@ -57,7 +57,11 @@ export const Panel: FC = () => {
       ?.focus({ preventScroll: true });
   }, [isOpen, showsPane]);
   useEffect(() => {
-    if (enter) root.current?.querySelector<HTMLElement>(FIRST_IN_PANE)?.focus({ preventScroll: true });
+    if (!enter) return;
+    const first = root.current?.querySelector<HTMLElement>(FIRST_IN_PANE);
+    first?.focus({ preventScroll: true });
+    // The title of a section: what somebody types takes its place.
+    if (first instanceof HTMLInputElement) first.select();
   }, [enter]);
 
   const onKeyDown = (e: KeyboardEvent) => {

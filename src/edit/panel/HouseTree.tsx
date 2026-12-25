@@ -4,14 +4,23 @@ import { useHouse } from '../../house';
 import { useDashboard } from '../../state';
 import { useCanvas } from '../canvas/canvasStore';
 import { findEntityIds } from '../entityRemap';
-import { bringOf, putNext } from './bring';
+import { bringOf, bringTitle, putNext } from './bring';
 import { Chips } from './Chips';
 import { hintDone, useHintDone } from './hint';
-import { holdSubject } from './holdRow';
+import { holdBring, holdSubject } from './holdRow';
 import { HouseRow, isOpenable, subjectOf } from './HouseRow';
 import { RowList, type RowListHandle } from './RowList';
 import { SearchField } from './SearchField';
-import { foundRows, keepFor, openAtFirst, treeRows, type Row, type Show } from './tree';
+import {
+  foundRows,
+  isAboutSections,
+  keepFor,
+  NEW_SECTION,
+  openAtFirst,
+  treeRows,
+  type Row,
+  type Show,
+} from './tree';
 
 const SHOWS: ReadonlyArray<{ value: Show; label: string }> = [
   { value: 'all', label: 'Everything' },
@@ -69,9 +78,14 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
   const asked = query.trim();
   const rows = useMemo(() => {
     const keep = keepFor(show, everywhere);
-    if (asked !== '') return foundRows(house, asked, keep);
+    if (asked !== '') {
+      const found = foundRows(house, asked, keep);
+      if (!isAboutSections(asked)) return found;
+      return [NEW_SECTION, ...found.filter((row) => row.kind !== 'empty')];
+    }
     const tree = treeRows(house, open, keep);
-    return tree.length > 0 ? tree : [emptyRow(show)];
+    if (tree.length === 0) return [emptyRow(show)];
+    return show === 'all' ? [NEW_SECTION, ...tree] : tree;
   }, [house, open, show, asked, everywhere]);
 
   const px = isCoarse ? COARSE : FINE;
@@ -86,9 +100,13 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
     setOpen(next);
     remember(known, next);
   };
-  const add = (row: Row) => {
+  const bringOfRow = (row: Row) => {
+    if (row.kind === 'new') return bringTitle();
     const subject = subjectOf(row);
-    const bring = subject && bringOf(subject, house);
+    return subject && bringOf(subject, house);
+  };
+  const add = (row: Row) => {
+    const bring = bringOfRow(row);
     if (!bring) return;
     hintDone();
     putNext(bring, house);
@@ -135,8 +153,14 @@ export const HouseTree: FC<{ ref?: Ref<HouseTreeHandle> }> = ({ ref }) => {
               // Asked for what is on no page, a tick would only be about the rest of a device.
               used={show === 'new' ? undefined : onPage}
               onPress={() => (canOpen ? toggle(row.key) : add(row))}
-              onAdd={subject ? () => add(row) : undefined}
-              onHold={subject ? (e) => holdSubject(e, subject, house) : undefined}
+              onAdd={subject || row.kind === 'new' ? () => add(row) : undefined}
+              onHold={
+                subject
+                  ? (e) => holdSubject(e, subject, house)
+                  : row.kind === 'new'
+                    ? (e) => holdBring(e, bringTitle(), house)
+                    : undefined
+              }
             />
           );
         }}

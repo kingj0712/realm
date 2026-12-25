@@ -18,7 +18,7 @@ import type { LayoutItem } from '../types';
 import { leaveCanvas, setCanvas, useCanvas, useCanvasBusy } from './canvasStore';
 import { CanvasLayer } from './CanvasLayer';
 import { CanvasList } from './CanvasList';
-import { boxOf } from './geometry';
+import { around, boxOf } from './geometry';
 import { swapPartners } from './moves';
 import { PaneOver } from './PaneOver';
 import { setOpenCanvas, startMark, startMove, startResize } from './pointer';
@@ -32,6 +32,8 @@ const PANEL_GAP = 16;
 // Under this it comes from below (panel.css).
 const PANEL_BESIDE = 900;
 const PAGE_MARGIN = 24;
+// The bar at the top, the tabs and the dock, as in scroll-margin of canvas.css.
+const AROUND_PX = 180;
 // After this a pane has the size and the place it was given.
 const SETTLED_MS = 240;
 
@@ -112,7 +114,13 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
       }
       if (!goTo.stay) pane.querySelector<HTMLElement>('[data-hold]')?.focus({ preventScroll: true });
       const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const show = () => pane.scrollIntoView({ block: 'nearest', behavior: isCalm ? 'instant' : 'smooth' });
+      const show = () => {
+        // A title stands for its section, and that is what somebody wants to see of it.
+        const section = root.current?.querySelector<HTMLElement>('.section-frame');
+        const fits = section && section.offsetHeight < window.innerHeight - AROUND_PX;
+        const what = pane.querySelector('.pane-over--header') && fits ? section : pane;
+        what.scrollIntoView({ block: 'nearest', behavior: isCalm ? 'instant' : 'smooth' });
+      };
       frame = requestAnimationFrame(show);
       // It grows into its place, and the page with it. Asked for only at the start, this
       // would stop at the end the page had before, with half of the pane under the dock.
@@ -193,6 +201,10 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
   const wantsPane = useCanvas((s) => s.panel);
   const wantsAdd = useCanvas((s) => s.add !== null);
   const hasPanel = isEditing && (wantsAdd || (wantsPane && selected !== undefined));
+  const besideId = useCanvas((s) => s.beside);
+  const beside = items.find((it) => it.id === besideId);
+  // It was added beside the pane that was selected then.
+  useEffect(() => () => setCanvas({ beside: null }), [selected?.id]);
   useEffect(() => {
     const measure = () => {
       const page = root.current?.parentElement?.getBoundingClientRect();
@@ -204,19 +216,24 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
         return;
       }
       const shell = root.current?.closest('.shell')?.getBoundingClientRect();
-      const box = selected && !isBusy ? boxOf(selected, metrics.current) : null;
-      const next = panelShift(
-        { left: page.left, right: page.left + width },
-        { left: shell?.left ?? 0, right: window.innerWidth },
-        box && { left: page.left + box.left, right: page.left + box.left + box.width },
-      );
+      const grid = { left: page.left, right: page.left + width };
+      const room = { left: shell?.left ?? 0, right: window.innerWidth };
+      const sidesOf = (panes: readonly LayoutItem[]): Sides => {
+        const box = boxOf(around(panes), metrics.current);
+        return { left: page.left + box.left, right: page.left + box.left + box.width };
+      };
+      const one = selected && !isBusy ? sidesOf([selected]) : null;
+      // Both of them, when they fit beside the panel.
+      const two = one && beside ? sidesOf([selected!, beside]) : null;
+      const free = room.right - PANEL_PX - PANEL_GAP - grid.left;
+      const next = panelShift(grid, room, two && two.right - two.left <= free ? two : one);
       setShift(next.shift);
       setCanvas({ isDocked: next.isDocked });
     };
     measure();
     // Not the window: the sidebar of Home Assistant takes room as well.
     return root.current ? observeSize(root.current, measure) : undefined;
-  }, [hasPanel, isBusy, selected]);
+  }, [hasPanel, isBusy, selected, beside]);
 
   return (
     <div

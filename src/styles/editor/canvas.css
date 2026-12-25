@@ -33,7 +33,8 @@
   text-align: center;
 }
 /* What is brought into view stops short of the bar at the top and the dock. */
-.dashboard-canvas--editing .grid-tile {
+.dashboard-canvas--editing .grid-tile,
+.section-frame {
   scroll-margin: calc(var(--topbar-h) + var(--space-7)) 0 80px;
 }
 

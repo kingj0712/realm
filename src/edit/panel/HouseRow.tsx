@@ -1,5 +1,5 @@
 import type { FC, PointerEvent, ReactNode } from 'react';
-import { mdiCheck, mdiChevronRight, mdiPlus } from '@mdi/js';
+import { mdiCheck, mdiChevronRight, mdiPageLayoutHeader, mdiPlus } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import type { House, Thing } from '../../house';
 import { ICON_LIBRARY } from '../iconLookup';
@@ -35,6 +35,8 @@ interface HouseRowProps {
   onPress: () => void;
   // Without one there is no plus.
   onAdd?: () => void;
+  // It has just been added from here, and stays for a moment to say so.
+  isAdded?: boolean;
   onHold?: (e: PointerEvent<HTMLElement>) => void;
 }
 
@@ -49,6 +51,7 @@ export const HouseRow: FC<HouseRowProps> = ({
   aside,
   onPress,
   onAdd,
+  isAdded = false,
   onHold,
 }) => {
   if (row.kind === 'head') {
@@ -85,11 +88,13 @@ export const HouseRow: FC<HouseRowProps> = ({
           data-row-main
           className={`hrow__main${onHold ? ' drag-source' : ''}`}
           tabIndex={tab}
+          disabled={isAdded}
           onPointerDown={onHold}
           onClick={onPress}
         >
           <span className={`hrow__fold${fold ? ' is-open' : ''}`}>
             {fold !== null && <Icon path={mdiChevronRight} size={18} />}
+            {row.kind === 'new' && <Icon path={mdiPageLayoutHeader} size={18} />}
           </span>
           {icon && (
             <span className="hrow__icon">
@@ -113,10 +118,15 @@ export const HouseRow: FC<HouseRowProps> = ({
             </span>
             {where && <span className="hrow__where">{where}</span>}
           </span>
-          {aside ? <span className="now">{aside}</span> : now}
+          {isAdded ? <span className="now">Added</span> : aside ? <span className="now">{aside}</span> : now}
         </button>
       </span>
-      {onAdd && (
+      {isAdded && (
+        <span role="gridcell" className="hrow__added">
+          <Icon path={mdiCheck} size={18} />
+        </span>
+      )}
+      {onAdd && !isAdded && (
         <span role="gridcell">
           <button
             type="button"
@@ -139,6 +149,8 @@ type Shown = Exclude<Row, { kind: 'head' } | { kind: 'empty' }>;
 function partsOf(row: Shown, house: House): { name: string; now?: ReactNode; icon?: string } {
   const nowOf = (thing: Thing | undefined) => thing && <NowText id={thing.id} />;
   switch (row.kind) {
+    case 'new':
+      return { name: row.name };
     case 'area':
       return { name: row.area.name, now: <span className="now">{countText(row.count)}</span> };
     case 'group':

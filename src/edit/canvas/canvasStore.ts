@@ -41,6 +41,9 @@ interface CanvasState {
   add: { from: 'house' | 'gallery' } | null;
   // The keyboard goes into the settings of the selected pane. An object, like goTo.
   enter: object | null;
+  // What was just added out of the settings of the selected pane, which stays selected. The
+  // page steps aside far enough to show both.
+  beside: string | null;
   // There is room for the panel beside the canvas, so nothing has to step aside.
   isDocked: boolean;
   // A pane to bring into view and to give the keyboard. An object, so that the same pane
@@ -58,6 +61,7 @@ const IDLE: CanvasState = {
   panel: false,
   add: null,
   enter: null,
+  beside: null,
   isDocked: false,
   goTo: null,
   said: null,

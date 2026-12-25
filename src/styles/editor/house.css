@@ -194,6 +194,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.hrow--new .hrow__name,
 .hrow--area .hrow__name,
 .hrow--group .hrow__name {
   font-weight: var(--weight-strong);
@@ -212,6 +213,19 @@
   display: inline-flex;
   flex: none;
   color: var(--accent);
+}
+/* Where the plus was. */
+.hrow__added {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  color: var(--accent);
+}
+.hrow__main:disabled {
+  color: var(--on-surface-variant);
+  cursor: default;
 }
 .hrow__add {
   opacity: 0;
@@ -233,6 +247,9 @@
 @media (pointer: coarse) {
   .hrow__add {
     opacity: 1;
+  }
+  .hrow__added {
+    width: 48px;
   }
 }
 

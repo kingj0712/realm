@@ -1,4 +1,4 @@
-import { useMemo, useState, type FC, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
 import { mdiChevronDown, mdiChevronLeft, mdiClose } from '@mdi/js';
 import { Icon } from '../../components/Icon';
 import { useHouse, type House, type Thing } from '../../house';
@@ -56,7 +56,9 @@ const Group: FC<{ title?: string; aside?: ReactNode; children: ReactNode }> = ({
   <section className="group" aria-label={title}>
     {title && (
       <div className="group__head">
-        <h3 className="group__title">{title}</h3>
+        <h3 className="group__title" tabIndex={-1}>
+          {title}
+        </h3>
         {aside}
       </div>
     )}
@@ -192,29 +194,81 @@ interface LeftOver {
   add: () => void;
 }
 
+// How long a row that was added says so before it goes.
+const KEPT_MS = 2000;
+
 // Things that are not on the page, with a plus: the rest of the device, the rest of the room.
+//
+// Notes to self: on a laptop the panel lies over a third of the page, and the new pane may
+// well be under it. So the row says what happened, and stays where it is until nobody has
+// pressed one for a moment: somebody adds the next one, and the plus of that would have
+// moved under the pointer.
 const Left: FC<{ title: string; all: readonly LeftOver[]; house: House }> = ({ title, all, house }) => {
   const [isAll, setIsAll] = useState(false);
-  if (all.length === 0) return null;
-  const shown = isAll ? all : all.slice(0, FIRST_LEFT);
+  const [kept, setKept] = useState<{ rows: readonly LeftOver[]; added: ReadonlySet<string> } | null>(null);
+  const rows = useRef<HTMLDivElement | null>(null);
+  const isDone = all.length === 0;
+  useEffect(() => {
+    if (!kept) return;
+    const timer = window.setTimeout(() => {
+      // The last one of them takes its group along, with the keyboard on the title of it.
+      const group = rows.current?.closest('.group');
+      if (isDone && group?.contains((group.getRootNode() as ShadowRoot).activeElement))
+        group.closest('.panel')?.querySelector<HTMLElement>('.panel__title h2')?.focus();
+      setKept(null);
+    }, KEPT_MS);
+    return () => window.clearTimeout(timer);
+  }, [kept, isDone]);
+
+  const shown = kept?.rows ?? (isAll ? all : all.slice(0, FIRST_LEFT));
+  if (shown.length === 0) return null;
+  const hidden = all.filter((row) => !shown.some(({ key }) => key === row.key)).length;
+  const press = (row: LeftOver, at: number) => {
+    const added = new Set([...(kept?.added ?? []), row.key]);
+    setKept({ rows: shown, added });
+    row.add();
+    const isLeft = ({ key }: LeftOver) => !added.has(key);
+    const next = shown.slice(at + 1).find(isLeft) ?? shown.find(isLeft);
+    // After the plus that was pressed has made way for its tick.
+    requestAnimationFrame(() => {
+      const box = rows.current;
+      const to = next
+        ? box?.querySelector<HTMLElement>(`[data-left="${CSS.escape(next.key)}"] .hrow__add`)
+        : box?.closest('.group')?.querySelector<HTMLElement>('.group__title');
+      to?.focus({ preventScroll: true });
+    });
+  };
   return (
     <Group title={title}>
-      <div className="left" role="grid" aria-label={title}>
-        {shown.map(({ key, row, subject, add }) => (
-          <HouseRow
-            key={key}
-            row={row}
-            house={house}
-            isStop
-            onPress={add}
-            onAdd={add}
-            onHold={(e) => holdSubject(e, subject, house)}
-          />
-        ))}
+      <div ref={rows} className="left" role="grid" aria-label={title}>
+        {shown.map((entry, at) => {
+          const { key, row, subject } = entry;
+          const isAdded = kept?.added.has(key) ?? false;
+          return (
+            <div key={key} role="presentation" data-left={key}>
+              <HouseRow
+                row={row}
+                house={house}
+                isStop
+                isAdded={isAdded}
+                onPress={() => press(entry, at)}
+                onAdd={() => press(entry, at)}
+                onHold={isAdded ? undefined : (e) => holdSubject(e, subject, house)}
+              />
+            </div>
+          );
+        })}
       </div>
-      {shown.length < all.length && (
-        <button type="button" className="ed-link" onClick={() => setIsAll(true)}>
-          {`${all.length - shown.length} more`}
+      {hidden > 0 && (
+        <button
+          type="button"
+          className="ed-link"
+          onClick={() => {
+            setKept(null);
+            setIsAll(true);
+          }}
+        >
+          {`${hidden} more`}
         </button>
       )}
     </Group>
@@ -367,7 +421,7 @@ export const PaneFace: FC<{ item: LayoutItem; onBack?: () => void; onClose: () =
           </button>
         )}
         <div className="panel__title">
-          <h2>{tileDisplayName(item)}</h2>
+          <h2 tabIndex={-1}>{tileDisplayName(item)}</h2>
         </div>
         <button type="button" className="ed-icon-btn" onClick={onClose} aria-label="Close">
           <Icon path={mdiClose} size={20} />

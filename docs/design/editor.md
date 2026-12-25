@@ -195,6 +195,7 @@ One panel at the right (visual-language.md 9.5 for its frame), with two faces. `
 
 - A search field over names, areas, devices and ids. Typing "bed light" finds the light in the bedroom. What it finds says where it stands. Rooms with nothing in them are not found: Home Assistant comes with three.
 - Chips: Everything, Not on a page yet, Sensors, Controls. A page, because a dashboard has several: it asks all tabs, the tick in a row only this one.
+- **New section** is the first row, and the first shelf of the gallery: a title is what a page begins with, and nobody looks for it after sixty looks. A search for "section", "header" or "title" finds it. It is the one thing whose settings open by themselves, with its name to type over, because without a name it is nothing. Two presses on a title do the same.
 - The house as a tree: floor, area, device, entity. Areas start closed, except the only one. A row has a name, its value now, a tick when it is already on this tab, and a plus that shows on hover and always on touch. Settings and diagnostics are one row, "12 more".
 - A press opens a row that has something in it, and adds one that has not. The plus always adds.
 - Dragging a row: the panel steps aside so the whole canvas is free, the grid shows where it will land at its true size, and a chip under the pointer says what it becomes ("Model Y, Vehicle, 7 sensors", "Kitchen, 8 panes"). Beside a canvas that is docked nothing has to step aside.
@@ -211,7 +212,7 @@ One panel at the right (visual-language.md 9.5 for its frame), with two faces. `
 - **Also shown:** one row per slot, and where it came from ("Same device"). What nothing in the house fits is folded away.
 - **Name and icon.** Empty follows Home Assistant and shows what that gives.
 - **Size:** the classes this look is good at, as small rectangles in proportion, and Best fit, which takes the recommended one and is only there when it is another one. A pane that has its rows to itself moves what is below it; otherwise neighbors in the way go to the next free place.
-- **Also on this device,** and for the header of a room **Also in this room**: what is on no page of this tab yet, with a plus. The pane stays selected, so the next one is where the last one was.
+- **Also on this device,** and for the header of a room **Also in this room**: what is on no page of this tab yet, with a plus. The pane stays selected, so the next one is where the last one was. On a laptop the new one may be under the panel, so the row says "Added" and stays for two seconds, the page steps aside far enough for both where they fit, and the keyboard goes to the plus of the next row.
 - **More**, closed: the remaining fields of the schema, each in words, with what the pane does by itself in the empty field. JSON is left only for the data of an action of one's own.
 
 Several panes selected (Shift, or a drag over the empty canvas): move, size, delete, to another tab. No fields.
@@ -242,6 +243,7 @@ How it is made:
 - **react-grid-layout only places the panes.** It can neither trade two of them nor say why a drop was refused. The gestures are ours, on pointer events: `follow.ts` follows one pointer (press or rest, edge scrolling, Escape), `pointer.ts` has the gestures, `lift.ts` moves what is held by hand on the element, so no pane is drawn again while it moves.
 - **Where something lands is one pure function**, `landAt` in `landing.ts`: a free place, a swap, a new row, a pane that can use it, or no room. `dropHeld` and `insertHeld` make the new tab out of that answer. `moves.ts` does the same for the keyboard and the Move menu.
 - **`canvasStore.ts`** knows what is held and where it would land, and nothing else does. It changes only when the answer does. `useCanvasBusy()` is true while something is held: what lies over the canvas makes way.
+- **`changes.ts`** says what is different between two documents, in words: for the title of Undo, and for going there after it (`undoLast`, `redoLast`). Nothing is written down when something is changed.
 - **`commands.ts`** is everything that can be done to the panes of the open tab. Each one is a single undo step, says what it did to a screen reader, and leaves the focus somewhere.
 
 For what comes from outside, such as a row of the panel:

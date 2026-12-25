@@ -57,7 +57,11 @@ export const SearchField: FC<SearchFieldProps> = ({
           type="button"
           className="ed-icon-btn ed-search__clear"
           aria-label="Clear the search"
-          onClick={() => onChange('')}
+          onClick={(e) => {
+            // It goes away with the keyboard on it, and the next word would be a shortcut.
+            e.currentTarget.parentElement?.querySelector('input')?.focus();
+            onChange('');
+          }}
         >
           <Icon path={mdiClose} size={16} />
         </button>
