@@ -151,7 +151,8 @@ test('a light and a cover do what a pane says, and the pane shows what they did'
   const before = await light();
   const other = before === 'on' ? 'off' : 'on';
   await expect(desk.tile('toggle')).toContainText(new RegExp(before, 'i'));
-  await desk.tile('toggle').click();
+  // The lamp switches. The rest of the pane opens its details.
+  await desk.tile('toggle').locator('.lamp').click();
   await expect.poll(light).toBe(other);
   await expect(desk.tile('toggle')).toContainText(new RegExp(other, 'i'));
   await expect(desk.tile('bed')).toContainText(new RegExp(other, 'i'));
@@ -166,11 +167,11 @@ test('a light and a cover do what a pane says, and the pane shows what they did'
   await expect.poll(position, { timeout: 30_000 }).toBeLessThan(from);
   await desk.shot('12-controls');
   await expect.poll(position, { timeout: 30_000 }).toBe(0);
-  await expect(desk.tile('blinds')).toContainText('0%');
-  await expect(wall.tile('blinds')).toContainText('0%');
+  await expect(desk.tile('blinds').locator('.hero-word')).toHaveText('Closed');
+  await expect(wall.tile('blinds').locator('.hero-word')).toHaveText('Closed');
   await desk.tile('blinds').getByRole('button', { name: /open/i }).click();
   await expect.poll(position, { timeout: 30_000 }).toBe(100);
-  await expect(desk.tile('blinds')).toContainText('100%');
+  await expect(desk.tile('blinds').locator('.hero-word')).toHaveText('Open');
 });
 
 test('it fills Home Assistant’s frame, scrolls, and keeps its toolbar in sight', async ({ open }) => {

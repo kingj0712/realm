@@ -16,8 +16,8 @@ test('nothing in the log of Home Assistant', async () => {
     /Unauthorized \(unauthorized\) Test Viewer from .* \(node\)/,
     // The test that sends it something no JSON parser takes.
     /Disconnected: Received invalid JSON/,
-    // The demo's album covers, which are on the internet.
-    /Error retrieving proxied image from img\.youtube\.com/,
+    // The demo's album covers, which are on the internet. The container is not.
+    /Error retrieving proxied image from (img\.youtube|graph\.facebook)\.com/,
   ];
   const lines = (await containerLog())
     .split('\n')
