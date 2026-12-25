@@ -7,7 +7,7 @@ import { clockText, nextTarget, timeLeft } from './countdown';
 import { deliveries } from './deliveries';
 import { parseDigest, readPayload } from './digest';
 import { fitLine } from '../pane/fitLine';
-import { forecastScale, readForecast } from './forecastDays';
+import { forecastScale } from './forecastDays';
 import { fitSheet } from './weekRoom';
 import { firstWeekday, monthWeeks, weeksAround } from './weeks';
 import { compassPoint, windName } from './windMath';
@@ -36,40 +36,14 @@ describe('wind', () => {
   });
 });
 
-describe('readForecast', () => {
-  const entry = (d: number, extra = {}) => ({
-    datetime: new Date(2026, 11, d, 12).toISOString(),
-    condition: 'sunny',
-    temperature: 60,
-    templow: 40,
-    ...extra,
-  });
-
-  it('drops the days that have passed and counts from today', () => {
-    const days = readForecast([entry(23), entry(24), entry(25)], NOW);
-    expect(days.map((d) => d.daysAhead)).toEqual([0, 1]);
-  });
-
-  it('keeps a day without a low, and says no chance of rain when there is none', () => {
-    const [dry, wet] = readForecast(
-      [
-        entry(25, { templow: null, precipitation_probability: 0 }),
-        entry(26, { precipitation_probability: 80 }),
-      ],
-      NOW,
-    );
-    expect([dry.lo, dry.rain]).toEqual([null, null]);
-    expect(wet.rain).toBe(80);
-  });
-
-  it('is empty for anything that is not a forecast', () => {
-    expect(readForecast(undefined, NOW)).toEqual([]);
-    expect(readForecast([null, { datetime: 'soon', temperature: 3 }, { temperature: 3 }], NOW)).toEqual([]);
-  });
-
-  it('puts every day on one scale', () => {
-    const days = readForecast([entry(25), entry(26, { temperature: 70, templow: 33 })], NOW);
-    expect(forecastScale(days)).toEqual({ lo: 33, hi: 70 });
+describe('forecast', () => {
+  it('puts every day on one scale, also one without a low', () => {
+    const days = [
+      { hi: 60, lo: 40 },
+      { hi: 70, lo: 33 },
+      { hi: 75, lo: null },
+    ];
+    expect(forecastScale(days)).toEqual({ lo: 33, hi: 75 });
   });
 });
 

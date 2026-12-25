@@ -5,6 +5,7 @@
 // interactive. Edit-mode REMAP and BUILD FROM HA help swap these demo IDs
 // for real ones. See WIKI sections 5 and 9 for the live/demo data model.
 import type { HassEntity } from '../types';
+import { demoDays, demoHours } from './demoForecast';
 import { createDemoHistory } from './demoHistory';
 import { HassStore } from './HassStore';
 import { uid } from './uid';
@@ -131,14 +132,6 @@ const STORY = {
   // The oven timer: a 1:30 run with this many minutes still on the clock.
   ovenTimerLeft: 24.3,
 } as const;
-// One day of the demo forecast.
-const day = (ahead: number, condition: string, hi: number, lo: number, rain: number) => ({
-  datetime: relAt(ahead, '12:00'),
-  condition,
-  temperature: hi,
-  templow: lo,
-  precipitation_probability: rain,
-});
 // Days until the next pickup. State, next_date and days_until all come from it.
 const TRASH_IN_DAYS = 2;
 // The dentist is at 15:00 on the next day that still has it at least half an
@@ -468,17 +461,11 @@ const initialStates: Record<string, HassEntity> = {
     uv_index: 2,
     visibility: 10,
     visibility_unit: 'mi',
-    // A week, today first, the way HA's daily forecast comes.
-    forecast: [
-      day(0, 'partlycloudy', 58, 42, 5),
-      day(1, 'cloudy', 58, 42, 20),
-      day(2, 'rainy', 55, 41, 80),
-      day(3, 'sunny', 64, 46, 0),
-      day(4, 'sunny', 67, 49, 0),
-      day(5, 'lightning-rainy', 61, 50, 60),
-      day(6, 'cloudy', 53, 39, 15),
-      day(7, 'snowy', 40, 29, 45),
-    ],
+    // Home Assistant sends these two when somebody asks. A sample has them here, where
+    // useForecast looks for them. Bits: a daily and an hourly forecast.
+    supported_features: 3,
+    forecast: demoDays(T0),
+    forecast_hourly: demoHours(T0, 54),
   }),
   'camera.front_porch': ent('camera.front_porch', 'idle', {
     friendly_name: 'Front Porch',

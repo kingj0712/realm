@@ -44,7 +44,7 @@ Subscriptions go through `hass.connection.subscribeMessage(callback, message, { 
 - **Whose day it is.** A day is a day of the house, on any screen. Most services give noon or midnight of the house. Open-Meteo gives midnight UTC, which names a day and is no moment: read as one, the whole week was off by one in America. It counts as a name when every entry is at midnight UTC, because the night of the US weather service begins at 18:00, and that is midnight UTC in Chicago. A day given as 23:00 is the next one (steps of 24 hours over the end of summer time).
 - In the evening some services know only the night that is left of today. Then today has a low and no high.
 - **The unit is part of the key.** When somebody changes the unit of the entity its state has the new one at once, and the forecast is sent again only when there is a new one.
-- The details window also shows the **next 24 hours** when there is an hourly forecast: temperature as a line, the chance of rain as bars, on one time axis.
+- The details window also shows the **next 24 hours** when there is an hourly forecast: temperature as a line, the chance of rain as bars, on one time axis. They are asked for when the window opens. A pane keeps the place of the days until they are there, so nothing in it moves.
 - An old `forecast` attribute (template weather) is still read when the entity supports none of the three.
 
 ### 3.2 Calendar

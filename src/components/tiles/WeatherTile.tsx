@@ -22,8 +22,11 @@ import {
 } from '../pane';
 import { capsWidth, heroRoom, lineWidth, numeralWidth } from '../pane/fit';
 import { compassPoint } from './windMath';
-import { FORECAST_MIN, Forecast } from './Forecast';
-import { readForecast, type ForecastDay } from './forecastDays';
+import { FORECAST_MIN, Forecast, Rain } from './Forecast';
+import { isAhead } from './forecastDays';
+import { HourlyChart } from './HourlyChart';
+import type { ForecastDay } from '../../hass/live/forecast';
+import { useForecast, useHourlyForecast } from '../../hass/live/useForecast';
 import { fitLine } from '../pane/fitLine';
 import { HeroNote, useNoteFits } from './HeroNote';
 import { WeatherGlyph } from './WeatherGlyph';
@@ -72,15 +75,19 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
 
   const entity = display.missing ? null : display.entity;
   const temp = parseNumber(entity?.attributes.temperature);
-  const tempUnit = (entity && attrText(entity, 'temperature_unit')) ?? '\u00b0F';
+  const tempUnit = (entity && attrText(entity, 'temperature_unit')) ?? '\u00b0';
   const text = temp == null ? '--' : formatNumber(temp, 0, locale);
   const condition = entity ? stateText('weather', entity.state) : '';
-  const days = readForecast(entity?.attributes.forecast, now, locale);
+  const forecast = useForecast(entityId, now);
+  const days = forecast.data ?? NO_DAYS;
   // Today's own high and low are the line under the number, so the columns start
   // with tomorrow.
   const today = days.find((d) => d.daysAhead === 0);
-  const ahead = days.filter((d) => d.daysAhead > 0);
-  const split = ahead.length > 0;
+  const ahead = days.filter(isAhead);
+  // Home Assistant has the forecast a moment after the rest. Its place is kept, and the
+  // one for today's line, or everything on the pane moves when it comes.
+  const coming = forecast.phase === 'waiting' || forecast.phase === 'error';
+  const split = ahead.length > 0 || coming;
   const named = useNoteFits((h) => numeralWidth(text.length, tempUnit, h, h), condition, split);
 
   const decimals = (name: string, value: number, unit?: string) =>
@@ -105,7 +112,13 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   // pane has them too, and a short pane leaves them to its details.
   const pieces = [
     named ? null : condition,
-    today && `H ${Math.round(today.hi)}${today.lo == null ? '' : ` L ${Math.round(today.lo)}`}`,
+    today &&
+      [
+        today.hi == null ? null : `H ${Math.round(today.hi)}`,
+        today.lo == null ? null : `L ${Math.round(today.lo)}`,
+      ]
+        .filter(Boolean)
+        .join(' '),
   ].filter((p): p is string => Boolean(p));
   const name = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   const extra = [inWords('Wind'), inWords('Humidity')].filter((p): p is string => Boolean(p));
@@ -140,8 +153,16 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
             </>
           )
         }
-        context={line ? <ContextLine>{upper(line)}</ContextLine> : undefined}
-        flex={split && roomForDays ? <Forecast days={ahead} /> : undefined}
+        context={line || coming ? <ContextLine>{line ? upper(line) : '\u00a0'}</ContextLine> : undefined}
+        flex={
+          !split || !roomForDays ? undefined : ahead.length > 0 ? (
+            <Forecast days={ahead} />
+          ) : (
+            <div className="forecast">
+              {forecast.phase === 'error' && <span className="slot-note">Forecast not available</span>}
+            </div>
+          )
+        }
         // Three at T: a second row of figures would cost two days of forecast.
         attrs={
           stats.length > 0 ? (
@@ -161,12 +182,16 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
             night={night}
             stats={stats}
             days={days}
+            failed={forecast.phase === 'error'}
+            now={now}
           />
         </EntityDetailModal>
       )}
     </>
   );
 };
+
+const NO_DAYS: readonly ForecastDay[] = [];
 
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -177,10 +202,16 @@ interface WeatherDetailProps {
   night: boolean;
   stats: readonly Stat[];
   days: readonly ForecastDay[];
+  // There is a forecast and it is not to be had.
+  failed: boolean;
+  now: number;
 }
 
-const WeatherDetail: FC<WeatherDetailProps> = ({ entity, text, unit, night, stats, days }) => {
+const WeatherDetail: FC<WeatherDetailProps> = ({ entity, text, unit, night, stats, days, failed, now }) => {
   const { locale } = useHassEnv();
+  // Asked for when somebody looks, not by every pane of the page.
+  const hours = useHourlyForecast(entity.entity_id, now);
+  const anyRain = days.some((d) => d.rain != null);
   return (
     <div className="weather-detail">
       <div className="weather-detail__now">
@@ -192,21 +223,27 @@ const WeatherDetail: FC<WeatherDetailProps> = ({ entity, text, unit, night, stat
         <span className="weather-detail__cond">{stateText('weather', entity.state)}</span>
       </div>
       <Stats items={stats} as="cells" />
+      {hours.data && <HourlyChart hours={hours.data} unit={unit} now={now} />}
+      {hours.phase === 'waiting' && <div className="hourly hourly--waiting" />}
+      {/* Said once, also when neither of the two is to be had. */}
+      {(failed || hours.phase === 'error') && (
+        <span className="slot-note">
+          {failed ? 'Forecast not available' : 'Hourly forecast not available'}
+        </span>
+      )}
       {days.length > 0 && (
         <div className="weather-detail__days">
           {days.map((d) => (
             <div key={d.key} className="weather-detail__day">
               <span className="weather-detail__dow">{formatWeekday(d.key, { locale })}</span>
-              <span className="weather-detail__date">{formatDate(d.key, { locale })}</span>
+              <span className="weather-detail__date">{formatDate(d.key, { locale, year: false })}</span>
               <WeatherGlyph condition={d.condition} size={28} />
               <span className="weather-detail__sky">{stateText('weather', d.condition)}</span>
               <span className="weather-detail__temps">
-                <b>
-                  {Math.round(d.hi)}
-                  {'\u00b0'}
-                </b>{' '}
-                {d.lo == null ? '' : `${Math.round(d.lo)}\u00b0`}
+                {d.hi != null && <b>{`${Math.round(d.hi)}\u00b0`}</b>}{' '}
+                {d.lo != null && `${Math.round(d.lo)}\u00b0`}
               </span>
+              {anyRain && <Rain chance={d.rain} />}
             </div>
           ))}
         </div>

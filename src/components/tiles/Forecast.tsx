@@ -5,7 +5,7 @@ import { useHassEnv } from '../../hass';
 import { usePaneSize } from '../../layout/PaneContext';
 import { stateText } from '../../format/stateText';
 import { Icon } from '../Icon';
-import { forecastScale, type ForecastDay } from './forecastDays';
+import { forecastScale, type DayAhead } from './forecastDays';
 import { useSlotSize } from './useSlotSize';
 import { WeatherGlyph } from './WeatherGlyph';
 
@@ -23,7 +23,7 @@ const STACKED_H = 86;
 const FULL_H = 104;
 const BAR_MIN = 24;
 
-const Rain: FC<{ chance: number | null }> = ({ chance }) => (
+export const Rain: FC<{ chance: number | null }> = ({ chance }) => (
   <span className="forecast__rain">
     {chance != null && (
       <>
@@ -39,7 +39,7 @@ const Rain: FC<{ chance: number | null }> = ({ chance }) => (
 //   high slot     the same column with the day's span as a bar on one scale, so
 //                 the warm spell and the cold night show without reading
 //   tall column   a row per day, the span lying down (T)
-export const Forecast: FC<{ days: readonly ForecastDay[] }> = ({ days }) => {
+export const Forecast: FC<{ days: readonly DayAhead[] }> = ({ days }) => {
   const { cls, w } = usePaneSize();
   const { locale } = useHassEnv();
   const [ref, size] = useSlotSize();
@@ -54,7 +54,7 @@ export const Forecast: FC<{ days: readonly ForecastDay[] }> = ({ days }) => {
   const barRoom = bars ? size.h - FULL_H : 0;
   const share = (v: number) => (v - lo) / span;
   const anyRain = shown.some((d) => d.rain != null);
-  const day = (d: ForecastDay) => (
+  const day = (d: DayAhead) => (
     <span className="forecast__day">{d.daysAhead === 0 ? 'Today' : formatWeekday(d.key, { locale })}</span>
   );
 
