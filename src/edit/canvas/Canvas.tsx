@@ -230,12 +230,15 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
   // It was added beside the pane that was selected then.
   useEffect(() => () => setCanvas({ beside: null }), [selected?.id]);
   useEffect(() => {
+    // The same answer as before is no reason to draw the canvas again.
+    const stepAside = (next: { shift: number; isDocked: boolean }) =>
+      setAside((was) => (was.shift === next.shift && was.isDocked === next.isDocked ? was : next));
     const measure = () => {
       const page = root.current?.parentElement?.getBoundingClientRect();
       const { width } = metrics.current;
       const isBeside = window.innerWidth >= PANEL_BESIDE;
       if (!hasPanel || !page || width === 0 || !isBeside) {
-        setAside({ shift: 0, isDocked: false });
+        stepAside({ shift: 0, isDocked: false });
         setCanvas({ isDocked: false, seenTo: null });
         return;
       }
@@ -252,7 +255,7 @@ export const Canvas: FC<CanvasProps> = ({ renderTile }) => {
       const two = one && beside ? sidesOf([what!, beside]) : null;
       const free = room.right - PANEL_PX - PANEL_GAP - grid.left;
       const next = panelShift(grid, room, two && two.right - two.left <= free ? two : one);
-      setAside(next);
+      stepAside(next);
       // In the px of the grid. What stands at the right end of a pane has to stand before it.
       setCanvas({ isDocked: next.isDocked, seenTo: next.isDocked ? null : free + next.shift });
     };
