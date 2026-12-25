@@ -12,7 +12,8 @@ import {
   type Zone,
 } from './irrigation';
 import { fitTable, tableOf, type TableCell } from './areaTable';
-import { byDay, isDay, lastDay, planFeed, readFeedPlan } from './feed';
+import { byDay, isDay, lastDay, leadOf, planFeed, readFeedPlan, stillText } from './feed';
+import { pickRows } from '../pane/rows';
 import { homeStats, lastMove, planPeople, readPeoplePlan, stayedPut, type Person } from './people';
 import { planMetrics, readMetricPlan } from './metrics';
 import { fitLine } from '../pane/fitLine';
@@ -302,6 +303,54 @@ describe('notifications', () => {
     expect(say(event('a', 1, 'warn'), event('b', 2, 'alarm'), event('c', 3, 'warn'))).toBe('1 alarm');
     expect(say(event('a', 1, 'warn'), event('c', 3, 'warn'))).toBe('2 warnings');
     expect(say(event('a', 1), event('b', 25, 'alarm'), event('c', null, 'alarm'))).toBe('');
+  });
+
+  // Something serious that goes on, or was over so many hours ago.
+  const until = (e: FeedEvent, hoursAgo: number | null): FeedEvent => ({
+    ...e,
+    until: hoursAgo === null ? null : NOW - hoursAgo * HOUR_MS,
+  });
+
+  it('counts what goes on, and says that the rest is over when all of it is', () => {
+    const [leak, smoke, co] = [
+      event('leak', 3, 'alarm'),
+      event('smoke', 2, 'alarm'),
+      event('co', 1, 'alarm'),
+    ];
+    const all = [until(leak, null), until(smoke, 1.9), until(co, 0.5)];
+    expect(lastDay(all, NOW)).toMatchObject({ serious: '1 alarm', cleared: '' });
+    expect(lastDay(all, NOW, all[0])).toMatchObject({ serious: '', cleared: '' });
+    const over = [until(leak, 2.5), ...all.slice(1)];
+    expect(lastDay(over, NOW, over[2])).toMatchObject({ serious: '', cleared: '3 cleared' });
+    // One that is over is not counted next to itself either.
+    expect(lastDay([over[0], event('a', 1)], NOW, over[0])).toMatchObject({ serious: '', cleared: '' });
+  });
+
+  it('leads with what goes on, then with the worst, then with the newest', () => {
+    const lead = (...events: FeedEvent[]) => leadOf(events, NOW)?.key;
+    const over = until(event('smoke', 1, 'alarm'), 0.9);
+    expect(lead(over, until(event('leak', 3, 'alarm'), null))).toBe('leak');
+    expect(lead(over, until(event('battery', 3, 'warn'), null))).toBe('battery');
+    // A notification nobody has dismissed goes on for nobody.
+    expect(lead(event('login', 0.5, 'warn'), over)).toBe('smoke');
+    expect(lead(event('door', 0.1), over)).toBe('smoke');
+    // Nor is it what a short list leaves out.
+    const rows = [over, event('a', 2), until(event('leak', 3, 'alarm'), null)];
+    expect(pickRows(rows, 1, (e) => Number(e.until === null)).map((e) => e.key)).toEqual(['leak']);
+  });
+
+  it('says since when it goes on, or when it was over and how long it took', () => {
+    const leak = event('leak', 2, 'alarm');
+    expect(stillText(until(leak, null), NOW, en)).toEqual(['Ongoing since 16:00']);
+    expect(stillText(until(leak, null), NOW, en, true)).toEqual(['Since 16:00']);
+    expect(stillText(until(leak, 1.95), NOW, en)).toEqual(['Cleared 16:03', 'after 3 min']);
+    expect(stillText(until(leak, 1.95), NOW, en, true)).toEqual(['Cleared 16:03']);
+    // Over before anybody could look, or again and again: no length.
+    expect(stillText(until(leak, 1.9999), NOW, en)).toEqual(['Cleared 16:00']);
+    expect(stillText({ ...until(leak, 1), from: NOW - 9 * HOUR_MS }, NOW, en)).toEqual(['Cleared 17:00']);
+    // A log of somebody's own does not say, and neither do we.
+    expect(stillText(leak, NOW, en)).toEqual([]);
+    expect(stillText(until(event('door', 2), null), NOW, en)).toEqual([]);
   });
 });
 

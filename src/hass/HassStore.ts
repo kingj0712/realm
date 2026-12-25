@@ -11,6 +11,7 @@ import {
   HistoryCache,
   type DaysWanted,
   type DemoHistoryProvider,
+  type HistoryPhase,
   type LiveHistoryProvider,
 } from './HistoryCache';
 import {
@@ -18,11 +19,13 @@ import {
   type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
+  type HourOfDay,
   type StateSegment,
 } from './historySeries';
 import { LiveLink } from './live/link';
 import { SharedLive } from './live/shared';
 import { createStatisticsSource } from './live/statistics';
+import { refusalText } from './refusal';
 import { uid } from './uid';
 
 type EntityListener = (entity: HassEntity | null) => void;
@@ -87,13 +90,6 @@ function getTargetEntityIds(target?: ServiceTarget): string[] {
   if (Array.isArray(entityId)) return entityId;
   if (typeof entityId === 'string' && entityId) return [entityId];
   return [];
-}
-
-// Home Assistant rejects a call with a plain { code, message } object, not an
-// Error. String() of that printed "[object Object]" in the toast.
-function errorText(e: unknown): string {
-  const message = (e as { message?: unknown } | null)?.message;
-  return typeof message === 'string' && message ? message : String(e);
 }
 
 // Somebody picked another unit for this entity. One that is offline may have none for a
@@ -363,7 +359,7 @@ export class HassStore {
         entityIds: targetedIds,
         source: shouldUseLive ? 'live' : 'demo',
         error: e,
-        message: errorText(e),
+        message: refusalText(e),
         target,
       });
       console.warn('[realm] callService failed:', domain, service, e);
@@ -419,6 +415,16 @@ export class HassStore {
   // A figure per day of the house, see useHistoryDays.
   getHistoryDays(entityId: string, wanted: DaysWanted): readonly HistoryDay[] | 'waiting' | 'error' {
     return this.history.days(entityId, wanted);
+  }
+
+  // The hours of today beside the usual ones, see useHistoryHours.
+  getHistoryHours(entityId: string, wanted: DaysWanted): readonly HourOfDay[] {
+    return this.history.hoursOfDay(entityId, wanted);
+  }
+
+  // Whether all of a window is in, see useHistoryPhase.
+  getHistoryPhase(entityId: string, windowMs: number): HistoryPhase {
+    return this.history.phase(entityId, windowMs);
   }
 
   // Fill the cache for the last `windowMs`. Concurrent callers share one

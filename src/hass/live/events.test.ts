@@ -123,6 +123,11 @@ describe('what happened, from the states', () => {
     ).toEqual(['300 Front door closed']);
   });
 
+  it('does not tell a leak that has been there for days as one of today', () => {
+    // The first row of the past is how it was when the day began, also for an alarm.
+    expect(told(leak, [[1440, 'on']])).toEqual([]);
+  });
+
   it('sees through a restart, and sees what changed during it', () => {
     expect(
       told(door, [
@@ -194,6 +199,33 @@ describe('what happened, from the states', () => {
     // The last time, and since when.
     expect(ago(event)).toBe(142);
     expect(event.from).toBe(NOW - 200 * MINUTE_MS);
+  });
+
+  it('knows whether something serious goes on, or since when it is over', () => {
+    const until = (entity: HassEntity, rows: Row[]) =>
+      stateEvents(fold([past({ [entity.entity_id]: rows })]), [entity]).map((e) =>
+        typeof e.until === 'number' ? Math.round((NOW - e.until) / MINUTE_MS) : e.until,
+      );
+    const wet: Row[] = [
+      [1440, 'off'],
+      [60, 'on'],
+    ];
+    expect(until(leak, wet)).toEqual([null]);
+    expect(until(leak, [...wet, [55, 'off']])).toEqual([55]);
+    // It is back: one line, and it goes on.
+    expect(until(leak, [...wet, [55, 'off'], [52, 'on']])).toEqual([null]);
+    expect(until(leak, [...wet, [55, 'off'], [52, 'on'], [50, 'off']])).toEqual([50]);
+    // The sensor is offline. Nobody knows, and nothing is said about it.
+    expect(until({ ...leak, state: 'unavailable' }, [...wet, [55, 'unavailable']])).toEqual([undefined]);
+    // A door that was opened is nothing serious.
+    expect(until(door, wet)).toEqual([undefined]);
+    // From one trouble into another, and out of it.
+    const lockRows: Row[] = [
+      [1440, 'locked'],
+      [90, 'jammed'],
+      [30, 'unlocked'],
+    ];
+    expect(until(lock, lockRows)).toEqual([undefined, 30]);
   });
 
   it('stops counting at some point', () => {
@@ -321,9 +353,11 @@ describe('notifications', () => {
 
   it('are a line of plain text, with a warning for what went wrong', () => {
     const [example, update, backup] = steps[1].map(notificationEvent);
-    expect(example.text).toBe('Example Notification: This is an example of a persistent notification.');
-    expect(update).toMatchObject({ level: 'info', text: 'Update available: Zigbee bridge release notes' });
-    expect(backup).toMatchObject({ level: 'warn', text: 'Backup failed: No space left on the disk' });
+    // The title, or both twice as long and without the end. The window has the message.
+    expect(example.text).toBe('Example Notification');
+    expect(update).toMatchObject({ level: 'info', text: 'Update available' });
+    expect(backup).toMatchObject({ level: 'warn', text: 'Backup failed' });
+    expect(backup.notification!.message).toBe('No space left on the disk');
     const say = (title: string, message = '') => notificationEvent({ id: 'x', title, message, at: 0 });
     for (const title of ['Invalid config', 'Login attempt failed', 'A problem', 'Failure', '3 errors']) {
       expect(say(title).level).toBe('warn');
@@ -333,6 +367,10 @@ describe('notifications', () => {
     expect(say('', 'Backup failed').level).toBe('warn');
     expect(say('Terrors of the deep').level).toBe('info');
     expect(say('').text).toBe('Notification');
+    // One word is who says it, and not what.
+    expect(say('Laundry', 'The dryer is done.').text).toBe('Laundry: The dryer is done.');
+    expect(say('Laundry').text).toBe('Laundry');
+    expect(say('', 'The dryer is done.').text).toBe('The dryer is done.');
   });
 
   it('are cut to what a pane can hold, and whole in the window', () => {
@@ -381,7 +419,7 @@ describe('plainText', () => {
 describe('what is watched by itself', () => {
   const make = (id: string, deviceClass?: string) => fakeEntity(id, 'off', { device_class: deviceClass });
 
-  it('is what can matter, the detectors first', () => {
+  it('is what can matter, what there is least of first', () => {
     const house = [
       make('alarm_control_panel.home'),
       make('lock.front'),
@@ -397,24 +435,31 @@ describe('what is watched by itself', () => {
       make('sensor.door_battery', 'battery'),
     ];
     expect(watchedIds(house)).toEqual([
+      'alarm_control_panel.home',
+      'lock.front',
+      'cover.garage',
       'binary_sensor.leak',
       'binary_sensor.smoke',
       'binary_sensor.front',
-      'cover.garage',
-      'lock.front',
-      'alarm_control_panel.home',
     ]);
   });
 
-  it('is forty at most, and not what is hidden or a diagnostic', () => {
-    const doors = Array.from({ length: 60 }, (_, i) => make(`binary_sensor.door_${100 + i}`, 'door'));
+  it('has the front door in a house with a leak sensor under every sink', () => {
+    const leaks = Array.from({ length: 42 }, (_, i) => make(`binary_sensor.leak_${100 + i}`, 'moisture'));
+    const door = make('binary_sensor.front', 'door');
+    const ids = watchedIds([...leaks, door, make('lock.front'), make('alarm_control_panel.home')]);
+    expect(ids).toHaveLength(45);
+    expect(ids).toContain(door.entity_id);
+  });
+
+  it('has an end, and not what is hidden or a diagnostic', () => {
+    const doors = Array.from({ length: 160 }, (_, i) => make(`binary_sensor.door_${100 + i}`, 'door'));
     const ids = watchedIds([make('lock.front'), ...doors, make('binary_sensor.smoke', 'smoke')], {
       'binary_sensor.door_100': { entity_id: 'binary_sensor.door_100', hidden: true },
       'binary_sensor.door_101': { entity_id: 'binary_sensor.door_101', entity_category: 'diagnostic' },
     });
-    expect(ids).toHaveLength(40);
-    expect(ids.slice(0, 2)).toEqual(['binary_sensor.smoke', 'binary_sensor.door_102']);
-    expect(ids).not.toContain('lock.front');
+    expect(ids).toHaveLength(120);
+    expect(ids.slice(0, 3)).toEqual(['lock.front', 'binary_sensor.smoke', 'binary_sensor.door_102']);
   });
 });
 

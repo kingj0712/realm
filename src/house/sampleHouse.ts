@@ -71,6 +71,8 @@ const ROOMS: readonly Room[] = [
         'sensor.solar_power': 'Solar',
         'sensor.battery_power': 'Battery',
         'sensor.daily_energy': 'Energy today',
+        'sensor.house_meter': 'Meter reading',
+        'sensor.grid_meter': 'Net from the grid',
         'sensor.power_consumption': 'Circuits',
         'sensor.lights_power': 'Lights',
       }),

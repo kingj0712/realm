@@ -48,8 +48,10 @@ interface Happened {
 
 const happenedQuery = (ids: readonly string[], chosen: readonly string[]): LiveQuery<Happened> => ({
   key: `happened:${ids.join()}|${chosen.join()}`,
-  // Another door on the list keeps what the others did on the pane.
-  family: 'happened',
+  // A door that is new in the house keeps what the others did on the pane. Another choice
+  // of doors is another question: the log of this one knows nothing about those, and
+  // "Nothing has happened" was what that looked like.
+  family: `happened:${chosen.join()}`,
   live: {
     kind: 'subscription',
     message: (now) => ({

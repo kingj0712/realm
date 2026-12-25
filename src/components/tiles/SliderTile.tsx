@@ -122,7 +122,7 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
               state={on ? 'on' : 'off'}
               level={dims}
               pending={isPending(command, POWER)}
-              {...lampIcons(icon, entityId)}
+              {...lampIcons(icon, entity)}
               color={lampColor(entity)}
               label={friendly}
               onPress={toggle}

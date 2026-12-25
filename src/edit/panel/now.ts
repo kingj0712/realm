@@ -26,8 +26,7 @@ export function nowOf(entity: HassEntity | null, env: HassEnv): Now {
   const written = /^-?\d+$/.test(state) ? 0 : undefined;
   const reading = readingOf(entity, env, written);
   if (reading) return { text: reading.text, unit: reading.unit, isSilent: false };
-  const date =
-    dateStateOf(entity) ?? (/^(scene|button|input_button)\./.test(entity.entity_id) ? state : null);
+  const date = dateStateOf(entity);
   if (date) return { text: formatWhen(date, { locale: env.locale }), isSilent: false };
   const { text } = stateText(entity, {
     formatEntityState: env.formatEntityState,

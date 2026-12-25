@@ -121,6 +121,8 @@ const STORY = {
   mailDelivered: minsSinceClock(13, 30),
   speedtestRan: 120,
   leak: 142,
+  dishwasherLeaked: 342,
+  dishwasherDry: 336,
   goodMorning: minsSinceClock(7, 0),
   generatorRan: 6 * DAY_MIN,
   // The sprinklers go round once a day, one zone after the other. The lawn is
@@ -677,26 +679,29 @@ const initialStates: Record<string, HassEntity> = {
   'scene.away_mode': ent('scene.away_mode', 'unknown', { friendly_name: 'Away Mode' }),
 
   // Notifications
-  'sensor.notifications': ent('sensor.notifications', '7', {
+  'sensor.notifications': ent('sensor.notifications', '8', {
     friendly_name: 'Notifications',
     // Newest first. Sorted here because Good Morning is pinned to 7:00, so
     // where it falls among the others depends on when the page loaded. Every
     // time is a rel() string (UTC ISO), and those sort as text.
     items: [
       ['cover.garage_door', rel(-STORY.garageOpened), 'info', 'Garage door opened'],
-      ['binary_sensor.sump_high_water', rel(-STORY.sumpHigh), 'alarm', 'Sump high water'],
+      ['binary_sensor.sump_high_water', rel(-STORY.sumpHigh), 'alarm', 'Sump high water', null],
       ['binary_sensor.front_door', rel(-STORY.frontDoorUnlocked), 'info', 'Front door unlocked'],
-      ['binary_sensor.water_leak_basement', rel(-STORY.leak), 'alarm', 'Basement water leak'],
+      ['binary_sensor.water_leak_basement', rel(-STORY.leak), 'alarm', 'Basement water leak', null],
+      // One that is over. Of the dishwasher, which has no entity here to contradict it.
+      ['', rel(-STORY.dishwasherLeaked), 'alarm', 'Dishwasher leak detected', rel(-STORY.dishwasherDry)],
       ['scene.good_morning', rel(-STORY.goodMorning), 'info', 'Good Morning scene activated'],
       ['scene.bedtime', atClock(-1, '22:40'), 'info', 'Bedtime scene activated'],
       // Not of a device: a notification, to dismiss in the window.
-      ['', atClock(-1, '21:15'), 'info', 'Dryer finished'],
+      ['dryer', atClock(-1, '21:15'), 'info', 'Dryer finished'],
     ]
-      .map(([entity_id, time, level, text]) => ({
-        time,
+      .map(([about, time, level, text, until]) => ({
+        time: String(time),
         level,
         text,
-        ...(entity_id ? { entity_id } : { notification_id: 'dryer' }),
+        ...(until !== undefined && { until }),
+        ...(about && { [String(about).includes('.') ? 'entity_id' : 'notification_id']: about }),
       }))
       .sort((a, b) => b.time.localeCompare(a.time)),
   }),
@@ -734,6 +739,21 @@ const initialStates: Record<string, HassEntity> = {
     azimuth: SUN.azimuth,
   }),
   'sensor.moon_phase': ent('sensor.moon_phase', 'waxing_gibbous', { friendly_name: 'Moon' }),
+
+  // What a real house has, and no list of days in it: a meter that never starts over, and
+  // one that also counts back what the roof sends out. Their past is in demoHistory.ts.
+  'sensor.house_meter': ent('sensor.house_meter', '12856.41', {
+    friendly_name: 'House Meter',
+    unit_of_measurement: 'kWh',
+    device_class: 'energy',
+    state_class: 'total_increasing',
+  }),
+  'sensor.grid_meter': ent('sensor.grid_meter', '354.26', {
+    friendly_name: 'Grid, net',
+    unit_of_measurement: 'kWh',
+    device_class: 'energy',
+    state_class: 'total',
+  }),
 
   // Heatmap source: 28 days of daily energy
   'sensor.daily_energy': ent('sensor.daily_energy', '38.2', {

@@ -123,6 +123,14 @@ export function spanLabel(ms: number): string {
   return `${Math.max(1, Math.round(ms / 60_000))} min`;
 }
 
+// The name of the stretch a trend really draws.
+export const drawnSpan = (points: readonly HistoryPoint[], now: number, windowMs: number, buckets: number) =>
+  spanLabel(coveredSpan(points, trendWindow(now, windowMs, buckets)));
+
+// From here on there are dates under a plot, and "30 d" in the corner under the 30 of the
+// other axis is read as one more of them. The pane says it in its header or its line.
+export const DATED_MS = 2 * DAY_MS;
+
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 // Notes to self:

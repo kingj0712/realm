@@ -1,8 +1,11 @@
 import type { HassEntity } from '../types';
 
-// Helpers and platforms whose state is a date, whatever their name. That of an event is
-// the moment it happened: a button of a remote, a doorbell.
-const DOMAINS = new Set(['date', 'datetime', 'input_datetime', 'event']);
+// Helpers and platforms whose state is a date, whatever their name. The second row has no
+// state of its own: Home Assistant gives them the moment of the last time.
+const DOMAINS = new Set([
+  ...['date', 'datetime', 'input_datetime'],
+  ...['button', 'input_button', 'scene', 'event', 'notify', 'image', 'conversation', 'stt', 'tts'],
+]);
 // Sensors that say so. (uptime is the moment of the last start, not a length.)
 const CLASSES = new Set(['date', 'timestamp', 'uptime']);
 

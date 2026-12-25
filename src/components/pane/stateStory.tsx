@@ -55,6 +55,7 @@ const REST = new Set([
   'standby',
   'docked',
   'not_home',
+  'below_horizon',
   'none',
 ]);
 export const isRestState = (state: string): boolean => REST.has(state);

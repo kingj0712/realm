@@ -3,7 +3,14 @@ import { BaseTile, type TileStatus } from './BaseTile';
 import { SensorPlots } from '../SensorPlots';
 import { TileModal } from './TileModal';
 import { ValueTile } from './ValueTile';
-import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
+import {
+  DAY_MS,
+  HOUR_MS,
+  useEntityDisplay,
+  useHassEnv,
+  useHistoryPoints,
+  useHistorySummary,
+} from '../../hass';
 import { formatDelta } from '../../format/value';
 import {
   ContextLine,
@@ -220,6 +227,8 @@ export const BeehiveTile: FC<BeehiveTileProps> = ({
         >
           <div className="entity-detail">
             <SensorPlots
+              // The week that is on the pane.
+              hours={WINDOW_MS / HOUR_MS}
               sensors={[
                 { entityId: weightEntityId, label: 'Weight', on: true },
                 { entityId: tempEntityId, label: 'Temperature', on: tempReading != null },

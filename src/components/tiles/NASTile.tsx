@@ -3,7 +3,15 @@ import { BaseTile } from './BaseTile';
 import { HOST_LIMITS } from './hostLimits';
 import { RingSide, useRingRoom } from './ringSide';
 import { ValueTile } from './ValueTile';
-import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
+import {
+  DAY_MS,
+  useEntityDisplay,
+  useHassEnv,
+  useHistoryPhase,
+  useHistoryPoints,
+  useHistorySummary,
+} from '../../hass';
+import { notAvailable } from '../../format/missing';
 import { formatNumber, parseNumber } from '../../format/value';
 import { EntityDetailModal } from '../EntityDetailModal';
 import {
@@ -43,6 +51,7 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
   const [open, setOpen] = useState(false);
   const points = useHistoryPoints(display.missing ? '' : entityId, BUCKETS, WINDOW_MS);
   const month = useHistorySummary(display.missing ? '' : entityId, WINDOW_MS);
+  const phase = useHistoryPhase(display.missing ? '' : entityId, WINDOW_MS);
   const narrow = w === 'narrow';
   const attributes = display.missing ? {} : display.entity.attributes;
   // Notes to self: the attributes are called mbps and have always been printed
@@ -73,17 +82,25 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
   const used = parseNumber(attributes.used_tb) ?? (total != null ? (total * reading.value) / 100 : null);
   const tb = (n: number) => formatNumber(n, Number.isInteger(n) ? 0 : 1, env.locale);
   const free = total != null && used != null ? Math.max(0, Math.round((total - used) * 10) / 10) : null;
-  const freeText =
-    free != null ? `${tb(free)} TB free` : `${formatNumber(100 - reading.value, 0, env.locale)}% free`;
-
   // What is free runs out like oil does. Null, and no figure, until a month of
   // history really shows it going down.
   const left = projectDepletion(
     points.map((p) => ({ t: p.t, v: 100 - p.v })),
     100 - reading.value,
   );
-  const listed = [...figures];
-  if (left && left.days < 365) listed.push(amountStat('Full in', daysLeftText(left.days)));
+  const fullIn = left && left.days < 365 ? daysLeftText(left.days) : '';
+  // "25% free" under 75% is the same thing twice. When it is full is not, and until that is
+  // known the line is empty.
+  const freeText =
+    free != null
+      ? `${tb(free)} TB free`
+      : fullIn
+        ? `Full in ${fullIn}`
+        : phase === 'waiting'
+          ? '\u00a0'
+          : `${formatNumber(100 - reading.value, 0, env.locale)}% free`;
+  const estimate = fullIn ? [amountStat('Full in', fullIn)] : [];
+  const listed = free == null ? figures : [...figures, ...estimate];
 
   const ring = { value: reading.value, status, limits: limitsOf(thresholds), format: reading.formatLimit };
   const line = <ContextLine>{freeText}</ContextLine>;
@@ -110,7 +127,7 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
         microPx={SMALL_DIAL}
         flex={
           // On a phone the figures take the room under the ring.
-          cls !== 'M' && !(narrow && listed.length > 0) && hasTrend(points) ? (
+          cls === 'M' || (narrow && listed.length > 0) ? undefined : hasTrend(points) ? (
             <TrendSlot
               points={points}
               buckets={BUCKETS}
@@ -121,7 +138,12 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
               minSpan={10}
               range={rangeOf(month, reading)}
             />
-          ) : undefined
+          ) : phase === 'ready' ? undefined : (
+            // The place of the month, or the ring stands in the middle until it comes.
+            <div className="chart-first">
+              {phase === 'error' && <span className="slot-note">{notAvailable('History')}</span>}
+            </div>
+          )
         }
         attrs={
           listed.length > 0 && cls !== 'M' && (cls !== 'T' || narrow) ? (
@@ -134,6 +156,8 @@ export const NASTile: FC<NASTileProps> = ({ entityId, label, icon }) => {
           entityId={entityId}
           title={friendly}
           pill={`${percent}%`}
+          windowMs={WINDOW_MS}
+          figures={estimate}
           onClose={() => setOpen(false)}
         />
       )}

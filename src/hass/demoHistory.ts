@@ -1,6 +1,6 @@
 import type { HassEntity } from '../types';
 import type { DemoHistoryProvider } from './HistoryCache';
-import { DAY_MS, HOUR_MS, MINUTE_MS, parseNumericState, type RawPoint } from './historySeries';
+import { DAY_MS, HOUR_MS, MINUTE_MS, meterKind, parseNumericState, type RawPoint } from './historySeries';
 
 // Generated history for demo entities.
 //
@@ -58,6 +58,18 @@ const DEMO_BUSY = /_cpu$/;
 // nearly empty: that step is the delivery.
 const DEMO_FULL = 92;
 const DEMO_REFILL_AT = 21;
+
+// Meters: what they count on an ordinary day, and what the sun takes off that. One that is
+// not in here counts as much as its state says, or a random walk would have it run back.
+const DEMO_PER_DAY: Record<string, { use: number; sun: number }> = {
+  'sensor.house_meter': { use: 14, sun: 0 },
+  'sensor.grid_meter': { use: 13, sun: 16 },
+};
+// How a house uses its power around the clock, from midnight on. The average is one.
+const USE_BY_HOUR = [
+  0.4, 0.4, 0.4, 0.4, 0.4, 0.5, 1.1, 1.6, 1.3, 0.9, 0.8, 0.9, 1.1, 0.9, 0.8, 0.9, 1.2, 1.8, 2.1, 1.9, 1.5,
+  1.2, 0.9, 0.6,
+];
 
 // Boxes that fill up around lunch and are emptied before dinner.
 const DEMO_MAILBOXES = new Set(['sensor.mailbox', 'sensor.mailbox_barn']);
@@ -255,6 +267,30 @@ function startTrack(entity: HassEntity, now: number): Track {
         t = d.getTime();
         full = !full;
         return { t, s: full ? String(1 + Math.floor(random() * 3)) : '0' };
+      },
+    };
+  }
+  if (current != null && meterKind(entity.attributes)) {
+    const { use, sun } = DEMO_PER_DAY[entity.entity_id] ?? { use: Math.abs(current) || 1, sun: 0 };
+    let value = current;
+    let day = -1;
+    let [busy, clear] = [1, 1];
+    return {
+      points,
+      older: () => {
+        t -= DEMO_STEP_MS;
+        const at = new Date(t);
+        if (at.getDate() !== day) {
+          day = at.getDate();
+          // A day out, and one with the oven on. A gray one, and one without a cloud.
+          busy = 0.6 + random() * 0.9;
+          clear = random() < 0.35 ? 0.2 : 0.7 + random() * 0.6;
+        }
+        const hour = at.getHours() + at.getMinutes() / 60;
+        const light = Math.max(0, Math.sin(((hour - 7) / 10) * Math.PI)) * (hour > 7 && hour < 17 ? 3.6 : 0);
+        const perDay = use * busy * USE_BY_HOUR[at.getHours()] * (0.7 + random() * 0.6) - sun * clear * light;
+        value -= (perDay * DEMO_STEP_MS) / DAY_MS;
+        return { t, s: value.toFixed(2) };
       },
     };
   }

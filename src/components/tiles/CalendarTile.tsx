@@ -26,8 +26,20 @@ import {
   type Stat,
 } from '../pane';
 import { GROUP_GAP, ROW_PX, heroRoom, lineWidth } from '../pane/fit';
-import { dayOf, daysOn, inPaneOrder, isLong, isOn, nightsOf, timeOf, whenLine } from './agenda';
-import { fitLine } from '../pane/fitLine';
+import {
+  dayOf,
+  daysOn,
+  inPaneOrder,
+  isLong,
+  isOn,
+  isSoon,
+  isUnsure,
+  moreToday,
+  nightsOf,
+  overText,
+  timeOf,
+  whenLine,
+} from './agenda';
 import { SpanText } from './SpanHero';
 import { useSlotSize } from './useSlotSize';
 import { WeekGrid } from './WeekGrid';
@@ -37,6 +49,9 @@ import { calendarDate, dayStart } from '../../format/zone';
 
 // What stands under the three facts of a tall wide pane: the days the events are on.
 const SHEET_WEEKS = 4;
+// The narrowest column of lines in a strip of 12 columns. Two events and "+8 more" stood in
+// one of them, beside 600px of nothing.
+const AGENDA_COLUMN = 280;
 
 interface CalendarTileProps {
   entityId: string;
@@ -69,15 +84,18 @@ const Agenda: FC<{ events: readonly AgendaEvent[]; now: number }> = ({ events, n
       <ListSlot
         rows={rows}
         rowPx={stacked ? 40 : cls === 'W' || cls === 'M' ? 20 : 24}
-        render={({ e, day, time, first }) =>
+        columnPx={cls === 'W' ? AGENDA_COLUMN : undefined}
+        render={({ e, day, time, first }, _, opens) =>
           stacked ? (
             <div key={e.key} className="agenda__pair">
-              <span className="agenda__when">{time === 'Now' ? time : `${day} ${time}`}</span>
+              <span className="agenda__when">{overText(e, now, locale)}</span>
               <span className="agenda__what">{e.title}</span>
             </div>
           ) : (
             <div key={e.key} className={`agenda__row${first ? ' is-first' : ''}`}>
-              <span className="agenda__day">{first ? day : <span className="sr-only">{day}</span>}</span>
+              <span className="agenda__day">
+                {first || opens ? day : <span className="sr-only">{day}</span>}
+              </span>
               <span className={`agenda__time${/^\d/.test(time) ? '' : ' is-text'}`}>{time}</span>
               <span className="agenda__what" title={e.title}>
                 {e.title}
@@ -102,7 +120,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   // list. A holiday that has been on for days gives way to whatever else is today, and
   // who that is nobody knows yet: then nothing is said for a moment.
   const own = toAgenda(ownEntries(display.entity?.attributes ?? {}), now, locale);
-  const known = agenda.phase === 'waiting' ? own.filter((e) => !isLong(e, now, locale)) : own;
+  const known = agenda.phase === 'waiting' ? own.filter((e) => !isUnsure(e, now, locale)) : own;
   const all = agenda.data?.length ? agenda.data : known;
   const ordered = inPaneOrder(all, now, locale);
   const events = max && max > 0 ? ordered.slice(0, max) : ordered;
@@ -127,12 +145,11 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   // Under up to three facts and their gap.
   const sheet = usePaneValue((box) => weeksUnder(box, 3 * ROW_PX + GROUP_GAP, SHEET_WEEKS, true));
   const when = next ? whenLine(next, now, locale) : '';
-  const line = usePaneValue((box) =>
-    fitLine(
-      // Alone in the pane it goes among the facts, and that is not known at first.
-      where && !(listed && whereFits) && agenda.phase !== 'waiting' ? [when, where] : [when],
-      heroRoom(box, { graphic: false, micro: false, split }),
-    ),
+  // Alone in the pane it goes among the facts, and that is not known at first.
+  const wants = where !== '' && !(listed && whereFits) && agenda.phase !== 'waiting';
+  const inLine = usePaneValue(
+    (box) =>
+      wants && lineWidth(`${when}, ${where}`) <= heroRoom(box, { graphic: false, micro: false, split }),
   );
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   // A calendar with nothing in it says 'off', and one that was never on 'unknown':
@@ -153,19 +170,24 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
     return <MissingTile label={friendly} icon={icon} state={state} ghost="none" />;
   }
 
+  const more = moreToday(rest, now, locale);
   const today = calendarDate(now, locale);
   // Within four weeks a day needs no year.
   const date = (ms: number) => formatDate(ms, { locale, weekday: true, year: false });
-  const lasts = next.end && !next.allDay ? next.end.getTime() - next.start.getTime() : 0;
+  const span = (label: string, ms: number): Stat => ({
+    label,
+    value: <SpanText>{formatDuration(ms, { locale })}</SpanText>,
+  });
+  const [start, end] = [next.start.getTime(), next.end?.getTime() ?? 0];
+  // Of one that is on, somebody wants to know when it is over and not how long it was.
   const facts: Stat[] = [
-    !isOn(next, now) && !next.allDay
-      ? {
-          label: 'Starts in',
-          value: <SpanText>{formatDuration(next.start.getTime() - now, { locale })}</SpanText>,
-        }
-      : null,
-    lasts > 0 ? { label: 'Lasts', value: <SpanText>{formatDuration(lasts, { locale })}</SpanText> } : null,
-    where && whereFits ? { label: 'Where', value: where } : null,
+    !isOn(next, now) && !next.allDay ? span('Starts in', start - now) : null,
+    next.allDay || end <= start
+      ? null
+      : isOn(next, now)
+        ? span('Ends in', end - now)
+        : span('Lasts', end - start),
+    where && whereFits ? { label: 'Where', value: where, isWord: true } : null,
   ].filter((s) => s != null);
 
   const figures = facts.length > 0 ? <Stats items={facts} as="rows" /> : null;
@@ -177,7 +199,10 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
           low
           weeks={weeksAround(today, today, sheet, firstWeekday(locale))}
           now={now}
-          mark={events.flatMap((e) => daysOn(e, now, locale))}
+          // Where something begins. The two weeks of a holiday were one blue band, with the
+          // birthday somewhere in it.
+          mark={events.filter((e) => !isLong(e, locale) || !isOn(e, now)).map((e) => new Date(e.start))}
+          span={events.filter((e) => isLong(e, locale)).flatMap((e) => daysOn(e, now, locale))}
           locale={locale}
         />
       </div>
@@ -191,11 +216,12 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
         entityId={entityId}
         label={friendly}
         icon={icon}
-        // The other sizes count what is left at the end of their list.
-        meta={cls === 'S' && rest.length > 0 ? `+${rest.length} more` : undefined}
+        // Whether that was it for today. How many there are in four weeks is a number about
+        // nothing, and beside the list of another pane it looked wrong.
+        meta={cls === 'S' && more > 0 ? `${more} more today` : undefined}
         onClick={() => setOpen(true)}
         primary={<Headline split={split}>{next.title}</Headline>}
-        context={<ContextLine>{line}</ContextLine>}
+        context={<ContextLine words={inLine ? where : undefined}>{when}</ContextLine>}
         flex={
           !split ? undefined : rest.length > 0 ? (
             <Agenda events={rest} now={now} />
@@ -216,10 +242,12 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
           onClose={() => setOpen(false)}
         >
           <div className="agenda-detail">
-            {all.map((e) => (
+            {ordered.map((e) => (
               <div key={e.key} className="agenda-detail__row">
                 <span className="agenda-detail__day">
-                  {date(e.start.getTime())}{' '}
+                  {!isLong(e, locale) && isSoon(e, now, locale)
+                    ? dayOf(e, now, locale)
+                    : date(e.start.getTime())}{' '}
                   {nightsOf(e, locale) > 0 && (
                     <span className="agenda-detail__until">
                       to {date(dayStart(e.start.getTime(), nightsOf(e, locale), locale))}

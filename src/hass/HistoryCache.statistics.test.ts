@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HassEntity, HassLike, HassWsMessage } from '../types';
-import { HISTORY_TTL_MS, HOURS_TTL_MS } from './HistoryCache';
+import { HISTORY_TTL_MS, HOURS_TTL_MS, daysWindow } from './HistoryCache';
 import { createDemoHistory } from './demoHistory';
 import { HassStore } from './HassStore';
 import { DAY_MS, HOUR_MS, MINUTE_MS, type MeterKind, type RawPoint } from './historySeries';
@@ -183,6 +183,70 @@ describe('a long window', () => {
     expect(store.getHistoryPoints(ID, 120, MONTH)).toHaveLength(120);
   });
 
+  it('is not two weeks while the rest of it is on its way, or when that is refused', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { store, answer } = house();
+    const told = vi.fn();
+    store.subscribeHistory(ID, told, daysWindow(14));
+    expect(store.getHistoryPhase(ID, daysWindow(14))).toBe('waiting');
+    await settle();
+    expect(store.getHistoryPhase(ID, daysWindow(14))).toBe('ready');
+    expect(days(store, 14)).toHaveLength(14);
+
+    let refuse!: (error: unknown) => void;
+    answer.statistics = () => new Promise((_, no) => (refuse = no));
+    store.subscribeHistory(ID, told, daysWindow(28));
+    await settle();
+    expect(days(store, 28)).toBe('waiting');
+    expect(store.getHistoryPoints(ID, 30, 27 * DAY_MS)).toEqual([]);
+    told.mockClear();
+    refuse({ code: 'unknown_error' });
+    await settle();
+    // Heard at once, and not at the next tick of the minute.
+    expect(told).toHaveBeenCalled();
+    expect(days(store, 28)).toBe('error');
+    expect(store.getHistoryPhase(ID, 27 * DAY_MS)).toBe('error');
+    // The pane beside it has what it had.
+    expect(days(store, 14)).toHaveLength(14);
+
+    answer.statistics = (_message, from) => ({ [ID]: hoursOf(from, T0 - 70 * MINUTE_MS) });
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+    expect(days(store, 28)).toHaveLength(28);
+  });
+
+  it('says the same of an entity without statistics', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let refused = false;
+    const { store } = house({
+      entity: oil({ state_class: undefined }),
+      readings: (from) => (refused ? Promise.reject(new Error('504')) : [{ t: from, s: '90' }]),
+    });
+    store.subscribeHistory(ID, () => {});
+    await settle();
+    refused = true;
+    store.subscribeHistory(ID, () => {}, 7 * DAY_MS);
+    expect(store.getHistoryPhase(ID, 7 * DAY_MS)).toBe('waiting');
+    await settle();
+    expect(store.getHistoryPhase(ID, 7 * DAY_MS)).toBe('error');
+    expect(store.getHistoryPhase(ID, DAY_MS)).toBe('ready');
+  });
+
+  it('knows every minute of it, also around the seam', async () => {
+    const { store } = house({
+      readings: (from) => {
+        const points: RawPoint[] = [];
+        for (let t = from; t <= Date.now(); t += MINUTE_MS) points.push({ t, s: levelAt(t).toFixed(5) });
+        return points;
+      },
+    });
+    store.subscribeHistory(ID, () => {}, 7 * DAY_MS);
+    await settle();
+    const { knownMs, from, to } = store.getHistorySummary(ID, 7 * DAY_MS)!;
+    expect(knownMs / HOUR_MS).toBeCloseTo(168, 1);
+    // An hour that is there twice would make it more than there is.
+    expect(knownMs).toBeLessThanOrEqual(to - from);
+  });
+
   it('is three days of readings when it is no longer than that', async () => {
     const { store, asked, askedHours } = house();
     store.subscribeHistory(ID, () => {}, 3 * DAY_MS);
@@ -348,10 +412,11 @@ describe('without statistics', () => {
 describe('the days', () => {
   it('are made of the hours and the readings, the first one from its midnight', async () => {
     const { store, asked, askedHours } = house();
-    store.subscribeHistory(ID, () => {}, 28 * DAY_MS + HOUR_MS);
+    store.subscribeHistory(ID, () => {}, daysWindow(28));
     await settle();
     expect(asked).toEqual([24]);
-    expect(askedHours).toEqual([28 * 24 + 1]);
+    // The first day needs to know how things stood before it.
+    expect(askedHours).toEqual([29 * 24]);
     const found = days(store, 28);
     if (typeof found === 'string') throw new Error(found);
     expect(found).toHaveLength(28);
@@ -368,7 +433,7 @@ describe('the days', () => {
       statistics: () => ({}),
       readings: () => [{ t: T0 - 8.5 * DAY_MS, s: '40' }],
     });
-    store.subscribeHistory(ID, () => {}, 28 * DAY_MS + HOUR_MS);
+    store.subscribeHistory(ID, () => {}, daysWindow(28));
     await settle();
     const found = days(store, 28);
     if (typeof found === 'string') throw new Error(found);
@@ -389,7 +454,7 @@ describe('the days', () => {
       store.subscribeHistory(ID, () => {});
       await settle();
       expect(store.getHistory(ID, 24)).toHaveLength(24);
-      store.subscribeHistory(ID, () => {}, 28 * DAY_MS + HOUR_MS);
+      store.subscribeHistory(ID, () => {}, daysWindow(28));
       expect(days(store, 28)).toBe('waiting');
       await settle();
       // By now it is known that there are no statistics. One day is still not the answer.
@@ -410,7 +475,7 @@ describe('the days', () => {
       readings: () => new Promise((resolve) => (release = resolve)),
     });
     const told = vi.fn();
-    store.subscribeHistory(ID, told, 28 * DAY_MS + HOUR_MS);
+    store.subscribeHistory(ID, told, daysWindow(28));
     await settle();
     sync({ ...oil({ state_class: undefined }, '101'), last_changed: new Date(T0).toISOString() });
     // One reading, and nobody knows yet whether that is all there is.
@@ -427,18 +492,94 @@ describe('the days', () => {
     const refused = () => Promise.reject(new Error('500'));
     const { store } = house({ statistics: refused, readings: refused });
     const told = vi.fn();
-    store.subscribeHistory(ID, told, 28 * DAY_MS + HOUR_MS);
+    store.subscribeHistory(ID, told, daysWindow(28));
     expect(days(store, 28)).toBe('waiting');
     await settle();
     expect(told).toHaveBeenCalled();
     expect(days(store, 28)).toBe('error');
 
     const empty = house({ entity: oil({}, 'unknown'), statistics: () => ({}), readings: () => [] });
-    empty.store.subscribeHistory(ID, () => {}, 28 * DAY_MS + HOUR_MS);
+    empty.store.subscribeHistory(ID, () => {}, daysWindow(28));
     await settle();
     const none = days(empty.store, 28);
     if (typeof none === 'string') throw new Error(none);
     expect(none.map((day) => day.value)).toEqual(Array(28).fill(null));
+  });
+});
+
+describe('a meter that is not always there', () => {
+  // It counts one an hour, and is offline when `isOff` says so.
+  const meterHouse = (isOff: (t: number) => boolean) => {
+    const start = T0 - 40 * DAY_MS;
+    const shows = (t: number) => {
+      let counted = 0;
+      for (let at = start; at + HOUR_MS <= t; at += HOUR_MS) if (!isOff(at)) counted += 1;
+      return counted;
+    };
+    const entity = oil({ state_class: 'total_increasing', unit_of_measurement: 'kWh' }, String(shows(T0)));
+    return house({
+      entity,
+      unit: 'kWh',
+      statistics: (_message, from) => {
+        const rows = [];
+        for (let t = Math.ceil(from / HOUR_MS) * HOUR_MS; t + HOUR_MS <= T0 - 70 * MINUTE_MS; t += HOUR_MS) {
+          if (isOff(t)) continue;
+          let before = t - HOUR_MS;
+          while (before > start && isOff(before)) before -= HOUR_MS;
+          const state = shows(t + HOUR_MS);
+          rows.push({ start: t, end: t + HOUR_MS, state, change: state - shows(before + HOUR_MS) });
+        }
+        return { [ID]: rows };
+      },
+      readings: (from) => {
+        const points: RawPoint[] = [];
+        for (let t = from; t <= Date.now(); t += 10 * MINUTE_MS) {
+          points.push({ t, s: isOff(t) ? 'unavailable' : String(shows(t)) });
+        }
+        return points;
+      },
+    });
+  };
+
+  it('has all its days when it is offline every night', async () => {
+    // From 17:00 until 08:00 on the clock of the house.
+    const { store } = meterHouse((t) => new Date(t).getHours() < 8 || new Date(t).getHours() >= 17);
+    vi.setSystemTime(T0 + 3 * HOUR_MS);
+    store.subscribeHistory(ID, () => {}, daysWindow(14));
+    await settle();
+    const found = days(store, 14, 'up');
+    if (typeof found === 'string') throw new Error(found);
+    // Also the first of them, for which it takes the evening before.
+    expect(found.slice(0, -1).map((day) => Math.round(day.value!))).toEqual(Array(13).fill(9));
+  });
+
+  it('counts what went by while it was offline where the readings begin', async () => {
+    // From two hours before that to three hours after.
+    const seam = T0 - DAY_MS;
+    const { store } = meterHouse(() => false);
+    const { store: gap } = house({
+      entity: oil({ state_class: 'total_increasing', unit_of_measurement: 'kWh' }, '240'),
+      unit: 'kWh',
+      statistics: (_message, from) => ({
+        [ID]: hoursOf(from, seam - 2 * HOUR_MS).map(({ start, end }) => ({
+          start,
+          end,
+          state: 240 - (T0 - end) / HOUR_MS,
+          change: 1,
+        })),
+      }),
+      readings: () => [
+        { t: seam, s: 'unavailable' },
+        ...Array.from({ length: 22 }, (_, i) => ({ t: seam + (i + 3) * HOUR_MS, s: String(240 - 21 + i) })),
+      ],
+    });
+    for (const each of [store, gap]) {
+      each.subscribeHistory(ID, () => {}, daysWindow(6));
+      await settle();
+      const found = days(each, 6, 'up');
+      if (typeof found === 'string') throw new Error(found);
+      found.slice(1, -1).forEach((day) => expect(day.value).toBeCloseTo(24, 0));
+    }
   });
 });
 
@@ -479,6 +620,39 @@ describe('what changes around it', () => {
     expect(asked[1]).toBeLessThan(0.1);
     off();
     expect(connection.listening()).toBe(0);
+  });
+
+  it('asks for the day of a pane, and not for the week it was asleep', async () => {
+    const { store, connection, asked } = house();
+    store.subscribeHistory(ID, () => {});
+    await settle();
+    connection.lose();
+    // A tablet that sleeps runs no timers.
+    vi.setSystemTime(T0 + 7 * DAY_MS);
+    connection.restore();
+    await settle();
+    expect(asked).toEqual([24, 24]);
+    expect(store.getHistoryPoints(ID, 24)).toHaveLength(24);
+  });
+
+  it('does not hold the last reading over a week nobody asked for', async () => {
+    // It read 100 when the tablet fell asleep, and it does when it wakes up. In between it
+    // was something else, and only the hours know.
+    const { store, connection, answer } = house({ readings: (from) => [{ t: from, s: '100' }] });
+    store.subscribeHistory(ID, () => {}, MONTH);
+    await settle();
+    connection.lose();
+    vi.setSystemTime(T0 + 7 * DAY_MS);
+    const between = (row: Row) => (row.start > T0 ? { ...row, mean: 40, min: 40, max: 40 } : row);
+    answer.statistics = (_message, from) => ({
+      [ID]: hoursOf(from, Date.now() - 70 * MINUTE_MS).map(between),
+    });
+    connection.restore();
+    await settle();
+    const points = store.getHistoryPoints(ID, 30, MONTH);
+    const week = points.filter((point) => point.t > T0 && point.t < T0 + 5 * DAY_MS);
+    expect(week.map((point) => point.v)).toEqual(week.map(() => 40));
+    expect(week.length).toBeGreaterThan(3);
   });
 
   it('knows a device that comes in later for what it is', async () => {

@@ -82,6 +82,16 @@ export const charts: PaneCase[] = [
     'HistoryBarsTile',
     { entityId: 'sensor.wind_speed', icon: 'mdiChartBar', bars: 10, precision: 1 },
   ],
+  // What a real house has: a meter that never starts over, one that counts back, and a
+  // reading.
+  ['bars-meter', 'HistoryBarsTile', { entityId: 'sensor.house_meter', icon: 'mdiChartBar', bars: 14 }],
+  ['bars-meter-28', 'HistoryBarsTile', { entityId: 'sensor.house_meter', bars: 28 }],
+  ['bars-net', 'HistoryBarsTile', { entityId: 'sensor.grid_meter', icon: 'mdiChartBar', bars: 14 }],
+  ['bars-reading', 'HistoryBarsTile', { entityId: 'sensor.outdoor_temperature', bars: 14 }],
+  ['bars-three', 'HistoryBarsTile', { entityId: 'sensor.house_meter', bars: 3 }],
+  ['heat-meter', 'HeatmapTile', { entityId: 'sensor.house_meter', icon: 'mdiCalendarMonth' }],
+  ['heat-net', 'HeatmapTile', { entityId: 'sensor.grid_meter', icon: 'mdiCalendarMonth' }],
+  ['heat-reading', 'HeatmapTile', { entityId: 'sensor.outdoor_temperature' }],
   ['heat', 'HeatmapTile', { entityId: 'sensor.daily_energy', icon: 'mdiChartTimelineVariant' }],
   ['heat-recorder', 'HeatmapTile', { entityId: 'sensor.power_consumption' }],
   [

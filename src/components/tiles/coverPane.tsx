@@ -27,7 +27,9 @@ import {
   isAsked,
   isPending,
   isRestState,
+  isTiltOnly,
   positionOf,
+  slatsOpen,
   takesPosition,
   takesTilt,
   tiltCommand,
@@ -114,7 +116,10 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, ask, draw
 
   const { state } = entity;
   const moving = state === 'opening' || state === 'closing';
-  const reported = positionOf(entity);
+  // Slats that only turn: how far open they stand is all there is to say, and they never
+  // leave the window.
+  const turns = isTiltOnly(entity) && tiltOf(entity) != null;
+  const reported = turns ? slatsOpen(entity) : positionOf(entity);
   const at = reported ?? (isRestState(state) ? 0 : 100);
   const asked = askedNumber(command, MOVE);
   const wanted = draft ?? asked;
@@ -142,9 +147,9 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, ask, draw
       className={`window${mini ? ' window--mini' : ''}${night ? ' is-night' : ''}`}
       style={
         {
-          '--open': at / 100,
+          '--open': turns ? 0 : at / 100,
           '--asked': wanted == null ? undefined : wanted / 100,
-          '--tilt': Number(entity.attributes.current_tilt_position ?? 0) / 100 || 0,
+          '--tilt': tiltOf(entity) == null ? 0 : slatsOpen(entity) / 100,
         } as CSSProperties
       }
       aria-hidden
@@ -272,8 +277,8 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, ask, draw
                     value={tiltOf(entity) ?? 0}
                     requested={askedNumber(command, TILT)}
                     pending={isPending(command, TILT)}
-                    format={open}
-                    onCommit={(tilt) => command.send(tiltCommand(tilt))}
+                    format={(tilt) => open(slatsOpen(entity, tilt))}
+                    onCommit={(tilt) => command.send(tiltCommand(tilt, entity))}
                   />
                 </Named>
               )}

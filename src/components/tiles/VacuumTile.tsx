@@ -155,17 +155,19 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon, battery
     </>
   );
 
-  const buttons = <>{actions.map(button)}</>;
+  const buttons = actions.length > 0 && <>{actions.map(button)}</>;
   const rows =
     cls === 'XL'
       ? [
-          <div className="control-deck">
-            {suction()}
-            <div className="control-row">{actions.map(button)}</div>
-          </div>,
+          (buttons || speeds.length > 1) && (
+            <div className="control-deck">
+              {suction()}
+              <div className="control-row">{buttons}</div>
+            </div>
+          ),
         ]
       : cls === 'S'
-        ? [beside && button(actions[0])]
+        ? [beside && actions.length > 0 && button(actions[0])]
         : cls === 'T'
           ? [buttons, suction()]
           : [buttons];
@@ -218,7 +220,7 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon, battery
           onClose={() => setOpen(false)}
           controls={
             <>
-              <div className="control-row">{actions.map(button)}</div>
+              {buttons && <div className="control-row">{buttons}</div>}
               {suction(true)}
             </>
           }

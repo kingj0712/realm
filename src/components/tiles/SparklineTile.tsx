@@ -1,16 +1,26 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { ValueTile } from './ValueTile';
-import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints, useHistorySummary } from '../../hass';
-import { EntityDetailModal } from '../EntityDetailModal';
-import { joinUnitText } from '../../format/value';
 import {
+  DAY_MS,
+  useEntityDisplay,
+  useHassEnv,
+  useHistoryPhase,
+  useHistoryPoints,
+  useHistorySummary,
+} from '../../hass';
+import { EntityDetailModal } from '../EntityDetailModal';
+import { notAvailable } from '../../format/missing';
+import { joinUnitText } from '../../format/value';
+import { drawnSpan } from '../pane/trend';
+import {
+  ContextLine,
   Hero,
   NumberContext,
   Stats,
   TrendSlot,
   bandOf,
-  dayRangeLine,
+  dayRangeText,
   dayStats,
   evaluateThresholds,
   hasTrend,
@@ -19,6 +29,7 @@ import {
   readingOf,
   useListsFigures,
   useMicroFits,
+  useMinute,
   usePaneSize,
   type Thresholds,
 } from '../pane';
@@ -31,6 +42,8 @@ interface SparklineTileProps {
   // How many points the line is drawn with: the day cut into that many averages.
   // A wide pane draws at least one per 15 minutes.
   points?: number;
+  // How far back it goes: a Plot pane of a month that is made small is still a month.
+  windowMs?: number;
   thresholds?: Thresholds;
 }
 
@@ -46,6 +59,7 @@ export const SparklineTile: FC<SparklineTileProps> = ({
   icon,
   precision,
   points: wanted = 30,
+  windowMs = DAY_MS,
   thresholds,
 }) => {
   const display = useEntityDisplay(entityId);
@@ -57,13 +71,17 @@ export const SparklineTile: FC<SparklineTileProps> = ({
 
   const reading = display.missing ? null : readingOf(display.entity, env, precision);
   const historyId = reading ? entityId : '';
-  const points = useHistoryPoints(historyId, buckets, DAY_MS);
-  const day = useHistorySummary(historyId);
+  const points = useHistoryPoints(historyId, buckets, windowMs);
+  const day = useHistorySummary(historyId, windowMs);
+  const phase = useHistoryPhase(historyId, windowMs);
+  const now = useMinute();
   const strip = bandOf(thresholds) != null;
+  const range = reading && dayRangeText(day, reading);
+  const span = drawnSpan(points, now, windowMs, buckets);
   const roomBeside = useMicroFits(
     reading?.text ?? '',
     reading?.unit,
-    reading && !strip ? dayRangeLine(day, reading) : '',
+    range && !strip ? `${range} in ${span}` : '',
   );
   const listed = useListsFigures();
 
@@ -76,7 +94,7 @@ export const SparklineTile: FC<SparklineTileProps> = ({
   const trend = {
     points,
     buckets,
-    windowMs: DAY_MS,
+    windowMs,
     format: reading.format,
     formatLimit: reading.formatLimit,
     thresholds,
@@ -99,6 +117,11 @@ export const SparklineTile: FC<SparklineTileProps> = ({
             <div className="spark-under">
               <TrendSlot {...trend} micro />
             </div>
+          ) : phase === 'error' ? (
+            <ContextLine>{notAvailable('History')}</ContextLine>
+          ) : windowMs !== DAY_MS && !strip ? (
+            // NumberContext talks about the last 24 hours. Another window says its own.
+            range && !(listed && stats.length > 0) && <ContextLine>{`${range} in ${span}`}</ContextLine>
           ) : (
             <NumberContext
               entity={entity}
@@ -127,6 +150,7 @@ export const SparklineTile: FC<SparklineTileProps> = ({
           entityId={entityId}
           title={friendly}
           pill={joinUnitText(reading.text, reading.unit)}
+          windowMs={windowMs}
           onClose={() => setOpen(false)}
         />
       )}

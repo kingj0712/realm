@@ -15,7 +15,7 @@ import { useHassEnv, type HistoryPoint } from '../../hass';
 import { observeSize } from '../../layout/observeSize';
 import { bandOf, evaluateThresholds, limitsOf, type Thresholds } from '../pane';
 import { useMinute } from '../pane/clock';
-import { coveredSpan, labelsThatFit, spanLabel, trendScale, trendWindow } from '../pane/trend';
+import { coveredSpan, drawnSpan, labelsThatFit, trendScale, trendWindow } from '../pane/trend';
 import { plotLine, plotSpread, timeTicks, valueTicks } from './plotAxis';
 
 echarts.use([
@@ -39,6 +39,8 @@ interface PlotChartProps {
   unit: string;
   thresholds?: Thresholds;
   minSpan?: number;
+  // What is around it says how long the stretch is.
+  named?: boolean;
 }
 
 // Chart text comes from the design tokens, read off the chart's own element at
@@ -87,6 +89,7 @@ export const PlotChart: FC<PlotChartProps> = ({
   unit,
   thresholds,
   minSpan = 0,
+  named = false,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
@@ -362,10 +365,8 @@ export const PlotChart: FC<PlotChartProps> = ({
     <div className="plot-chart chart-first">
       <div ref={ref} className="plot-tile__chart" />
       {/* The stretch that is really drawn, not a name somebody typed. */}
-      {points.length > 1 && (
-        <span className="plot-chart__span">
-          {spanLabel(coveredSpan(points, trendWindow(now, windowMs, buckets)))}
-        </span>
+      {points.length > 1 && !named && (
+        <span className="plot-chart__span">{drawnSpan(points, now, windowMs, buckets)}</span>
       )}
     </div>
   );

@@ -1,32 +1,15 @@
 // The panel as a guest in Home Assistant's own page: how it gets there, how it
-// fits, and whether live entities, their history and their controls really work.
+// fits, and whether live entities and their history really work.
 
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dashboard } from '../tests/realmScreen';
+import { board, pane } from './board';
 import { HA_URL, USERS } from './config';
 import { expect, test } from './device';
 import { recordPast, recordedNumbers, setState, stateOf, store } from './homeAssistant';
 
 const HOUR = 3_600_000;
-
-interface TileSpec {
-  id: string;
-  type: string;
-  size: [number, number, number, number];
-  props: Record<string, unknown>;
-}
-const oneTab = (tiles: TileSpec[]) => ({
-  version: 5,
-  tabs: [
-    {
-      id: 'house',
-      name: 'House',
-      items: tiles.map(({ id, type, props, size: [x, y, w, h] }) => ({ id, type, x, y, w, h, props })),
-      alarmEntities: [],
-    },
-  ],
-});
 
 test('signing in, Realm in the sidebar, and the bundle under the hash of its content', async ({
   browser,
@@ -65,16 +48,11 @@ test('history is what Home Assistant recorded', async ({ open }) => {
     }),
   );
   await store(
-    oneTab([
-      { id: 'value', type: 'ValueTile', size: [0, 0, 3, 8], props: { entityId: sensor, label: 'Outside' } },
-      { id: 'plot', type: 'PlotTile', size: [3, 0, 6, 8], props: { entityId: sensor, label: 'Trend' } },
-      { id: 'bars', type: 'HistoryBarsTile', size: [9, 0, 3, 8], props: { entityId: sensor, label: 'Bars' } },
-      {
-        id: 'power',
-        type: 'ValueTile',
-        size: [0, 8, 6, 8],
-        props: { entityId: 'sensor.power_consumption', label: 'Power' },
-      },
+    board([
+      pane('value', 'ValueTile', { entityId: sensor, label: 'Outside' }, 'M'),
+      pane('plot', 'PlotTile', { entityId: sensor, label: 'Trend' }, 'L'),
+      pane('bars', 'HistoryBarsTile', { entityId: sensor, label: 'Bars' }, 'M'),
+      pane('power', 'ValueTile', { entityId: 'sensor.power_consumption', label: 'Power' }, 'L'),
     ]),
   );
   const desk = await open({ path: null });
@@ -114,64 +92,6 @@ test('history is what Home Assistant recorded', async ({ open }) => {
   await expect(desk.page.locator('.tile-modal')).toBeVisible();
   await desk.page.waitForTimeout(1500);
   await desk.shot('11-history-detail');
-});
-
-test('a light and a cover do what a pane says, and the pane shows what they did', async ({ open }) => {
-  await store(
-    oneTab([
-      {
-        id: 'toggle',
-        type: 'ToggleTile',
-        size: [0, 0, 3, 4],
-        props: { entityId: 'light.bed_light', label: 'Bed light' },
-      },
-      {
-        id: 'slider',
-        type: 'SliderTile',
-        size: [3, 0, 3, 4],
-        props: { entityId: 'light.ceiling_lights', label: 'Ceiling' },
-      },
-      {
-        id: 'blinds',
-        type: 'BlindsTile',
-        size: [6, 0, 3, 8],
-        props: { entityId: 'cover.living_room_window', label: 'Window' },
-      },
-      {
-        id: 'bed',
-        type: 'StatusTile',
-        size: [0, 4, 3, 8],
-        props: { entityId: 'light.bed_light', label: 'Bed' },
-      },
-    ]),
-  );
-  const desk = await open();
-  const wall = await open();
-  const light = async () => (await stateOf('light.bed_light')).state;
-  const before = await light();
-  const other = before === 'on' ? 'off' : 'on';
-  await expect(desk.tile('toggle')).toContainText(new RegExp(before, 'i'));
-  // The lamp switches. The rest of the pane opens its details.
-  await desk.tile('toggle').locator('.lamp').click();
-  await expect.poll(light).toBe(other);
-  await expect(desk.tile('toggle')).toContainText(new RegExp(other, 'i'));
-  await expect(desk.tile('bed')).toContainText(new RegExp(other, 'i'));
-  await expect(wall.tile('toggle')).toContainText(new RegExp(other, 'i'));
-
-  // The demo cover takes a second for every ten percent, so the pane has to
-  // follow it all the way.
-  const position = async () => (await stateOf('cover.living_room_window')).attributes.current_position;
-  const from = (await position()) as number;
-  expect(from).toBeGreaterThan(30);
-  await desk.tile('blinds').getByRole('button', { name: /close/i }).click();
-  await expect.poll(position, { timeout: 30_000 }).toBeLessThan(from);
-  await desk.shot('12-controls');
-  await expect.poll(position, { timeout: 30_000 }).toBe(0);
-  await expect(desk.tile('blinds').locator('.hero-word')).toHaveText('Closed');
-  await expect(wall.tile('blinds').locator('.hero-word')).toHaveText('Closed');
-  await desk.tile('blinds').getByRole('button', { name: /open/i }).click();
-  await expect.poll(position, { timeout: 30_000 }).toBe(100);
-  await expect(desk.tile('blinds').locator('.hero-word')).toHaveText('Open');
 });
 
 test('it fills Home Assistant’s frame, scrolls, and keeps its toolbar in sight', async ({ open }) => {

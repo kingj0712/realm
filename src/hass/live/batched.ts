@@ -8,13 +8,14 @@
 export function batched<Q, A>(
   // Questions with another key are asked separately.
   keyOf: (question: Q) => string,
-  // Answers in the order of the questions.
-  ask: (questions: Q[]) => Promise<A[]>,
+  // Answers in the order of the questions. One of them can be a promise: what one question
+  // still needs, or is refused, is not waited for by the others.
+  ask: (questions: Q[]) => Promise<ReadonlyArray<A | PromiseLike<A>>>,
   most = Infinity,
 ): (question: Q) => Promise<A> {
   interface Call {
     question: Q;
-    resolve(answer: A): void;
+    resolve(answer: A | PromiseLike<A>): void;
     reject(error: unknown): void;
   }
   const waiting = new Map<string, Call[]>();

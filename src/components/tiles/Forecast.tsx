@@ -5,7 +5,7 @@ import { useHassEnv } from '../../hass';
 import { usePaneSize } from '../../layout/PaneContext';
 import { stateText } from '../../format/stateText';
 import { Icon } from '../Icon';
-import { forecastScale, type DayAhead } from './forecastDays';
+import { FEW_DAYS, forecastScale, type DayAhead } from './forecastDays';
 import { useSlotSize } from './useSlotSize';
 import { WeatherGlyph } from './WeatherGlyph';
 
@@ -24,7 +24,7 @@ const FULL_H = 104;
 const BAR_MIN = 24;
 // Bars compare days. A service that only has hours knows one day ahead, and that was a
 // single column from the top of the pane to the bottom.
-const DAYS_FOR_BARS = 3;
+const DAYS_FOR_BARS = FEW_DAYS;
 
 export const Rain: FC<{ chance: number | null }> = ({ chance }) => (
   <span className="forecast__rain">
@@ -47,7 +47,9 @@ export const Forecast: FC<{ days: readonly DayAhead[] }> = ({ days }) => {
   const { locale } = useHassEnv();
   const [ref, size] = useSlotSize();
   const asRows = cls === 'T';
-  const bars = !asRows && size != null && size.h >= FULL_H + BAR_MIN && days.length >= DAYS_FOR_BARS;
+  // An hour has one temperature, and no bar from the one to the other.
+  const spans = days.some((d) => d.lo != null);
+  const bars = !asRows && spans && size != null && size.h >= FULL_H + BAR_MIN && days.length >= DAYS_FOR_BARS;
   const stacked = !asRows && !bars && (size == null || size.h >= STACKED_H);
   const perDay = bars || stacked ? COLUMN_W : COLUMN_W_SIDE;
   const room = !size ? days.length : Math.floor(asRows ? size.h / ROW_H : size.w / perDay);
@@ -58,7 +60,9 @@ export const Forecast: FC<{ days: readonly DayAhead[] }> = ({ days }) => {
   const share = (v: number) => (v - lo) / span;
   const anyRain = shown.some((d) => d.rain != null);
   const day = (d: DayAhead) => (
-    <span className="forecast__day">{d.daysAhead === 0 ? 'Today' : formatWeekday(d.key, { locale })}</span>
+    <span className="forecast__day">
+      {d.name ?? (d.daysAhead === 0 ? 'Today' : formatWeekday(d.key, { locale }))}
+    </span>
   );
 
   return (
@@ -69,7 +73,7 @@ export const Forecast: FC<{ days: readonly DayAhead[] }> = ({ days }) => {
       {shown.map((d) => (
         <div key={d.key} className="forecast__item" title={stateText('weather', d.condition)}>
           {day(d)}
-          <WeatherGlyph condition={d.condition} size={asRows ? 20 : bars ? 28 : 24} />
+          <WeatherGlyph condition={d.condition} night={d.night} size={asRows ? 20 : bars ? 28 : 24} />
           {(bars || (asRows && w !== 'narrow' && anyRain)) && <Rain chance={d.rain} />}
           {bars ? (
             <span className="forecast__span" style={{ paddingTop: (1 - share(d.hi)) * barRoom }}>
@@ -84,14 +88,17 @@ export const Forecast: FC<{ days: readonly DayAhead[] }> = ({ days }) => {
             <>
               <span className="forecast__lo">{d.lo == null ? '' : temp(d.lo)}</span>
               {w !== 'narrow' && (
-                <span className="forecast__track">
-                  <span
-                    className="forecast__bar"
-                    style={{
-                      left: `${share(d.lo ?? d.hi) * 100}%`,
-                      right: `${(1 - share(d.hi)) * 100}%`,
-                    }}
-                  />
+                // An hour keeps the place of it.
+                <span className={spans ? 'forecast__track' : undefined}>
+                  {spans && (
+                    <span
+                      className="forecast__bar"
+                      style={{
+                        left: `${share(d.lo ?? d.hi) * 100}%`,
+                        right: `${(1 - share(d.hi)) * 100}%`,
+                      }}
+                    />
+                  )}
                 </span>
               )}
               <span className="forecast__hi">{temp(d.hi)}</span>

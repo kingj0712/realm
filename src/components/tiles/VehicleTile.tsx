@@ -28,6 +28,7 @@ import {
   StateWord,
   Stats,
   buttonsWidth,
+  canSwitch,
   isAsked,
   isPending,
   lockCommand,
@@ -180,7 +181,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
       }}
     />
   );
-  const climateButton = climateEntityId && climate && (
+  const climateButton = climateEntityId && climate && canSwitch(climate, !climateOn) && (
     <Button
       key="climate"
       label={climateOn ? 'Climate off' : 'Climate on'}

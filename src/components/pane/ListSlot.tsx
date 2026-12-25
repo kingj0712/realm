@@ -1,18 +1,29 @@
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { observeSize } from '../../layout/observeSize';
 import { MoreContext } from './moreContext';
-import { columnsThatFit, pickRows, pickWithHeadings, rowsThatFit } from './rows';
+import {
+  columnsThatFit,
+  pickRows,
+  pickWithHeadings,
+  roomAcross,
+  roomDown,
+  rowsThatFit,
+  type Matters,
+  type Room,
+} from './rows';
 
 interface ListSlotProps<T> {
   rows: readonly T[];
-  // One row of `render`, with its own key. It gets exactly `rowPx` of height.
-  render: (row: T, index: number) => ReactNode;
+  // One row of `render`, with its own key. It gets exactly `rowPx` of height. `opens` is
+  // true for the first one of a column: a day that is said once per group is said again
+  // there.
+  render: (row: T, index: number, opens: boolean) => ReactNode;
   // 20 compact, 24 one line, 32 with an avatar or a control, 40 two lines
   // (spec 4.8).
   rowPx?: number;
-  // The rows that must not be the ones left out: open doors, late trains. The
-  // order on screen stays the one you gave.
-  first?: (row: T) => boolean;
+  // The rows that must not be the ones left out: open doors, late trains. A number where
+  // some of them matter more than others. The order on screen stays the one you gave.
+  first?: Matters<T>;
   // Lay the rows out in columns at least this wide, for a list in a wide pane: a
   // name and its state 600px apart are not read as one line. About 200.
   columnPx?: number;
@@ -20,8 +31,9 @@ interface ListSlotProps<T> {
   // as left out, and never stand last.
   heading?: (row: T) => boolean;
   // The last line, when some are left out. "+3 more" unless you can say it
-  // better ("+3 closed").
-  more?: (left: number) => string;
+  // better ("+3 closed"). null where the pane has the number of all of them already ("6
+  // left"): then nothing counts them a second time.
+  more?: ((left: number) => string) | null;
   // A 16px line right under the last row: the axis of the strips in the rows.
   foot?: ReactNode;
 }
@@ -33,8 +45,8 @@ const FOOT_PX = 16;
 // the focus ring of a row or a switch has room.
 const RING = 4;
 
-function pickPlain<T>(rows: readonly T[], room: number | null, first?: (row: T) => boolean) {
-  const { shown } = rowsThatFit(rows.length, room);
+function pickPlain<T>(rows: readonly T[], room: Room | null, first?: Matters<T>) {
+  const shown = rowsThatFit(rows.length, room);
   return { shown: pickRows(rows, shown, first), more: rows.length - shown };
 }
 
@@ -46,8 +58,9 @@ function pickPlain<T>(rows: readonly T[], room: number | null, first?: (row: T) 
 //   once per row gained or lost.
 // - The slot has min-height: 0 and no height of its own in pane.css. If the
 //   rows could push it taller, the measurement would feed itself.
-// - With room for a single row the row goes there and not the line that counts. The
-//   count is then in the pane's header: nothing is ever left out in silence.
+// - With room for a single row, or for two rows or one and the line, the row goes there
+//   and not the line that counts. The count is then in the pane's header: nothing is ever
+//   left out in silence.
 // - Outside a pane of fixed height there is nothing to fit into and every row
 //   shows.
 export function ListSlot<T>({
@@ -61,18 +74,20 @@ export function ListSlot<T>({
   foot,
 }: ListSlotProps<T>): ReactNode {
   const ref = useRef<HTMLDivElement | null>(null);
-  // Rows down and columns across, as one string: a new object would be a new
-  // state on every report.
+  // The Room and the columns as one string: a new object would be a new state on every
+  // report.
   const [room, setRoom] = useState<string | null>(null);
   const footPx = foot == null ? 0 : FOOT_PX;
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = (w: number, h: number) =>
-      setRoom(
-        `${Math.floor((h - footPx + 0.5) / rowPx)}|${columnPx ? columnsThatFit(w, columnPx, COLUMN_GAP) : 1}`,
-      );
+    const fit = (w: number, h: number) => {
+      const across = columnPx ? columnsThatFit(w, columnPx, COLUMN_GAP) : 1;
+      const down = roomDown(h - footPx, rowPx);
+      const { all, some, counted } = across > 1 ? roomAcross(down.all, across) : down;
+      setRoom([all, some, Number(counted), across].join('|'));
+    };
     // Read once by hand, here in the layout effect, so React renders the cut
     // list before the first paint. The observer's own first report comes too
     // late for that: state set from its callback is rendered after the paint, and
@@ -81,14 +96,13 @@ export function ListSlot<T>({
     return observeSize(el, fit);
   }, [rowPx, columnPx, footPx]);
 
-  const [down, across] = room ? room.split('|').map(Number) : [null, 1];
-  const fits = down == null ? null : down * across;
+  const [all, some, line, across] = room ? room.split('|').map(Number) : [0, 0, 0, 1];
+  const fits: Room | null = room ? { all, some: moreText ? some : all, counted: line === 1 } : null;
   const { shown, more } =
-    heading && fits != null ? pickWithHeadings(rows, fits, heading, first) : pickPlain(rows, fits, first);
-  // With one row of space there is none for the line that counts.
-  const counted = more > 0 && (fits ?? 0) > 1;
+    heading && fits ? pickWithHeadings(rows, fits, heading, first) : pickPlain(rows, fits, first);
+  const counted = more > 0 && moreText != null && fits?.counted === true;
   const lines = shown.length + (counted ? 1 : 0);
-  const unsaid = counted ? 0 : more;
+  const unsaid = counted || !moreText ? 0 : more;
   const count = useContext(MoreContext);
   useLayoutEffect(() => {
     if (!count || unsaid === 0) return;
@@ -97,6 +111,7 @@ export function ListSlot<T>({
   }, [count, unsaid]);
   // Three rows in a strip that has room for five columns are three wide ones.
   const columns = Math.min(across, Math.max(1, lines));
+  const down = Math.ceil(lines / columns);
   return (
     <div
       ref={ref}
@@ -106,11 +121,11 @@ export function ListSlot<T>({
           '--list-row': `${rowPx}px`,
           '--list-cols': columns,
           // Filled down and then across, like a page.
-          '--list-lines': Math.ceil(lines / columns),
+          '--list-lines': down,
         } as CSSProperties
       }
     >
-      {shown.map(render)}
+      {shown.map((row, i) => render(row, i, columns > 1 && i % down === 0))}
       {counted && <div className="list-slot__more">{moreText(more)}</div>}
       {foot != null && <div className="list-slot__foot">{foot}</div>}
     </div>

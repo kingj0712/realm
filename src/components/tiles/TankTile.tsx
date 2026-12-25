@@ -1,7 +1,8 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPoints } from '../../hass';
+import { DAY_MS, useEntityDisplay, useHassEnv, useHistoryPhase, useHistoryPoints } from '../../hass';
+import { notAvailable } from '../../format/missing';
 import { formatDate } from '../../format/time';
 import { formatNumber, joinUnitText, resolveDecimals } from '../../format/value';
 import { EntityDetailModal } from '../EntityDetailModal';
@@ -64,6 +65,7 @@ export const TankTile: FC<TankTileProps> = ({
   const [open, setOpen] = useState(false);
   const now = useMinute();
   const recorded = useHistoryPoints(display.missing ? '' : entityId, BUCKETS, WINDOW_MS);
+  const phase = useHistoryPhase(display.missing ? '' : entityId, WINDOW_MS);
   // The body of the pane, which the vessel fills: the frame takes 48px.
   const vesselH = usePaneValue((box) => Math.max(80, Math.floor(box.h) - 48));
   const roomForPlot = usePaneValue((box) => box.w >= PLOT_FROM);
@@ -79,14 +81,17 @@ export const TankTile: FC<TankTileProps> = ({
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (display.missing) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
   const entity = display.entity;
-  const modal = open && (
-    <EntityDetailModal
-      entityId={entityId}
-      title={friendly}
-      pill={raw ? joinUnitText(raw.text, raw.unit || '%') : undefined}
-      onClose={() => setOpen(false)}
-    />
-  );
+  const modal = (figures: readonly Stat[] = []) =>
+    open && (
+      <EntityDetailModal
+        entityId={entityId}
+        title={friendly}
+        pill={raw ? joinUnitText(raw.text, raw.unit || '%') : undefined}
+        windowMs={WINDOW_MS}
+        figures={figures}
+        onClose={() => setOpen(false)}
+      />
+    );
   const frame = { entityId, label: friendly, icon, onClick: () => setOpen(true) };
   if (!raw) {
     // A level that is not a number is a setup mistake. Say what came instead of
@@ -98,7 +103,7 @@ export const TankTile: FC<TankTileProps> = ({
           primary={<Hero value="--" muted />}
           context={<ContextLine>{entity.state}</ContextLine>}
         />
-        {modal}
+        {modal()}
       </>
     );
   }
@@ -112,7 +117,7 @@ export const TankTile: FC<TankTileProps> = ({
           primary={<Hero value={raw.text} shorter={raw.shorter} unit={raw.unit} />}
           context={<NumberContext entity={entity} reading={raw} />}
         />
-        {modal}
+        {modal()}
       </>
     );
   }
@@ -148,23 +153,37 @@ export const TankTile: FC<TankTileProps> = ({
   const volume = full && `${inTank} of ${formatNumber(full.amount, 0, env.locale)} ${full.unit}`;
 
   const left = projectDepletion(points, level);
-  const context = left ? (
-    <ContextLine>{`${daysLeftText(left.days)} left`}</ContextLine>
-  ) : volume && w === 'narrow' ? (
-    <ContextLine>{volume}</ContextLine>
-  ) : (
-    <NumberContext entity={entity} reading={reading} thresholds={thresholds} />
-  );
+  // One line, and the same one from the beginning: a strip with the limits stood here until
+  // the month was in, and then the days that are left. From regular height up the glass
+  // beside the number has both marks, so there the strip never says anything new.
+  const glass = h !== 'short';
+  const context =
+    phase === 'waiting' ? (
+      <ContextLine>{'\u00a0'}</ContextLine>
+    ) : left ? (
+      <ContextLine>{`${daysLeftText(left.days)} left`}</ContextLine>
+    ) : volume && w === 'narrow' ? (
+      <ContextLine>{volume}</ContextLine>
+    ) : phase === 'error' ? (
+      <ContextLine>{notAvailable('History')}</ContextLine>
+    ) : !glass ? (
+      <NumberContext entity={entity} reading={reading} thresholds={thresholds} />
+    ) : (
+      // What it lost since yesterday. In percent, so only for a sensor that has them.
+      factor === 1 && <NumberContext entity={entity} reading={reading} figures />
+    );
 
   // What the arithmetic is good for: how fast it goes and how long until the
   // mark on the glass. No history, no figures.
-  const stats: Stat[] = [];
+  const use: Stat[] = [];
   if (left && full) {
-    const use = (full.amount * left.perDay) / 100;
-    stats.push({ label: 'Use', value: amount(left.perDay, use, 'use'), unit: `${full.unit}/day` });
+    const aDay = (full.amount * left.perDay) / 100;
+    use.push({ label: 'Use', value: amount(left.perDay, aDay, 'use'), unit: `${full.unit}/day` });
   }
   if (left && !full)
-    stats.push({ label: 'Use', value: formatNumber(left.perDay, 1, env.locale), unit: '%/day' });
+    use.push({ label: 'Use', value: formatNumber(left.perDay, 1, env.locale), unit: '%/day' });
+  // The line under the number, for the window, which has none.
+  const lasts = left ? [amountStat('Lasts', daysLeftText(left.days))] : [];
   const lowIn =
     left && warnBelow != null && level > warnBelow
       ? amountStat('Low in', daysLeftText((level - warnBelow) / left.perDay))
@@ -183,7 +202,7 @@ export const TankTile: FC<TankTileProps> = ({
   // The order counts: a regular phone pane has room for the first two. Once the
   // tank IS low, "low in" is gone and what is left of it moves up.
   const more = w === 'narrow' ? [lowIn, volumeLeft, lowIn ? null : empty] : [lowIn, empty];
-  stats.push(...more.filter((s) => s != null));
+  const stats = [...use, ...more.filter((s) => s != null)];
 
   const trend = {
     points,
@@ -217,7 +236,13 @@ export const TankTile: FC<TankTileProps> = ({
         micro={roomBeside && hasTrend(points) ? <TrendSlot {...trend} micro /> : undefined}
         // Beside the vessel a phone half pane has 87px left. That is no chart,
         // but it is two or three figures.
-        flex={w !== 'narrow' && roomForTrend && hasTrend(points) ? <TrendSlot {...trend} /> : undefined}
+        flex={
+          w === 'narrow' || !roomForTrend ? undefined : hasTrend(points) ? (
+            <TrendSlot {...trend} />
+          ) : phase === 'waiting' ? (
+            <div className="chart-first" />
+          ) : undefined
+        }
         attrs={
           stats.length > 0 ? (
             // Rows only where the column is one cell wide. Across a 12 column strip
@@ -226,7 +251,7 @@ export const TankTile: FC<TankTileProps> = ({
           ) : undefined
         }
       />
-      {modal}
+      {modal([...lasts, ...use, ...[lowIn, empty].filter((s) => s != null)])}
     </>
   );
 };

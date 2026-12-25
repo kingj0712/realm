@@ -10,11 +10,15 @@ import {
   type ServiceCall,
 } from './buttonActions';
 import { useQuestion } from './useQuestion';
+import { useDateWord } from './useDateWord';
 import { useEntityDisplay, useHassEnv } from '../../hass';
-import { ownWord, stateText } from '../../format/stateText';
+import { factsOf } from './facts';
+import { ownWord, shortText, stateText } from '../../format/stateText';
 import { formatSince } from '../../format/time';
+import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
+import { INSET_X } from '../pane/fit';
 import {
   Annunciator,
   Button,
@@ -22,6 +26,7 @@ import {
   DAYS_MIN,
   MOVE,
   StateWord,
+  Stats,
   TILT,
   askedText,
   asksFirst,
@@ -30,9 +35,11 @@ import {
   isPending,
   isRestState,
   lampIcons,
+  positionOf,
   useCommand,
   useLampLead,
   usePaneSize,
+  usePaneValue,
   useRoomBeside,
   useRoomInRow,
   useStateStory,
@@ -74,18 +81,19 @@ const STATES: Record<string, { all: readonly string[]; active: string }> = {
   lock: { all: ['unlocked', 'locked'], active: 'unlocked' },
 };
 const ON_OFF = { all: ['on', 'off'], active: 'on' } as const;
-// For half a phone, where the whole word would be cut.
-const SHORT: Record<string, Record<string, string>> = {
-  update: { on: 'Update' },
-  alarm_control_panel: {
-    triggered: 'Alarm',
-    armed_home: 'Armed',
-    armed_away: 'Armed',
-    armed_night: 'Armed',
-    armed_vacation: 'Armed',
-    armed_custom_bypass: 'Armed',
-  },
-};
+// Between two buttons (--space-2).
+const ROW_GAP = 8;
+// Open says nothing about how far, and a valve can be open a third. Installing takes a
+// while, and some say how much of it is done.
+function howFar(entity: HassEntity): string | undefined {
+  const domain = domainOf(entity.entity_id);
+  if (domain === 'update') {
+    const { in_progress: busy, update_percentage: done } = entity.attributes;
+    return busy === true && typeof done === 'number' ? `${Math.round(done)}% done` : undefined;
+  }
+  const at = domain === 'cover' || domain === 'valve' ? positionOf(entity) : null;
+  return at != null && at > 0 && at < 100 ? `${at}% open` : undefined;
+}
 
 // A state and the one thing to do about it: a garage door, a lock, a scene. The
 // word says how it is, the button says what a press will do.
@@ -114,6 +122,8 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   // 'unknown' is a button nobody has pressed yet, not one that is broken.
   const missing = pressOnly && display.missing?.kind === 'no-data' ? null : display.missing;
   const live = missing ? null : entity;
+  // The moment of the last press is in the line under it.
+  const date = useDateWord(pressOnly ? null : live);
 
   const domain = domainOf(entityId);
   const describe = (state: string): { text: string; status: TileStatus } => {
@@ -133,6 +143,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   const set = STATES[domain] ?? (state === 'on' || state === 'off' ? ON_OFF : null);
   const words = set ? set.all.map((s) => describe(s).text) : [describe(state).text];
   const story = useStateStory({
+    note: live ? howFar(live) : undefined,
     entity: pressOnly ? null : live,
     describe: (s) => ({ text: describe(s).text, tone: isRestState(s) ? 'rest' : 'active' }),
     activeWord: set ? describe(set.active).text : undefined,
@@ -146,7 +157,13 @@ export const ButtonTile: FC<ButtonTileProps> = ({
     ? buttonActions({ entity: live, stateLabel: states?.[state]?.buttonText, buttonText, service, sent })
     : [];
   // One beside the word in a short pane. The second one is in the details.
-  const shown = cls === 'S' ? actions.filter((action) => action === mainOf(actions)) : actions;
+  // Beside each other they are as wide as each other, and in half a phone ARM AWAY and
+  // ARM HOME both came out as ARM...
+  const widest = Math.max(0, ...actions.map((action) => buttonsWidth([action.label])));
+  const roomForAll = usePaneValue(
+    (box) => actions.length * (widest + ROW_GAP) - ROW_GAP <= box.w - 2 * INSET_X,
+  );
+  const shown = cls === 'S' || !roomForAll ? actions.filter((action) => action === mainOf(actions)) : actions;
   const line = pressOnly
     ? state === 'unknown'
       ? 'Not pressed yet'
@@ -166,10 +183,11 @@ export const ButtonTile: FC<ButtonTileProps> = ({
     return <MissingTile label={friendly} icon={icon} state={missing ?? display.missing!} />;
   }
 
+  const facts = factsOf(live, locale);
   const active = !pressOnly && !isRestState(state);
   const wrong = now.status === 'warn' || now.status === 'alarm' ? now.status : null;
-  const icons = lampIcons(icon, entityId);
-  const brief = states?.[state]?.pill ? undefined : SHORT[domain]?.[state];
+  const icons = lampIcons(icon, live);
+  const brief = states?.[state]?.pill ? undefined : shortText(live);
 
   // The service stands in for a value: it says which of two buttons is waiting.
   const send = (spec: CommandSpec) => command.send({ ...spec, value: spec.service });
@@ -215,8 +233,8 @@ export const ButtonTile: FC<ButtonTileProps> = ({
               icon={<Icon path={active ? icons.iconOn : icons.icon} />}
             />
             <StateWord
-              text={now.text}
-              words={words}
+              text={date ?? now.text}
+              words={date ? undefined : words}
               short={brief ? { text: brief } : undefined}
               active={active}
               lead={lead}
@@ -225,7 +243,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
         }
         context={line ? <ContextLine>{line}</ContextLine> : undefined}
         flex={roomForDays ? story.flex : undefined}
-        attrs={story.attrs}
+        attrs={facts.length > 0 ? <Stats items={facts} /> : story.attrs}
         // Where the button does not fit beside the word it takes the line under it.
         footerAtS={roomForButton ? 'beside' : 'under'}
         footer={shown.length > 0 ? <>{shown.map(button)}</> : undefined}
@@ -237,7 +255,18 @@ export const ButtonTile: FC<ButtonTileProps> = ({
           pill={now.text}
           command={command}
           onClose={() => setOpen(false)}
-          controls={actions.length > 0 ? <>{actions.map(button)}</> : undefined}
+          controls={
+            actions.length + facts.length > 0 ? (
+              <>
+                {facts.length > 0 && <Stats items={facts} as="cells" />}
+                {facts.length > 0 ? (
+                  <div className="control-row">{actions.map(button)}</div>
+                ) : (
+                  actions.map(button)
+                )}
+              </>
+            ) : undefined
+          }
         />
       )}
       {asked}

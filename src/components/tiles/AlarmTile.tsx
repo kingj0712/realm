@@ -4,11 +4,13 @@ import { MissingTile } from './MissingTile';
 import { useEntityDisplay } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { DETECTED } from '../../format/stateText';
+import { Icon } from '../Icon';
 import {
   Annunciator,
   ContextLine,
   StateWord,
   attrText,
+  entityIcons,
   isKnownState,
   useLampLead,
   useStateStory,
@@ -69,7 +71,10 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
         onClick={() => setOpen(true)}
         primary={
           <>
-            <Annunciator status={isAlarm ? 'alarm' : 'rest'} icon={icon} />
+            <Annunciator
+              status={isAlarm ? 'alarm' : 'rest'}
+              icon={icon ?? <Icon path={entityIcons(entity).icon} />}
+            />
             <StateWord
               text={text}
               words={[REST, long]}

@@ -53,6 +53,7 @@ interface ColorPickerTileProps {
 
 const percent = (value: number) => `${value}%`;
 const kelvins = (value: number) => `${value} K`;
+const UNUSED = 'Not in use';
 const rgb = (color: readonly number[]) => `rgb(${color.join(', ')})`;
 
 // The tracks show what is being chosen.
@@ -157,6 +158,10 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
   );
   // Any color, for the details. A white has a hue nobody can see; start from red.
   const hs: Hs = askedColor ?? color?.hs ?? [0, 0];
+  // The handles have to stand somewhere. A light that shows a color has no temperature
+  // of white, and "4300 K" beside the name was made up.
+  const colored = askedColor != null || tint != null || (color != null && kelvin == null);
+  const whitened = askedKelvin != null || warmth != null || kelvin != null;
   const mix = tint ?? hs;
   const tune = (name: string, index: 0 | 1, background: string) => (
     <Named name={name}>
@@ -166,7 +171,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
           value={Math.round(color?.hs[index] ?? 0)}
           requested={askedColor?.[index]}
           max={index === 0 ? 359 : 100}
-          format={(v) => (index === 0 ? colorName([v, 100]) : percent(v))}
+          format={(v) => (!colored ? UNUSED : index === 0 ? colorName([v, 100]) : percent(v))}
           track={background}
           pending={isPending(command, COLOR)}
           onDraft={(v) => setTint(v == null ? null : index === 0 ? [v, hs[1]] : [hs[0], v])}
@@ -190,7 +195,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
           max={skills.white.max}
           step={50}
           nudge={250}
-          format={kelvins}
+          format={(v) => (whitened ? kelvins(v) : UNUSED)}
           track={whites(skills.white.min, skills.white.max)}
           pending={isPending(command, COLOR)}
           onDraft={setWarmth}
@@ -235,7 +240,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
               state={on ? 'on' : 'off'}
               level
               pending={isPending(command, POWER)}
-              {...lampIcons(icon, entityId)}
+              {...lampIcons(icon, entity)}
               color={lampColor(entity)}
               label={friendly}
               onPress={toggle}

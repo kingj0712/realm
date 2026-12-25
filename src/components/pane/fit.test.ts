@@ -82,7 +82,10 @@ describe('fitWords', () => {
     }
   });
 
-  it('drops two steps at most', () => {
+  it('drops two steps at most, unless the third one saves the word', () => {
+    // Half a phone, less the insets and the lamp.
+    expect(fitWords(['Unlocked', 'Locked'], 107, 'tall')).toBe('min');
+    expect(fitWords(['Up to date'], 107, 'tall')).toBe('min');
     expect(fitWords(['A very long state word'], 60, 'tall')).toBe('short');
     expect(fitWords(['A very long state word'], 60, 'regular')).toBe('min');
   });
@@ -268,6 +271,9 @@ describe('room for controls', () => {
     expect(fitsBeside(box(104), 130, 64)).toBe(true);
     expect(fitsBeside(box(104, 175), 130, 64)).toBe(false);
     expect(fitsBeside(box(104, 242), 130, 64, 'A line that is a good deal longer than that')).toBe(false);
+    // 104px, as measured in the browser. The percent sign counts, or it is cut.
+    expect(fitsBeside(box(104, 276), 60, 132, 'Since 1:21 AM')).toBe(true);
+    expect(fitsBeside(box(104, 276), 60, 132, 'Since 1:21 AM, at 86%')).toBe(false);
   });
 });
 

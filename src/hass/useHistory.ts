@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useHass } from './HassProvider';
 import type { HassStore } from './HassStore';
-import { daysWindow } from './HistoryCache';
+import { daysWindow, type HistoryPhase } from './HistoryCache';
 import type { LiveView } from './live/shared';
 import {
   DEFAULT_HISTORY_WINDOW_MS,
   type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
+  type HourOfDay,
   type MeterKind,
   type StateSegment,
 } from './historySeries';
@@ -65,6 +66,16 @@ export function useHistoryPoints(
   const store = useHass();
   return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
     store.getHistoryPoints(entityId, points, windowMs),
+  );
+}
+
+// Is that window in, on its way, or refused? The points of a long one are empty in the last
+// two, and that is not the same as a sensor without a past. A pane asks when something in it
+// stands elsewhere, or says something else, once there is a history.
+export function useHistoryPhase(entityId: string, windowMs: number): HistoryPhase {
+  const store = useHass();
+  return useSyncExternalStore(useHistorySubscription(store, entityId, windowMs), () =>
+    store.getHistoryPhase(entityId, windowMs),
   );
 }
 
@@ -151,4 +162,19 @@ export function useHistoryDays(
     store.getHistoryDays(entityId, { count, meter, zone }),
   );
   return typeof found === 'string' ? { phase: found, data: null } : { phase: 'ready', data: found };
+}
+
+// What a meter counted in each hour of today, beside what it counts in that hour on the
+// other days. For the window of a pane with days, whose hours these are. Empty until they
+// are there.
+export function useHistoryHours(
+  entityId: string,
+  count: number,
+  meter: MeterKind | null,
+  zone: string | undefined,
+): readonly HourOfDay[] {
+  const store = useHass();
+  return useSyncExternalStore(useHistorySubscription(store, entityId, daysWindow(count)), () =>
+    store.getHistoryHours(entityId, { count, meter, zone }),
+  );
 }

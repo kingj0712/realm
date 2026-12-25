@@ -98,6 +98,8 @@ Energy meter (demo)
     sensor "Grid" power kW                                         Number S | Trend, Dial, Chart, Bar
     sensor "Home" power kW                                         Number S | Trend, Dial, Chart, Bar
     sensor "Lights" power kW                                       Number S | Trend, Dial, Chart, Bar
+    sensor "Meter reading" energy kWh                              Daily bars M | Number, Calendar map
+    sensor "Net from the grid" energy kWh                          Daily bars M | Number, Calendar map
     sensor "Solar" power kW                                        Number S | Trend, Dial, Chart, Bar
 
 Family Van (demo)

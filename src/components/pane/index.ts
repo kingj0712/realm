@@ -12,6 +12,7 @@ export { ListSlot } from './ListSlot';
 export { Row, rowWords } from './Row';
 export { Meter } from './Meter';
 export { Annunciator, Lamp, useLampLead } from './Lamp';
+export { entityIcons } from './entityIcons';
 export { lampIcons } from './lampIcons';
 export { Button } from './Button';
 export { Switch } from './Switch';
@@ -37,12 +38,15 @@ export {
   coverIdle,
   coverPositionCommand,
   dimCommand,
+  isOn,
   isTiltOnly,
   lockCommand,
   needsCode,
   positionOf,
+  slatsOpen,
   supports,
   switchCommand,
+  switchStates,
   takesPosition,
   takesTilt,
   tiltCommand,

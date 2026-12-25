@@ -10,6 +10,7 @@ const STOP = 8;
 const RETURN_HOME = 16;
 const FAN_SPEED = 32;
 const LOCATE = 512;
+const START = 8192;
 
 // What it does, how hard it sucks, and the call that makes it beep.
 export const RUN = 'run';
@@ -30,10 +31,11 @@ const call = (service: string, says: string, states?: readonly string[]): Comman
 });
 
 // The buttons, the most likely one first. Never the one for what it is already
-// doing.
+// doing, and none at all for one that only reports.
 export function vacuumActions(entity: HassEntity): VacuumAction[] {
   const { state } = entity;
-  const start = (label: string): VacuumAction => ({ label, spec: call('start', 'Starting', ['cleaning']) });
+  const start = (label: string): VacuumAction | null =>
+    supports(entity, START) ? { label, spec: call('start', 'Starting', ['cleaning']) } : null;
   const halt: VacuumAction | null = supports(entity, PAUSE)
     ? { label: 'Pause', spec: call('pause', 'Pausing', ['paused', 'idle']) }
     : supports(entity, STOP)
@@ -52,8 +54,9 @@ export function vacuumActions(entity: HassEntity): VacuumAction[] {
     docked: [start('Clean')],
     error: [find, dock],
   };
-  const actions = (byState[state] ?? [start('Clean'), dock]).filter((a): a is VacuumAction => a != null);
-  return actions.length > 0 ? actions : [start('Clean')];
+  const able = (list: Array<VacuumAction | null>) => list.filter((a): a is VacuumAction => a != null);
+  const actions = able(byState[state] ?? [start('Clean'), dock]);
+  return actions.length > 0 ? actions : able([start('Clean')]);
 }
 
 export function fanSpeedsOf(entity: HassEntity): string[] {

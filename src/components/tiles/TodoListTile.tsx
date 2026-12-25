@@ -120,9 +120,8 @@ export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, sho
   const { entity } = display;
   // The state is the number of open ones, and the tasks come a moment later.
   const count = entity ? (parseNumber(entity.state) ?? 0) : 0;
-  // A list that is starting up is first sent as an empty one.
-  const tasks = list.data && (list.data.length > 0 || count === 0) ? list.data : null;
-  const waiting = tasks == null && (list.phase === 'waiting' || list.phase === 'ready');
+  const tasks = list.data;
+  const waiting = list.phase === 'waiting';
   const todo = tasks?.filter((i) => !isDone(i)) ?? NO_TASKS;
   const done = tasks?.filter(isDone) ?? NO_TASKS;
   const left = tasks ? todo.length : count;
@@ -139,11 +138,13 @@ export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, sho
     ),
   );
   const late = todo.filter((i) => isLate(i, now, locale));
+  // Which one is late, and not only that something is: a diamond stood over three names.
+  const named = late.length > 0 ? late : todo;
   const names = usePaneValue((box) =>
     fitLine(
-      [...late, ...todo.filter((i) => !late.includes(i))].map((i) => i.summary),
+      named.map((item, i) => (i === 0 && late.length > 0 ? `Late: ${item.summary}` : item.summary)),
       box.w - 2 * INSET_X,
-      { more: true },
+      { more: true, of: todo.length },
     ),
   );
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
@@ -164,6 +165,8 @@ export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, sho
       rows={rows}
       rowPx={rowPx}
       columnPx={columnPx}
+      // How many there are is the big number, or the word in the header.
+      more={null}
       // The header says that something is late, so that is not what is left out.
       first={(item) => late.includes(item)}
       render={(item, i) => (

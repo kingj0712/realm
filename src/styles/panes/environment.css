@@ -777,6 +777,17 @@
   background: var(--status-active-bg-strong);
   color: var(--on-surface);
 }
+/* Under the days of a holiday, from the one to the next. */
+.week-grid__day.is-in-span {
+  position: relative;
+}
+.week-grid__day.is-in-span::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--status-active-border);
+}
 .week-grid__day.is-today.is-noted {
   box-shadow: inset 0 0 0 1px var(--on-surface);
 }

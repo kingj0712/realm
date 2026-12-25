@@ -6,11 +6,15 @@ import {
   FEED_COLUMN_PX,
   byDay,
   clockText,
+  glyphOf,
   isDay,
+  isOver,
   lastDay,
   leadOf,
   planFeed,
   readFeedPlan,
+  stillText,
+  weightOf,
   whenText,
   type FeedLine,
   type FeedPlan,
@@ -27,7 +31,7 @@ import {
 } from '../../hass';
 import { describeMissing, notAvailable } from '../../format/missing';
 import { capital } from '../../format/text';
-import { formatSince, uses12HourClock } from '../../format/time';
+import { formatClock, uses12HourClock } from '../../format/time';
 import { pickRows } from '../pane/rows';
 import {
   Button,
@@ -57,21 +61,23 @@ interface NotificationFeedTileProps {
   max?: number;
 }
 
-const isSerious = (event: FeedEvent) => event.level !== 'info';
-
 // Nothing serious is a small dim dot: the eye runs down the column and stops at the marks.
-const Mark: FC<{ level: FeedEvent['level'] }> = ({ level }) => (
-  <span className="feed__mark">
-    {level === 'info' ? <span className="feed__dot" /> : <StatusGlyph kind={level} size={14} />}
-  </span>
-);
+const Mark: FC<{ event: FeedEvent }> = ({ event }) => {
+  const glyph = glyphOf(event);
+  return (
+    <span className="feed__mark">
+      {glyph ? <StatusGlyph kind={glyph} size={14} /> : <span className="feed__dot" />}
+    </span>
+  );
+};
 
 // When, how serious, what.
 const Line: FC<{ line: FeedLine; time: FeedPlan['time'] }> = ({ line, time: place }) => {
   const { locale } = useHassEnv();
   if (isDay(line)) return <div className="feed__day">{line.day}</div>;
   const { event } = line;
-  const mark = <Mark level={event.level} />;
+  const mark = <Mark event={event} />;
+  const over = isOver(event) ? ' is-over' : '';
   const time = <span className="feed__time">{clockText(event, locale)}</span>;
   const text = (
     <span className="feed__text" title={event.text}>
@@ -79,7 +85,7 @@ const Line: FC<{ line: FeedLine; time: FeedPlan['time'] }> = ({ line, time: plac
     </span>
   );
   return place === 'over' ? (
-    <div className="feed__pair">
+    <div className={`feed__pair${over}`}>
       {mark}
       <span className="feed__both">
         {time}
@@ -87,7 +93,7 @@ const Line: FC<{ line: FeedLine; time: FeedPlan['time'] }> = ({ line, time: plac
       </span>
     </div>
   ) : (
-    <div className={place === 'none' ? 'feed__row feed__row--slim' : 'feed__row'}>
+    <div className={`feed__row${place === 'none' ? ' feed__row--slim' : ''}${over}`}>
       {place === 'beside' && time}
       {mark}
       {text}
@@ -95,22 +101,26 @@ const Line: FC<{ line: FeedLine; time: FeedPlan['time'] }> = ({ line, time: plac
   );
 };
 
+interface EntryProps {
+  event: FeedEvent;
+  now: number;
+  command: Command;
+  onDismiss?: (event: FeedEvent) => void;
+}
+
 // The same in the window, where there is room for all of it.
-const Entry: FC<{ event: FeedEvent; command: Command; onDismiss?: (event: FeedEvent) => void }> = ({
-  event,
-  command,
-  onDismiss,
-}) => {
+const Entry: FC<EntryProps> = ({ event, now, command, onDismiss }) => {
   const { locale } = useHassEnv();
   const { notification, from, text } = event;
   const first = notification?.title || notification?.message || text;
   const clock = clockText(event, locale);
-  const since = from == null ? '' : formatSince(from, { locale, now: event.at ?? undefined });
-  const more = notification?.title ? notification.message : since && since !== clock ? `Since ${since}` : '';
+  const began = from == null ? '' : formatClock(from, { locale });
+  const facts = [...stillText(event, now, locale), began && began !== clock ? `first at ${began}` : ''];
+  const more = notification?.title ? notification.message : capital(facts.filter(Boolean).join(', '));
   return (
-    <div className="feed__row">
+    <div className={`feed__row${isOver(event) ? ' is-over' : ''}`}>
       <span className="feed__time">{clock}</span>
-      <Mark level={event.level} />
+      <Mark event={event} />
       <span className="feed__text">
         {first}
         {more && <span className="feed__more">{more}</span>}
@@ -129,7 +139,7 @@ const Entry: FC<{ event: FeedEvent; command: Command; onDismiss?: (event: FeedEv
 };
 
 // A tick for everything that happened in the last day, where it happened. Something that
-// happened again and again is a stretch.
+// happened again and again is a stretch, and so is an alarm: until it was over, or up to now.
 const DayTicks: FC<{ events: readonly FeedEvent[]; now: number }> = ({ events, now }) => {
   const share = (at: number) => Math.min(100, Math.max(0, 100 - ((now - at) / DAY_MS) * 100));
   return (
@@ -137,17 +147,18 @@ const DayTicks: FC<{ events: readonly FeedEvent[]; now: number }> = ({ events, n
       <div className="feed-day__track">
         {[...events]
           // The serious ones last, on top of what happened in the same minutes.
-          .sort((a, b) => Number(a.level !== 'info') - Number(b.level !== 'info'))
-          .map((e) => (
-            <span
-              key={e.key}
-              className={`feed-day__tick feed-day__tick--${e.level}`}
-              style={{
-                left: `${share(e.from ?? e.at!)}%`,
-                minWidth: e.from == null ? undefined : `${share(e.at!) - share(e.from)}%`,
-              }}
-            />
-          ))}
+          .sort((a, b) => weightOf(a) - weightOf(b))
+          .map((e) => {
+            const [from, to] = [e.from ?? e.at!, e.until === null ? now : (e.until ?? e.at!)];
+            const width = share(to) - share(from);
+            return (
+              <span
+                key={e.key}
+                className={`feed-day__tick feed-day__tick--${e.level}`}
+                style={{ left: `${share(from)}%`, minWidth: width > 0 ? `${width}%` : undefined }}
+              />
+            );
+          })}
       </div>
       <div className="state-strip__foot">
         <span>24 h</span>
@@ -217,7 +228,7 @@ const FeedWindow: FC<FeedWindowProps> = ({ title, events, now, note, command, on
           isDay(line) ? (
             <Line key={line.key} line={line} time="beside" />
           ) : (
-            <Entry key={line.key} event={line.event} command={command} onDismiss={onDismiss} />
+            <Entry key={line.key} event={line.event} {...{ now, command, onDismiss }} />
           ),
         )}
         {note && <div className="slot-note">{note}</div>}
@@ -228,9 +239,8 @@ const FeedWindow: FC<FeedWindowProps> = ({ title, events, now, note, command, on
 
 // What happened in the house, newest first, and the most serious of the last day as the
 // hero.
-// Notes to self: the pane itself never goes amber or red. A log knows that there
-// was a leak at 15:31, not whether there still is one, and the leak has a pane of
-// its own for that. Here severity is the mark on the line.
+// Notes to self: the pane itself never goes amber or red. It is a log, and the leak has a
+// pane of its own for that. Here severity is the mark on the line, hollow when it is over.
 export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({
   entityId = '',
   entityIds,
@@ -254,7 +264,7 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({
   const lead = leadOf(all, now);
   const others = all.filter((e) => e !== lead);
   // What is serious is not what is cut first, by the setting or by the pane.
-  const rest = max && max > 0 ? pickRows(others, max - 1, isSerious) : others;
+  const rest = max && max > 0 ? pickRows(others, max - 1, weightOf) : others;
   const lines = byDay(rest, now, locale, lead);
   const summary = lastDay(all, now, lead);
   const { rowPx, time, columns, strip } = readFeedPlan(
@@ -314,12 +324,18 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({
         rowPx={rowPx}
         columnPx={columns > 1 ? FEED_COLUMN_PX : undefined}
         heading={isDay}
-        first={(line) => !isDay(line) && isSerious(line.event)}
+        first={(line) => !isDay(line) && weightOf(line.event)}
         render={(line) => <Line key={line.key} line={line} time={time} />}
       />
     </div>
   );
-  const count = summary.events.length > 1 ? `${summary.events.length} in 24 h` : '';
+  const count = summary.cleared || (summary.events.length > 1 ? `${summary.events.length} in 24 h` : '');
+  // Half a phone has no room for the count beside the name of the pane, so it is in here.
+  const still = stillText(lead, now, locale, w === 'narrow');
+  const line = [
+    ...(still.length > 0 ? still : [whenText(lead, now, locale)]),
+    w === 'narrow' && summary.serious,
+  ];
 
   return (
     <>
@@ -327,23 +343,16 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({
         entityId={entityId || undefined}
         label={friendly}
         icon={icon}
-        // Half a phone has no room for the count beside the name of the pane.
         word={(w !== 'narrow' && summary.serious) || undefined}
         // A count of a part would not be one.
         meta={refused || (!summary.serious && count) || undefined}
         onClick={() => setOpen(true)}
         primary={
-          <Headline split={lines.length > 0} glyph={lead.level === 'info' ? null : lead.level}>
+          <Headline split={lines.length > 0} glyph={glyphOf(lead)}>
             {lead.text}
           </Headline>
         }
-        context={
-          <ContextLine>
-            {capital(
-              [whenText(lead, now, locale), w === 'narrow' && summary.serious].filter(Boolean).join(', '),
-            )}
-          </ContextLine>
-        }
+        context={<ContextLine>{capital(line.filter(Boolean).join(', '))}</ContextLine>}
         flex={lines.length > 0 && cls !== 'S' ? list : undefined}
         attrs={cls === 'L' ? ticks : undefined}
       />

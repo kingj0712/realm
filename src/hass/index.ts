@@ -6,6 +6,8 @@ export { useHassEnv } from './useHassEnv';
 export {
   useHistory,
   useHistoryDays,
+  useHistoryHours,
+  useHistoryPhase,
   useHistoryPoints,
   useHistorySummary,
   useStateHistories,
@@ -21,6 +23,7 @@ export {
   type HistoryDay,
   type HistoryPoint,
   type HistorySummary,
+  type HourOfDay,
   type MeterKind,
   type StateSegment,
 } from './historySeries';

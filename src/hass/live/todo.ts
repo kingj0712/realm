@@ -1,4 +1,5 @@
 // The tasks of a to-do list as Home Assistant sends them. Pure.
+import { parseNumber } from '../../format/value';
 import type { HassEntity } from '../../types';
 import type { Reading } from './shared';
 
@@ -44,6 +45,11 @@ export function readItemsAttribute(entity: HassEntity | null): Reading<TodoItem[
   const data = itemsFrom(entity?.attributes.items);
   return data ? { data } : 'none';
 }
+
+// A list that is starting up is sent as an empty one, while its state still has the count of
+// before. Then nothing is known: no task is gone, and none is ticked off by it.
+export const isStarting = (items: readonly TodoItem[], entity: HassEntity | null): boolean =>
+  items.length === 0 && (parseNumber(entity?.state) ?? 0) > 0;
 
 // Has the list done what was asked of this task? Todoist shows only what is open: a task
 // that is finished is gone from it, and one that repeats is back with its next date.

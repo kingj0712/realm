@@ -42,6 +42,7 @@ import { EntityDetailModal } from '../EntityDetailModal';
 import { COL_GAP, SLIDER_MIN, footRows } from '../pane/fit';
 import { Icon } from '../Icon';
 import {
+  Annunciator,
   Button,
   ContextLine,
   Lamp,
@@ -52,6 +53,7 @@ import {
   askedNumber,
   askedText,
   attrText,
+  entityIcons,
   isAsked,
   isPending,
   switchCommand,
@@ -283,6 +285,9 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
   // The lamp of a short pane plays and pauses. Off, or with nothing to play, it is the
   // power button.
   const powers = off || !play;
+  // Nothing for a player that is looked through on a phone and played somewhere else. A
+  // lit power button that does nothing was neither a lamp nor a sign.
+  const press = powers ? turn(off) : play;
 
   // ---- layout ----
   let rows: ReactNode[];
@@ -326,15 +331,21 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
         onClick={() => setOpen(true)}
         primary={
           <>
-            {short && (
-              <Lamp
-                state={powers ? (off ? 'off' : 'on') : playing ? 'on' : 'off'}
-                pending={isPending(command, powers ? POWER : PLAY)}
-                icon={powers ? mdiPower : PLAY_ICONS[verb!]}
-                label={powers ? friendly : `${sentenceCase(verb!)} ${friendly}`}
-                onPress={powers ? turn(off) : play}
-              />
-            )}
+            {short &&
+              (press ? (
+                <Lamp
+                  state={powers ? (off ? 'off' : 'on') : playing ? 'on' : 'off'}
+                  pending={isPending(command, powers ? POWER : PLAY)}
+                  icon={powers ? mdiPower : PLAY_ICONS[verb!]}
+                  label={powers ? friendly : `${sentenceCase(verb!)} ${friendly}`}
+                  onPress={press}
+                />
+              ) : (
+                <Annunciator
+                  status={playing ? 'active' : 'rest'}
+                  icon={icon ?? <Icon path={entityIcons(entity).icon} />}
+                />
+              ))}
             {track ? (
               <span className="media-title" title={track.title}>
                 {track.title}
@@ -359,10 +370,13 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
             </div>
           ) : undefined
         }
+        // In half a phone it leaves the title two lines, and one word none: PLAYI...
         graphic={
-          <div className="media-slot" style={{ width: artPx, height: artPx }}>
-            <Art entity={entity} />
-          </div>
+          track || w !== 'narrow' ? (
+            <div className="media-slot" style={{ width: artPx, height: artPx }}>
+              <Art entity={entity} />
+            </div>
+          ) : undefined
         }
         flex={
           cls === 'W' && progress && roomForProgress ? (
@@ -394,7 +408,9 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
               )}
               {!off && progressOf(true)}
               {off ? power : transport(false)}
-              {!off && level != null && <Named name="Volume">{volume(true)}</Named>}
+              {!off && level != null && mediaCan(entity, 'volume') && (
+                <Named name="Volume">{volume(true)}</Named>
+              )}
               {hasSources(entity) && sources(true)}
               {!off && turnOff && (
                 <div className="control-row">

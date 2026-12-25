@@ -272,6 +272,37 @@ describe('TodoListTile', () => {
     expect(all('.row__aside')).toEqual(['2 d late']);
   });
 
+  it('says in a short pane which one is late, and how many there are besides', () => {
+    const more = [
+      ...items,
+      ...['Call the bank', 'Order salt'].map((summary) => ({ summary, status: 'needs_action' })),
+    ];
+    const at = (all: typeof items) =>
+      mount(<TodoListTile entityId="todo.chores" />, [list('4', { items: all })], { size: S }).text(
+        '.context-line',
+      );
+    expect(at(more as typeof items)).toBe('Late: Order propane, +3 more');
+    cleanup();
+    expect(at(more.slice(0, 2) as typeof items)).toBe('Mow lawn');
+  });
+
+  it('does not count a second time what its big number has counted', () => {
+    // jsdom has no layout: two rows of 32 in a strip.
+    const high = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(64);
+    const six = Array.from({ length: 6 }, (_, i) => ({
+      uid: `${i}`,
+      summary: `Task ${i}`,
+      status: 'needs_action',
+    }));
+    const { all, text, q } = mount(<TodoListTile entityId="todo.chores" />, [list('6', { items: six })], {
+      size: [680, 104],
+    });
+    expect(text('.hero')).toBe('6left');
+    expect(all('.row__name')).toEqual(['Task 0', 'Task 1']);
+    expect(q('.list-slot__more, .tile__more')).toBeNull();
+    high.mockRestore();
+  });
+
   it('leaves the done ones out when asked to', () => {
     const { all } = mount(
       <TodoListTile entityId="todo.chores" showCompleted={false} />,
