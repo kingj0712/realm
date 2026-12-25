@@ -1,12 +1,12 @@
 # Live data: forecasts, calendars, to-do lists, events and long history
 
-Status: contract for the build. Message formats were read from the Home Assistant 2026.12.3 source, not from memory. Where the code and this page disagree, fix one of them in the same commit.
+Status: built, and seen working in a real Home Assistant 2026.12.3 (section 5 says what, section 7 what turned out different from the plan). Message formats were read from its source, not from memory. Where the code and this page disagree, fix one of them in the same commit.
 
 ## 1. Why
 
-Five panes look finished in the demo and are thin on a real install, because Home Assistant does not put their data in the state of the entity:
+Five panes looked finished in the demo and were thin on a real install, because Home Assistant does not put their data in the state of the entity:
 
-| Pane                         | On a real install today                 | Where the data is                                    |
+| Pane                         | On a real install, before               | Where the data is                                    |
 | ---------------------------- | --------------------------------------- | ---------------------------------------------------- |
 | Weather                      | No forecast                             | `weather/subscribe_forecast`                         |
 | Calendar                     | The current or next event only          | `calendar/event/subscribe`, REST on older versions   |
@@ -23,7 +23,7 @@ The last row is the least visible and the most wrong. The recorder deletes raw h
 3. **One subscription per question.** Two panes on one calendar with the same window share it. It is counted, and let go 30 seconds after the last pane went away, so a tab switch and back costs nothing.
 4. **Nothing flashes.** Until the first answer a pane shows what the entity itself says (the temperature, the next event, the count) and leaves the rest out. It never shows an empty list, a zero or "Nothing planned" that turns into something else a moment later.
 5. **Old data stays while new data is fetched**, also across a lost connection, a refusal and a new window of days. It goes when the entity goes.
-6. **An error is said once and quietly**, in the place where the data would stand ("Forecast not available"), never as a toast. A refused subscription is tried again after 1, 2, 4, 8 and then every 15 minutes, and at once when the connection comes back.
+6. **An error is said once and quietly**, never as a toast. One sentence for all of them, `notAvailable('Forecast')` in `src/format/missing.ts`, and one look: `.slot-note` where the list or the forecast would stand, the line under the hero for a pane whose data is a number (To-do, the bars, the calendar map), the header of the feed, where its count would be. When there is nothing else to show, it is the line of an empty pane. A refused subscription is tried again after 1, 2, 4, 8 and then every 15 minutes, and at once when the connection comes back.
 7. **Whatever is missing on this version is left out.** `unknown_command` means older Home Assistant: use the fallback in section 3, or leave the slot out. Do not ask again until the page is loaded again. It means that only when the integration is loaded (`components` of `get_config`, asked for at that moment). For some seconds after a restart the websocket is up and the to-do lists are not, and the answer is the same. Then the slot is left out and the question is asked again, as after a refusal.
 8. **Days are the days of the house** (`src/format/zone.ts`). The days of an agenda are the exception: a pane prints its hours on the clock of the viewer (or of the house, when the HA profile says so), and the day of an event is counted on the same clock.
 
@@ -60,7 +60,7 @@ Subscriptions go through `hass.connection.subscribeMessage(callback, message, { 
 
 - `{ type: 'todo/item/subscribe', entity_id }`, events `{ items: [{ uid, summary, status: 'needs_action' | 'completed', due, description, ... }] }`.
 - Ticking off is `todo.update_item` with `{ item: uid, status }`, only with `supported_features & 4`. Without it the rows have no box.
-- A tick is a command like any other (`useCommand`, one topic per item): it is done when the subscription reports the new status, not when the call returns. The command layer watches an entity today, so it needs a way to be told that an item changed.
+- A tick is a command like any other (`useCommand`, one topic per item): it is done when the subscription reports the new status, not when the call returns. It `follows` the list, because a task is not in the state of the entity (section 4).
 - **Done has three forms.** Most lists report the new status. Todoist shows only what is open: the task is gone, or, when it repeats, back as an open one with its next date. All three are the answer to a tick (`hasStatus`).
 - An item without a `uid` cannot be ticked.
 - An empty state (unknown) is not an empty list. A list that is starting up is sent as `{ items: [] }`, and its state can arrive a moment before or after its items: an empty answer beside a count of 3 is one that is not there yet.
@@ -124,7 +124,8 @@ src/hass/live/
   events.ts          Pure: notifications and states in, FeedEvent[] out
   statistics.ts      Rows in, hours out, and how they are asked for. For HistoryCache only.
   batched.ts         What is asked for in one go, as one question
-  use*.ts            One hook each: useForecast, useAgenda, useTodoItems, useHouseEvents
+  use*.ts            One hook each: useForecast, useHourlyForecast, useAgenda, useTodoItems,
+                     useHouseEvents. Tiles import them from src/hass, like every other hook.
 ```
 
 - A hook returns `{ data, phase }` with `phase: 'waiting' | 'ready' | 'none' | 'error'`. `none` is "this entity does not have it". `data` is there exactly when the phase is `ready`: as long as there is something to show, older or not, there is no error to speak of.
@@ -155,14 +156,37 @@ export const useTodoItems = (entityId: string) => useLive(useMemo(() => todoQuer
 
 ## 5. Proof
 
-Not done until it has run against a real Home Assistant (`npm run test:ha`, the container from the storage work):
+Everything but the last point was seen in a container of Home Assistant 2026.12.3, with Realm open inside it, by scripts outside the repo. The storage work has a suite for that (`npm run test:ha`); these belong in it when the two branches meet.
 
 - Weather, calendar and to-do against the `demo`, `local_calendar` and `local_todo` integrations. A task ticked in Realm is ticked in Home Assistant, and one added there appears here without a reload.
 - A notification made in Home Assistant appears and can be dismissed. A lock that opens is in the feed with the right words.
 - Statistics: imported with `recorder/import_statistics` for 30 days, then the bars, the map and a 30 day trend compared with the numbers put in, on a day with a clock change as well.
 - The connection cut and restored: nothing empties, nothing doubles.
-- **Every pane on a real device.** The `demo` integration has a lock, covers, climate, fans, a vacuum, media players, lights, valves, an alarm panel and more. Each pane that commands something does it there once, and the entity in Home Assistant is checked, not only the pane.
+- **Every pane on a real device.** The `demo` integration has a lock, covers, climate, fans, a vacuum, media players, lights, valves, an alarm panel and more. Each pane that commands something does it there once, and the entity in Home Assistant is checked, not only the pane. Not done in this step.
 
 ## 6. Not in this step
 
 Adding or editing tasks and events, several calendars in one pane, weather alerts, camera events, statistics of external sources.
+
+The window of a bar pane or a calendar map still shows the last day of its sensor, not the days of the pane.
+
+## 7. What turned out different
+
+The plan is above as it is now. What it said before, and why it changed:
+
+| Plan | Now | Because |
+| --- | --- | --- |
+| Events from the logbook | `history/stream` | After every restart the logbook has a "closed" for each contact that came up offline, misses what changed meanwhile, and shows a user entities he may not read. |
+| Bars and map from `period: 'day'` | From the hours | A row of a day does not say how much of the day it knows. |
+| Statistics again every hour | Every 12 hours | The readings cover the last 24 hours, so nothing is missing in between. |
+| A request per series | Everything asked in one go is one question | Home Assistant took 2 s for a day of ten sensors in ten requests, 0.2 s in one. |
+| All days in the zone of the house | The agenda is on the clock the pane prints | "Tomorrow 1:00 AM" has to be tomorrow on the same clock. |
+| The next event by start time | What is next today, then what has been on for days | A school holiday was the headline for two weeks and hid the dentist. |
+| Whatever is left of today makes a day | Six hours of it, at least | The two hours before midnight have a high and a low that are not the day's. |
+
+Found when the parts were put together on real data, and good to know for the next pane:
+
+- **XL is 572px beside the sidebar of Home Assistant** and 680 in the demo. A plan that assumes two columns there has to ask (`columnsThatFit`). Two lists had one column and left half of their rows out over an empty half.
+- **A lead column beside a list is never wider than 300px** (`heroRoom`, pane.css). In a pane of 12 columns the arithmetic said 507, and headlines were cut off.
+- **A pane of six rows** (160px) has 32px under its hero. One row of three figures is a leftover: put them in the header or in the line, or leave them out.
+- **The first hours of a day are no day.** They count in the total and can be the high, but not in the low or the average.

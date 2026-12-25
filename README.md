@@ -103,7 +103,7 @@ Shortcuts are skipped while typing in any input.
 
 ## Not done yet
 
-- Live sources that Home Assistant keeps out of an entity's attributes: the weather forecast, the list of calendar events, the items of a to-do list. Those panes work with what the entity has, and show more on demo data.
+- Adding or editing tasks and calendar events. Realm shows them, and ticks tasks off.
 - Per-breakpoint editing UI — the data model is in place (`LayoutItem.layouts`) but Inspector still edits canonical only.
 - Tile clicks navigating to `/entity/:entityId` deep-dive routes instead of modals (routes exist; switchover is incremental).
 - Tab drag-to-reorder.
