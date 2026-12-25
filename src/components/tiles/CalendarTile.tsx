@@ -1,8 +1,16 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { MINUTE_MS, useEntityDisplay, useHassEnv } from '../../hass';
-import { describeMissing } from '../../format/missing';
+import {
+  MINUTE_MS,
+  ownEntries,
+  toAgenda,
+  useAgenda,
+  useEntityDisplay,
+  useHassEnv,
+  type AgendaEvent,
+} from '../../hass';
+import { describeMissing, notAvailable } from '../../format/missing';
 import { formatClock, formatDate, formatDuration } from '../../format/time';
 import { EntityDetailModal } from '../EntityDetailModal';
 import {
@@ -10,6 +18,7 @@ import {
   Headline,
   ListSlot,
   Stats,
+  useListsFigures,
   usePaneSize,
   usePaneValue,
   useMinute,
@@ -17,8 +26,6 @@ import {
 } from '../pane';
 import { GROUP_GAP, ROW_PX, heroRoom, lineWidth } from '../pane/fit';
 import { dayOf, daysOn, inPaneOrder, isLong, isOn, nightsOf, timeOf, whenLine } from './agenda';
-import { ownEntries, toAgenda, type AgendaEvent } from '../../hass/live/calendar';
-import { useAgenda } from '../../hass/live/useAgenda';
 import { fitLine } from '../pane/fitLine';
 import { SpanText } from './SpanHero';
 import { useSlotSize } from './useSlotSize';
@@ -104,7 +111,9 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   const coming = agenda.phase === 'waiting' || agenda.phase === 'error';
   const split = rest.length > 0 || (coming && max !== 1);
   // Alone in its pane, the event has room for all there is to know about it.
-  const listed = cls === 'L' || cls === 'XL' || (!split && (cls === 'M' || cls === 'T'));
+  // A low L pane has no height for them, and then the place goes in the line.
+  const roomForFacts = useListsFigures();
+  const listed = cls === 'L' ? roomForFacts : cls === 'XL' || (!split && (cls === 'M' || cls === 'T'));
   // An address that does not fit is left out whole, here and in the line. The sheet
   // has it.
   const where = next?.where ?? '';
@@ -135,7 +144,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
       return <BaseTile entityId={entityId} label={friendly} icon={icon} primary={null} />;
     }
     const state = describeMissing('empty-collection', {
-      line: agenda.phase === 'error' ? 'Events not available' : 'No upcoming events',
+      line: agenda.phase === 'error' ? notAvailable('Events') : 'No upcoming events',
     });
     return <MissingTile label={friendly} icon={icon} state={state} ghost="none" />;
   }
@@ -179,7 +188,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
         label={friendly}
         icon={icon}
         // The other sizes count what is left at the end of their list.
-        meta={cls === 'S' && rest.length > 0 ? `${rest.length} more` : undefined}
+        meta={cls === 'S' && rest.length > 0 ? `+${rest.length} more` : undefined}
         onClick={() => setOpen(true)}
         primary={<Headline split={split}>{next.title}</Headline>}
         context={<ContextLine>{line}</ContextLine>}
@@ -188,7 +197,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
             <Agenda events={rest} now={now} />
           ) : (
             <div className="agenda">
-              {agenda.phase === 'error' && <span className="slot-note">Later events not available</span>}
+              {agenda.phase === 'error' && <span className="slot-note">{notAvailable('Later events')}</span>}
             </div>
           )
         }
@@ -222,7 +231,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
                 </span>
               </div>
             ))}
-            {agenda.phase === 'error' && <span className="slot-note">Later events not available</span>}
+            {agenda.phase === 'error' && <span className="slot-note">{notAvailable('Later events')}</span>}
           </div>
         </EntityDetailModal>
       )}

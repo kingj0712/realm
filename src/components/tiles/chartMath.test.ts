@@ -125,16 +125,17 @@ describe('days from a list', () => {
 describe('summarizeDays', () => {
   const days = daysFromList([20, 40, 30, 2], NOW, 14);
 
-  it('keeps a day that is still going out of the average and the low of an amount', () => {
-    const sum = summarizeDays(days, true)!;
+  it('keeps a day that is still going out of the average and the low', () => {
+    const sum = summarizeDays(days)!;
     expect(sum.average).toBe(30);
+    expect(sum.averaged).toBe(3);
     expect(sum.lo.value).toBe(20);
     expect(sum.total).toBe(92);
     expect(sum.count).toBe(4);
   });
 
   it('has nothing to say about nothing', () => {
-    expect(summarizeDays([], true)).toBeNull();
+    expect(summarizeDays([])).toBeNull();
   });
 });
 

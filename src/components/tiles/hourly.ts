@@ -1,6 +1,6 @@
 // Geometry of the next 24 hours: temperature as a line, the chance of rain as bars under
 // it, on one time axis. Pure, in percent of its two plots. HourlyChart.tsx draws it.
-import type { ForecastHour } from '../../hass/live/forecast';
+import type { ForecastHour } from '../../hass';
 import { minSpanFor, trendScale } from '../pane/trend';
 
 interface Point {

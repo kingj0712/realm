@@ -263,10 +263,6 @@
   text-transform: uppercase;
   color: var(--on-surface-muted);
 }
-.list-window__note {
-  font: var(--type-body);
-  color: var(--on-surface-variant);
-}
 /* Alone among the rows, or on top of the first row it is about. */
 .list-window__head:not(:first-child),
 .list-window > :not(:first-child) > .list-window__head {

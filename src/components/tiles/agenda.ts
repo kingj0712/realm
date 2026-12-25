@@ -1,6 +1,5 @@
-import type { AgendaEvent } from '../../hass/live/calendar';
+import { DAY_MS, type AgendaEvent } from '../../hass';
 import type { FormatLocale } from '../../format/locale';
-import { DAY_MS } from '../../hass/historySeries';
 import { dayStart, isoDay } from '../../format/zone';
 import { calendarDaysBetween, formatClock, formatDate, formatWhen } from '../../format/time';
 

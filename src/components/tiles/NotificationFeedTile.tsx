@@ -25,7 +25,8 @@ import {
   useNotificationSource,
   type FeedEvent,
 } from '../../hass';
-import { describeMissing } from '../../format/missing';
+import { describeMissing, notAvailable } from '../../format/missing';
+import { capital } from '../../format/text';
 import { formatSince, uses12HourClock } from '../../format/time';
 import { pickRows } from '../pane/rows';
 import {
@@ -219,7 +220,7 @@ const FeedWindow: FC<FeedWindowProps> = ({ title, events, now, note, command, on
             <Entry key={line.key} event={line.event} command={command} onDismiss={onDismiss} />
           ),
         )}
-        {note && <div className="list-window__note">{note}</div>}
+        {note && <div className="slot-note">{note}</div>}
       </div>
     </TileModal>
   );
@@ -267,7 +268,7 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({
   if (!isHouse && sensor.missing && sensor.missing.kind !== 'no-data') {
     return <MissingTile label={friendly} icon={icon} state={sensor.missing} ghost="rows" />;
   }
-  const refused = isHouse && house.refused ? `${house.refused} not available` : '';
+  const refused = isHouse && house.refused ? notAvailable(house.refused) : '';
   const quiet = isHouse && !house.watches ? 'No notifications' : 'Nothing has happened';
   // A door that was chosen and is not there any more.
   const lost = isHouse && !house.watches && chosen.missing?.kind !== 'no-entity' ? chosen.missing : null;
@@ -338,7 +339,9 @@ export const NotificationFeedTile: FC<NotificationFeedTileProps> = ({
         }
         context={
           <ContextLine>
-            {[whenText(lead, now, locale), w === 'narrow' && summary.serious].filter(Boolean).join(', ')}
+            {capital(
+              [whenText(lead, now, locale), w === 'narrow' && summary.serious].filter(Boolean).join(', '),
+            )}
           </ContextLine>
         }
         flex={lines.length > 0 && cls !== 'S' ? list : undefined}

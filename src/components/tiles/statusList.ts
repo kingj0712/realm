@@ -2,6 +2,7 @@
 // Pure; the tile only draws it.
 import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
+import { capital } from '../../format/text';
 import type { GlyphKind } from '../pane';
 import { fitLine } from '../pane/fitLine';
 import { FRAME, FRAME_SHORT, GROUP_GAP, NUMERAL_PX, roomUnderLead, columnsAtL, stripsFit } from '../pane/fit';
@@ -39,7 +40,6 @@ export interface RollUp {
   short: { text: string; words: string[] };
 }
 
-export const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const withoutAll = (text: string) => capital(text.replace(/^All /, ''));
 
 // The answer to the question the list is there for, in two words: "2 open", "All

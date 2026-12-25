@@ -378,12 +378,6 @@
   color: var(--on-surface-variant);
 }
 
-/* Where a list or a forecast would stand, when there is none to be had. */
-.slot-note {
-  font: var(--type-context);
-  color: var(--on-surface-muted);
-}
-
 /* ---- a length of time as the hero: 2 h 37 min -------------------------------- */
 
 .span-hero .hero__num {

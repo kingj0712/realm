@@ -22,6 +22,9 @@ const STACKED_H = 86;
 // is not worth drawing.
 const FULL_H = 104;
 const BAR_MIN = 24;
+// Bars compare days. A service that only has hours knows one day ahead, and that was a
+// single column from the top of the pane to the bottom.
+const DAYS_FOR_BARS = 3;
 
 export const Rain: FC<{ chance: number | null }> = ({ chance }) => (
   <span className="forecast__rain">
@@ -44,7 +47,7 @@ export const Forecast: FC<{ days: readonly DayAhead[] }> = ({ days }) => {
   const { locale } = useHassEnv();
   const [ref, size] = useSlotSize();
   const asRows = cls === 'T';
-  const bars = !asRows && size != null && size.h >= FULL_H + BAR_MIN;
+  const bars = !asRows && size != null && size.h >= FULL_H + BAR_MIN && days.length >= DAYS_FOR_BARS;
   const stacked = !asRows && !bars && (size == null || size.h >= STACKED_H);
   const perDay = bars || stacked ? COLUMN_W : COLUMN_W_SIDE;
   const room = !size ? days.length : Math.floor(asRows ? size.h / ROW_H : size.w / perDay);

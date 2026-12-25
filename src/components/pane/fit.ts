@@ -45,8 +45,11 @@ const GRAPHIC_W_TALL = 112;
 const GRAPHIC_W_NARROW = 56;
 export const COL_GAP = 16;
 export const LEAD_MIN = 200;
-// The widest a lead column gets beside a chart, as a share of the body.
+// The widest a lead column gets beside a chart: a share of the body, and in a strip of 12
+// columns no more than pane.css gives it. Without the second a headline was cut off in
+// the widest pane there is.
 const LEAD_SHARE = 0.45;
+const LEAD_MAX = 300;
 // Under this pane width a short pane has no room for a trend beside its hero.
 const MICRO_MIN_PANE = 264;
 
@@ -159,7 +162,9 @@ export function heroRoom(box: PaneBox, place: LeadPlace): number {
     room -= w === 'narrow' ? GRAPHIC_W_NARROW + 8 : (h === 'tall' ? GRAPHIC_W_TALL : GRAPHIC_W) + COL_GAP;
   }
   if (cls === 'XL' && place.half) return cellOf(box);
-  if ((cls === 'W' || cls === 'L') && place.split) return Math.max(LEAD_MIN, room * LEAD_SHARE);
+  if ((cls === 'W' || cls === 'L') && place.split) {
+    return Math.min(LEAD_MAX, Math.max(LEAD_MIN, room * LEAD_SHARE));
+  }
   return room;
 }
 

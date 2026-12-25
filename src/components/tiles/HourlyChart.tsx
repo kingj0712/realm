@@ -1,7 +1,6 @@
 import { useState, type FC, type PointerEvent } from 'react';
 import { mdiWaterOutline } from '@mdi/js';
-import type { ForecastHour } from '../../hass/live/forecast';
-import { HOUR_MS, useHassEnv } from '../../hass';
+import { HOUR_MS, useHassEnv, type ForecastHour } from '../../hass';
 import type { FormatLocale } from '../../format/locale';
 import { formatClock, formatWeekday } from '../../format/time';
 import { partsAt, viewZone } from '../../format/zone';

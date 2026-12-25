@@ -78,32 +78,32 @@ export function useDailyValues(
   return { phase: 'ready', data: trimStart(days) };
 }
 
-// Where the days would be, when Home Assistant would not say.
-export const NO_HISTORY = 'History not available';
-
 export interface DaysSummary {
   count: number; // days with a figure, today included
   hi: DayValue & { value: number };
   // Of the finished days, or every morning would be the lowest day of the month.
   lo: DayValue & { value: number };
   total: number;
-  // Of the finished days for an amount, for the same reason.
+  // Of the finished days too. With the first hour of a cold morning in it the average of a
+  // month was lower than its lowest day.
   average: number;
+  // How many days that is.
+  averaged: number;
 }
 
-export function summarizeDays(days: readonly DayValue[], amount: boolean): DaysSummary | null {
+export function summarizeDays(days: readonly DayValue[]): DaysSummary | null {
   const known = days.filter((d): d is DayValue & { value: number } => d.value != null);
   if (known.length === 0) return null;
   const finished = known.filter((d) => !d.today);
   const done = finished.length > 0 ? finished : known;
   const sum = (list: typeof known) => list.reduce((a, d) => a + d.value, 0);
-  const averaged = amount ? done : known;
   return {
     count: known.length,
     hi: known.reduce((a, d) => (d.value > a.value ? d : a)),
     lo: done.reduce((a, d) => (d.value < a.value ? d : a)),
     total: sum(known),
-    average: sum(averaged) / averaged.length,
+    average: sum(done) / done.length,
+    averaged: done.length,
   };
 }
 

@@ -3,7 +3,7 @@
 import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
 import type { FormatLocale } from '../../format/locale';
-import { calendarDaysBetween, formatWhen, isDateOnly, parseHaDate } from '../../format/time';
+import { calendarDaysBetween, formatDate, formatWhen, isDateOnly, parseHaDate } from '../../format/time';
 import type { TodoItem } from '../../hass';
 import { FRAME, FRAME_SHORT, GROUP_GAP, INSET_X, NUMERAL_PX, TOUCH_FINE, roomUnderLead } from '../pane/fit';
 import { columnsThatFit } from '../pane/rows';
@@ -18,11 +18,16 @@ export function isLate(item: TodoItem, now: number, locale?: FormatLocale): bool
     : parseHaDate(item.due, locale).getTime() < now;
 }
 
-// "Tomorrow", "Mon 3:00 PM", "2 d late". Empty without a date.
+// Further ahead than this a date needs its year.
+const YEAR_FROM = 300;
+
+// "Tomorrow", "Mon 3:00 PM", "Jan 3", "2 d late". Empty without a date.
 export function dueText(item: TodoItem, now: number, locale?: FormatLocale): string {
   if (!item.due || isDone(item)) return '';
   const days = calendarDaysBetween(now, item.due, locale);
   if (isLate(item, now, locale)) return days < 0 ? `${-days} d late` : 'Late';
+  // In December every date of the next weeks came with the new year behind it.
+  if (days >= 7 && days < YEAR_FROM) return formatDate(item.due, { locale, year: false });
   return formatWhen(item.due, { locale, now });
 }
 
@@ -35,9 +40,10 @@ export interface TodoPlan {
   done: 'none' | 'below' | 'beside';
 }
 
-// Px of the narrowest column of tasks. XL has two, a cell wide each.
+// Px of the narrowest column of tasks. XL has two, a cell wide each, also beside the
+// sidebar of Home Assistant (572px).
 export const TASK_PX = 180;
-export const TASK_PX_XL = 260;
+export const TASK_PX_XL = 250;
 
 // The open tasks first, then the count as the hero, then the ones already done.
 // Every row is ticked off with a finger or a mouse, so none is lower than that.
@@ -52,7 +58,7 @@ export function planTodo(box: PaneBox, open: number, done: number, touch: number
   };
   if (cls === 'S') return plan('full', 0);
   const lead = box.w >= 480 ? 216 : 0;
-  const split = (width: number) => columnsThatFit(width - 2 * INSET_X, TASK_PX, 32);
+  const split = (width: number, px: number = TASK_PX) => columnsThatFit(width - 2 * INSET_X, px, 32);
   if (cls === 'W') return plan('full', box.h - FRAME_SHORT, split(box.w - lead));
   const body = box.h - FRAME;
   if (cls === 'L') return plan('full', body, split(box.w - lead));
@@ -60,7 +66,7 @@ export function planTodo(box: PaneBox, open: number, done: number, touch: number
   if (cls === 'XL') {
     const fits = (px: number) => Math.max(open, done) * px <= under;
     if (open > 0 && done > 0 && fits(row)) return `full|${row < 40 && fits(40) ? 40 : row}|beside`;
-    return plan('full', under, 2);
+    return plan('full', under, split(box.w, TASK_PX_XL));
   }
   const bare = body - NUMERAL_PX[h] - GROUP_GAP;
   // In a phone pane a task needs two lines more often than the pane needs its

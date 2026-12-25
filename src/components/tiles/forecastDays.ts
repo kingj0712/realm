@@ -1,4 +1,4 @@
-import type { ForecastDay } from '../../hass/live/forecast';
+import type { ForecastDay } from '../../hass';
 
 // A day a pane can draw: only of today the high can be missing.
 export type DayAhead = ForecastDay & { hi: number };

@@ -15,7 +15,7 @@ import {
   type LiveSource,
   type TodoItem,
 } from '../../hass';
-import { describeMissing } from '../../format/missing';
+import { describeMissing, notAvailable } from '../../format/missing';
 import { parseNumber } from '../../format/value';
 import {
   ContextLine,
@@ -155,7 +155,7 @@ export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, sho
   const progress = done.length > 0 ? `${done.length} of ${todo.length + done.length} done` : '';
   const line =
     list.phase === 'error'
-      ? 'Tasks not available'
+      ? notAvailable('Tasks')
       : cls === 'S' && names
         ? names
         : [late.length > 0 ? `${late.length} late` : '', progress].filter(Boolean).join(', ');
@@ -234,7 +234,7 @@ export const TodoListTile: FC<TodoListTileProps> = ({ entityId, label, icon, sho
                 {item.description && <div className="task-note">{item.description}</div>}
               </div>
             ))}
-            {list.phase === 'error' && <div className="list-window__note">Tasks not available</div>}
+            {list.phase === 'error' && <div className="slot-note">{notAvailable('Tasks')}</div>}
           </div>
         </TileModal>
       )}

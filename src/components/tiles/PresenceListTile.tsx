@@ -5,9 +5,10 @@ import { MissingTile } from './MissingTile';
 import { RowAxis } from './RowAxis';
 import { TileModal } from './TileModal';
 import { CARD_PX, lastMove, placeTone, planPeople, readPeoplePlan, usePeople, type Person } from './people';
-import { capital, rollUp } from './statusList';
+import { rollUp } from './statusList';
 import { DAY_MS, useHassEnv } from '../../hass';
 import { describeMissing } from '../../format/missing';
+import { capital } from '../../format/text';
 import {
   Annunciator,
   ContextLine,

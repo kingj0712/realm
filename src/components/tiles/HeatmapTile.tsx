@@ -2,18 +2,10 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { DayFigures } from './dayFigures';
-import {
-  NO_HISTORY,
-  dayTitle,
-  isAmount,
-  summarizeDays,
-  useDailyValues,
-  weekdayText,
-  type DayValue,
-} from './dailyValues';
+import { dayTitle, isAmount, summarizeDays, useDailyValues, weekdayText, type DayValue } from './dailyValues';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
-import { describeMissing } from '../../format/missing';
+import { describeMissing, notAvailable } from '../../format/missing';
 import { stateText } from '../../format/stateText';
 import { formatDate } from '../../format/time';
 import { floating } from '../../format/zone';
@@ -84,7 +76,7 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
   const entity = display.entity;
 
   const amount = isAmount(entity);
-  const sum = summarizeDays(days, amount);
+  const sum = summarizeDays(days);
   if (phase === 'ready' && !(range && sum))
     return (
       <MissingTile
@@ -121,14 +113,17 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
       <>
         <BaseTile
           {...frame}
-          context={phase === 'error' ? <ContextLine>{NO_HISTORY}</ContextLine> : undefined}
+          context={phase === 'error' ? <ContextLine>{notAvailable('History')}</ContextLine> : undefined}
         />
         {modal}
       </>
     );
   }
 
-  const grid = { days, range, format, unit };
+  // All cells with as many decimals: one of exactly 10 stood between six of 10.0.
+  const whole = days.every((d) => d.value == null || Number.isInteger(d.value));
+  const cell = whole ? format : (reading?.format ?? format);
+  const grid = { days, range, format: cell, unit };
   const date = (ms: number) => formatDate(ms, { locale: floating(locale), year: false });
   // The same cells as the bars of the same sensor: a value, and the day it was. Where
   // they are listed the scale of the colors only says which end is which.

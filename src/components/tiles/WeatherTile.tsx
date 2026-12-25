@@ -1,9 +1,19 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { MINUTE_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
+import {
+  MINUTE_MS,
+  useEntity,
+  useEntityDisplay,
+  useForecast,
+  useHassEnv,
+  useHourlyForecast,
+  type ForecastDay,
+} from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { stateText } from '../../format/stateText';
+import { notAvailable } from '../../format/missing';
+import { capital } from '../../format/text';
 import { formatDate, formatWeekday } from '../../format/time';
 import { NNBSP, formatNumber, joinUnitText, parseNumber, resolveDecimals } from '../../format/value';
 import type { HassEntity } from '../../types';
@@ -20,13 +30,11 @@ import {
   useRoomFor,
   type Stat,
 } from '../pane';
-import { capsWidth, heroRoom, lineWidth, numeralWidth } from '../pane/fit';
+import { ROW_PX, capsWidth, heroRoom, lineWidth, numeralWidth } from '../pane/fit';
 import { compassPoint } from './windMath';
 import { FORECAST_MIN, Forecast, Rain } from './Forecast';
 import { isAhead } from './forecastDays';
 import { HourlyChart } from './HourlyChart';
-import type { ForecastDay } from '../../hass/live/forecast';
-import { useForecast, useHourlyForecast } from '../../hass/live/useForecast';
 import { fitLine } from '../pane/fitLine';
 import { HeroNote, useNoteFits } from './HeroNote';
 import { MARK_GAP, NOTE_ICON } from './heroNoteFit';
@@ -73,6 +81,8 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
   const now = useMinute() - MINUTE_MS;
   const listed = useListsFigures();
   const roomForDays = useRoomFor(FORECAST_MIN);
+  // One row of figures under the number is a leftover. The header has room for two.
+  const roomForRows = useRoomFor(2 * ROW_PX);
 
   const entity = display.missing ? null : display.entity;
   const temp = parseNumber(entity?.attributes.temperature);
@@ -100,7 +110,7 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
       locale,
     );
   const stats = entity ? weatherStats(entity, decimals) : [];
-  const figures = listed || (cls === 'M' && !(split && roomForDays));
+  const figures = listed || (cls === 'M' && roomForRows && !(split && roomForDays));
   const inWords = (what: string) => {
     const stat = stats.find((s) => s.label === what);
     // A whole space before the unit, as in the line under a number.
@@ -139,7 +149,7 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
         entityId={entityId}
         label={name}
         icon={icon}
-        meta={more ? upper(more) : undefined}
+        meta={more ? capital(more) : undefined}
         onClick={() => setOpen(true)}
         primary={
           temp == null ? (
@@ -155,19 +165,19 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
             </>
           )
         }
-        context={line || coming ? <ContextLine>{line ? upper(line) : '\u00a0'}</ContextLine> : undefined}
+        context={line || coming ? <ContextLine>{line ? capital(line) : '\u00a0'}</ContextLine> : undefined}
         flex={
           !split || !roomForDays ? undefined : ahead.length > 0 ? (
             <Forecast days={ahead} />
           ) : (
             <div className="forecast">
-              {forecast.phase === 'error' && <span className="slot-note">Forecast not available</span>}
+              {forecast.phase === 'error' && <span className="slot-note">{notAvailable('Forecast')}</span>}
             </div>
           )
         }
         // Three at T: a second row of figures would cost two days of forecast.
         attrs={
-          stats.length > 0 ? (
+          stats.length > 0 && (figures || cls !== 'M') ? (
             <Stats
               items={cls === 'T' && split ? stats.slice(0, 3) : stats}
               as={cls === 'XL' && split ? 'rows' : undefined}
@@ -194,8 +204,6 @@ export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => 
 };
 
 const NO_DAYS: readonly ForecastDay[] = [];
-
-const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 interface WeatherDetailProps {
   entity: HassEntity;
@@ -229,9 +237,7 @@ const WeatherDetail: FC<WeatherDetailProps> = ({ entity, text, unit, night, stat
       {hours.phase === 'waiting' && <div className="hourly hourly--waiting" />}
       {/* Said once, also when neither of the two is to be had. */}
       {(failed || hours.phase === 'error') && (
-        <span className="slot-note">
-          {failed ? 'Forecast not available' : 'Hourly forecast not available'}
-        </span>
+        <span className="slot-note">{notAvailable(failed ? 'Forecast' : 'Hourly forecast')}</span>
       )}
       {days.length > 0 && (
         <div className="weather-detail__days">

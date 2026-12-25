@@ -2,18 +2,10 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { DayFigures } from './dayFigures';
-import {
-  NO_HISTORY,
-  dayTitle,
-  isAmount,
-  summarizeDays,
-  useDailyValues,
-  weekdayText,
-  type DayValue,
-} from './dailyValues';
+import { dayTitle, isAmount, summarizeDays, useDailyValues, weekdayText, type DayValue } from './dailyValues';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
-import { describeMissing } from '../../format/missing';
+import { describeMissing, notAvailable } from '../../format/missing';
 import { stateText } from '../../format/stateText';
 import { formatDate } from '../../format/time';
 import { floating } from '../../format/zone';
@@ -72,11 +64,12 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
   const days = data ?? [];
   const reading = display.missing ? null : readingOf(display.entity, env, precision);
   const amount = display.entity ? isAmount(display.entity) : false;
-  const sum = summarizeDays(days, amount);
+  const sum = summarizeDays(days);
   const format = reading?.format ?? ((v: number) => String(Math.round(v)));
-  let line = phase === 'error' ? NO_HISTORY : '';
+  let line = phase === 'error' ? notAvailable('History') : '';
   // One day has no average, it is the number above it.
-  if (sum && sum.count > 1) line = `Average ${format(sum.average)} ${amount ? 'a day' : `in ${sum.count} d`}`;
+  if (sum && sum.count > 1)
+    line = `Average ${format(sum.average)} ${amount ? 'a day' : `in ${sum.averaged} d`}`;
   const roomBeside = useMicroFits(reading?.text ?? '', reading?.unit, line);
   const roomForAxis = useRoomFor(WELL_MIN);
 
