@@ -4,3 +4,5 @@ package-lock.json
 playwright-report
 test-results
 WIKI.md
+# Long design docs with wide tables: Prettier would re-pad every table row.
+docs/design
