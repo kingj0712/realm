@@ -1,6 +1,7 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
+import { DayFigures } from './dayFigures';
 import {
   NO_HISTORY,
   dayTitle,
@@ -21,7 +22,6 @@ import {
   ContextLine,
   Hero,
   StateWord,
-  Stats,
   WELL_MIN,
   evaluateThresholds,
   readingOf,
@@ -140,7 +140,7 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
           ) : undefined
         }
         flex={drawn ? <DayBars {...chart} average={sum.average} plain={!roomForAxis} /> : undefined}
-        attrs={stats.length > 0 ? <Stats items={stats} /> : undefined}
+        attrs={stats.length > 0 ? <DayFigures items={stats} hero={{ text, unit }} /> : undefined}
       />
       {open && (
         <EntityDetailModal

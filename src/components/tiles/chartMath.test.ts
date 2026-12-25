@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DAY_MS, HOUR_MS } from '../../hass/historySeries';
+import { figuresAs } from './dayFigures';
 import { daysFromList, summarizeDays } from './dailyValues';
 import { flowFits, flowGeometry, flowSeconds, pipeWidth } from './flowGeometry';
 import { plotLine, plotSpread, timeTicks, valueTicks } from './plotAxis';
@@ -134,6 +135,39 @@ describe('summarizeDays', () => {
 
   it('has nothing to say about nothing', () => {
     expect(summarizeDays([], true)).toBeNull();
+  });
+});
+
+describe('figuresAs', () => {
+  const hero = { text: '3,281.88', unit: 'L' };
+  const month = [
+    { label: 'High', value: '399.93', unit: 'Dec 14' },
+    { label: 'Low', value: '160.05', unit: 'Dec 16' },
+    { label: 'Total, 28 d', value: '7,589.33', unit: 'L' },
+  ];
+  const small = [
+    { label: 'High', value: '20', unit: 'Dec 14' },
+    { label: 'Low', value: '8', unit: 'Dec 16' },
+  ];
+
+  it('stands them in rows where a number and its date are wider than a cell', () => {
+    // Home Assistant's sidebar leaves 282px for three columns of a 1440 screen.
+    expect(figuresAs({ w: 282, h: 328 }, hero, month)).toBe('rows');
+    expect(figuresAs({ w: 572, h: 328 }, hero, month)).toBe('rows');
+    expect(figuresAs({ w: 736, h: 328 }, hero, month)).toBeUndefined();
+    expect(figuresAs({ w: 282, h: 328 }, hero, small)).toBeUndefined();
+  });
+
+  it('leaves the other sizes to the pane', () => {
+    for (const box of [
+      { w: 282, h: 216 },
+      { w: 175, h: 328 },
+      { w: 1152, h: 104 },
+      { w: 572, h: 216 },
+    ]) {
+      expect(figuresAs(box, hero, month)).toBeUndefined();
+    }
+    expect(figuresAs({ w: 282, h: 328 }, hero, [])).toBeUndefined();
   });
 });
 

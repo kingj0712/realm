@@ -1,6 +1,7 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
+import { DayFigures } from './dayFigures';
 import {
   NO_HISTORY,
   dayTitle,
@@ -21,7 +22,6 @@ import {
   ContextLine,
   Hero,
   StateWord,
-  Stats,
   WELL_MIN,
   readingOf,
   useListsFigures,
@@ -176,7 +176,7 @@ export const HeatmapTile: FC<HeatmapTileProps> = ({
             <HeatGrid {...grid} cols={14} />
           )
         }
-        attrs={<Stats items={stats} />}
+        attrs={<DayFigures items={stats} hero={{ text, unit }} />}
       />
       {modal}
     </>
