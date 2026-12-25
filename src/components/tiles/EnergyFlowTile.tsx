@@ -4,10 +4,11 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { MixBar } from './PowerMix';
 import { flowFits, flowGeometry, flowSeconds, pipeWidth } from './flowGeometry';
-import { mixOf, mixText, powerFormat, type PowerFormat } from './powerRoles';
+import { knowsMix, mixOf, mixText, powerFormat, type PowerFormat } from './powerRoles';
 import { readSankey, wattsPer, type SankeyNodeSpec } from './sankeyInput';
 import {
   DAY_MS,
+  useClassifier,
   useEntities,
   useEntityDisplay,
   useHassEnv,
@@ -21,6 +22,7 @@ import { paneSizeFor } from '../../layout/paneSize';
 import {
   ContextLine,
   Hero,
+  StatusGlyph,
   Stats,
   TrendSlot,
   dayStats,
@@ -66,6 +68,8 @@ interface Flow {
   into: boolean;
   // Under 50 W is a meter that never reads quite zero, not a flow.
   idle: boolean;
+  // It gives no reading, and this is why: Offline, Not found.
+  silent?: string;
 }
 
 const BUCKETS = 96;
@@ -85,6 +89,7 @@ export const EnergyFlowTile: FC<EnergyFlowTileProps> = ({
   const env = useHassEnv();
   const { locale } = env;
   const { cls, w } = usePaneSize();
+  const classify = useClassifier();
   const [open, setOpen] = useState(false);
   const specs = [
     { role: 'solar' as const, entityId: solarEntityId },
@@ -99,11 +104,10 @@ export const EnergyFlowTile: FC<EnergyFlowTileProps> = ({
   if (home.missing) return <MissingTile label={label} icon={icon} state={home.missing} />;
   const own = readingOf(home.entity, env);
 
-  // A source with no reading (an inverter that sleeps at night) is left out, not
-  // drawn as a zero.
-  const known = specs
-    .map((s, i) => ({ ...s, entity: entities[i] }))
-    .filter((s) => parseNumber(s.entity?.state) != null);
+  // A source with no reading has its box and no pipe, and it is not a zero: a house
+  // whose grid meter has gone does not run on the sun alone.
+  const placed = specs.map((s, i) => ({ ...s, entity: entities[i] }));
+  const known = placed.filter((s) => parseNumber(s.entity?.state) != null);
   const node = (role: string, entityId: string): SankeyNodeSpec => ({ entityId, label: role });
   // The same reader as the Sankey pane: one unit for all of them, and a negative
   // reading is power going the other way.
@@ -116,14 +120,16 @@ export const EnergyFlowTile: FC<EnergyFlowTileProps> = ({
   const all = [...input.sources, ...input.consumers];
   const used = all.find((n) => n.label === 'home')?.value ?? 0;
   const watts = wattsPer(unit);
-  const flows: Flow[] = known.map(({ role, entityId, entity }) => {
+  const flows: Flow[] = placed.map(({ role, entityId, entity }) => {
     const value = all.find((n) => n.label === role)?.value ?? 0;
+    const reads = parseNumber(entity?.state) != null;
     return {
       role,
       entityId,
       value,
       into: (parseNumber(entity?.state) ?? 0) >= 0,
-      idle: watts != null ? value * watts < 50 : value === 0,
+      idle: !reads || (watts != null ? value * watts < 50 : value === 0),
+      silent: reads ? undefined : (classify(entityId, entity).missing?.pill ?? 'No data'),
     };
   });
   const parts = mixOf(
@@ -133,7 +139,12 @@ export const EnergyFlowTile: FC<EnergyFlowTileProps> = ({
   );
   const format = powerFormat(homeEntityId, unit, used, locale);
 
-  const mix = mixText(parts, w === 'narrow' ? 1 : 3);
+  const mixed = knowsMix(
+    parts,
+    used,
+    flows.some((f) => f.silent),
+  );
+  const mix = mixed ? mixText(parts, w === 'narrow' ? 1 : 3) : '';
   const line = mix ? `Home use, ${mix}` : 'Home use';
 
   // Home's own day, printed in the unit the pane uses.
@@ -161,13 +172,13 @@ export const EnergyFlowTile: FC<EnergyFlowTileProps> = ({
         context={
           <>
             <ContextLine>{line}</ContextLine>
-            {cls === 'S' && parts.length > 0 && <MixBar parts={parts} />}
+            {cls === 'S' && mixed && parts.length > 0 && <MixBar parts={parts} />}
           </>
         }
         flex={
-          flows.length === 0 ? undefined : roomForPipes ? (
+          known.length === 0 ? undefined : roomForPipes ? (
             <FlowDiagram flows={flows} format={format} />
-          ) : parts.length > 0 ? (
+          ) : mixed && parts.length > 0 ? (
             <MixBar parts={parts} />
           ) : undefined
         }
@@ -213,7 +224,7 @@ function diagramBox(box: { w: number; h: number }): string {
   return `${body}|${Math.max(28, roomUnderLead(box) - under)}`;
 }
 
-const wordOf = (f: Flow) => (f.idle ? 'Idle' : WORDS[f.role][f.into ? 0 : 1]);
+const wordOf = (f: Flow) => f.silent ?? (f.idle ? 'Idle' : WORDS[f.role][f.into ? 0 : 1]);
 
 // Icon, name and word on one line of a box? "Battery" and "Discharging" are 150px.
 const fits = (f: Flow, boxW: number) =>
@@ -284,8 +295,14 @@ const FlowDiagram: FC<{ flows: readonly Flow[]; format: PowerFormat }> = ({ flow
           )}
           <span className="flow__name">{NAMES[f.role]}</span>
           <span className="flow__value">
-            {format.num(f.value)}
-            {!compact && <span className="unit">{format.unit}</span>}
+            {f.silent ? (
+              <StatusGlyph kind="offline" size={14} />
+            ) : (
+              <>
+                {format.num(f.value)}
+                {!compact && <span className="unit">{format.unit}</span>}
+              </>
+            )}
           </span>
           {withDay && <NodeDay entityId={f.entityId} format={format} />}
           <span className={g.twoLine && fits(f, g.boxW) ? 'flow__word' : 'sr-only'}>{wordOf(f)}</span>

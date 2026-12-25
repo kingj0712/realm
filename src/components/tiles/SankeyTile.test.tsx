@@ -52,6 +52,34 @@ function draw(entities: HassEntity[], sources: (typeof GRID)[], consumers: (type
 }
 
 describe('SankeyTile', () => {
+  it('names the meter that does not answer, and does not say all from solar', () => {
+    const entities = [
+      power('sensor.grid', 'unavailable'),
+      power('sensor.solar', '0.6'),
+      power('sensor.home', '3.4'),
+    ];
+    const line = (w: number, h: number, grid = entities[0]) => {
+      const store = new HassStore(
+        Object.fromEntries([grid, ...entities.slice(1)].map((e) => [e.entity_id, e])),
+      );
+      const { container } = render(
+        <HassProvider store={store}>
+          <Pane initial={{ w, h }}>
+            <SankeyTile sources={[GRID, SOLAR]} consumers={[HOME]} />
+          </Pane>
+        </HassProvider>,
+      );
+      const text = (container.querySelector('.context-line') ?? container.querySelector('.tile__meta'))!;
+      const bar = container.querySelector('.mix-bar') != null;
+      cleanup();
+      return [text.textContent, bar];
+    };
+    expect(line(336, 104)).toEqual(['Grid offline', false]);
+    expect(line(680, 216)).toEqual(['3.4 kW in all, grid offline', false]);
+    // With everybody there and the grid covering the rest, the mix is known.
+    expect(line(336, 104, power('sensor.grid', '2.8'))).toEqual(['82% grid, 18% solar', true]);
+  });
+
   it('draws an exporting grid meter as a consumer, with no Unmetered node', () => {
     // Used to be: GRID 2.0 kW as a source and "Unmetered 4.0 kW" as a load.
     const drawn = draw(

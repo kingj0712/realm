@@ -69,6 +69,22 @@ export function mixText(parts: readonly MixPart[], most: number = parts.length):
     .join(', ');
 }
 
+// May a pane say where the power comes from? Not when the sources it can read fall well
+// short of what is used: with the grid meter offline, 0.6 kW of sun is not "all from
+// solar" for a house that takes 3.4. `silent` is a source that gives no reading. When
+// the others cover the house without it (an inverter asleep at night), the answer
+// stands.
+export function knowsMix(parts: readonly MixPart[], used: number, silent: boolean): boolean {
+  const known = parts.reduce((sum, p) => sum + p.value, 0);
+  return known >= used * 0.9 || !(silent || parts.length === 1);
+}
+
+// "grid offline", or "2 meters offline". Empty when they all answer.
+export function silentText(labels: readonly string[]): string {
+  if (labels.length === 0) return '';
+  return labels.length === 1 ? `${spoken(labels[0])} offline` : `${labels.length} meters offline`;
+}
+
 export interface PowerFormat {
   unit: string;
   num: (value: number) => string;

@@ -5,9 +5,8 @@ import { paneSizeFor } from '../../layout/paneSize';
 import {
   DAY_MS,
   HOUR_MS,
-  getEntityDisplayState,
   useEntities,
-  useHass,
+  useClassifier,
   useHassEnv,
   useStateHistories,
   type HassEnv,
@@ -168,7 +167,7 @@ export function readPeoplePlan(text: string): PeoplePlan {
 }
 
 export function usePeople(ids: readonly string[]): Person[] {
-  const store = useHass();
+  const classify = useClassifier();
   const env = useHassEnv();
   const entities = useEntities(ids);
   // The history is also what tells a homecoming from Home Assistant starting up.
@@ -181,7 +180,7 @@ export function usePeople(ids: readonly string[]): Person[] {
 
   return ids.map((entityId, i): Person => {
     const entity = entities[i];
-    const { missing } = getEntityDisplayState(entityId, entity, store, env.locale);
+    const { missing } = classify(entityId, entity);
     const friendly = entity?.attributes.friendly_name;
     const known = !missing && entity != null;
     const since = known && held[i] && !held[i].atLeast ? held[i].since : null;

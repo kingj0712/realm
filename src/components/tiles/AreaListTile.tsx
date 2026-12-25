@@ -23,7 +23,7 @@ import {
   type Table,
   type TableCell,
 } from './areaTable';
-import { getEntityDisplayState, useEntities, useHass, useHassEnv } from '../../hass';
+import { useClassifier, useEntities, useHassEnv } from '../../hass';
 import { INSET_X } from '../pane/fit';
 import { describeMissing } from '../../format/missing';
 import { stateText } from '../../format/stateText';
@@ -62,7 +62,7 @@ const NO_ROWS: AreaRow[] = [];
 const SWITCH_PX = 44;
 
 function useTable(rows: readonly AreaRow[]): Table {
-  const store = useHass();
+  const classify = useClassifier();
   const env = useHassEnv();
   const flat = rows.flatMap((r) => r.cells ?? []);
   const entities = useEntities(flat.map((c) => c.entityId));
@@ -70,7 +70,7 @@ function useTable(rows: readonly AreaRow[]): Table {
   const read = (cell: AreaCell): TableCell => {
     const entity = byId.get(cell.entityId) ?? null;
     const domain = cell.entityId.split('.')[0];
-    const { missing } = getEntityDisplayState(cell.entityId, entity, store, env.locale);
+    const { missing } = classify(cell.entityId, entity);
     const base = {
       cell,
       kind: (entity && domain !== 'light' && attrText(entity, 'device_class')) || domain,

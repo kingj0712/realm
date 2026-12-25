@@ -125,7 +125,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     description: 'Single numeric value with unit and optional thresholds.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
-    defaultProps: { entityId: 'sensor.outdoor_temperature', precision: 1, icon: 'mdiThermometer' },
+    defaultProps: { entityId: 'sensor.outdoor_temperature', icon: 'mdiThermometer' },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label override', optional: true },
@@ -364,7 +364,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     description: '270° arc gauge for continuous values.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
-    defaultProps: { entityId: 'sensor.boiler_pressure', icon: 'mdiGauge', min: 0, max: 30, precision: 1 },
+    defaultProps: { entityId: 'sensor.boiler_pressure', icon: 'mdiGauge', min: 0, max: 30 },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
@@ -420,7 +420,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     description: 'Horizontal level meter with scale labels.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
-    defaultProps: { entityId: 'sensor.sump_pit_level', icon: 'mdiWater', min: 0, max: 20, precision: 1 },
+    defaultProps: { entityId: 'sensor.sump_pit_level', icon: 'mdiWater', min: 0, max: 20 },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
@@ -449,7 +449,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     description: 'Current value with mini trend line under it.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
-    defaultProps: { entityId: 'sensor.outdoor_temperature', icon: 'mdiTrendingUp', precision: 1, points: 30 },
+    defaultProps: { entityId: 'sensor.outdoor_temperature', icon: 'mdiTrendingUp', points: 30 },
     schema: {
       entityId: { kind: 'entity', label: 'Entity' },
       label: { kind: 'string', label: 'Label', optional: true },
@@ -479,7 +479,6 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     defaultProps: {
       entityId: 'sensor.power_consumption',
       icon: 'mdiChartLine',
-      precision: 2,
       points: 96,
     },
     schema: {

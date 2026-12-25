@@ -5,7 +5,7 @@ import { resetDecimalsCache } from '../../format/value';
 import { HassProvider, HassStore } from '../../hass';
 import { HOUR_MS, MINUTE_MS, type RawPoint } from '../../hass/historySeries';
 import { Pane } from '../../layout/PaneContext';
-import type { HassEntity } from '../../types';
+import type { HassEntity, HassEntityRegistryEntry } from '../../types';
 import { BarTile } from './BarTile';
 import { DonutTile } from './DonutTile';
 import { EnergyFlowTile } from './EnergyFlowTile';
@@ -44,10 +44,21 @@ const PHONE_M: Size = [175, 216];
 function mount(
   ui: ReactElement,
   entities: HassEntity[],
-  { history = {}, size = M }: { history?: Record<string, RawPoint[]>; size?: Size } = {},
+  {
+    history = {},
+    size = M,
+    entities: registry,
+  }: {
+    history?: Record<string, RawPoint[]>;
+    size?: Size;
+    entities?: Record<string, HassEntityRegistryEntry>;
+  } = {},
 ) {
   const store = new HassStore(Object.fromEntries(entities.map((e) => [e.entity_id, e])));
-  store.setEnv({ locale: { language: 'en', time_format: '24', number_format: 'comma_decimal' } });
+  store.setEnv({
+    locale: { language: 'en', time_format: '24', number_format: 'comma_decimal' },
+    entities: registry,
+  });
   store.setHistoryProvider((id) => history[id] ?? []);
   const { container } = render(
     <HassProvider store={store}>
@@ -200,7 +211,7 @@ describe('HistoryBarsTile and HeatmapTile', () => {
     const bars = [...container.querySelectorAll('.day-bars__bar')];
     expect(bars).toHaveLength(4);
     expect(bars.map((b) => b.classList.contains('is-today'))).toEqual([false, false, false, true]);
-    expect(text('.context-line')).toBe('Average 30 a day');
+    expect(text('.context-line')).toBe('Average 30.0 a day');
   });
 
   it('counts real days when the sensor has no list, and only the ones there are', () => {
@@ -209,12 +220,28 @@ describe('HistoryBarsTile and HeatmapTile', () => {
       size: XL,
     });
     expect([...container.querySelectorAll('.day-bars__num')].map((n) => n.textContent)).toEqual([
-      '12',
-      '30',
-      '4',
+      '12.0',
+      '30.0',
+      '4.0',
     ]);
     expect(container.textContent).toContain('Total, 3 d');
     expect(container.textContent).not.toContain('14 d');
+  });
+
+  it('writes small amounts with the decimals set in Home Assistant', () => {
+    const gas = entity('sensor.gas', '0.42', {
+      state_class: 'total_increasing',
+      unit_of_measurement: 'CCF',
+      history_28d: [0.38, 0.51, 0.42],
+    });
+    const { text, container } = mount(
+      <HistoryBarsTile entityId="sensor.gas" attributeKey="history_28d" />,
+      [gas],
+      { entities: { 'sensor.gas': { entity_id: 'sensor.gas', display_precision: 2 } }, size: XL },
+    );
+    expect(text('.hero__num')).toBe('0.42');
+    expect(text('.context-line')).toBe('Average 0.45 a day');
+    expect(container.textContent).not.toMatch(/\b0\s*CCF/);
   });
 
   it('puts the same days in the calendar', () => {
@@ -310,14 +337,38 @@ describe('EnergyFlowTile', () => {
   it('writes watts and kilowatts in one unit', () => {
     const { container, text } = flow({ grid: ['800', 'W'], solar: ['3.2'], home: ['4000', 'W'] });
     expect(text('.hero')).toBe('4,000W');
-    expect(words(container)).toEqual(['Solar3,200WProducing', 'Grid800WImporting']);
+    expect(words(container).slice(0, 2)).toEqual(['Solar3,200WProducing', 'Grid800WImporting']);
   });
 
-  it('does not run a trickle, and leaves out a source that is asleep', () => {
-    const { container } = flow({ grid: ['1.8'], solar: ['unavailable'], battery: ['0.02'], home: ['1.8'] });
-    expect(words(container)).toEqual(['Grid1.8kWImporting', 'Battery0.0kWIdle']);
+  it('does not run a trickle, nor a source that is asleep, which is no zero either', () => {
+    const { container, text } = flow({
+      grid: ['1.8'],
+      solar: ['unavailable'],
+      battery: ['0.02'],
+      home: ['1.8'],
+    });
+    expect(words(container)).toEqual(['SolarOffline', 'Grid1.8kWImporting', 'Battery0.0kWIdle']);
     expect(container.querySelectorAll('.flow__dash')).toHaveLength(1);
-    expect(container.querySelectorAll('.flow__idle')).toHaveLength(1);
+    expect(container.querySelectorAll('.flow__idle')).toHaveLength(2);
+    // The grid covers the house, so nothing is missing from this.
+    expect(text('.context-line')).toBe('Home use, all from the grid');
+  });
+
+  it('does not run the house on 0.6 kW of sun when the grid meter is offline', () => {
+    for (const size of [S, M, L, XL]) {
+      const { container, text } = flow(
+        { grid: ['unavailable'], solar: ['0.6'], battery: ['0'], home: ['3.4'] },
+        size,
+      );
+      expect(text('.context-line')).toBe('Home use');
+      expect(container.querySelector('.mix-bar')).toBeNull();
+      if (size === L || size === XL) expect(words(container)[1]).toBe('GridOffline');
+      cleanup();
+    }
+    // Nor when every meter answers and most of the use has no source.
+    expect(flow({ grid: ['0'], solar: ['0.6'], battery: ['0'], home: ['3.4'] }).text('.context-line')).toBe(
+      'Home use',
+    );
   });
 
   it('draws no house from nothing', () => {

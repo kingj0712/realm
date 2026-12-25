@@ -46,7 +46,17 @@ const NONE: readonly string[] = [];
 
 // The states nobody has to notice: the quiet word, the bare track. Everything
 // else (on, open, unlocked, opening, running) is the bright one.
-const REST = new Set(['off', 'closed', 'locked', 'idle', 'standby', 'docked', 'not_home', 'none']);
+const REST = new Set([
+  'off',
+  'closed',
+  'locked',
+  'disarmed',
+  'idle',
+  'standby',
+  'docked',
+  'not_home',
+  'none',
+]);
 export const isRestState = (state: string): boolean => REST.has(state);
 
 // Everything a pane can say about a state besides the word itself: how long it

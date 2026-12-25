@@ -89,7 +89,7 @@ describe('days from the recorder', () => {
 
   it('gives a reading its average of the day', () => {
     const noon = midnight(1) + 12 * HOUR_MS;
-    const days = daysFromHistory(run([midnight(2), '10'], [noon, '20']), NOW, 3, false);
+    const days = daysFromHistory(run([midnight(2), '10'], [noon, '20']), NOW, 3, null);
     expect(days.map((d) => d.value)).toEqual([10, 15, 20]);
   });
 
@@ -103,7 +103,24 @@ describe('days from the recorder', () => {
       [midnight(0), '0'],
       [midnight(0) + 8 * HOUR_MS, '4'],
     );
-    expect(daysFromHistory(segments, NOW, 3, true).map((d) => d.value)).toEqual([12, 30, 4]);
+    expect(daysFromHistory(segments, NOW, 3, 'up').map((d) => d.value)).toEqual([12, 30, 4]);
+  });
+
+  it('counts back on a net meter, and never takes that for a reset', () => {
+    const net = (...points: Array<[number, string]>) =>
+      daysFromHistory(run([midnight(1) - HOUR_MS, points[0][1]], ...points), NOW, 2, 'net').map(
+        (d) => d.value,
+      );
+    expect(net([midnight(1), '3'], [midnight(1) + 9 * HOUR_MS, '1'], [midnight(0), '2'])).toEqual([-2, 1]);
+    expect(net([midnight(1), '-10'], [midnight(1) + 9 * HOUR_MS, '-8'])).toEqual([2, 0]);
+  });
+
+  it('takes a small drop for a correction, a big one for a reset', () => {
+    const at = (now: string) =>
+      daysFromHistory(run([midnight(0) - HOUR_MS, '1000'], [midnight(0) + HOUR_MS, now]), NOW, 1, 'up')[0]
+        .value;
+    expect(at('995')).toBe(-5);
+    expect(at('600')).toBe(600);
   });
 
   it('counts the same on a meter that never resets', () => {
@@ -112,7 +129,7 @@ describe('days from the recorder', () => {
       [midnight(1) + 10 * HOUR_MS, '5012'],
       [midnight(0) + 8 * HOUR_MS, '5015'],
     );
-    expect(daysFromHistory(segments, NOW, 2, true).map((d) => d.value)).toEqual([12, 3]);
+    expect(daysFromHistory(segments, NOW, 2, 'up').map((d) => d.value)).toEqual([12, 3]);
   });
 
   it('leaves out the days before the recorder starts, and does not make up the ones it missed', () => {
@@ -122,14 +139,14 @@ describe('days from the recorder', () => {
       [midnight(3), '10'],
       [midnight(0), '10'],
     );
-    const days = daysFromHistory(segments, NOW, 14, false);
+    const days = daysFromHistory(segments, NOW, 14, null);
     expect(days).toHaveLength(6);
     expect(days.map((d) => d.value)).toEqual([10, null, 10, 10, 10, 10]);
   });
 
   it('says nothing about a day it only saw the evening of', () => {
     const segments = run([midnight(1) + 18 * HOUR_MS, '10']);
-    expect(daysFromHistory(segments, NOW, 5, false).map((d) => d.today)).toEqual([true]);
+    expect(daysFromHistory(segments, NOW, 5, null).map((d) => d.today)).toEqual([true]);
   });
 });
 

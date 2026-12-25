@@ -84,7 +84,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   const { entity } = display;
   const pressOnly = isPressOnly(entityId);
   // 'unknown' is a button nobody has pressed yet, not one that is broken.
-  const missing = pressOnly && entity?.state === 'unknown' ? null : display.missing;
+  const missing = pressOnly && display.missing?.kind === 'no-data' ? null : display.missing;
   const live = missing ? null : entity;
 
   const domain = domainOf(entityId);

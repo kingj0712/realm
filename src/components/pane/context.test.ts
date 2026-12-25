@@ -12,6 +12,7 @@ const summary = (hours: number, lo: number, hi: number, known = hours): HistoryS
   first: lo,
   from: NOW - hours * HOUR_MS,
   to: NOW,
+  used: hi - lo,
   knownMs: known * HOUR_MS,
 });
 const input = (over: Partial<ContextInput>): ContextInput => ({
@@ -77,8 +78,20 @@ describe('dayStats', () => {
     expect(labels(summary(1, 40, 63))).toEqual([]);
     expect(labels(summary(24, 40, 63, 2))).toEqual([]);
     expect(labels(null)).toEqual([]);
-    expect(dayRangeText(summary(1, 40, 63), reading.format)).toBeNull();
-    expect(dayRangeText(summary(24, 40, 63), reading.format)).toBe('H 63 L 40');
+    expect(dayRangeText(summary(1, 40, 63), reading)).toBeNull();
+    expect(dayRangeText(summary(24, 40, 63), reading)).toBe('H 63 L 40');
+  });
+
+  it('has no high, low or average of a running total, and counts through its reset', () => {
+    // 12,150 a day ago, reset an hour ago, 9 since then.
+    const day = { ...summary(24, 0, 12_157), first: 12_150, used: 16 };
+    const meter = { value: 9, decimals: 0, format: (v: number) => v.toFixed(0), meter: 'up' as const };
+    expect(dayStats(day, meter, undefined, true)).toEqual([{ label: 'Change', value: '+16' }]);
+    expect(dayRangeText(day, meter)).toBeNull();
+    // A net meter that went down did go down.
+    expect(
+      dayStats({ ...day, first: 12 }, { ...meter, meter: 'net' }, { language: 'en' }, true)[0].value,
+    ).toBe('\u22123');
   });
 });
 

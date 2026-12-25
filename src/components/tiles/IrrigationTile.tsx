@@ -17,15 +17,7 @@ import {
   zoneText,
   type Zone,
 } from './irrigation';
-import {
-  MINUTE_MS,
-  getEntityDisplayState,
-  useEntities,
-  useEntity,
-  useHass,
-  useHassEnv,
-  useStateHistories,
-} from '../../hass';
+import { MINUTE_MS, useEntities, useEntity, useClassifier, useHassEnv, useStateHistories } from '../../hass';
 import { describeMissing } from '../../format/missing';
 import { formatClock, formatSince } from '../../format/time';
 import {
@@ -77,7 +69,7 @@ interface IrrigationTileProps {
 const NONE: IrrigationZone[] = [];
 
 function useZones(zones: readonly IrrigationZone[], timerEntityId: string | undefined, now: number): Zone[] {
-  const store = useHass();
+  const classify = useClassifier();
   const { locale } = useHassEnv();
   const ids = zones.map((z) => z.entityId);
   const entities = useEntities(ids);
@@ -93,7 +85,7 @@ function useZones(zones: readonly IrrigationZone[], timerEntityId: string | unde
   const ages = useAges(held, locale);
   return zones.map(({ entityId, label }, i): Zone => {
     const entity = entities[i];
-    const { missing } = getEntityDisplayState(entityId, entity, store, locale);
+    const { missing } = classify(entityId, entity);
     const active = !missing && entity != null && isWatering(entity.state);
     const friendly = entity?.attributes.friendly_name;
     return {

@@ -51,7 +51,7 @@ export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, ico
   const members = useEntities(membersOf(entity));
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
   // 'unknown' is a scene nobody has run yet, not one that is broken.
-  const never = entity?.state === 'unknown';
+  const never = display.missing?.kind === 'no-data';
   if (display.missing && !never) return <MissingTile label={friendly} icon={icon} state={display.missing} />;
 
   // Its state is the moment it was last run.

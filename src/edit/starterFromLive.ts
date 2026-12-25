@@ -100,13 +100,13 @@ export function buildStarterLayout(suggestions: StarterSuggestion[], store: Hass
       y,
       w,
       h,
-      props: defaultPropsFor(pick.type, s.entityId, store),
+      props: defaultPropsFor(pick.type, s.entityId),
     });
   }
   return items;
 }
 
-function defaultPropsFor(type: string, entityId: string, store: HassStore): Record<string, unknown> {
+function defaultPropsFor(type: string, entityId: string): Record<string, unknown> {
   // Keep this aligned with tileRegistry defaultProps for the tile types we
   // emit. We only need the entity binding for the v1 starter; users will
   // tweak the rest in Inspector.
@@ -123,11 +123,7 @@ function defaultPropsFor(type: string, entityId: string, store: HassStore): Reco
       return { entityId };
     case 'StatusTile':
       return { entityId };
-    case 'ValueTile': {
-      const entity = store.getEntity(entityId);
-      const precision = entity && Number.isFinite(parseFloat(entity.state)) ? 1 : undefined;
-      return precision != null ? { entityId, precision } : { entityId };
-    }
+    // No precision: one of its own would win over the one set in Home Assistant.
     default:
       return { entityId };
   }

@@ -32,6 +32,10 @@ describe('build from HA', () => {
   );
   const layout = buildStarterLayout(scanStarterEntities(store), store);
 
+  it('leaves the decimals to Home Assistant', () => {
+    expect(layout.find((i) => i.type === 'ValueTile')?.props).toEqual({ entityId: 'sensor.outside' });
+  });
+
   it('stacks the small panes beside the big ones instead of leaving holes', () => {
     expect(hasOverlaps(layout)).toBe(false);
     expect(layout.map((i) => `${i.type} ${i.x},${i.y} ${i.w}x${i.h}`)).toEqual([

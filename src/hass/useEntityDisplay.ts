@@ -1,4 +1,7 @@
-import { useHass } from './HassProvider';
+import { useEffect, useReducer } from 'react';
+import type { HassEntity } from '../types';
+import { useHass, useHidesSamples } from './HassProvider';
+import { checkInLeft } from '../format/stateText';
 import { getEntityDisplayState, type EntityDisplayState } from './entityDisplayState';
 import { useEntity } from './useEntity';
 import { useHassEnv } from './useHassEnv';
@@ -18,5 +21,26 @@ export function useEntityDisplay(entityId: string | null | undefined): EntityDis
   const store = useHass();
   const entity = useEntity(entityId ?? '');
   const { locale } = useHassEnv();
-  return getEntityDisplayState(entityId, entity, store, locale);
+  // A detector that has not reported yet becomes a warning by itself, some minutes
+  // after a restart, and nothing else would draw the pane again.
+  const [, look] = useReducer((n: number) => n + 1, 0);
+  const wait = entity?.state === 'unknown' ? checkInLeft(entity) : 0;
+  const waiting = wait > 0;
+  useEffect(() => {
+    if (!waiting || !entity) return undefined;
+    const timer = setTimeout(look, checkInLeft(entity));
+    return () => clearTimeout(timer);
+  }, [waiting, entity]);
+  return getEntityDisplayState(entityId, entity, store, locale, useHidesSamples());
+}
+
+// The same for a list: a function that classifies one row. The rows come from
+// useEntities, which is what subscribes to them.
+//   const classify = useClassifier();
+//   const { missing } = classify(row.entityId, entities[i]);
+export function useClassifier(): (id: string, entity: HassEntity | null) => EntityDisplayState {
+  const store = useHass();
+  const { locale } = useHassEnv();
+  const hides = useHidesSamples();
+  return (id, entity) => getEntityDisplayState(id, entity, store, locale, hides);
 }

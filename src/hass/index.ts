@@ -1,6 +1,6 @@
 export { HassStore, type HassEnv } from './HassStore';
 export { createMockStore } from './MockHass';
-export { HassProvider, useHass } from './HassProvider';
+export { HassProvider, SamplesShown, useHass } from './HassProvider';
 export { useEntity, useEntities } from './useEntity';
 export { useHassEnv } from './useHassEnv';
 export {
@@ -15,10 +15,13 @@ export {
   DEFAULT_HISTORY_WINDOW_MS,
   HOUR_MS,
   MINUTE_MS,
+  counted,
+  meterKind,
   type HistoryPoint,
   type HistorySummary,
+  type MeterKind,
   type StateSegment,
 } from './historySeries';
 export { createLiveHistoryProvider } from './liveHistory';
 export { getEntityDisplayState, type EntityDisplayState } from './entityDisplayState';
-export { useEntityDisplay } from './useEntityDisplay';
+export { useClassifier, useEntityDisplay } from './useEntityDisplay';

@@ -68,7 +68,7 @@ export const ValueTile: FC<ValueTileProps> = ({ entityId, label, icon, precision
   const day = useHistorySummary(historyId);
   const segments = useStateWindow(display.missing || reading ? '' : entityId);
   const strip = bandOf(thresholds) != null;
-  const roomBeside = useMicroFits(text, unit, reading && !strip ? dayRangeLine(day, reading.format) : '');
+  const roomBeside = useMicroFits(text, unit, reading && !strip ? dayRangeLine(day, reading) : '');
   const listed = useListsFigures();
   const { held } = useHeld(display.entity, segments, locale);
 

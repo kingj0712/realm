@@ -31,6 +31,7 @@ const HEADLINES: Record<string, readonly [long: string, short: string]> = {
   moisture: ['Leak detected', 'Leak'],
   carbon_monoxide: ['CO detected', 'CO'],
   gas: ['Gas detected', 'Gas'],
+  glass_break: ['Glass broken', 'Glass'],
   safety: ['Unsafe', 'Unsafe'],
   tamper: ['Tampered', 'Tamper'],
   cold: ['Too cold', 'Cold'],

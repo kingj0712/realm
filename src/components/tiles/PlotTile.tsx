@@ -37,8 +37,8 @@ interface PlotTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
-  // Decimals, 1 when left out. null = as many as the sensor's other panes show
-  // (format/value.ts).
+  // Decimals. Left out, or null as older panes have it: as many as the sensor's other
+  // panes show (format/value.ts).
   precision?: number | null;
   // How many points the line is drawn with: the window cut into that many
   // averages.
@@ -57,7 +57,7 @@ interface PlotTileProps {
 // all the rest, and at XL the full width.
 export const PlotTile: FC<PlotTileProps> = (props) => {
   const { entityId, label, icon, points: buckets = 60, hours = 24, thresholds } = props;
-  const precision = props.precision === undefined ? 1 : (props.precision ?? undefined);
+  const precision = props.precision ?? undefined;
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
   const { cls, w } = usePaneSize();
@@ -95,7 +95,7 @@ export const PlotTile: FC<PlotTileProps> = (props) => {
     thresholds,
     minSpan: minSpanFor(reading.unit, reading.value),
   };
-  const range = stats.length === 0 ? dayRangeText(summary, reading.format) : null;
+  const range = stats.length === 0 ? dayRangeText(summary, reading) : null;
   // At M the high and low stand in the header, and the 20px of their line go to the
   // chart: that is the difference between two grid lines and three.
   const inHeader = cls === 'M' && w !== 'narrow';

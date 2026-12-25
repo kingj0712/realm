@@ -7,9 +7,8 @@ import { TileModal } from './TileModal';
 import { WIDE_LINE, planHosts, type HostForm, type HostPlan } from './homelab';
 import {
   DAY_MS,
-  getEntityDisplayState,
   useEntities,
-  useHass,
+  useClassifier,
   useHassEnv,
   useHistoryPoints,
   useStateHistories,
@@ -97,7 +96,7 @@ function uptimeOf(entity: HassEntity | null, now: number, locale: ReturnType<typ
 // the hosts would trade places all day; being down or past a limit is news, and
 // the rest keep the order they were given (spec V16).
 function useHosts(hosts: readonly HomelabHost[]): Host[] {
-  const store = useHass();
+  const classify = useClassifier();
   const env = useHassEnv();
   const now = useMinute();
   const statusIds = hosts.map((h) => h.statusEntityId ?? '');
@@ -119,8 +118,7 @@ function useHosts(hosts: readonly HomelabHost[]): Host[] {
 
   const read = hosts.map((h, i): Host => {
     const [cpu, memory, disk, uptime, state] = entities.slice(i * 5, i * 5 + 5);
-    const known =
-      state != null && !getEntityDisplayState(h.statusEntityId!, state, store, env.locale).missing;
+    const known = state != null && !classify(h.statusEntityId!, state).missing;
     const down = known && !UP.has(state.state);
     const sources: Array<[HostMetric, string | undefined, HassEntity | null]> = [
       ['cpu', h.cpuEntityId, cpu],
@@ -130,7 +128,7 @@ function useHosts(hosts: readonly HomelabHost[]): Host[] {
     const loads = down
       ? []
       : sources.flatMap(([key, id, entity]) => {
-          if (!id || !entity || getEntityDisplayState(id, entity, store, env.locale).missing) return [];
+          if (!id || !entity || classify(id, entity).missing) return [];
           const reading = readingOf(entity, env, 0);
           return reading
             ? [{ key, reading, status: evaluateThresholds(reading.value, HOST_LIMITS[key]) }]

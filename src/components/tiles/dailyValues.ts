@@ -16,7 +16,15 @@ import type { HassEntity } from '../../types';
 import { intlLanguage, type FormatLocale } from '../../format/locale';
 import { formatDate } from '../../format/time';
 import { joinUnitText, parseNumber } from '../../format/value';
-import { DAY_MS, MINUTE_MS, useStateHistory, type StateSegment } from '../../hass';
+import {
+  DAY_MS,
+  MINUTE_MS,
+  counted,
+  meterKind,
+  useStateHistory,
+  type MeterKind,
+  type StateSegment,
+} from '../../hass';
 import { attrText } from '../pane';
 import { useMinute } from '../pane/clock';
 
@@ -57,13 +65,14 @@ export function daysFromList(raw: unknown, now: number, count: number): DayValue
 // Less of a finished day than this and its figure is of a morning, not a day.
 const MIN_KNOWN = 0.75;
 
-// The recorded states of a sensor, a figure per local day. A meter (`counter`)
-// gives what it counted that day, a reading gives its average.
+// The recorded states of a sensor, a figure per local day. A meter gives what it
+// counted that day (less than nothing for a net meter on a sunny one), a reading gives
+// its average.
 export function daysFromHistory(
   segments: readonly StateSegment[],
   now: number,
   count: number,
-  counter: boolean,
+  meter: MeterKind | null,
 ): DayValue[] {
   const days = Array.from({ length: count }, (_, i) => {
     const daysAgo = count - 1 - i;
@@ -83,11 +92,7 @@ export function daysFromHistory(
     if (v == null) continue;
     while (at < days.length && days[at].to <= s.start) at += 1;
     if (at >= days.length) break;
-    // A meter that starts over (midnight, a new battery) dropped to about zero,
-    // and what it shows now was counted since. A small drop is a correction.
-    if (before != null && s.start >= days[at].from) {
-      days[at].used += v < before / 2 ? v : v - before;
-    }
+    if (meter && before != null && s.start >= days[at].from) days[at].used += counted(before, v, meter);
     before = v;
     for (let d = at; d < days.length && days[d].from < s.end; d += 1) {
       const held = Math.min(s.end, days[d].to) - Math.max(s.start, days[d].from);
@@ -99,14 +104,10 @@ export function daysFromHistory(
   return trimStart(
     days.map(({ from, to, daysAgo, sum, held, used }) => {
       const known = daysAgo === 0 ? held > 0 : held >= (to - from) * MIN_KNOWN;
-      return { from, value: !known ? null : counter ? Math.max(0, used) : sum / held, today: daysAgo === 0 };
+      return { from, value: !known ? null : meter ? used : sum / held, today: daysAgo === 0 };
     }),
   );
 }
-
-// Is this a meter? Home Assistant says so, there is nothing to guess.
-const isCounter = (entity: HassEntity): boolean =>
-  attrText(entity, 'state_class')?.startsWith('total') === true;
 
 // `attribute` names the list. When the entity has something under that name it is
 // used, or found to be no list, and nothing else is tried.
@@ -123,7 +124,7 @@ export function useDailyValues(
   if (!entity) return [];
   return listed
     ? daysFromList(entity.attributes[attribute], now, count)
-    : daysFromHistory(segments, now, count, isCounter(entity));
+    : daysFromHistory(segments, now, count, meterKind(entity.attributes));
 }
 
 export interface DaysSummary {
@@ -156,7 +157,7 @@ export function summarizeDays(days: readonly DayValue[], amount: boolean): DaysS
 // total. The average of a temperature does too, on paper.
 const AMOUNTS = new Set(['energy', 'gas', 'water', 'precipitation']);
 export const isAmount = (entity: HassEntity): boolean =>
-  isCounter(entity) ||
+  meterKind(entity.attributes) != null ||
   AMOUNTS.has(attrText(entity, 'device_class') ?? '') ||
   /Wh$/.test(attrText(entity, 'unit_of_measurement') ?? '');
 

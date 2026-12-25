@@ -3,15 +3,26 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { MixBar, PowerRow, type PowerRowData } from './PowerMix';
 import { TileModal } from './TileModal';
-import { mixOf, mixText, powerFormat, roleOf, type MixPart, type PowerFormat } from './powerRoles';
+import {
+  knowsMix,
+  mixOf,
+  mixText,
+  powerFormat,
+  roleOf,
+  silentText,
+  type MixPart,
+  type PowerFormat,
+} from './powerRoles';
 import { readSankey, type SankeyInput, type SankeyNodeSpec, type SankeyReading } from './sankeyInput';
 import { LINE_PX, PAIR_PX, foldSmall, spreadLabels } from './sankeyLabels';
 import { layoutSankey, type SankeyNodeBox, type SankeyRibbon } from './sankeyLayout';
 import { useEntities, useHassEnv } from '../../hass';
 import { describeMissing } from '../../format/missing';
+import { sentenceCase } from '../../format/stateText';
 import { parseNumber } from '../../format/value';
 import { paneSizeFor } from '../../layout/paneSize';
-import { ContextLine, Hero, ListSlot, usePaneSize, usePaneValue } from '../pane';
+import { ContextLine, Hero, ListSlot, Row, fitLine, usePaneSize, usePaneValue } from '../pane';
+import { INSET_X } from '../pane/fit';
 
 interface SankeyTileProps {
   label?: string;
@@ -96,6 +107,16 @@ export const SankeyTile: FC<SankeyTileProps> = ({
   const { input, known } = useSankey(sources, consumers);
   const total = Math.max(totalOf(input.sources), totalOf(input.consumers));
   const format = powerFormat(sources[0]?.entityId ?? label, input.unit, total, locale);
+  const parts = mixOf(input.sources);
+  const silent = silentText(input.silent.map((n) => n.label));
+  // With a source that does not answer, what the others give is not all there is.
+  const mixed = knowsMix(
+    parts,
+    total,
+    input.silent.some((n) => n.asSource),
+  );
+  const pieces = [mixed ? mixText(parts, w === 'narrow' ? 2 : 3) : '', silent].filter(Boolean);
+  const line = usePaneValue((box) => fitLine(pieces, box.w - 2 * INSET_X));
 
   if (sources.length + consumers.length === 0) {
     const state = describeMissing('needs-setup', { line: 'No sources or loads chosen' });
@@ -117,16 +138,14 @@ export const SankeyTile: FC<SankeyTileProps> = ({
         <BaseTile
           {...frame}
           primary={<Hero value={format.num(0)} unit={input.unit} />}
-          context={<ContextLine>No power flowing</ContextLine>}
+          context={<ContextLine>{silent ? sentenceCase(silent) : 'No power flowing'}</ContextLine>}
         />
         {modal}
       </>
     );
   }
 
-  const parts = mixOf(input.sources);
   const ribbons = cls === 'L' || cls === 'XL' || (cls === 'T' && w !== 'narrow');
-  const mix = mixText(parts, w === 'narrow' ? 2 : 3);
   const rows = loadRows(input, parts);
   const most = Math.max(...rows.map((r) => r.value));
   // Two short lists fill a tall phone pane, and one leaves it two thirds empty.
@@ -138,13 +157,17 @@ export const SankeyTile: FC<SankeyTileProps> = ({
     <>
       <BaseTile
         {...frame}
-        meta={ribbons ? `${format.num(total)} ${input.unit} in all` : undefined}
+        meta={
+          ribbons
+            ? [`${format.num(total)} ${input.unit} in all`, silent].filter(Boolean).join(', ')
+            : undefined
+        }
         visual={ribbons ? <SankeyDiagram input={input} format={format} /> : undefined}
         primary={<Hero value={format.num(total)} unit={input.unit} />}
         context={
           <>
-            <ContextLine>{mix.charAt(0).toUpperCase() + mix.slice(1)}</ContextLine>
-            {cls === 'S' && parts.length > 0 && <MixBar parts={parts} />}
+            <ContextLine>{line.charAt(0).toUpperCase() + line.slice(1)}</ContextLine>
+            {cls === 'S' && mixed && parts.length > 0 && <MixBar parts={parts} />}
           </>
         }
         flex={
@@ -411,13 +434,13 @@ interface SankeyModalProps {
 // and a list is easier to read and to compare.
 const SankeyModal: FC<SankeyModalProps> = ({ title, input, format, onClose }) => {
   const columns = [
-    { head: 'Sources', nodes: input.sources, list: sourceRows(input) },
-    { head: 'Loads', nodes: input.consumers, list: loadRows(input, mixOf(input.sources)) },
+    { head: 'Sources', source: true, nodes: input.sources, list: sourceRows(input) },
+    { head: 'Loads', source: false, nodes: input.consumers, list: loadRows(input, mixOf(input.sources)) },
   ];
   return (
     <TileModal title={title} subtitle="Where the power comes from and goes" onClose={onClose} size="lg">
       <div className="sankey-modal">
-        {columns.map(({ head, nodes, list }) => (
+        {columns.map(({ head, source, nodes, list }) => (
           <section key={head}>
             <h3 className="sankey-modal__head">
               {head}
@@ -434,6 +457,11 @@ const SankeyModal: FC<SankeyModalProps> = ({ title, input, format, onClose }) =>
                 format={format}
               />
             ))}
+            {input.silent
+              .filter((n) => n.asSource === source)
+              .map((n) => (
+                <Row key={n.entityId} name={n.label} word="Offline" glyph="offline" />
+              ))}
             {list.length === 0 && <div className="sankey-modal__empty">Nothing flowing</div>}
           </section>
         ))}

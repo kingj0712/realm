@@ -46,7 +46,7 @@ export const HistoryBarsTile: FC<HistoryBarsTileProps> = ({
   label,
   icon,
   bars = 14,
-  precision = 0,
+  precision,
   attributeKey,
   thresholds,
 }) => {

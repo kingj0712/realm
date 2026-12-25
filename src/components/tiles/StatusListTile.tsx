@@ -4,15 +4,7 @@ import { MissingTile } from './MissingTile';
 import { RowAxis } from './RowAxis';
 import { TileModal } from './TileModal';
 import { OPEN_GRACE_MS, planList, readPlan, rollUp, whichOnes, type ListItem } from './statusList';
-import {
-  DAY_MS,
-  MINUTE_MS,
-  getEntityDisplayState,
-  useEntities,
-  useHass,
-  useHassEnv,
-  useStateHistories,
-} from '../../hass';
+import { DAY_MS, MINUTE_MS, useEntities, useClassifier, useHassEnv, useStateHistories } from '../../hass';
 import type { StateSegment } from '../../hass';
 import { describeMissing } from '../../format/missing';
 import { INSET_X } from '../pane/fit';
@@ -29,6 +21,7 @@ import {
   hasStateHistory,
   heldSince,
   isKnownState,
+  isRestState,
   rowWords,
   stateStats,
   tallyStates,
@@ -44,7 +37,7 @@ interface StatusListEntry {
   entityId: string;
   label: string;
   // Which entity state means "active" / "tripped" / "open". Default: 'on'.
-  // A lock that is unlocked and a cover that is open count as on.
+  // Everything a lock says but Locked counts as on, and a cover that is not closed.
   activeWhen?: 'on' | 'off';
   // Override the state text shown on the right. Defaults to the word for the
   // entity's device class (Open, Unlocked, Running).
@@ -64,10 +57,12 @@ interface StatusListTileProps {
   entries: StatusListEntry[];
 }
 
-const ON = new Set(['on', 'open', 'opening', 'closing', 'unlocked', 'unlocking', 'home', 'running']);
 const OPENINGS = new Set(['door', 'window', 'garage_door', 'garage', 'gate', 'opening']);
 
-const isActive = (state: string, when: 'on' | 'off') => ON.has(state) === (when === 'on');
+// By the word for rest and not by a list of words for "on": everything a lock can say
+// besides Locked is worth a look, and a list never has them all. Jammed was not on
+// it, and a pane with a jammed lock said ALL LOCKED.
+const isActive = (state: string, when: 'on' | 'off') => isRestState(state) !== (when === 'on');
 
 interface Line extends ListItem {
   segments: readonly StateSegment[];
@@ -76,7 +71,7 @@ interface Line extends ListItem {
 
 // The rows, read from the store. One hook for the pane and for its window.
 function useLines(entries: readonly StatusListEntry[]): Line[] {
-  const store = useHass();
+  const classify = useClassifier();
   const env = useHassEnv();
   const ids = entries.map((e) => e.entityId);
   const entities = useEntities(ids);
@@ -94,7 +89,7 @@ function useLines(entries: readonly StatusListEntry[]): Line[] {
     ({ entityId, label, activeWhen = 'on', stateLabels, activeStatus = 'info' }, i): Line => {
       const entity = entities[i];
       const segments = histories[i];
-      const { missing } = getEntityDisplayState(entityId, entity, store, env.locale);
+      const { missing } = classify(entityId, entity);
       const word = (state: string): string => {
         const own = state === 'on' ? stateLabels?.on : state === 'off' ? stateLabels?.off : undefined;
         const usual = entity
@@ -109,18 +104,23 @@ function useLines(entries: readonly StatusListEntry[]): Line[] {
       const domain = entityId.split('.')[0];
       const [on, off] =
         domain === 'cover' ? ['open', 'closed'] : domain === 'lock' ? ['unlocked', 'locked'] : ['on', 'off'];
+      // Jammed. Nobody has to have set this row to alarm for that.
+      const broken = (state: string): boolean =>
+        entity != null && domain === 'lock' && stateText({ ...entity, state }).status === 'alarm';
       const words = {
-        active: word(activeWhen === 'on' ? on : off),
+        active: word(entity && broken(entity.state) ? entity.state : activeWhen === 'on' ? on : off),
         rest: word(activeWhen === 'on' ? off : on),
       };
       const tone = (state: string): StripTone =>
         !isKnownState(state)
           ? 'gap'
-          : !isActive(state, activeWhen)
-            ? 'rest'
-            : activeStatus === 'alarm'
-              ? 'alarm'
-              : 'active';
+          : broken(state)
+            ? 'alarm'
+            : !isActive(state, activeWhen)
+              ? 'rest'
+              : activeStatus === 'alarm'
+                ? 'alarm'
+                : 'active';
       const base = { id: `${i}|${entityId}`, name: label, words, segments, tone };
       if (missing || !entity) {
         return {
@@ -132,7 +132,8 @@ function useLines(entries: readonly StatusListEntry[]): Line[] {
           since: null,
         };
       }
-      const active = isActive(entity.state, activeWhen);
+      const jammed = broken(entity.state);
+      const active = jammed || isActive(entity.state, activeWhen);
       const since = held[i];
       // Before the five minutes are over it is only a door that is open.
       const opening = domain === 'cover' || OPENINGS.has(String(entity.attributes.device_class ?? ''));
@@ -144,7 +145,7 @@ function useLines(entries: readonly StatusListEntry[]): Line[] {
         unknown: false,
         glyph: !active
           ? undefined
-          : activeStatus === 'alarm'
+          : jammed || activeStatus === 'alarm'
             ? 'alarm'
             : activeStatus === 'warn' && settled
               ? 'warn'

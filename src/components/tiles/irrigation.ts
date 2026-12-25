@@ -115,7 +115,7 @@ export function weekStats(zones: readonly Zone[], locale?: FormatLocale): Stat[]
   const each = zones.map((z) => tallyStates(z.segments, isWatering, isKnownState));
   if (each.some((t) => t.knownMs < WEEK_MS * 0.9)) return [];
   const ms = each.reduce((sum, t) => sum + t.activeMs, 0);
-  const runs = each.reduce((sum, t) => sum + t.events, 0);
+  const runs = each.reduce((sum, t) => sum + t.began, 0);
   if (runs === 0) return [];
   return [
     amountStat('Watered, 7 d', formatElapsed(roundSpan(ms), { locale })),

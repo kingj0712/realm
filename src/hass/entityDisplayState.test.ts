@@ -154,12 +154,31 @@ describe('getEntityDisplayState, nothing to show', () => {
     }
   });
 
-  it('does not turn sample data into a missing state (that is a later change)', () => {
-    const store = storeWith(entity('sensor.demo_only', '12'));
+  it('demo for sample data on an install with real devices, whatever the sample says', () => {
+    const store = storeWith(entity('binary_sensor.leak', 'on', { device_class: 'moisture' }));
+    expect(classify(store, 'binary_sensor.leak').missing).toBeNull();
     store.syncFromLive({ 'sensor.real': entity('sensor.real', '7') });
-    const display = classify(store, 'sensor.demo_only');
+    const display = classify(store, 'binary_sensor.leak');
     expect(display.source).toBe('demo');
-    expect(display.missing).toBeNull();
+    expect(display.missing).toMatchObject({ kind: 'demo', pill: 'Demo', status: 'idle' });
+  });
+
+  it('no-data for a text that was cleared', () => {
+    const note = entity('input_text.note', '');
+    expect(classify(storeWith(note), note.entity_id).missing).toMatchObject({
+      kind: 'no-data',
+      line: 'Empty',
+    });
+  });
+
+  it('is a warning when a detector stays silent, but not in the first minutes after a restart', () => {
+    const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
+    const smoke = (changed: Date) =>
+      entity('binary_sensor.smoke', 'unknown', { device_class: 'smoke' }, changed);
+    const status = (e: HassEntity) => classify(storeWith(e), e.entity_id).missing?.status;
+    expect(status(smoke(ago(3)))).toBe('stale');
+    expect(status(smoke(ago(30)))).toBe('warn');
+    expect(status(entity('sensor.probe', 'unknown', {}, ago(30)))).toBe('stale');
   });
 });
 

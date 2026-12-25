@@ -57,7 +57,7 @@ export const GaugeTile: FC<GaugeTileProps> = ({
   entityId,
   label,
   icon,
-  precision = 1,
+  precision,
   min = 0,
   max = 100,
   thresholds,
@@ -71,7 +71,7 @@ export const GaugeTile: FC<GaugeTileProps> = ({
   const points = useHistoryPoints(historyId, BUCKETS, DAY_MS);
   const day = useHistorySummary(historyId);
   const band = bandOf(thresholds);
-  const line = !reading ? '' : band ? bandText(band, reading.formatLimit) : dayRangeLine(day, reading.format);
+  const line = !reading ? '' : band ? bandText(band, reading.formatLimit) : dayRangeLine(day, reading);
   const roomBeside = useMicroFits(reading?.text ?? '', reading?.unit, line);
   const listed = useListsFigures();
   // In a tall pane something goes under the dial, so there it gets the 168px it
@@ -141,7 +141,7 @@ export const GaugeTile: FC<GaugeTileProps> = ({
             text={reading.text}
             shorter={reading.shorter}
             unit={reading.unit}
-            foot={stats.length > 0 ? null : dayRangeText(day, format)}
+            foot={stats.length > 0 ? null : dayRangeText(day, reading)}
           />
         }
         primary={<Hero value={reading.text} shorter={reading.shorter} unit={reading.unit} />}

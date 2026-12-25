@@ -29,7 +29,7 @@ import {
   type Stat,
 } from '../pane';
 import { WindDial, useWindDialSize } from './WindDial';
-import { compassPoint, windName } from './windMath';
+import { compassPoint, convertSpeed, windName } from './windMath';
 
 interface WindCompassTileProps {
   label?: string;
@@ -70,12 +70,19 @@ export const WindCompassTile: FC<WindCompassTileProps> = ({
   const from = bearing != null && reading && reading.value > 0 ? bearing : null;
   const name = reading && windName(reading.value, reading.unit);
   const gust = gustEntity && reading ? readingOf(gustEntity, env) : null;
-  const gustText = gust && reading ? reading.format(gust.value) : null;
+  // The gust sensor can be of another make, with a unit of its own. The two stand side
+  // by side, so they are in one unit, or each says its own.
+  const converted = gust && reading && convertSpeed(gust.value, gust.unit || reading.unit, reading.unit);
+  const gustUnit = converted == null ? (gust?.unit ?? '') : (reading?.unit ?? '');
+  const gustText = gust && reading ? (converted == null ? gust.text : reading.format(converted)) : null;
   // A 12 column strip lists all of that, so there the line is the word for it.
   const listed = useListsFigures() && cls === 'W';
   const facts = listed
     ? ''
-    : [from == null ? null : `from ${compassPoint(from)}`, gustText && `gusts ${gustText}`]
+    : [
+        from == null ? null : `from ${compassPoint(from)}`,
+        gustText && `gusts ${gustText}${converted == null ? ` ${gustUnit}` : ''}`,
+      ]
         .filter(Boolean)
         .join(', ');
   const line = facts ? facts.charAt(0).toUpperCase() + facts.slice(1) : (name ?? '');
@@ -113,7 +120,7 @@ export const WindCompassTile: FC<WindCompassTileProps> = ({
   const [high, , average] = dayStats(day, reading, env.locale, false);
   const stats: Stat[] = [
     from == null ? null : { label: 'From', value: compassPoint(from), unit: `${Math.round(from)}\u00b0` },
-    gustText == null ? null : { label: 'Gusts', value: gustText, unit },
+    gustText == null ? null : { label: 'Gusts', value: gustText, unit: gustUnit },
     high ? { ...high, label: 'High, 24 h', unit } : null,
     average && (cls === 'L' || cls === 'XL') ? { ...average, label: 'Average', unit } : null,
   ].filter((s) => s != null);

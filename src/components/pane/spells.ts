@@ -17,6 +17,9 @@ type Test = (state: string) => boolean;
 
 export interface StateTally {
   events: number;
+  // The ones of those that began in this stretch. A door that has been open for three
+  // days was not opened once in the last 24 hours.
+  began: number;
   // Time spent in the active state.
   activeMs: number;
   // Time with a known state at all. Percentages are of this.
@@ -30,14 +33,18 @@ export function tallyStates(
   isActive: Test,
   isKnown: Test = isKnownState,
 ): StateTally {
-  const tally: StateTally = { events: 0, activeMs: 0, knownMs: 0, ongoing: false };
+  const tally: StateTally = { events: 0, began: 0, activeMs: 0, knownMs: 0, ongoing: false };
   for (const s of segments) {
     // Skipped, and the spell before it is not over: on, offline, on is one.
     if (!isKnown(s.state)) continue;
     const active = isActive(s.state);
     tally.knownMs += s.end - s.start;
     if (active) tally.activeMs += s.end - s.start;
-    if (active && !tally.ongoing) tally.events += 1;
+    if (active && !tally.ongoing) {
+      tally.events += 1;
+      // The first one was already going when the stretch opened.
+      if (s !== segments[0]) tally.began += 1;
+    }
     tally.ongoing = active;
   }
   return tally;
@@ -67,14 +74,13 @@ export function stateStats(
 ): Stat[] {
   const tally = tallyStates(lastStretch(segments, DAY_MS), isActive);
   if (!knowsDay(tally) || tally.events === 0) return [];
-  const count = {
-    label: `${word}, 24 h`,
-    value: String(tally.events),
-    unit: tally.events === 1 ? 'time' : 'times',
-  };
-  // Once, and still going: how long is already in the header.
-  if (tally.events === 1 && tally.ongoing) return [count];
-  return [count, amountStat(`${word} time`, formatElapsed(tally.activeMs, { locale }))];
+  const count =
+    tally.began > 0
+      ? [{ label: `${word}, 24 h`, value: String(tally.began), unit: tally.began === 1 ? 'time' : 'times' }]
+      : [];
+  // One, and still going: how long is already in the header.
+  if (tally.events === 1 && tally.ongoing) return count;
+  return [...count, amountStat(`${word} time`, formatElapsed(tally.activeMs, { locale }))];
 }
 
 // "Uptime, 24 h: 99.9%" and "Outages: 1".

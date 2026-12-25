@@ -43,7 +43,7 @@ export const SparklineTile: FC<SparklineTileProps> = ({
   entityId,
   label,
   icon,
-  precision = 1,
+  precision,
   points: wanted = 30,
   thresholds,
 }) => {
@@ -62,7 +62,7 @@ export const SparklineTile: FC<SparklineTileProps> = ({
   const roomBeside = useMicroFits(
     reading?.text ?? '',
     reading?.unit,
-    reading && !strip ? dayRangeLine(day, reading.format) : '',
+    reading && !strip ? dayRangeLine(day, reading) : '',
   );
   const listed = useListsFigures();
 

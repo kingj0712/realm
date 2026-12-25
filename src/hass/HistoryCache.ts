@@ -4,6 +4,7 @@ import {
   MINUTE_MS,
   insertPoint,
   mergeSeries,
+  parseNumericState,
   resample,
   startOfLocalDay,
   summarize,
@@ -47,6 +48,11 @@ export const HISTORY_IDLE_MS = 10 * MINUTE_MS;
 // A top-up starts a little before the last sync because the recorder writes
 // in batches, so the newest rows may not have been on disk last time.
 const CATCH_UP_OVERLAP_MS = MINUTE_MS;
+// A meter that reports every second has 86,000 readings a day, and cutting that into a
+// trend takes a good part of a frame. Such a series is shown again this often at
+// most. The number on the pane is the entity's own and does not wait for it.
+const LONG_SERIES = 5_000;
+export const LONG_SERIES_MS = 5_000;
 // Guard against a typo in a tile's `points` prop allocating millions of buckets.
 const MAX_BUCKETS = 2000;
 // Snapshots kept per entity before the leftovers are cleared out. Each
@@ -62,6 +68,9 @@ interface SeriesEntry {
   // Bumped on every change. Unique across the whole cache, so a snapshot
   // made from an entry that was later reset can never look current.
   version: number;
+  // A long series that has news for its panes, and when they last had any.
+  held: ReturnType<typeof setTimeout> | null;
+  shownAt: number;
   // How far back we keep points: the largest window anyone asked for.
   windowMs: number;
   // We know the entity's state from this time on. Infinity until the first
@@ -74,6 +83,9 @@ interface SeriesEntry {
   // tick that asked, so a clock started at the failure is always one request
   // time short and every retry used to slip to the tick after.
   failedAt: number;
+  // Something happened that the state stream did not bring (see missed()). The
+  // next load tops up without waiting for its turn.
+  behind: boolean;
   // Failed fetches in a row, 0 after a success. Sets the retry wait and
   // keeps the console to one warning per run of failures.
   failures: number;
@@ -129,6 +141,7 @@ const sameSummary = (a: HistorySummary, b: HistorySummary) =>
   a.hi === b.hi &&
   a.mean === b.mean &&
   a.first === b.first &&
+  a.used === b.used &&
   hours(a.to - a.from) === hours(b.to - b.from) &&
   hours(a.knownMs) === hours(b.knownMs);
 
@@ -338,8 +351,37 @@ export class HistoryCache {
     }
     const next = insertPoint(entry.points, { t: Number.isFinite(t) ? t : Date.now(), s: state });
     if (next === entry.points) return;
+    if (next.length < LONG_SERIES) {
+      this.commit(entry, next);
+      this.notify(entityId);
+      return;
+    }
+    // The points at once, their version later. Panes read again whenever they render,
+    // which is at every reading, and for as long as the version is the same they get
+    // the answer they had.
+    const { version } = entry;
     this.commit(entry, next);
-    this.notify(entityId);
+    entry.version = version;
+    if (entry.held != null) return;
+    const wait = Math.max(0, entry.shownAt + LONG_SERIES_MS - Date.now());
+    entry.held = setTimeout(() => {
+      entry.held = null;
+      entry.shownAt = Date.now();
+      entry.version = this.nextVersion();
+      this.notify(entityId);
+    }, wait);
+  }
+
+  // The entity is back in the state it had, from a later moment on: it was left in
+  // between and this screen did not see it. The recorder did. Until it is asked, the
+  // history says that a door has been closed all day, and the panes with it.
+  missed(entityId: string, state: string): void {
+    const entry = this.series.get(entityId);
+    // A number that comes back to the same value changes nothing worth a request, and
+    // some sensors stamp every reading.
+    if (!entry || !this.usesLive(entityId) || parseNumericState(state) != null) return;
+    entry.behind = true;
+    if (this.subscribers.has(entityId)) void this.load(entityId, this.wantedWindow(entityId));
   }
 
   // Forget one entity's history (it switched from demo to live, so the
@@ -353,7 +395,7 @@ export class HistoryCache {
   }
 
   private resetAll(): void {
-    this.series.clear();
+    for (const entityId of [...this.series.keys()]) this.drop(entityId);
     this.inflight.clear();
     this.snapshots.clear();
     for (const entityId of [...this.subscribers.keys()]) {
@@ -365,6 +407,8 @@ export class HistoryCache {
   // Forget everything held for one entity. A fetch still out for it finds
   // its series gone when it lands and throws its answer away (see fetch()).
   private drop(entityId: string): void {
+    const held = this.series.get(entityId)?.held;
+    if (held != null) clearTimeout(held);
     this.series.delete(entityId);
     this.inflight.delete(entityId);
     this.snapshots.delete(entityId);
@@ -379,11 +423,14 @@ export class HistoryCache {
     const entry: SeriesEntry = {
       points: [],
       version: this.nextVersion(),
+      held: null,
+      shownAt: 0,
       windowMs,
       coveredFrom: Infinity,
       syncedAt: 0,
       failedAt: 0,
       failures: 0,
+      behind: false,
       // A series made by a bare read or load(), with no tile mounted, is
       // idle from the start.
       idleSince: this.subscribers.has(entityId) ? 0 : Date.now(),
@@ -464,7 +511,7 @@ export class HistoryCache {
     if (entry.coveredFrom > now - windowMs) {
       // First load, or someone asked for a longer window than we hold.
       from = now - windowMs;
-    } else if (now - entry.syncedAt >= HISTORY_TTL_MS) {
+    } else if (now - entry.syncedAt >= (entry.behind ? HISTORY_TICK_MS : HISTORY_TTL_MS)) {
       // Top-up: only the stretch since the last sync, not the whole window.
       from = entry.syncedAt - CATCH_UP_OVERLAP_MS;
     } else {
@@ -500,6 +547,7 @@ export class HistoryCache {
         if (!finish()) return;
         entry.failedAt = 0;
         entry.failures = 0;
+        entry.behind = false;
         entry.syncedAt = startedAt;
         entry.coveredFrom = Math.min(entry.coveredFrom, from);
         const merged = this.withCurrent(entityId, mergeSeries(entry.points, Array.isArray(rows) ? rows : []));

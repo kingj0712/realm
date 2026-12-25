@@ -153,6 +153,25 @@ describe('WindCompassTile', () => {
     expect(text('.tile__word')).toBe('Gentle breeze');
   });
 
+  it('puts a gust sensor of another make in the unit of the speed', () => {
+    const gusts = (unit: string) => {
+      const { all } = mount(
+        <WindCompassTile
+          speedEntityId="sensor.speed"
+          directionEntityId="sensor.from"
+          gustEntityId="sensor.gust"
+        />,
+        [speed('8.4'), from('247'), entity('sensor.gust', '32', { unit_of_measurement: unit })],
+      );
+      const cell = all('.stat-cell')[1];
+      cleanup();
+      return cell;
+    };
+    expect(gusts('km/h')).toBe('Gusts19.9mph');
+    // One nobody can convert keeps its own.
+    expect(gusts('Bft')).toContain('Bft');
+  });
+
   it('draws no marker without a direction, or without a wind', () => {
     for (const parts of [[speed('8.4')], [speed('8.4'), from('unavailable')], [speed('0'), from('90')]]) {
       const { q, text } = mount(tile, parts);

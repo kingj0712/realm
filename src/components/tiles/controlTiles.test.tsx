@@ -379,6 +379,33 @@ describe('StatusListTile', () => {
     expect(q('.annunciator--active')).not.toBeNull();
   });
 
+  it('raises the alarm for a jammed lock, and never says all locked', () => {
+    const locks = (front: string) =>
+      mount(
+        <StatusListTile
+          label="Locks"
+          entries={[
+            { entityId: 'lock.front', label: 'Front' },
+            { entityId: 'lock.back', label: 'Back' },
+          ]}
+        />,
+        [entity('lock.front', front, {}, HOUR_MS), entity('lock.back', 'locked', {}, HOUR_MS)],
+      );
+    const jammed = locks('jammed');
+    expect(jammed.text('.hero-word')).toBe('1 jammed');
+    expect(jammed.q('.tile--alarm')).not.toBeNull();
+    expect(jammed.all('.row__word')).toEqual(['Jammed', 'Locked']);
+    cleanup();
+    for (const [state, word] of [
+      ['locked', 'All locked'],
+      ['locking', '1 unlocked'],
+      ['open', '1 unlocked'],
+    ]) {
+      expect(locks(state).text('.hero-word')).toBe(word);
+      cleanup();
+    }
+  });
+
   it('does not wait with a leak', () => {
     const leak = entity('binary_sensor.leak', 'on', { device_class: 'moisture' }, MINUTE_MS);
     const { q } = mount(

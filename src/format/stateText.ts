@@ -50,6 +50,7 @@ const BINARY_SENSOR: Record<string, OnOff> = {
   door: OPENING,
   garage_door: OPENING,
   gas: HAZARD,
+  glass_break: HAZARD,
   heat: { on: word('Hot', 'warn'), off: word('Normal', 'ok') },
   light: { on: word('Light detected', ACTIVE), off: word('No light', 'idle') },
   // Inverted on purpose: for a binary_sensor lock, on means UNLOCKED.
@@ -129,6 +130,15 @@ const ALARM_PANEL: Record<string, StateText> = {
   triggered: word('Triggered', 'alarm'),
 };
 
+// The words of these are the entity's own states. Only what the fallback gets wrong,
+// or what somebody has to go and look at.
+const STUCK: Record<string, StateText> = { error: word('Error', 'warn') };
+
+const UPDATE: Record<string, StateText> = {
+  on: word('Update available', 'idle'),
+  off: word('Up to date', 'idle'),
+};
+
 const BY_DOMAIN: Record<string, Record<string, StateText>> = {
   weather: WEATHER,
   climate: CLIMATE,
@@ -136,6 +146,9 @@ const BY_DOMAIN: Record<string, Record<string, StateText>> = {
   person: WHEREABOUTS,
   device_tracker: WHEREABOUTS,
   alarm_control_panel: ALARM_PANEL,
+  vacuum: STUCK,
+  lawn_mower: STUCK,
+  update: UPDATE,
 };
 
 // Covers that are a way into the house. Open is worth a warning for these
@@ -220,6 +233,7 @@ const SAFETY_CLASSES = new Set([
   'moisture',
   'gas',
   'carbon_monoxide',
+  'glass_break',
   'safety',
   'tamper',
   'problem',
@@ -250,6 +264,16 @@ export function isSafetyEntity(entity: HassEntity): boolean {
   if (domain === 'cover') return deviceClass != null && BARRIER_COVERS.has(deviceClass);
   return deviceClass != null && SAFETY_CLASSES.has(deviceClass);
 }
+
+// Home Assistant has just started and its sensors are still checking in. A detector
+// that is silent for longer than this guards nothing, exactly like one that is
+// offline.
+const CHECK_IN_MS = 10 * 60_000;
+// Ms until that is up, for an entity that is unknown. No stamp, no grace.
+export const checkInLeft = (entity: HassEntity): number =>
+  CHECK_IN_MS - (Date.now() - Date.parse(entity.last_changed)) || 0;
+export const isSilentGuard = (entity: HassEntity): boolean =>
+  isSafetyEntity(entity) && checkInLeft(entity) <= 0;
 
 export interface StateTextOptions {
   // hass.formatEntityState, when the HA version has it.
@@ -285,7 +309,7 @@ function entityStateText(entity: HassEntity, opts: StateTextOptions): StateText 
   if (state === 'unavailable') {
     return word(translated ?? 'Offline', isSafetyEntity(entity) ? 'warn' : 'stale');
   }
-  if (state === 'unknown') return word(translated ?? 'No data', 'stale');
+  if (state === 'unknown') return word(translated ?? 'No data', isSilentGuard(entity) ? 'warn' : 'stale');
 
   const known = lookup(domain, state, deviceClassOf(entity));
   if (known) return translated ? word(translated, known.status) : known;

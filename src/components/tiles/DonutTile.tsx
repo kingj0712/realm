@@ -43,7 +43,7 @@ export const DonutTile: FC<DonutTileProps> = ({
   entityId,
   label,
   icon,
-  precision = 0,
+  precision,
   warnBelow = 25,
   alarmBelow = 10,
 }) => {

@@ -16,7 +16,7 @@ import {
   type Metric,
   type Widths,
 } from './metrics';
-import { getEntityDisplayState, useEntities, useHass, useHassEnv, useHistorySummary } from '../../hass';
+import { useClassifier, useEntities, useHassEnv, useHistorySummary } from '../../hass';
 import { describeMissing } from '../../format/missing';
 import { stateText } from '../../format/stateText';
 import {
@@ -60,12 +60,12 @@ const TREND_MIN_PX = 72;
 const RANGE_ROOM = 96;
 
 function useMetrics(specs: readonly MetricSpec[]): Metric[] {
-  const store = useHass();
+  const classify = useClassifier();
   const env = useHassEnv();
   const entities = useEntities(specs.map((m) => m.entityId));
   return specs.map(({ entityId, label, precision, unit, thresholds }, i): Metric => {
     const entity = entities[i];
-    const { missing } = getEntityDisplayState(entityId, entity, store, env.locale);
+    const { missing } = classify(entityId, entity);
     const base = { id: `${i}|${entityId}`, entityId, label, thresholds, reading: null, unit: '' };
     if (missing || !entity) {
       return { ...base, word: missing?.pill ?? 'No device', unknown: true, status: 'idle' };
@@ -109,7 +109,7 @@ const Value: FC<{ metric: Metric }> = ({ metric }) => (
 // "H 178 L 149": the last day. Nothing when too little of it is known.
 const Range: FC<{ metric: Metric; room: number; long?: boolean }> = ({ metric, room, long = false }) => {
   const day = useHistorySummary(metric.entityId);
-  const text = metric.reading && (long ? dayRangeLine : dayRangeText)(day, metric.reading.format);
+  const text = metric.reading && (long ? dayRangeLine : dayRangeText)(day, metric.reading);
   return text && lineWidth(text) <= room ? <span className="metric__range">{text}</span> : null;
 };
 

@@ -129,6 +129,7 @@ import {
 } from '../components/tiles';
 import { Icon } from '../components/Icon';
 import { Pane } from '../layout/PaneContext';
+import { SamplesShown } from '../hass';
 import { gridPaneBox } from '../layout/paneSize';
 import { SIZE, type SizeClass } from '../edit/types';
 import { ControlsDemo } from './ControlsDemo';
@@ -179,7 +180,15 @@ const DemoGroup: FC<{ title: string; children: ReactNode }> = ({ title, children
   </>
 );
 
+// On a real install samples are hidden everywhere else (SamplesShown). Here they are
+// the point.
 export const ComponentsDemo: FC = () => (
+  <SamplesShown>
+    <Catalog />
+  </SamplesShown>
+);
+
+const Catalog: FC = () => (
   <div className="page">
     <h1 className="page__title">Components</h1>
     <p className="page__lede">

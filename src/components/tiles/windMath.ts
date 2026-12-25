@@ -19,6 +19,13 @@ const TO_MS: Record<string, number> = {
   'ft/s': 0.3048,
 };
 
+// A speed in another unit, null when one of the two is not a wind speed.
+export function convertSpeed(speed: number, from: string, to: string): number | null {
+  if (from === to) return speed;
+  const [a, b] = [TO_MS[from], TO_MS[to]];
+  return a == null || b == null ? null : (speed * a) / b;
+}
+
 // The Beaufort scale, by the lowest speed of each step in m/s. Nobody has a
 // feeling for 8.4 mph; everybody knows a gentle breeze.
 const BEAUFORT: ReadonlyArray<[from: number, name: string]> = [
