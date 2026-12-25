@@ -3,6 +3,7 @@ import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { useEntityDisplay } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { DETECTED } from '../../format/stateText';
 import {
   Annunciator,
   ContextLine,
@@ -25,19 +26,6 @@ interface AlarmTileProps {
   activeText?: string;
 }
 
-// Plain words for what is wrong, long form and short. The short one is for a
-// pane where the long one would have to be printed smaller (see StateWord).
-const HEADLINES: Record<string, readonly [long: string, short: string]> = {
-  smoke: ['Smoke detected', 'Smoke'],
-  moisture: ['Leak detected', 'Leak'],
-  carbon_monoxide: ['CO detected', 'CO'],
-  gas: ['Gas detected', 'Gas'],
-  glass_break: ['Glass broken', 'Glass'],
-  safety: ['Unsafe', 'Unsafe'],
-  tamper: ['Tampered', 'Tamper'],
-  cold: ['Too cold', 'Cold'],
-  heat: ['Too hot', 'Hot'],
-};
 const REST = 'Clear';
 
 export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen = 'on', activeText }) => {
@@ -50,7 +38,7 @@ export const AlarmTile: FC<AlarmTileProps> = ({ entityId, label, icon, alarmWhen
 
   const isActive = (state: string) => state === alarmWhen;
   const isAlarm = !display.missing && isActive(display.entity.state);
-  const known = display.entity ? HEADLINES[attrText(display.entity, 'device_class') ?? ''] : undefined;
+  const known = display.entity ? DETECTED[attrText(display.entity, 'device_class') ?? ''] : undefined;
   const [long, short] = activeText ? [activeText, activeText] : (known ?? ['Alarm', 'Alarm']);
   const text = isAlarm ? long : REST;
   // No `words`: a strip beside CLEAR and none beside LEAK DETECTED made two alarm

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HassEntity } from '../types';
-import { isSafetyEntity, ownWord, sentenceCase, stateText } from './stateText';
+import { changeText, isSafetyEntity, ownWord, sentenceCase, stateText } from './stateText';
 
 function entity(id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity {
   return {
@@ -449,5 +449,51 @@ describe('ownWord', () => {
     expect(ownWord('OPEN', 'Open')).toBe('Open');
     expect(ownWord('ZU', 'Closed')).toBe('ZU');
     expect(ownWord(undefined, 'Open')).toBe('Open');
+  });
+});
+
+describe('changeText', () => {
+  const said = (e: HassEntity, name: string) => {
+    const { text, status } = changeText(e, name);
+    return `${text} (${status})`;
+  };
+
+  it('says what happened, in the words of the pane', () => {
+    expect(said(binary('door', 'on'), 'Front door')).toBe('Front door opened (info)');
+    expect(said(binary('door', 'off'), 'Front door')).toBe('Front door closed (ok)');
+    expect(said(entity('lock.front', 'unlocked'), 'Front door')).toBe('Front door unlocked (info)');
+    expect(said(entity('lock.front', 'jammed'), 'Front door')).toBe('Front door jammed (alarm)');
+    expect(said(entity('cover.garage', 'open', { device_class: 'garage' }), 'Garage')).toBe(
+      'Garage opened (info)',
+    );
+    expect(said(entity('alarm_control_panel.home', 'armed_away'), 'House')).toBe('House armed away (ok)');
+    expect(said(entity('alarm_control_panel.home', 'triggered'), 'House')).toBe('House triggered (alarm)');
+    expect(said(entity('light.porch', 'on'), 'Porch light')).toBe('Porch light turned on (info)');
+    expect(said(binary('connectivity', 'off'), 'Router')).toBe('Router disconnected (warn)');
+  });
+
+  it('says what was detected, once', () => {
+    expect(said(binary('moisture', 'on'), 'Basement water leak')).toBe(
+      'Basement water leak detected (alarm)',
+    );
+    expect(said(binary('moisture', 'on'), 'Laundry')).toBe('Laundry: Leak detected (alarm)');
+    expect(said(binary('smoke', 'on'), 'Kitchen smoke detector')).toBe(
+      'Kitchen smoke detector: Smoke detected (alarm)',
+    );
+    expect(said(binary('motion', 'on'), 'Hall')).toBe('Hall: Motion detected (info)');
+    expect(said(binary('moisture', 'off'), 'Basement water leak')).toBe('Basement water leak: Dry (ok)');
+  });
+
+  it('has the word itself where there is no verb for it', () => {
+    expect(said(entity('person.ann', 'Work'), 'Ann')).toBe('Ann: Work (idle)');
+    expect(said(entity('sensor.washer', 'rinse'), 'Washer')).toBe('Washer: Rinse (idle)');
+    expect(said(binary('battery', 'on'), 'Remote')).toBe('Remote: Low (warn)');
+    // Its state is the time it was pressed.
+    expect(said(entity('button.bell', '2026-12-24T12:00:00+00:00'), 'Bell')).toBe('Bell pressed (idle)');
+  });
+
+  it("has Home Assistant's word in another language", () => {
+    const opts = { language: 'de', formatEntityState: () => 'Offen' };
+    expect(changeText(binary('door', 'on'), 'Tür', opts)).toEqual({ text: 'Tür: Offen', status: 'info' });
   });
 });
