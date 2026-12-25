@@ -60,6 +60,31 @@ describe('the temperature of a room', () => {
     expect(roomTemperature(own.areas[0], own)?.name).toBe('Coop sensor Temperature');
   });
 
+  it('is that of a sensor with a part of the name of the room, where that part is a place', () => {
+    const of = (room: string, device: string) => {
+      const house = smallHouse({ [room]: { [device]: [temperature(12), humidity(60)] } });
+      return roomTemperature(house.areas[0], house) !== undefined;
+    };
+    for (const [room, device] of [
+      ['Chicken coop', 'Coop sensor'],
+      ['Garden shed', 'Shed sensor'],
+      ['Pole barn', 'Barn thermometer'],
+      ['Patio', 'Outdoor sensor'],
+      ['Porch', 'Outside thermometer'],
+      ['Back yard', 'Outdoor sensor'],
+    ])
+      expect([room, device, of(room, device)]).toEqual([room, device, true]);
+    for (const [room, device] of [
+      // Still in something, or somewhere else.
+      ['Chicken coop', 'Coop water'],
+      ['Back yard', 'Shed sensor'],
+      ['Kitchen', 'Outdoor sensor'],
+      ['Boiler room', 'Boiler sensor'],
+      ['Pool house', 'Pool sensor'],
+    ])
+      expect([room, device, of(room, device)]).toEqual([room, device, false]);
+  });
+
   it('is that of the device that was put up for it', () => {
     const house = smallHouse({
       'Boiler room': {

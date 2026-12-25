@@ -137,10 +137,17 @@ export const isTemperature = (thing: Thing): boolean =>
 // By its own name: it says of itself that it is no room.
 const NOT_OF_ROOM =
   /\b(set ?point|target|flow|return|supply|cpu|gpu|chip|device|dew ?point|feels|nozzle|bed temperature|brood|battery|disk|disc|drive|hdd|ssd|nvme|probe|coolant|motor|vorlauf|r(ü|u)cklauf)\b/;
-// By that or by the name of its device: it is outside, or in something. A coop in the yard
-// is not the yard, and in an area called Coop the word is the room's and does not count.
+// By that or by the name of its device: it is outside, or in something.
 const IN_SOMETHING =
-  /\b(outdoor|outside|exterior|au(ß|ss)en\w*|water|fridge|refrigerator|freezer|k(ü|u)hlschrank|gefrier\w*|r(é|e)frig(é|e)rateur|frigo\w*|cong(é|e)lateur|nevera|congelador|pump|pipe|engine|generator|aquarium|fish tank|terrarium|vivarium|pool|hot tub|spa|soil|compost|incubator|oven|stove\w*|cook\w*|kettle|grill|bbq|smoker|backofen|bee ?hives?|hives?|washer|washing machine|dryer|dish ?washer|server|nas|printer|router|modem|gateway|ups|inverter|charger|wallbox|coop|hen ?house|green ?house|gew(ä|a)chshaus|barn|shed|stable|kennel)\b/;
+  /\b(water|fridge|refrigerator|freezer|k(ü|u)hlschrank|gefrier\w*|r(é|e)frig(é|e)rateur|frigo\w*|cong(é|e)lateur|nevera|congelador|pump|pipe|engine|generator|aquarium|fish tank|terrarium|vivarium|pool|hot tub|spa|soil|compost|incubator|oven|stove\w*|cook\w*|kettle|grill|bbq|smoker|backofen|bee ?hives?|hives?|washer|washing machine|dryer|dish ?washer|server|nas|printer|router|modem|gateway|ups|inverter|charger|wallbox)\b/;
+// A coop in the yard is not the yard. In an area called Coop, or Chicken coop, the word is
+// the room's and does not count. Only of these: a Boiler sensor in the Boiler room may well
+// be the one on the boiler, and a Pool sensor in the Pool house floats in the pool.
+const IN_A_HUT = /\b(coop|hen ?house|green ?house|gew(ä|a)chshaus|barn|shed|stable|kennel)\b/g;
+// And on a patio the thermometer is outdoors by right.
+const OUTDOORS = /\b(outdoors?|outside|exterior|au(ß|ss)en\w*)\b/;
+const OUTDOOR_AREA =
+  /\b(outdoors?|outside|exterior|(front|back)? ?(yard|garden)|patio|porch|terrace|deck|balcony|veranda|gazebo|lawn|driveway|garten|terrasse|balkon|hof|jardin)\b/;
 
 // The same for what makes the warmth, as long as it is not the thermostat as well.
 const HEATING = /\b(boiler|furnace|heizkessel|heat ?pump|fireplace)\b/;
@@ -158,6 +165,8 @@ function isInSomething(thing: Thing, house: House): boolean {
   const names = `${sayingsOf(thing).all} ${spoken(device?.name ?? '')}`;
   const says = room ? names.replaceAll(room, ' ') : names;
   if (IN_SOMETHING.test(says.replace(/heat ?pump/g, 'heatpump'))) return true;
+  if (OUTDOORS.test(says) && !OUTDOOR_AREA.test(room)) return true;
+  if ([...says.matchAll(IN_A_HUT)].some(([hut]) => !` ${room} `.includes(` ${hut} `))) return true;
   if (HEATING.test(says) && !device?.things.some((t) => isA(t, 'climate'))) return true;
   // A computer, a robot, a battery and a plug measure themselves.
   if (STORES_POWER.test(thing.platform ?? '')) return true;

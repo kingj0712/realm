@@ -69,13 +69,12 @@ Basement
 
 Outside
   Garden
-    0,0 3x8     Pergola Roof: Blinds
-    3,0 3x4     Front Gate: Button
-    3,4 3x4     My Lawn Mower: Button
-    6,0 3x8     Valves: Table (Back Garden, Front Garden, Orchard, Trees)
-    9,0 3x4     Outside Humidity: Number
-    9,4 3x4     Outside Temperature: Number
-    not checked: Movement Backyard (Status)
+    0,0 3x4     Climate: Readings (Temperature, Humidity)
+    3,0 3x8     Pergola Roof: Blinds
+    0,4 3x4     Front Gate: Button
+    6,0 3x4     My Lawn Mower: Button
+    9,0 3x8     Valves: Table (Back Garden, Front Garden, Orchard, Trees)
+    6,4 3x4     Movement Backyard: Status
 
 Not in a room
   Doors and blinds (only offered)
