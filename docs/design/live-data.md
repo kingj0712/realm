@@ -156,13 +156,28 @@ export const useTodoItems = (entityId: string) => useLive(useMemo(() => todoQuer
 
 ## 5. Proof
 
-Everything but the last point was seen in a container of Home Assistant 2026.12.3, with Realm open inside it, by scripts outside the repo. The storage work has a suite for that (`npm run test:ha`); these belong in it when the two branches meet.
+Seen in a container of Home Assistant 2026.12.3 with Realm open inside it, and kept as tests: `npm run test:ha`, in `tests_ha/live.spec.ts` and, for the last point, `tests_ha/devices.spec.ts`. What the demo integration does not have (a lock with a code, a plug and a list that refuse, sensors with a past) is in `tests_ha/house/`.
 
 - Weather, calendar and to-do against the `demo`, `local_calendar` and `local_todo` integrations. A task ticked in Realm is ticked in Home Assistant, and one added there appears here without a reload.
 - A notification made in Home Assistant appears and can be dismissed. A lock that opens is in the feed with the right words.
 - Statistics: imported with `recorder/import_statistics` for 30 days, then the bars, the map and a 30 day trend compared with the numbers put in, on a day with a clock change as well.
 - The connection cut and restored: nothing empties, nothing doubles.
-- **Every pane on a real device.** The `demo` integration has a lock, covers, climate, fans, a vacuum, media players, lights, valves, an alarm panel and more. Each pane that commands something does it there once, and the entity in Home Assistant is checked, not only the pane. Not done in this step.
+- **Every pane on a real device.** The `demo` integration has a lock, covers, climate, fans, a vacuum, media players, lights, valves, an alarm panel and more. Each pane that commands something does it there once, and the entity in Home Assistant is checked, not only the pane. The harness of `tests/panes.spec.ts` measures the same devices at five sizes and on a phone.
+
+What a kind without a pane of its own gets:
+
+| Kind | Button pane | Toggle pane | Value or Status pane |
+| --- | --- | --- | --- |
+| Siren, remote | On or off, and a button for the other | The lamp switches it | On or off |
+| Humidifier, water heater | The same, with the reading and the target. Neither can be set | The lamp switches it | The mode, without the numbers |
+| Lawn mower | Mow, pause, dock | Its word, nothing to press | Its word |
+| Valve | Open, stop, close, and how far it is open. The position cannot be set | The lamp opens and closes it | Open or closed |
+| Alarm panel | Arm away, arm home, disarm, with the code. Night and vacation cannot be armed | Its word, nothing to press | Its word |
+| Update | Both versions and Install, which asks, then how much is done | Its word, nothing to press | Its word |
+| Select, number, text, date, time | What it is set to, nothing to press | The same | The same. A number has its trend in a Value pane |
+| Button, scene | Run, and when it last ran | "No data" until the first press, then the moment of the last one | The same |
+| Script | Run and Stop | The lamp runs and stops it | On or off |
+| Notify, event | "No data" until something happens, then the moment of the last time | The same | The same |
 
 ## 6. Not in this step
 
@@ -192,3 +207,11 @@ Found when the parts were put together on real data, and good to know for the ne
 - **Keep the place with an empty block**, `<div className="day-bars chart-first" />`. Without one a long number beside a chart is 44px until the answer comes and 32 from then on.
 - **Several screens at the same moment** wait for each other in the database of Home Assistant: one page of 26 live panes had everything 0.35 s after it asked, three pages opened together 4 to 6 s. What is shown meanwhile matters.
 - **The first hours of a day are no day.** They count in the total and can be the high, but not in the low or the average.
+
+Found with real devices, and good to know for the next pane that commands something:
+
+- **Ask the features, every time.** Two of the demo's five vacuums cannot start and had a Clean button. `supports`, `canSwitch`, `coverCan` and `mediaCan` know, and an entity that sends 0 can do nothing.
+- **On is not "anything but off".** A lock that is locked and a valve that is closed do not say off (`isOn`), and a mower in its dock is neither.
+- **An attribute that is missing is not zero.** A player with a length and no position does not stand at 0:00, and a light that shows a color has no temperature of white.
+- **A refusal can be a key** (`invalid_code`), with its text in Home Assistant (`src/hass/refusal.ts`). And `hass.callService` shows a message of its own unless its fifth argument is `false`.
+- **Its words are not always the ones of our demo**, and the size of a word hangs on the longest one: "Returning to dock" made every robot small.
