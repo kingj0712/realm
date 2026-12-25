@@ -176,7 +176,7 @@ describe('a Button pane', () => {
 
   it('says from which version to which', () => {
     const { text, set } = mount(<ButtonTile entityId={update.entity_id} />, [update]);
-    expect(text('.stats')).toBe('Installed1.0.0Latest1.0.1');
+    expect(text('.stats')).toBe('Latest1.0.1Installed1.0.0');
     set(update.entity_id, { state: 'off', attributes: { ...update.attributes, installed_version: '1.0.1' } });
     expect(text('.stats')).toBe('Installed1.0.1');
   });
@@ -238,6 +238,12 @@ describe('numbers and texts', () => {
     // Set by something that does not care about the step.
     expect(shown(entity('number.level', '22.25', { step: 1 }))).toBe('22.25');
     expect(shown(entity('zone.home', '2'))).toBe('2');
+  });
+
+  it('writes the moment of the last press like any other moment', () => {
+    for (const id of ['button.push', 'scene.movie_night', 'event.doorbell', 'notify.phone']) {
+      expect(shown(entity(id, new Date(NOW - 3_600_000).toISOString())), id).toBe('19:47');
+    }
   });
 
   it('keeps a password to itself, also one of digits', () => {
@@ -338,6 +344,13 @@ describe('MediaPlayerTile', () => {
     const fixed = entity('media_player.tv', 'playing', { ...song, supported_features: 1 + 16384 });
     const window = details(mount(<MediaPlayerTile entityId={fixed.entity_id} />, [fixed]));
     expect(window.textContent).not.toContain('Volume');
+  });
+
+  it('has no lamp in a short pane when there is nothing to press', () => {
+    const browse = entity('media_player.browse', 'playing', { supported_features: 4325376 });
+    const pane = mount(<MediaPlayerTile entityId={browse.entity_id} />, [browse], S);
+    expect(pane.q('.lamp')).toBeNull();
+    expect(pane.glyph()).not.toBe('');
   });
 
   it('gives its one word the room of the record in half a phone', () => {

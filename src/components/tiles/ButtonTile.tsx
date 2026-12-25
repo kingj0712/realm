@@ -122,7 +122,8 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   // 'unknown' is a button nobody has pressed yet, not one that is broken.
   const missing = pressOnly && display.missing?.kind === 'no-data' ? null : display.missing;
   const live = missing ? null : entity;
-  const date = useDateWord(live);
+  // The moment of the last press is in the line under it.
+  const date = useDateWord(pressOnly ? null : live);
 
   const domain = domainOf(entityId);
   const describe = (state: string): { text: string; status: TileStatus } => {

@@ -22,9 +22,10 @@ const FIGURES: Record<string, ReadonlyArray<[label: string, attribute: string]>>
     ['Target', 'humidity'],
   ],
 };
+// The one that is offered first: half a phone has room for one of them.
 const VERSIONS: ReadonlyArray<[label: string, attribute: string]> = [
-  ['Installed', 'installed_version'],
   ['Latest', 'latest_version'],
+  ['Installed', 'installed_version'],
 ];
 
 export function factsOf(entity: HassEntity, locale?: FormatLocale): Stat[] {
@@ -32,7 +33,7 @@ export function factsOf(entity: HassEntity, locale?: FormatLocale): Stat[] {
   const domain = id.slice(0, id.indexOf('.'));
   if (domain === 'update') {
     // Up to date, the two are the same.
-    return VERSIONS.slice(0, state === 'on' ? 2 : 1).flatMap(([label, name]) =>
+    return VERSIONS.slice(state === 'on' ? 0 : 1).flatMap(([label, name]) =>
       typeof a[name] === 'string' && a[name] !== '' ? [{ label, value: a[name] }] : [],
     );
   }
