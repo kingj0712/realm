@@ -382,6 +382,49 @@ describe('a template in a real house', () => {
     expect(items.some((i) => i.type === 'DonutTile')).toBe(false);
   });
 
+  it('leaves what somebody made on the same page alone', () => {
+    const samples = SAMPLE_LAYOUTS.find((t) => t.id === 'smart-home')!.build();
+    const mine = [
+      { type: 'ValueTile', props: { entityId: 'sensor.study_climate_temperature', label: 'By my desk' } },
+      { type: 'ButtonTile', props: { entityId: 'lock.front_door_lock', buttonText: 'Let me in' } },
+      { type: 'SomethingOld', props: { what: 'nobody knows' } },
+      { type: 'ToggleTile', props: { entityId: 'light.floor_lamp', label: 'The good lamp' } },
+    ].map(({ type, props }, i): LayoutItem => ({ id: `mine ${i}`, type, x: i * 3, y: 2, w: 3, h: 5, props }));
+    const add = (y: number, id: string) => ({
+      id,
+      type: 'HeaderTile',
+      x: 0,
+      y,
+      w: 12,
+      h: 2,
+      props: { text: 'Mine' },
+    });
+    // One section of their own, one with two samples in it that find nothing.
+    const gone = [0, 3].map((x): LayoutItem => ({
+      id: `gone ${x}`,
+      type: 'BeehiveTile',
+      x,
+      y: 7,
+      w: 3,
+      h: 4,
+      props: { weightEntityId: 'sensor.beehive_weight' },
+    }));
+    const own = [add(0, 'own'), ...mine, ...gone];
+    const items = [...own, ...samples.map((item) => ({ ...item, y: item.y + 11 }))];
+    const { items: out, total } = fitTemplate(items, recorded, {
+      isMine: (item) => item.id.startsWith('mine'),
+    });
+    for (const pane of mine) expect(out).toContainEqual(pane);
+    expect(out.some((item) => item.id.startsWith('gone'))).toBe(false);
+    expect(total).toBe(samples.filter((i) => !isSectionHeader(i)).length + gone.length);
+    // Rows that got empty close, and what somebody has is not used a second time.
+    const next = Math.min(...out.filter((item) => item.y > 2).map((item) => item.y));
+    expect(next).toBe(7);
+    const { items: filled } = fitTemplate(items, large, { isMine: (item) => item.id.startsWith('mine') });
+    const lamps = filled.filter((item) => findEntityIds(item.props).includes('light.floor_lamp'));
+    expect(lamps.map((item) => item.id)).toEqual(['mine 3']);
+  });
+
   it('gives the demo its template back', () => {
     const source = SAMPLE_LAYOUTS.find((t) => t.id === 'smart-home')!.build();
     const { items, found, total } = fitTemplate(source, sampleHouse());

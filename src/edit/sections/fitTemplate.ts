@@ -10,6 +10,7 @@ import type { Look, Props } from '../looks/types';
 import { findEntityIds } from '../entityRemap';
 import { isSectionHeader, sectionsOf } from '../../layout/sections';
 import { SIZE, type LayoutItem, type SizeClass } from '../types';
+import { closeRows } from '../canvas/sections';
 import { houseMeter } from './buildHome';
 import { isPartOfMachine } from './buildSection';
 import { packSection } from './pack';
@@ -21,6 +22,11 @@ export interface Fitted {
   // notifications) count as found.
   found: number;
   total: number;
+}
+
+interface FitOptions {
+  sample?: House;
+  isMine?: (item: LayoutItem) => boolean;
 }
 
 export const wordsOf = (text: string): Set<string> =>
@@ -214,14 +220,18 @@ const isOwnSetup = ({ type, props }: LayoutItem): boolean =>
   (type === 'WeatherRadarTile' && !props.iframeUrl) || (type === 'WeeklyDigestTile' && !props.url);
 
 // `sample` is the house the template is about.
+//
+// `isMine`: a page of samples can have panes of somebody's own in it by now. Those stay as
+// they are, where they are, and what they are about is not used a second time.
 export function fitTemplate(
   items: readonly LayoutItem[],
   house: House,
-  sample: House = sampleHouse(),
+  { sample = sampleHouse(), isMine = () => false }: FitOptions = {},
 ): Fitted {
-  const panes = items.filter((item) => !isSectionHeader(item));
+  const mine = new Set(items.filter((item) => !isSectionHeader(item) && isMine(item)));
+  const panes = items.filter((item) => !isSectionHeader(item) && !mine.has(item));
   const fitted = new Map<string, Props>();
-  const used = new Set<string>();
+  const used = new Set([...mine].flatMap((item) => findEntityIds(item.props)));
 
   // Every pane with every thing it could be about, and then the best pair first. In the
   // order of the template the first pane would take the thermometer that another one is
@@ -261,35 +271,43 @@ export function fitTemplate(
   let y = 0;
   const out = sectionsOf(items).flatMap((section) => {
     const own = section.items.filter((item) => !isSectionHeader(item));
-    const left = own.filter((item) => fitted.has(item.id));
-    if (left.length === 0) return [];
-    const withProps = left.map((item) => ({ ...item, props: fitted.get(item.id)! }));
+    const left = own.filter((item) => fitted.has(item.id) || mine.has(item));
+    if (left.length === 0 && own.length > 0) return [];
+    const now = left.map((item) => (mine.has(item) ? item : { ...item, props: fitted.get(item.id)! }));
     const header = section.items.filter((item) => isSectionHeader(item)).slice(0, 1);
-    const top = header.reduce((h, item) => h + item.h, 0);
-    // A section that is still complete stays the way it was made.
+    const all = [...header, ...now].map((item) => ({ ...item, y: item.y - section.top }));
+    const gone = own
+      .filter((item) => !left.includes(item))
+      .map((item) => ({ ...item, y: item.y - section.top }));
+    // A section that is still complete stays the way it was made, and one with a pane of
+    // somebody's own only closes the rows that got empty.
     const placed =
-      left.length === own.length
-        ? withProps.map((item) => ({ ...item, y: item.y - section.top }))
-        : repacked(withProps).map((item) => ({ ...item, y: item.y + top }));
+      gone.length === 0 ? all : left.some((item) => mine.has(item)) ? closeRows(all, gone) : packed(all);
     const at = y;
-    const all = [...header.map((item) => ({ ...item, y: 0 })), ...placed];
-    y += Math.max(...all.map((item) => item.y + item.h));
-    return all.map((item) => ({ ...item, y: item.y + at }));
+    y += Math.max(...placed.map((item) => item.y + item.h));
+    return placed.map((item) => ({ ...item, y: item.y + at }));
   });
   return { items: out, found: fitted.size, total: panes.length };
 }
 
-// The size the template gave it first, then what its look is good at.
-function repacked(items: readonly LayoutItem[]): LayoutItem[] {
-  const packed = packSection(
-    items.map(({ type, props, w, h }) => {
+// What is left of a section, closed again: the size the template gave a pane first, then
+// what its look is good at.
+function packed(items: readonly LayoutItem[]): LayoutItem[] {
+  const header = items.filter((item) => isSectionHeader(item));
+  const panes = items.filter((item) => !isSectionHeader(item));
+  const top = header.reduce((h, item) => h + item.h, 0);
+  const { panes: places } = packSection(
+    panes.map(({ type, props, w, h }) => {
       const own = (Object.keys(SIZE) as SizeClass[]).find((size) => SIZE[size].w === w && SIZE[size].h === h);
       const sizes = sizesOf(lookOfType(type)!, props);
       return { sizes: own ? [own, ...sizes.filter((size) => size !== own)] : sizes };
     }),
   );
-  return items.map((item, i) => {
-    const { x, y, w, h } = packed.panes[i];
-    return { ...item, x, y, w, h };
-  });
+  return [
+    ...header.map((item) => ({ ...item, y: 0 })),
+    ...panes.map((item, i) => {
+      const { x, y, w, h } = places[i];
+      return { ...item, x, y: y + top, w, h };
+    }),
+  ];
 }
