@@ -92,7 +92,7 @@ describe('a command on its way', () => {
     const { tracker, toasts } = setup(calls);
     tracker.send(switchCommand(LIGHT, true));
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(tracker.get()).toEqual({ phase: 'failed', reason: 'No response' });
+    expect(tracker.get()).toEqual({ phase: 'failed', reason: 'No response', failed: 'Turning on' });
     expect(toasts).toHaveLength(1);
     expect(toasts[0]).toMatchObject({ kind: 'error', title: 'Hall', detail: 'Turning on: No response' });
     await vi.advanceTimersByTimeAsync(10_000);
@@ -118,13 +118,17 @@ describe('a command on its way', () => {
     const { tracker, toasts } = setup(refuse);
     tracker.send(switchCommand(LIGHT, true));
     await vi.advanceTimersByTimeAsync(0);
-    expect(tracker.get()).toEqual({ phase: 'failed', reason: 'Service not found' });
+    expect(tracker.get()).toEqual({
+      phase: 'failed',
+      reason: 'Service not found',
+      failed: 'Turning on',
+    });
     expect(toasts[0].detail).toBe('Turning on: Service not found');
   });
 
   it('says Sent for a scene, which never reports anything', async () => {
     const { tracker } = setup(() => {}, entity('scene.movie', 'unknown'));
-    tracker.send({ domain: 'scene', service: 'turn_on' });
+    tracker.send({ domain: 'scene', service: 'turn_on', says: 'Setting the scene' });
     await vi.advanceTimersByTimeAsync(0);
     expect(tracker.get().phase).toBe('delivered');
     await vi.advanceTimersByTimeAsync(2000);
@@ -182,6 +186,7 @@ describe('more than one thing at a time', () => {
     domain: 'climate',
     service: 'set_fan_mode',
     topic: 'fan',
+    what: `Fan ${mode}`,
     value: mode,
     done: (e: HassEntity) => e.attributes.fan_mode === mode,
   });
@@ -216,7 +221,7 @@ describe('more than one thing at a time', () => {
     answers[0]({ message: 'Setpoint out of range' });
     await vi.advanceTimersByTimeAsync(0);
     expect(tracker.get().reason).toBe('Setpoint out of range');
-    expect(toasts.map((t) => t.detail)).toEqual(['Setpoint out of range']);
+    expect(toasts.map((t) => t.detail)).toEqual(['Target 72\u00b0: Setpoint out of range']);
     expect(askedText(tracker.get(), 'mode')).toBe('off');
   });
 

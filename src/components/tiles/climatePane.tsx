@@ -32,12 +32,14 @@ import {
 import { stateText } from '../../format/stateText';
 import { formatNumber } from '../../format/value';
 import { paneSizeFor, type PaneBox } from '../../layout/paneSize';
-import { cellOf } from '../pane/fit';
+import { COL_GAP, LEAD_MIN, cellOf, footRows } from '../pane/fit';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
 import {
+  Button,
   ContextLine,
   Hero,
+  PLOT_MIN,
   Segmented,
   StateHistory,
   StateWord,
@@ -46,6 +48,7 @@ import {
   TrendSlot,
   askedNumber,
   askedText,
+  buttonsWidth,
   dayStats,
   hasStateHistory,
   hasTrend,
@@ -59,6 +62,7 @@ import {
   usePaneValue,
   useRoomBeside,
   useRoomFor,
+  useRoomInRow,
   useSetpoint,
   useStateWindow,
   useTouchPx,
@@ -99,8 +103,11 @@ const rowsPx = (n: number, touch: number) => (n === 0 ? 0 : 16 + n * touch + (to
 // one of two cells.
 function controlsPx(box: PaneBox): number {
   const { cls } = paneSizeFor(box.w, box.h);
+  if (cls === 'W') return box.w - 24 - LEAD_MIN - COL_GAP;
   return cls === 'L' ? LEAD_L : cls === 'XL' ? cellOf(box) : box.w - 24;
 }
+// Two buttons, the number between them, and the gaps.
+const stepperWidth = (touch: number) => 2 * (touch > 32 ? 40 : 32) + 16 + 56;
 
 const GLYPHS = { heat: mdiFire, cool: mdiSnowflake } as const;
 // The one place a mode has a color (spec 6.1): amber for heat, sky for cool.
@@ -188,28 +195,33 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   const changed = wordy ? display.entity : null;
   const modes = useStateWindow(changed?.entity_id ?? '');
   const { line: since } = useHeld(changed, modes, locale);
+  const stepperPx = stepperWidth(touch);
   // MODE HEAT and FAN CIRCULATE side by side; two steppers of a range too.
-  const halves = usePaneValue((box) => controlsPx(box) >= 272);
-  // Where there is no room for the two steppers of a range the line has the numbers,
-  // and the details the steppers. One of the two alone would not say which it is.
+  const halves = usePaneValue(
+    (box) => controlsPx(box) >= Math.max(272, cls === 'W' ? 2 * stepperPx + 16 : 0),
+  );
+  // Where there is no room for the two steppers of a range, one button has both
+  // numbers and opens the details, where the steppers are. One of the two alone would
+  // not say which it is, and in one row the plus of the heating lay on the minus of the
+  // cooling.
   const roomForBoth = useRoomFor(0, 2);
-  const split = cls !== 'S' && (halves || roomForBoth);
-  const keeps =
-    !split && c.range
-      ? `, ${degrees('target', c.range.low, c.step, c.range.high)} to ${degrees('target', c.range.high, c.step)}\u00b0`
-      : '';
+  const split = cls !== 'S' && (halves || (cls !== 'W' && roomForBoth));
+  const both = c.range && {
+    low: degrees('target', askedLow ?? c.range.low, c.step, c.range.high),
+    high: degrees('target', askedHigh ?? c.range.high, c.step),
+  };
+  const rangeText = both ? `Heat ${both.low}, cool ${both.high}` : '';
   const doing = showAction ? climateLine(c, (v) => degrees('gap', v, c.current, c.target)) : word;
   // The hero has said the mode.
-  const line = !wordy
-    ? `${doing}${keeps}`
-    : [c.action && showAction && c.mode !== 'off' ? doing : since, keeps.slice(2)].filter(Boolean).join(', ');
-  // Two buttons, the number between them, and the gaps.
-  const stepperPx = 2 * (touch > 32 ? 40 : 32) + 16 + 56;
+  const line = !wordy ? doing : c.action && showAction && c.mode !== 'off' ? doing : since;
   // The glyph in front of the line is as wide as three digits.
-  const beside = useRoomBeside(hero, 0, stepperPx, `${line}000`);
+  const beside = useRoomBeside(hero, 0, both ? buttonsWidth([rangeText]) : stepperPx, `${line}000`);
   // Where the buttons have taken the line's place, it moves up beside the number.
   const lineBeside = useRoomBeside(hero, 0, line.length * 6 + 18);
   const roomForScale = useRoomFor(32, 1);
+  const roomForPlot = useRoomInRow(PLOT_MIN, stepperPx);
+  // Rows of controls that stand under each other in this pane.
+  const down = usePaneValue((box) => footRows(box, 3, touch));
   const hasMode = showMode && c.modes.length > 1;
   const hasFan = showFan && c.fanModes.length > 1;
   // What stands under the dial at T: mode and fan, and the two steppers of a range.
@@ -234,19 +246,25 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   );
   const stepper = settable && stepperOf('target', single, roomText == null ? undefined : targetText);
   // The lower one of the two first: left, or on top.
-  const both =
-    c.range &&
-    [
-      { name: 'heat to', setpoint: low },
-      { name: 'cool to', setpoint: high },
-    ].map(({ name, setpoint }) => stepperOf(name, setpoint, degrees('target', setpoint.value, c.step)));
-  const setters: ReactNode[] = both
-    ? !split
-      ? []
+  const steppers = [
+    { name: 'heat to', setpoint: low },
+    { name: 'cool to', setpoint: high },
+  ].map(({ name, setpoint }) => stepperOf(name, setpoint, degrees('target', setpoint.value, c.step)));
+  const setters: ReactNode[] = !both
+    ? [stepper]
+    : !split
+      ? [
+          <Button
+            label={rangeText}
+            name={`${friendly}, heat to ${both.low}, cool to ${both.high}, change`}
+            asked={askedLow != null}
+            pending={pending}
+            onPress={() => setOpen(true)}
+          />,
+        ]
       : halves
-        ? [<div className="climate-range">{both}</div>]
-        : [...both].reverse()
-    : [stepper];
+        ? [<div className="climate-range">{steppers}</div>]
+        : [...steppers].reverse();
 
   const choice = (
     topic: 'mode' | 'fan' | 'preset',
@@ -284,7 +302,7 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
 
   // ---- what stands beside or over them ----
   const reading = sensor && readingOf(sensor, env);
-  const trend = reading && hasTrend(points) && (
+  const trend = reading && hasTrend(points) && roomForPlot && (
     <TrendSlot
       points={points}
       buckets={BUCKETS}
@@ -303,18 +321,16 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
   const wide = cls === 'L' || cls === 'XL';
   const tall = wide || cls === 'T';
   const dialed = !trend && known && tall && size >= DIAL_LEAST;
-  const tight = cls === 'S' && !beside && settable;
+  const tight = cls === 'S' && !beside && (settable || both != null);
 
   let rows: ReactNode[];
-  if (cls === 'S')
-    rows = [c.range ? null : stepper]; // two setpoints are in the details
-  else if (cls === 'W') rows = [setters[0]];
+  if (cls === 'S' || cls === 'W') rows = [setters[0]];
   else
     rows = [...(dialed && settable ? [] : setters), ...pair, wide && !trend && showPreset ? preset() : null];
   const footer = rows.filter(Boolean);
 
   let flex: ReactNode = trend || undefined;
-  if (!trend && cls === 'W' && !c.range) {
+  if (!trend && cls === 'W' && !c.range && (modeHere || roomForPlot)) {
     flex = <div className="flex-control">{modeHere || <ClimateScale climate={c} format={plain} />}</div>;
   }
   if (dialed) {
@@ -330,6 +346,28 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
     );
   } else if (!trend && known && (tall || (cls === 'M' && footer.length < 2 && roomForScale))) {
     flex = <ClimateScale climate={c} format={plain} />;
+  }
+
+  // With a finger one row of controls stands under the hero of an L pane, and the other
+  // column has a scale and 150px of nothing. The rows that did not fit go there.
+  const spare =
+    footer.length > down
+      ? [...(down < setters.length + 1 ? [modeHere, fanHere] : []), showPreset && preset()]
+      : [];
+  const spill = cls === 'L' && flex && !dialed ? spare.filter(Boolean).slice(0, trend ? 1 : 2) : [];
+  if (spill.length > 0) {
+    flex = (
+      <div className={`climate-side${both ? '' : ' climate-side--even'}`}>
+        {flex}
+        <div className="climate-side__rows" onClick={(e) => e.stopPropagation()}>
+          {spill.map((row, i) => (
+            <div key={i} className="tile__foot-row">
+              {row}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   // Nothing to set and nothing to read: when it ran is what there is to show.
@@ -405,12 +443,17 @@ export const ClimatePane: FC<ClimatePaneProps> = ({
           entityId={entityId}
           title={friendly}
           pill={c.action ? actionWord(c.action) : word}
+          command={command}
           onClose={() => setOpen(false)}
           controls={
             <>
               <Stats items={figures(c, roomText)} as="cells" />
               {stepper && <Named name="Target">{stepper}</Named>}
-              {both && <Named name="Heat to, cool to">{<div className="climate-range">{both}</div>}</Named>}
+              {both && (
+                <Named name="Heat to, cool to">
+                  <div className="climate-range">{steppers}</div>
+                </Named>
+              )}
               {mode(true)}
               {fan(true)}
               {preset(true)}

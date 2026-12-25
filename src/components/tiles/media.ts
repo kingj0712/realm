@@ -93,7 +93,9 @@ export const SEEK = 'seek';
 export const VOLUME = 'volume';
 export const SOURCE = 'source';
 
-const media = (service: string, topic: string, rest: Partial<CommandSpec> = {}): CommandSpec => ({
+type MediaCall = Omit<CommandSpec, 'domain' | 'service' | 'topic' | 'says' | 'what'> &
+  ({ says: string } | { what: string });
+const media = (service: string, topic: string, rest: MediaCall): CommandSpec => ({
   domain: 'media_player',
   service,
   topic,
@@ -111,17 +113,24 @@ export function playVerb(entity: HassEntity): PlayVerb | null {
   return mediaCan(entity, 'pause') ? 'pause' : mediaCan(entity, 'stop') ? 'stop' : null;
 }
 
+const SAYS: Record<PlayVerb, string> = { play: 'Starting', pause: 'Pausing', stop: 'Stopping' };
 export const playCommand = (verb: PlayVerb): CommandSpec =>
-  media(`media_${verb}`, PLAY, { done: (e) => isPlaying(e.state) === (verb === 'play') });
+  media(`media_${verb}`, PLAY, {
+    says: SAYS[verb],
+    done: (e) => isPlaying(e.state) === (verb === 'play'),
+  });
 
 // These two change what is playing, or start it over. Nothing says for sure that it
 // has happened, so the pane says Sent.
 export const skipCommand = (forward: boolean): CommandSpec =>
-  media(forward ? 'media_next_track' : 'media_previous_track', 'skip');
+  media(forward ? 'media_next_track' : 'media_previous_track', 'skip', {
+    says: forward ? 'Next track' : 'Previous track',
+  });
 
 export const seekCommand = (seconds: number): CommandSpec =>
   media('media_seek', SEEK, {
     data: { seek_position: seconds },
+    what: `Position ${clockTime(seconds)}`,
     value: seconds,
     done: (e) => {
       const at = num(e.attributes.media_position);
@@ -133,6 +142,7 @@ export const seekCommand = (seconds: number): CommandSpec =>
 export const volumeCommand = (percent: number): CommandSpec =>
   media('volume_set', VOLUME, {
     data: { volume_level: percent / 100 },
+    what: `Volume ${percent}%`,
     value: percent,
     done: (e) => Math.abs((num(e.attributes.volume_level) ?? -1) * 100 - percent) <= 2,
     reads: (e) => e.attributes.volume_level,
@@ -141,12 +151,14 @@ export const volumeCommand = (percent: number): CommandSpec =>
 export const muteCommand = (mute: boolean): CommandSpec =>
   media('volume_mute', 'mute', {
     data: { is_volume_muted: mute },
+    says: mute ? 'Muting' : 'Sound on',
     done: (e) => (e.attributes.is_volume_muted === true) === mute,
   });
 
 export const sourceCommand = (source: string): CommandSpec =>
   media('select_source', SOURCE, {
     data: { source },
+    what: `Source ${source}`,
     value: source,
     done: (e) => e.attributes.source === source,
   });

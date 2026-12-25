@@ -29,7 +29,18 @@ export type CommandPhase =
   | 'delivered' // a scene or a script took the call. It never reports anything
   | 'failed'; // refused, or no answer
 
-export interface CommandSpec {
+export type CommandSpec = CommandCall & CommandWords;
+
+// Every request has words. A failure without them says "Living Room: No response" about a
+// light, a thermostat and a speaker, and offers to send it again, whatever it was.
+type CommandWords =
+  // Shown under the hero until the device has done it: "Turning on", "Opening".
+  | { says: string; what?: undefined }
+  // For one whose control shows what is asked for by itself, a slider or a setpoint.
+  // Only a failure says it: "Brightness 71%".
+  | { says?: undefined; what: string };
+
+interface CommandCall {
   domain: string;
   service: string;
   data?: Record<string, unknown>;
@@ -39,9 +50,6 @@ export interface CommandSpec {
   // The other topics it settles as well. A light that is turned off will never
   // report the color it was asked for a second ago.
   replaces?: 'all' | readonly string[];
-  // The request in words, shown under the hero until the device has done it:
-  // "Turning on", "Opening".
-  says?: string;
   // The value asked for, for a slider, a stepper or a set of options.
   value?: number | string;
   // Has the device done it? `before` is the entity as it was when this was sent.
@@ -69,8 +77,9 @@ export interface CommandView {
   readonly phase: CommandPhase;
   // Set while that request is out (asked, pending).
   readonly says?: string;
-  // Set while failed: one line.
+  // Set while failed: one line, and what it was about.
   readonly reason?: string;
+  readonly failed?: string;
   // Everything that is out, for the controls. Read it with the three below: a
   // control has to know its own request from the others.
   readonly requests?: readonly CommandRequest[];
@@ -88,6 +97,11 @@ export function askedText(command: CommandView, topic: string): string | undefin
   const value = requestOn(command, topic)?.value;
   return typeof value === 'string' ? value : undefined;
 }
+// Is it out at all? With a `value`, only that one. A button says so from the first frame.
+export const isAsked = (command: CommandView, topic: string, value?: number | string): boolean => {
+  const request = requestOn(command, topic);
+  return request != null && (value === undefined || request.value === value);
+};
 // Has it been out for longer than a second? With a `value`, only that one: which of
 // two buttons is waiting.
 export function isPending(command: CommandView, topic: string, value?: number | string): boolean {
@@ -261,7 +275,7 @@ export class CommandTracker {
     flight.offToast = pushToast({
       kind: 'error',
       title: typeof name === 'string' ? name : this.entityId,
-      detail: spec.says ? `${spec.says}: ${reason}` : reason,
+      detail: `${spec.says ?? spec.what}: ${reason}`,
       action: spec.retry === false ? undefined : { label: 'Retry', run: () => this.send(spec) },
       durationMs: TOAST_MS,
     });
@@ -323,7 +337,10 @@ export class CommandTracker {
       this.view = {
         phase: latest.phase,
         ...(out.includes(latest) && latest.spec.says != null && { says: latest.spec.says }),
-        ...(latest.reason != null && { reason: latest.reason }),
+        ...(latest.reason != null && {
+          reason: latest.reason,
+          failed: latest.spec.says ?? latest.spec.what,
+        }),
         ...(out.length > 0 && {
           requests: out.map(({ topic, spec, phase }) => ({
             topic,

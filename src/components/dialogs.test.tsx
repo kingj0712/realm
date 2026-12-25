@@ -83,7 +83,8 @@ describe('a window', () => {
     unlock.focus();
     fireEvent.click(unlock);
     expect(dialogs()).toHaveLength(2);
-    expect(document.activeElement?.textContent).toBe('Confirm');
+    // Not on the button that says yes.
+    expect(document.activeElement?.textContent).toBe('Cancel');
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(dialogs()).toHaveLength(1);
     expect(document.activeElement).toBe(unlock);

@@ -13,6 +13,7 @@ import {
   Annunciator,
   Button,
   ContextLine,
+  DAYS_MIN,
   Meter,
   Segmented,
   StateWord,
@@ -21,6 +22,7 @@ import {
   askedText,
   attrText,
   buttonsWidth,
+  isAsked,
   isPending,
   isRestState,
   useCommand,
@@ -29,6 +31,7 @@ import {
   usePaneValue,
   useRoomBeside,
   useRoomFor,
+  useRoomInRow,
   useStateStory,
   type Stat,
 } from '../pane';
@@ -91,6 +94,9 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon, battery
   const line = short && battery != null && !trouble ? `Battery ${battery}%, ${lower(since)}` : since;
   const beside = useRoomBeside({ words }, lead, buttonsWidth([actions[0]?.label ?? '']), line);
 
+  // Beside two buttons there is no room for three days on a small laptop.
+  const roomForDays = useRoomInRow(DAYS_MIN, buttonsWidth(actions.map((action) => action.label)));
+
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (!entity) return <MissingTile label={friendly} icon={icon} state={display.missing!} />;
 
@@ -104,6 +110,7 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon, battery
       key={action.label}
       label={action.label}
       name={`${action.label}, ${friendly}`}
+      asked={isAsked(command, action.spec.topic!, action.spec.value)}
       pending={isPending(command, action.spec.topic!, action.spec.value)}
       onPress={() => send(action)}
     />
@@ -198,7 +205,7 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon, battery
             />
           ) : undefined
         }
-        flex={cls === 'M' || (cls === 'T' && !graphic) ? undefined : story.flex}
+        flex={cls === 'M' || (cls === 'T' && !graphic) || !roomForDays ? undefined : story.flex}
         attrs={cls === 'W' ? undefined : figures}
         footer={footer.length > 0 ? footer : undefined}
       />
@@ -207,6 +214,7 @@ export const VacuumTile: FC<VacuumTileProps> = ({ entityId, label, icon, battery
           entityId={entityId}
           title={friendly}
           pill={describe(state)}
+          command={command}
           onClose={() => setOpen(false)}
           controls={
             <>

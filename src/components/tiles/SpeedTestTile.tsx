@@ -128,6 +128,7 @@ export const SpeedTestTile: FC<SpeedTestTileProps> = ({
     service &&
     command.send({
       ...service,
+      what: RUN,
       timeoutMs: TEST_TIMEOUT_MS,
       // Done is a new result, not the press. An entity that has never reported
       // one may never do, so there the pane only says Sent.

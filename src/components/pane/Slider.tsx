@@ -1,7 +1,16 @@
-import { useRef, useState, type FC, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FC,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import { mdiMinus, mdiPlus } from '@mdi/js';
 import { Icon } from '../Icon';
-import { clampToStep, readGesture, shareOf, valueAt } from './sliderMath';
+import { ReadoutContext } from './readout';
+import { clampToStep, isLetGo, readGesture, shareOf, valueAt } from './sliderMath';
 
 interface SliderProps {
   // What it sets: Brightness, Position.
@@ -18,7 +27,10 @@ interface SliderProps {
   // One press of an arrow key or of the buttons at the ends. A twentieth of the
   // range, unless the step is bigger.
   nudge?: number;
-  // The value in words, for a screen reader: "50%".
+  // Printed in front of the track: for a slider that does not set the pane's hero
+  // (Volume under a title), or that stands among others.
+  name?: string;
+  // The value in words: "50%". Read out, and printed beside its name in the details.
   format: (value: number) => string;
   // Called on release, never while it moves.
   onCommit: (value: number) => void;
@@ -52,6 +64,9 @@ const KEY_STEPS: Record<string, number> = {
 //   the other direction to the page.
 // - On a touch screen there is a button at each end for single steps, where the
 //   slider is wide enough. They are in the DOM always and CSS shows them.
+// - A thumb scrolls in an arc, and its first few px can be sideways. So a finger, or a
+//   mouse, that leaves the row takes the handle back to where it was: let go out there
+//   and nothing is sent. Escape does the same.
 export const Slider: FC<SliderProps> = ({
   label,
   value,
@@ -60,6 +75,7 @@ export const Slider: FC<SliderProps> = ({
   max = 100,
   step = 1,
   nudge = Math.max(step, clampToStep((max - min) / 20, 0, max - min, step)),
+  name,
   format,
   onCommit,
   onDraft,
@@ -76,6 +92,9 @@ export const Slider: FC<SliderProps> = ({
 
   const shown = draft ?? requested ?? value;
   const asked = shown !== value;
+  const tell = useContext(ReadoutContext);
+  const text = format(shown);
+  useLayoutEffect(() => tell?.({ text, asked }), [tell, text, asked]);
 
   const follow = (next: number | null) => {
     latest.current = next;
@@ -114,7 +133,7 @@ export const Slider: FC<SliderProps> = ({
       if (gesture !== 'slide') return;
       d.sliding = true;
     }
-    follow(at(e.clientX - d.grip));
+    follow(isLetGo(e.clientY - d.y) ? null : at(e.clientX - d.grip));
   };
   const up = (e: PointerEvent) => {
     if (drag.current?.id !== e.pointerId) return;
@@ -131,6 +150,14 @@ export const Slider: FC<SliderProps> = ({
   const by = (steps: number) => clampToStep(shown + steps * nudge, min, max, step);
   const key = (e: KeyboardEvent) => {
     if (disabled) return;
+    if (e.key === 'Escape' && latest.current != null) {
+      // Not the window around it as well.
+      e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
+      drag.current = null;
+      follow(null);
+      return;
+    }
     const next =
       e.key === 'Home' ? min : e.key === 'End' ? max : KEY_STEPS[e.key] ? by(KEY_STEPS[e.key]) : null;
     if (next == null) return;
@@ -176,6 +203,11 @@ export const Slider: FC<SliderProps> = ({
       }
       onClick={(e) => e.stopPropagation()}
     >
+      {name && (
+        <span className="slider__name" aria-hidden>
+          {name}
+        </span>
+      )}
       {end(-1)}
       <div
         ref={row}
@@ -198,7 +230,7 @@ export const Slider: FC<SliderProps> = ({
           aria-valuemin={min}
           aria-valuemax={max}
           aria-valuenow={shown}
-          aria-valuetext={format(shown)}
+          aria-valuetext={text}
           aria-disabled={disabled || undefined}
           onKeyDown={key}
           onKeyUp={keyDone}

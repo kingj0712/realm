@@ -287,6 +287,10 @@
   /* What a quarter pane holds between its insets. A name and its state are never
      further apart than this. */
   --cell-w: calc(312px * var(--canvas-scale));
+  /* A detail window: the column of its controls beside the history, and the whole
+     window when controls are all it has. */
+  --window-column-w: calc(320px * var(--canvas-scale));
+  --window-controls-w: calc(440px * var(--canvas-scale));
   --lead-min: calc(200px * var(--canvas-scale)); /* hero column beside a chart */
   --micro-w: calc(132px * var(--canvas-scale)); /* trend beside a short pane's hero */
   --graphic-w: calc(96px * var(--canvas-scale)); /* equipment graphic (the tank) */
@@ -353,6 +357,9 @@
   --slider-track-h: calc(4px * var(--canvas-scale));
   --slider-cap-w: calc(12px * var(--canvas-scale));
   --slider-cap-h: calc(20px * var(--canvas-scale));
+  --slider-name-w: calc(
+    40px * var(--canvas-scale)
+  ); /* LEVEL and WHITE under each other: both tracks start alike */
   --switch-w: calc(36px * var(--canvas-scale));
   --switch-h: calc(20px * var(--canvas-scale));
   --meter-h: calc(6px * var(--canvas-scale)); /* the bar of a Meter */

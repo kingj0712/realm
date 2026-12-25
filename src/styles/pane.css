@@ -204,7 +204,6 @@
 .has-under .tile__foot-row {
   height: var(--lamp-short);
 }
-
 /* S: the hero, and a trend beside it when there is room for one. */
 .pane[data-pane='S'] .tile__body--slots.has-micro {
   grid-template-columns: minmax(0, 1fr) var(--micro-w);
@@ -416,6 +415,15 @@
 }
 .tile__primary:has(> .hero--tall) > .lamp {
   margin-bottom: 8px;
+}
+
+/* A dimmer says 50% and then OFF, and the word stands lower than the number. Its lamp
+   stays where it is, between the two: under a finger it must not move. */
+.pane[data-pane-h='regular'] .tile__primary > .lamp--level {
+  margin-bottom: 3px;
+}
+.pane[data-pane-h='tall'] .tile__primary > .lamp--level {
+  margin-bottom: 7px;
 }
 
 /* Units print exactly as Home Assistant reports them (kW, kWh, Mbps): capitals turned
@@ -1016,6 +1024,7 @@
   color: var(--on-surface);
 }
 .state-days__foot {
+  white-space: nowrap;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   margin-left: var(--day-name-w);
@@ -1197,6 +1206,10 @@
   min-height: 0;
   min-width: 0;
   overflow: hidden;
+  /* It clips, and a focus ring stands 4px off what it is around. Mirrored in
+     ListSlot.tsx. */
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
   font: var(--type-body);
   color: var(--on-surface-variant);
 }
@@ -1221,11 +1234,6 @@
   grid-auto-flow: column;
   column-gap: var(--col-gap-split);
 }
-/* A row of buttons: its slot clips, so the ring goes inside. */
-.list-slot :focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring-w));
-}
-
 /* ---- row (4.8, 7.5) --------------------------------------------------------------- */
 
 .row {
@@ -1353,8 +1361,11 @@
 .pane[data-pane-w='narrow'] .row__aside {
   display: none;
 }
+/* As wide as the slot, so its ring stands clear of the words at both ends. */
 .row--press {
-  padding: 0;
+  width: calc(100% + 2 * var(--space-1));
+  margin-inline: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1566,6 +1577,7 @@
   color: var(--on-surface-muted);
 }
 .is-asked > .btn__label,
+.btn--square.is-asked,
 .segmented__option.is-requested {
   color: var(--accent);
 }
@@ -1670,9 +1682,19 @@
   border-color: transparent;
   background-color: var(--status-active);
 }
-.switch.is-on .switch__knob {
+/* The knob is where it was asked to be, the fill is what the device says. */
+.switch.to-on .switch__knob {
   transform: translateX(100%);
+}
+.switch.is-on .switch__knob {
   background: var(--on-status);
+}
+.switch.is-asked .switch__track {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.switch.is-asked .switch__word {
+  color: var(--accent);
 }
 .switch.is-pending .switch__track {
   outline: 1px dashed var(--accent);
@@ -1717,6 +1739,15 @@
   align-items: center;
   gap: var(--space-2);
   height: 100%;
+}
+/* What it sets, where the hero does not say it. */
+.slider__name {
+  flex: none;
+  min-width: var(--slider-name-w);
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
 }
 .slider__row {
   position: relative;
@@ -1799,6 +1830,12 @@
   @container slider (min-width: 240px) {
     .slider__end {
       display: inline-flex;
+    }
+  }
+  /* A name in front of it takes 48 of those. */
+  @container slider (max-width: 300px) {
+    .slider__name ~ .slider__end {
+      display: none;
     }
   }
   /* 32px of height, right under the lamp: the cap fits there, the buttons do not. */
@@ -1926,6 +1963,21 @@
 .tile__body--slots :focus-visible {
   outline-offset: var(--focus-offset);
 }
+/* The rows of a list touch each other and their slot clips, so there the ring goes
+   inside. It stands down here because it has to come after the rule above: written
+   beside the rest of the list it lost, and the ring was a line under every row. */
+.tile__body--slots .list-slot :focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+/* A switch is drawn 20px high in a box for a finger. The ring goes around what is
+   drawn, not through the reading beside it. */
+:is(.tile__body, .tile-modal) .switch:focus-visible {
+  outline: none;
+}
+.switch:focus-visible .switch__track {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
 .segmented__option:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-w));
   z-index: 1;
@@ -2027,6 +2079,8 @@
   width: calc(var(--lamp-size) - 12px);
   height: calc(var(--lamp-size) - 12px);
 }
+/* Something is on, and it is not switched from here: the glyph is lit and the square
+   stays dark. Solid is a lamp, and a lamp is pressed. */
 .annunciator--active {
   color: var(--on-surface);
 }

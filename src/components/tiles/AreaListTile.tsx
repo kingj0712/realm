@@ -1,7 +1,8 @@
-import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { TileModal } from './TileModal';
+import { useQuestion } from './useQuestion';
 import { Figure, TrendCell } from './TableCells';
 import {
   COLUMN_PX,
@@ -15,6 +16,7 @@ import {
   planAreas,
   readAreaPlan,
   tableOf,
+  tablePx,
   tableRoom,
   type AreaCell,
   type AreaRow,
@@ -23,7 +25,7 @@ import {
   type Table,
   type TableCell,
 } from './areaTable';
-import { useClassifier, useEntities, useHassEnv } from '../../hass';
+import { useClassifier, useEntities, useEntity, useHassEnv } from '../../hass';
 import { INSET_X } from '../pane/fit';
 import { describeMissing } from '../../format/missing';
 import { stateText } from '../../format/stateText';
@@ -31,12 +33,16 @@ import {
   Annunciator,
   ContextLine,
   ListSlot,
+  POWER,
+  RequestLine,
   StateWord,
   StatusGlyph,
   Switch,
+  asksFirst,
   attrText,
   canSwitch,
   evaluateThresholds,
+  isPending,
   isRestState,
   readingOf,
   switchCommand,
@@ -46,6 +52,7 @@ import {
   usePaneValue,
   useTouchPx,
   wantsOn,
+  type CommandView,
 } from '../pane';
 
 export type { AreaCell, AreaRow } from './areaTable';
@@ -109,18 +116,39 @@ function useTable(rows: readonly AreaRow[]): Table {
   return tableOf(rows.map((r) => ({ name: r.label, cells: (r.cells ?? []).map(read) })));
 }
 
+// What a room's switch has to say: that it is being turned off, or why it was not. It
+// stands in the row that was pressed, in place of the readings, for as long as it is
+// news. A refused lamp used to leave a row that looked as if nobody had touched it.
+type News = CommandView | null;
+type OnNews = (news: News) => void;
+
 // A switch with a command of its own, so two rooms can be pressed one after the
 // other and each answers for itself.
-const CellSwitch: FC<{ cell: TableCell; room: string }> = ({ cell, room }) => {
+const CellSwitch: FC<{ cell: TableCell; room: string; onNews: OnNews }> = ({ cell, room, onNews }) => {
   const { entityId } = cell.cell;
+  const entity = useEntity(entityId);
   const command = useCommand(entityId);
+  const { ask, question } = useQuestion();
+  const { says, reason } = command;
+  useEffect(() => {
+    onNews(says == null && reason == null ? null : { phase: 'asked', says, reason });
+  }, [onNews, says, reason]);
+  const toggle = () => {
+    const spec = switchCommand(entityId, !wantsOn(command, cell.active));
+    if (!asksFirst(spec, entity)) return command.send(spec);
+    ask({ verb: spec.service === 'unlock' ? 'Unlock' : 'Open', name: room, onYes: () => command.send(spec) });
+  };
   return (
-    <Switch
-      on={cell.active}
-      label={`${room}, ${entityId.split('.')[0]}`}
-      pending={command.phase === 'pending'}
-      onChange={() => command.send(switchCommand(entityId, !wantsOn(command, cell.active)))}
-    />
+    <>
+      <Switch
+        on={cell.active}
+        requested={wantsOn(command, cell.active)}
+        label={`${room}, ${entityId.split('.')[0]}`}
+        pending={isPending(command, POWER)}
+        onChange={toggle}
+      />
+      {question}
+    </>
   );
 };
 
@@ -129,11 +157,11 @@ interface CellProps {
   room: string;
   // Print the state beside its dot.
   word?: boolean;
-  // The row is high enough to press something in it.
-  press: boolean;
+  // The row is high enough to press something in it. Then its switch reports here.
+  onNews?: OnNews;
 }
 
-const Cell: FC<CellProps> = ({ cell, room, word = false, press }) => {
+const Cell: FC<CellProps> = ({ cell, room, word = false, onNews }) => {
   if (!cell) return <span />;
   const { type, icon } = cell.cell;
   const base = `area-cell area-cell--${type}`;
@@ -158,10 +186,10 @@ const Cell: FC<CellProps> = ({ cell, room, word = false, press }) => {
       </span>
     );
   }
-  if (type === 'toggle' && press && cell.switches) {
+  if (type === 'toggle' && onNews && cell.switches) {
     return (
       <span className={base}>
-        <CellSwitch cell={cell} room={room} />
+        <CellSwitch cell={cell} room={room} onNews={onNews} />
       </span>
     );
   }
@@ -201,6 +229,54 @@ const Heads: FC<{ columns: readonly Column[]; trend: boolean }> = ({ columns, tr
   </div>
 );
 
+interface TableRowProps extends TableProps {
+  row: Table['rows'][number];
+  first: number;
+}
+
+const TableRow: FC<TableRowProps> = ({ table, fit, rowPx, trend, words, row, first }) => {
+  const [news, setNews] = useState<News>(null);
+  const lead = first < 0 ? null : row.cells[first];
+  // While there is news the row is a name, the news and the switches.
+  const columns = fit.columns
+    .map((i, at) => ({ i, width: fit.widths[at], type: table.columns[i].type }))
+    .filter((c) => !news || c.type === 'toggle');
+  const style = news
+    ? {
+        gridTemplateColumns: `minmax(0, max-content) minmax(0, 1fr) ${columns.map((c) => `${c.width}px`).join(' ')}`,
+      }
+    : undefined;
+  return (
+    <div className="area__row" style={style}>
+      <span className="area__name">{row.name}</span>
+      {news ? (
+        <RequestLine command={news} />
+      ) : (
+        trend && (
+          <span className="area__trend">
+            {lead?.reading && lead.cell.type === 'value' && (
+              <TrendCell
+                entityId={lead.cell.entityId}
+                reading={lead.reading}
+                thresholds={lead.cell.thresholds}
+              />
+            )}
+          </span>
+        )
+      )}
+      {columns.map(({ i }) => (
+        <Cell
+          key={table.columns[i].id}
+          cell={row.cells[i]}
+          room={row.name}
+          word={words}
+          onNews={rowPx >= SWITCH_ROW ? setNews : undefined}
+        />
+      ))}
+    </div>
+  );
+};
+
 interface TableProps {
   table: Table;
   fit: Fit;
@@ -210,7 +286,8 @@ interface TableProps {
   columnPx?: number;
 }
 
-const AreaTable: FC<TableProps> = ({ table, fit, rowPx, trend, words, columnPx }) => {
+const AreaTable: FC<TableProps> = (props) => {
+  const { table, fit, rowPx, trend, columnPx } = props;
   const first = table.columns.findIndex((c) => c.type === 'value');
   return (
     <div
@@ -223,34 +300,7 @@ const AreaTable: FC<TableProps> = ({ table, fit, rowPx, trend, words, columnPx }
         rowPx={rowPx}
         first={(r) => r.cells.some(isSerious)}
         columnPx={columnPx}
-        render={(r) => {
-          const lead = first < 0 ? null : r.cells[first];
-          return (
-            <div key={r.id} className="area__row">
-              <span className="area__name">{r.name}</span>
-              {trend && (
-                <span className="area__trend">
-                  {lead?.reading && lead.cell.type === 'value' && (
-                    <TrendCell
-                      entityId={lead.cell.entityId}
-                      reading={lead.reading}
-                      thresholds={lead.cell.thresholds}
-                    />
-                  )}
-                </span>
-              )}
-              {fit.columns.map((i) => (
-                <Cell
-                  key={table.columns[i].id}
-                  cell={r.cells[i]}
-                  room={r.name}
-                  word={words}
-                  press={rowPx >= SWITCH_ROW}
-                />
-              ))}
-            </div>
-          );
-        }}
+        render={(r) => <TableRow key={r.id} {...props} row={r} first={first} />}
       />
     </div>
   );
@@ -269,6 +319,7 @@ interface RoomBlockProps {
 }
 
 const RoomBlock: FC<RoomBlockProps> = ({ name, cells, room = Infinity, px = 14 }) => {
+  const [news, setNews] = useState<News>(null);
   const shown = cells.filter((c) => c != null);
   const switches = shown.filter((c) => c.cell.type === 'toggle');
   const rest = shown.filter((c) => c.cell.type !== 'toggle');
@@ -277,13 +328,17 @@ const RoomBlock: FC<RoomBlockProps> = ({ name, cells, room = Infinity, px = 14 }
       <span className="room__main">
         <span className="area__name">{name}</span>
         <span className="room__cells">
-          {cellsThatFit(rest, room - switches.length * SWITCH_PX, px).map((c) => (
-            <Cell key={c.cell.entityId} cell={c} room={name} press />
-          ))}
+          {news ? (
+            <RequestLine command={news} />
+          ) : (
+            cellsThatFit(rest, room - switches.length * SWITCH_PX, px).map((c) => (
+              <Cell key={c.cell.entityId} cell={c} room={name} />
+            ))
+          )}
         </span>
       </span>
       {switches.map((c) => (
-        <Cell key={c.cell.entityId} cell={c} room={name} press />
+        <Cell key={c.cell.entityId} cell={c} room={name} onNews={setNews} />
       ))}
     </div>
   );
@@ -299,8 +354,8 @@ const RoomLine: FC<{ name: string; cells: readonly (TableCell | null)[] }> = ({ 
       <span className="room__main">
         <span className="area__name">{name}</span>
       </span>
-      {main && <Cell cell={main} room={name} press={false} />}
-      {light && light !== main && <Cell cell={light} room={name} press={false} />}
+      {main && <Cell cell={main} room={name} />}
+      {light && light !== main && <Cell cell={light} room={name} />}
     </div>
   );
 };
@@ -320,7 +375,12 @@ export const AreaListTile: FC<AreaListTileProps> = ({ label, icon, pill, rows = 
       planAreas(
         box,
         table.rows.length,
-        { switches: toggles.length > 0, summary: summary != null, cardPx: cardPx(table) },
+        {
+          switches: toggles.length > 0,
+          summary: summary?.text ?? null,
+          cardPx: cardPx(table),
+          tablePx: tablePx(table),
+        },
         touch,
       ),
     ),
@@ -432,7 +492,7 @@ export const AreaListTile: FC<AreaListTileProps> = ({ label, icon, pill, rows = 
         flex={block}
       />
       {open && (
-        <TileModal title={label} subtitle={line} onClose={() => setOpen(false)}>
+        <TileModal title={label} subtitle={line} size="sm" onClose={() => setOpen(false)}>
           <div className="list-window">
             {table.rows.map((r) => (
               <RoomBlock key={r.id} name={r.name} cells={r.cells} />

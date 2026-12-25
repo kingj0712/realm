@@ -2,23 +2,29 @@ import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { Named } from './Named';
+import { useQuestion } from './useQuestion';
 import { useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import { stateText } from '../../format/stateText';
 import { EntityDetailModal } from '../EntityDetailModal';
 import {
   Button,
+  COVER_ACTIONS,
   ContextLine,
+  DAYS_MIN,
   Hero,
   MOVE,
+  SLIDER_MIN,
   Slider,
   StateWord,
   TILT,
   askedNumber,
+  asksFirst,
   buttonsWidth,
   coverCan,
   coverCommand,
   coverIdle,
   coverPositionCommand,
+  isAsked,
   isPending,
   isRestState,
   positionOf,
@@ -31,7 +37,11 @@ import {
   usePaneSize,
   usePaneValue,
   useRoomBeside,
+  useRoomInRow,
   useStateStory,
+  useTouchPx,
+  type Ask,
+  type CommandSpec,
   type CoverAction,
 } from '../pane';
 
@@ -42,6 +52,8 @@ export interface CoverPaneProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
+  // Ask before it opens. Left out, it does for a garage, a gate and a door.
+  ask?: Ask;
   // What hangs in the window: the slats, the two panels.
   drawing: ReactNode;
   // Which way it moves, for the mark of a position that is asked for.
@@ -51,7 +63,7 @@ export interface CoverPaneProps {
 // A blind or a pair of curtains: a window that shows how far it is really open,
 // the position to drag, and the three buttons. BlindsTile and CurtainTile only
 // differ in what hangs in it.
-export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, travel }) => {
+export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, ask, drawing, travel }) => {
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
   const command = useCommand(entityId);
@@ -61,6 +73,8 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
   const night = useEntity('sun.sun')?.state === 'below_horizon';
   const [draft, setDraft] = useState<number | null>(null);
   const [details, setDetails] = useState(false);
+  const { ask: question, question: asking } = useQuestion();
+  const touch = useTouchPx();
 
   const describe = (state: string): string =>
     display.entity
@@ -78,6 +92,11 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
 
   const words = [describe('open'), describe('closed')];
   const beside = useRoomBeside({ words }, lead, buttonsWidth(['Close']), story.line);
+  // Three buttons in the row of a short wide pane leave this much for the slider, or
+  // for the days. On a small laptop it is neither, and the details have the slider.
+  const threePx = buttonsWidth(COVER_ACTIONS.map((action) => VERBS[action]));
+  const roomToSlide = useRoomInRow(SLIDER_MIN, threePx);
+  const roomForDays = useRoomInRow(DAYS_MIN, threePx);
   // Beside the window a count and its label need this much, or they are cut.
   const roomForFigures = usePaneValue((box) => box.w >= 264);
 
@@ -119,6 +138,10 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
     </span>
   );
 
+  const act = (spec: CommandSpec, verb: string, message?: string) => {
+    if (!asksFirst(spec, entity, ask)) command.send(spec);
+    else question({ verb, name: friendly, message, onYes: () => command.send(spec) });
+  };
   const slider = (
     <Slider
       label={`${friendly} position`}
@@ -127,7 +150,9 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
       format={open}
       pending={asked != null && isPending(command, MOVE)}
       onDraft={setDraft}
-      onCommit={(position) => command.send(coverPositionCommand(position))}
+      onCommit={(position) =>
+        act(coverPositionCommand(position), 'Open', `Open ${friendly} to ${position}%?`)
+      }
     />
   );
   const button = (action: CoverAction) => {
@@ -137,9 +162,10 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
         key={action}
         label={VERBS[action]}
         name={`${VERBS[action]} ${friendly}`}
+        asked={isAsked(command, spec.topic!, action)}
         pending={isPending(command, spec.topic!, action)}
         disabled={coverIdle(entity, action)}
-        onPress={() => command.send(spec)}
+        onPress={() => (action === 'open' ? act(spec, VERBS.open) : command.send(spec))}
       />
     ) : null;
   };
@@ -153,12 +179,14 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
   const short = cls === 'S' || cls === 'W';
   const wide = cls === 'L' || cls === 'XL';
   // In a short pane the slider has the whole second line. A cover that has none gets
-  // the one button that changes something, or both where only that line is left.
+  // the one button that changes something, or both where only that line is left. So
+  // does a finger: 32px under the word there is no room to take hold of a handle.
   const one = moving && stopper ? stopper : at === 0 ? (opener ?? closer) : (closer ?? opener);
-  const tight = slides || !beside;
+  const drag = slides && touch <= 32;
+  const tight = drag || !beside;
   const footer =
     cls === 'S'
-      ? [slides ? slider : beside ? one : <>{buttons}</>]
+      ? [drag ? slider : beside ? one : <>{buttons}</>]
       : cls === 'W'
         ? [<>{three}</>]
         : [<>{buttons}</>, slides ? slider : null];
@@ -196,11 +224,11 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
           wide ? (
             <div className="window-slot">{picture(false)}</div>
           ) : cls === 'W' ? (
-            slides ? (
+            slides && roomToSlide ? (
               <div className="flex-control">{slider}</div>
-            ) : (
+            ) : !slides && roomForDays ? (
               story.flex
-            )
+            ) : undefined
           ) : cls === 'T' && (slides || w !== 'narrow') ? (
             story.flex
           ) : undefined
@@ -216,6 +244,7 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
           entityId={entityId}
           title={friendly}
           pill={describe(state)}
+          command={command}
           onClose={() => setDetails(false)}
           controls={
             <>
@@ -237,6 +266,7 @@ export const CoverPane: FC<CoverPaneProps> = ({ entityId, label, icon, drawing, 
           }
         />
       )}
+      {asking}
     </>
   );
 };

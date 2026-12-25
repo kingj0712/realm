@@ -244,7 +244,10 @@ describe('SetpointTile and ClimateThermostatTile', () => {
     const range = { ...heat({ ...none, target_temp_low: 20, target_temp_high: 24.5 }), state: 'heat_cool' };
     const small = mount(<ClimateThermostatTile entityId="climate.hall" />, [range], { size: S });
     expect(small.text('.hero-word')).toBe('Heat/Cool');
-    expect(small.text('.context-line')).toContain('20.0 to 24.5\u00b0');
+    // Both numbers on one button, which opens the steppers.
+    expect(small.text('.btn')).toBe('Heat 20.0, cool 24.5');
+    fireEvent.click(small.q('.btn')!);
+    expect(details().getAllByRole('group', { name: /(heat|cool) to/ })).toHaveLength(2);
   });
 
   it('is not a healthy thermostat while it is offline', () => {
@@ -685,7 +688,7 @@ describe('VehicleTile', () => {
     expect(mount(tile, [car, lock('unlocked')], { size: S }).text('.context-line')).toBe('192 mi, unlocked');
   });
 
-  it('locks at once and asks before it unlocks', () => {
+  it('locks at once and asks before it unlocks', async () => {
     const open = mount(tile, [car, lock('unlocked')]);
     open.press('Lock Car');
     expect(open.calls).toEqual([['lock.lock', undefined, 'lock.car']]);
@@ -693,6 +696,7 @@ describe('VehicleTile', () => {
     const shut = mount(tile, [car, lock('locked')]);
     shut.press('Unlock Car');
     expect(shut.calls).toEqual([]);
+    await wait(300);
     fireEvent.click(modal().getByRole('button', { name: 'Unlock' }));
     expect(shut.calls).toEqual([['lock.unlock', undefined, 'lock.car']]);
   });
@@ -720,22 +724,24 @@ describe('VehicleTile', () => {
     expect(plugged.text('.tile__word')).toBe('Charging');
   });
 
-  it('asks a lock with a code for it, both ways', () => {
+  it('asks a lock with a code for it, both ways', async () => {
     const coded = entity('lock.car', 'unlocked', { code_format: '^\\d{4}$' });
     const { calls, press } = mount(tile, [car, coded]);
     press('Lock Car');
     fireEvent.change(modal().getByLabelText(/^Code/), { target: { value: '1234' } });
+    await wait(300);
     fireEvent.click(modal().getByRole('button', { name: 'Lock' }));
     expect(calls).toEqual([['lock.lock', { code: '1234' }, 'lock.car']]);
   });
 
-  it('asks before it starts, and sends nothing on Cancel', () => {
+  it('asks before it starts, and sends nothing on Cancel', async () => {
     const { press, calls } = mount(tile, [car, lock('locked')]);
     press('Start Car');
     expect(document.querySelector('.confirm-modal__msg')?.textContent).toBe('Start Car engine remotely?');
     fireEvent.click(modal().getByRole('button', { name: 'Cancel' }));
     expect(calls).toEqual([]);
     press('Start Car');
+    await wait(300);
     fireEvent.click(modal().getByRole('button', { name: 'Start' }));
     expect(calls).toEqual([['button.press', undefined, 'button.car']]);
   });
@@ -824,7 +830,7 @@ describe('SceneButtonTile', () => {
       size: S,
     });
     expect(text('.context-line')).toBe('Not run yet');
-    press('Run Film');
+    press('Run scene, Film');
     expect(calls).toEqual([['scene.turn_on', undefined, 'scene.film']]);
     await wait(0);
     expect(text('.tile__tag')).toBe('Sent');

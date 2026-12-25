@@ -18,7 +18,8 @@ interface SensorPlotsProps {
 export const SensorPlots: FC<SensorPlotsProps> = ({ sensors, hours = 24 }) => (
   <>
     {sensors.map((s) => (
-      <Pane key={s.entityId} className="entity-detail__chart" nominalHeight={240}>
+      // A height of its own: it is a tile in slots, and those fill a pane.
+      <Pane key={s.entityId} height={240}>
         <PlotTile entityId={s.entityId} label={s.label} precision={null} points={96} hours={hours} />
       </Pane>
     ))}

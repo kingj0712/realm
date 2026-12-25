@@ -178,6 +178,20 @@ export function fitsBeside(box: PaneBox, heroWidth: number, side: number, line: 
   return heroWidth <= room && lineWidth(line) <= room;
 }
 
+// In a W pane the hero, the block and the controls stand in one row, and on a small
+// laptop that is 252px for the last two. Is there `least` px for the block beside
+// `side` px of buttons? If not, the block goes: what is left of it at 28px is no
+// slider and no week. True at every other size.
+export function fitsInRow(box: PaneBox, least: number, side: number = 0, lead: number = LEAD_MIN): boolean {
+  if (paneSizeFor(box.w, box.h).cls !== 'W') return true;
+  const room = box.w - 2 * INSET_X - Math.max(LEAD_MIN, lead) - COL_GAP;
+  return room - (side > 0 ? side + COL_GAP : 0) >= least;
+}
+// The least that is worth drawing there, in px. A slider is its travel and its handle.
+export const SLIDER_MIN = 140;
+export const DAYS_MIN = 160;
+export const PLOT_MIN = 120;
+
 // ---- height ----------------------------------------------------------------
 //
 // The same frame, top to bottom (spec 4.4 to 4.6). Notes to self: a pane can be

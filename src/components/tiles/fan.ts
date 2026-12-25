@@ -1,5 +1,6 @@
 // What a fan entity says, and the commands for it. Pure. A ceiling fan and an air
 // purifier are both one.
+import { sentenceCase } from '../../format/stateText';
 import type { HassEntity } from '../../types';
 import type { CommandSpec } from '../pane/command';
 import { POWER } from '../pane/commands';
@@ -50,6 +51,7 @@ export const fanSpeedCommand = (percentage: number): CommandSpec => ({
   service: percentage > 0 ? 'set_percentage' : 'turn_off',
   data: percentage > 0 ? { percentage } : undefined,
   topic: SPEED,
+  what: percentage > 0 ? `Speed ${percentage}%` : 'Turning off',
   replaces: percentage > 0 ? [POWER] : 'all',
   value: percentage,
   done: (e) => {
@@ -64,6 +66,7 @@ export const fanPresetCommand = (preset: string): CommandSpec => ({
   service: 'set_preset_mode',
   data: { preset_mode: preset },
   topic: SPEED,
+  what: `Preset ${sentenceCase(preset).toLowerCase()}`,
   replaces: [POWER],
   value: preset,
   done: (e) => e.attributes.preset_mode === preset,
@@ -76,6 +79,7 @@ export const directionCommand = (direction: string): CommandSpec => ({
   service: 'set_direction',
   data: { direction },
   topic: DIRECTION,
+  what: `Direction ${direction}`,
   value: direction,
   done: (e) => e.attributes.direction === direction,
 });

@@ -62,6 +62,7 @@ function mount(ui: ReactElement, entities: HassEntity[], { history = {}, size = 
 }
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const modal = () => within(document.querySelector<HTMLElement>('.confirm-modal')!);
 
 // On for an hour, twice.
 const twice: RawPoint[] = [
@@ -167,15 +168,33 @@ describe('ButtonTile', () => {
   const door = (state: string) =>
     entity('cover.garage', state, { friendly_name: 'Garage', device_class: 'garage' }, 9 * MINUTE_MS);
 
-  it('says the state in the hero and the verb on the button', () => {
+  it('says the state in the hero and the verb on the button', async () => {
     const { text, calls, view } = mount(<ButtonTile entityId="cover.garage" />, [door('closed')], {
       size: S,
     });
     expect(text('.hero-word')).toBe('Closed');
     expect(text('.tile__word')).toBe('');
     fireEvent.click(view.getByRole('button', { name: 'Open Garage' }));
+    // A garage asks, without having been told to.
+    expect(calls).toEqual([]);
+    await wait(400);
+    fireEvent.click(modal().getByRole('button', { name: 'Open' }));
     expect(calls).toEqual([['cover.open_cover', undefined]]);
     expect(text('.context-line')).toBe('Opening');
+    // From now on until it is over the button is the one that stops it, and asks nothing.
+    fireEvent.click(view.getByRole('button', { name: 'Stop Garage' }));
+    expect(calls[1]).toEqual(['cover.stop_cover', undefined]);
+  });
+
+  it('opens a blind at once, and a garage when the owner says so', () => {
+    const blind = entity('cover.blind', 'closed', { friendly_name: 'Blind', device_class: 'blind' });
+    const one = mount(<ButtonTile entityId="cover.blind" />, [blind]);
+    fireEvent.click(one.view.getByRole('button', { name: 'Open Blind' }));
+    expect(one.calls).toHaveLength(1);
+    cleanup();
+    const two = mount(<ButtonTile entityId="cover.garage" ask="never" />, [door('closed')]);
+    fireEvent.click(two.view.getByRole('button', { name: 'Open Garage' }));
+    expect(two.calls).toHaveLength(1);
   });
 
   it('keeps a saved states map: its words, its status, its button', () => {
@@ -195,17 +214,20 @@ describe('ButtonTile', () => {
     expect(shut.text('.hero-word')).toBe('Closed');
   });
 
-  it('asks first when it is told to, and sends nothing on Cancel', () => {
+  it('asks first when it is told to, and sends nothing on Cancel', async () => {
     const { calls, view } = mount(<ButtonTile entityId="cover.garage" confirmBeforeAction />, [
       door('closed'),
     ]);
     const press = () => fireEvent.click(view.getByRole('button', { name: 'Open Garage' }));
-    const modal = () => within(document.querySelector<HTMLElement>('.confirm-modal')!);
     press();
     expect(document.querySelector('.confirm-modal__msg')?.textContent).toBe('Open Garage?');
     fireEvent.click(modal().getByRole('button', { name: 'Cancel' }));
     expect(calls).toEqual([]);
     press();
+    // The second half of a double click is no answer.
+    fireEvent.click(modal().getByRole('button', { name: 'Open' }));
+    expect(calls).toEqual([]);
+    await wait(300);
     fireEvent.click(modal().getByRole('button', { name: 'Open' }));
     expect(calls).toEqual([['cover.open_cover', undefined]]);
   });
@@ -219,7 +241,12 @@ describe('ButtonTile', () => {
   });
 
   it('marks the button that was pressed, not the one beside it', async () => {
-    const blinds = entity('cover.blinds', 'open', { friendly_name: 'Blinds', current_position: 60 });
+    // One that cannot stop. Otherwise Stop takes their place.
+    const blinds = entity('cover.blinds', 'open', {
+      friendly_name: 'Blinds',
+      current_position: 60,
+      supported_features: 7,
+    });
     const { view } = mount(<ButtonTile entityId="cover.blinds" />, [blinds]);
     fireEvent.click(view.getByRole('button', { name: 'Close Blinds' }));
     await wait(1000);
@@ -240,6 +267,7 @@ describe('ButtonTile', () => {
     const field = document.querySelector<HTMLInputElement>('.confirm-modal__code input')!;
     expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: '0000' } });
+    await wait(300);
     fireEvent.submit(field.form!);
     await wait(0);
     expect(calls).toEqual([['unlock', { code: '0000' }]]);
@@ -257,14 +285,13 @@ describe('ButtonTile', () => {
     expect(q('.tile')?.getAttribute('role')).toBe('button');
   });
 
-  it('makes the square the button where there is no room for one', () => {
-    const { q, calls, view } = mount(<ButtonTile entityId="cover.garage" />, [door('closed')], {
-      size: PHONE,
-    });
-    expect(q('.btn')).toBeNull();
-    expect(q('.annunciator')).toBeNull();
-    fireEvent.click(view.getByRole('button', { name: 'Open Garage' }));
-    expect(calls).toHaveLength(1);
+  it('gives the button the line under the word where there is no room beside it', () => {
+    const { q, text } = mount(<ButtonTile entityId="cover.garage" />, [door('closed')], { size: PHONE });
+    expect(q('.annunciator')).not.toBeNull();
+    // Never a square without a word on it.
+    expect(q('.lamp')).toBeNull();
+    expect(text('.has-under .btn')).toBe('Open');
+    expect(q('.context-line')).toBeNull();
   });
 
   it('shows a button nobody has pressed yet as ready, not as broken', async () => {

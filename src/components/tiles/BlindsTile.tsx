@@ -1,10 +1,13 @@
 import type { CSSProperties, FC, ReactNode } from 'react';
+import type { Ask } from '../pane';
 import { CoverPane } from './coverPane';
 
 interface BlindsTileProps {
   entityId: string;
   label?: string;
   icon?: ReactNode;
+  // Ask before it opens. See CoverPane.
+  ask?: Ask;
   // Left out, the slats have one size and a taller window gets more of them.
   slatCount?: number;
 }

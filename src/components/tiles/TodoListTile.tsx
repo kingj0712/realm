@@ -51,6 +51,7 @@ function tick(command: Command, item: TodoItem) {
     domain: 'todo',
     service: 'update_item',
     data: { item: item.uid, status },
+    what: `${isDone(item) ? 'Not done after all' : 'Ticking off'}, ${item.summary}`,
     // Every task is a request of its own: two ticked one after the other stay
     // ticked, and each is reported when it goes wrong.
     topic: item.uid,

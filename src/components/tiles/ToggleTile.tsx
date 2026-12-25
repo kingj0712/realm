@@ -1,6 +1,8 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
+import { Named } from './Named';
+import { useQuestion } from './useQuestion';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { lampColor } from '../../format/color';
 import { stateText } from '../../format/stateText';
@@ -12,6 +14,7 @@ import {
   POWER,
   StateWord,
   Switch,
+  asksFirst,
   brightnessOf,
   isPending,
   lampIcons,
@@ -43,6 +46,7 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
   const command = useCommand(entityId);
   const lead = useLampLead();
   const [open, setOpen] = useState(false);
+  const { ask, question } = useQuestion();
 
   const describe = (state: string): string =>
     display.entity
@@ -70,7 +74,16 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
   const on = entity.state !== 'off';
   const text = describe(entity.state);
   const pending = isPending(command, POWER);
-  const toggle = () => command.send(switchCommand(entityId, !wantsOn(command, on)));
+  const toggle = () => {
+    const spec = switchCommand(entityId, !wantsOn(command, on));
+    // Somebody can put a lock or a garage on this pane, too.
+    if (!asksFirst(spec, entity)) return command.send(spec);
+    ask({
+      verb: spec.service === 'unlock' ? 'Unlock' : 'Open',
+      name: friendly,
+      onYes: () => command.send(spec),
+    });
+  };
 
   return (
     <>
@@ -104,10 +117,26 @@ export const ToggleTile: FC<ToggleTileProps> = ({ entityId, label, icon }) => {
           entityId={entityId}
           title={friendly}
           pill={text}
+          command={command}
           onClose={() => setOpen(false)}
-          controls={<Switch on={on} word={text} label={friendly} pending={pending} onChange={toggle} />}
+          controls={
+            <Named
+              name="Power"
+              aside={
+                <Switch
+                  on={on}
+                  requested={wantsOn(command, on)}
+                  word={text}
+                  label={friendly}
+                  pending={pending}
+                  onChange={toggle}
+                />
+              }
+            />
+          }
         />
       )}
+      {question}
     </>
   );
 };

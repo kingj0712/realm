@@ -57,6 +57,25 @@ export function findCutOrOverprinted(): string[] {
         if (r > l && middle < floor) ink.push({ node, text, l, r, t: middle - half, b: middle + half });
       }
     }
+    // Controls. A plus that lies half under the minus beside it lowers what somebody
+    // meant to raise, and a slider 28px long has 8px of travel for all of 0 to 100%.
+    const controls = [
+      ...tile.querySelectorAll<HTMLElement>('.btn, .segmented, .switch, .lamp, .slider__row'),
+    ].filter((el) => el.offsetParent !== null);
+    const nameOf = (el: HTMLElement) =>
+      el.getAttribute('aria-label') ?? el.querySelector('[aria-label]')?.getAttribute('aria-label') ?? '';
+    controls.forEach((el, i) => {
+      const a = el.getBoundingClientRect();
+      if (el.matches('.slider__row') && a.width < 80)
+        out.push(`${tile.dataset.tileId}: slider "${nameOf(el)}" is ${Math.round(a.width)}px long`);
+      for (const other of controls.slice(i + 1)) {
+        if (el.contains(other)) continue;
+        const b = other.getBoundingClientRect();
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (x > 1 && y > 1) out.push(`${tile.dataset.tileId}: "${nameOf(el)}" under "${nameOf(other)}"`);
+      }
+    });
     // A line drawn over the letters is as unreadable as other letters. Its own scale
     // stands in the same .trend and may be on it.
     for (const plot of tile.querySelectorAll('.trend__plot')) {

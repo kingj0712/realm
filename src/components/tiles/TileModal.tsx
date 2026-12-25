@@ -1,10 +1,12 @@
 import { useId, type FC, type MouseEvent, type ReactNode } from 'react';
+import { mdiClose } from '@mdi/js';
+import { Icon } from '../Icon';
 import { ModalPortal } from '../ModalPortal';
 import { useDialogFocus } from '../useDialogFocus';
 
 interface TileModalProps {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
   pill?: string;
   onClose: () => void;
@@ -42,7 +44,7 @@ export const TileModal: FC<TileModalProps> = ({ title, subtitle, size = 'md', pi
             </div>
             {pill && <span className="tile-modal__pill">{pill}</span>}
             <button type="button" className="tile-modal__close" onClick={onClose} aria-label="close">
-              ✕
+              <Icon path={mdiClose} size={20} />
             </button>
           </div>
           <div className="tile-modal__body">{children}</div>

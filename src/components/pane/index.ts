@@ -20,8 +20,9 @@ export type { Option } from './Menu';
 export { Stepper } from './Stepper';
 export { useSetpoint, type Setpoint } from './setpoint';
 export { Slider } from './Slider';
+export { RequestLine } from './RequestLine';
 export { useCommand, type Command } from './useCommand';
-export { askedNumber, askedText, isPending, type CommandSpec, type CommandView } from './command';
+export { askedNumber, askedText, isAsked, isPending, type CommandSpec, type CommandView } from './command';
 export {
   COVER_ACTIONS,
   LEVEL,
@@ -49,6 +50,7 @@ export {
   wantsOn,
   type CoverAction,
 } from './commands';
+export { asksFirst, type Ask } from './guard';
 export { isRestState, useStateStory } from './stateStory';
 export { StatusGlyph, type GlyphKind } from './StatusGlyph';
 export { useAges, useHeld, useMinute } from './clock';
@@ -76,13 +78,14 @@ export {
   tallyStates,
   uptimeStats,
 } from './spells';
-export { TREND_MIN, WELL_MIN } from './fit';
+export { DAYS_MIN, PLOT_MIN, SLIDER_MIN, TREND_MIN, WELL_MIN } from './fit';
 export {
   buttonsWidth,
   useListsFigures,
   useRoomAfter,
   useRoomBeside,
   useRoomFor,
+  useRoomInRow,
   useRoomOver,
   useTouchPx,
 } from './room';

@@ -403,10 +403,15 @@
   gap: var(--inline-icon);
   flex-shrink: 0;
 }
-.tile__meta {
+.tile__meta,
+.tile__more {
   font: var(--type-meta);
   color: var(--on-surface-muted);
   white-space: nowrap;
+}
+/* How many rows are not here. A step brighter than an age, and never hidden. */
+.tile__more {
+  color: var(--on-surface-variant);
 }
 /* The state word. Plain capitals, no box: a box with a word in it is a tag or a
    button. Bright when something is on, one tone down at rest, muted when the
@@ -474,16 +479,34 @@
 }
 
 /* EntityDetailModal body */
-.entity-detail {
+.entity-detail,
+.entity-detail__main,
+.entity-detail__history {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
+.entity-detail__history:empty {
+  display: none;
+}
 .entity-detail__controls {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  max-width: 420px;
+  gap: var(--space-3);
+}
+/* Controls and a history side by side, where there is width for both: 340px is what a
+   thumb and four options need, and the rest of 800 is a chart. With controls alone the
+   window is as wide as they are. */
+.tile-modal:has(.entity-detail__controls + .entity-detail__history:empty) {
+  width: var(--window-controls-w);
+}
+@media (min-width: 760px) {
+  .entity-detail__main:has(> .entity-detail__controls + .entity-detail__history:not(:empty)) {
+    display: grid;
+    grid-template-columns: var(--window-column-w) minmax(0, 1fr);
+    column-gap: var(--col-gap-split);
+    align-items: start;
+  }
 }
 /* A row of buttons, or one control per line. */
 .entity-detail__controls:has(> .btn) {
@@ -499,14 +522,25 @@
   justify-content: flex-start;
 }
 .entity-detail__attrs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  border-top: 1px solid var(--line-divider);
+  margin-bottom: calc(-1 * var(--space-2));
 }
 .entity-detail__attrs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  cursor: pointer;
   font: var(--type-label);
-  letter-spacing: var(--track-caps-wide);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
   color: var(--on-surface-muted);
+}
+.entity-detail__attrs-head::-webkit-details-marker {
+  display: none;
+}
+.entity-detail__attrs[open] > .entity-detail__attrs-head svg {
+  transform: rotate(90deg);
 }
 .entity-detail__attrs-body {
   display: flex;
@@ -520,7 +554,7 @@
 }
 .entity-detail__attr {
   display: grid;
-  grid-template-columns: 180px 1fr;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
   gap: var(--space-2);
   padding: 3px 0;
   border-bottom: 1px solid var(--line-divider);
@@ -1643,12 +1677,27 @@
   border: 1px solid var(--status-info-border);
   color: var(--status-info);
 }
+/* The way out of every window: as big as a finger, with its cross on the edge of what
+   is under it. */
 .tile-modal__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin: 0 calc((var(--touch-min) - 20px) / -2);
   background: transparent;
   border: none;
-  color: var(--on-surface-muted);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
   cursor: pointer;
-  font-size: 18px;
+}
+@media (hover: hover) {
+  .tile-modal__close:hover {
+    background: var(--bg-control-hover);
+    color: var(--on-surface);
+  }
 }
 .tile-modal__body {
   padding: var(--space-4);
@@ -2373,7 +2422,8 @@
   font: var(--type-control);
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
-  padding: 8px 16px;
+  padding: 0 16px;
+  min-height: var(--control-h);
   cursor: pointer;
   min-width: 92px;
 }

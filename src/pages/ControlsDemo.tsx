@@ -104,19 +104,19 @@ export const ControlsDemo: FC = () => {
 
         <Kind name="Switch">
           <State name="Works">
-            <Switch on={on} word={on ? 'On' : 'Off'} label="Demo switch" onChange={setOn} />
+            <Switch on={on} requested={on} word={on ? 'On' : 'Off'} label="Demo switch" onChange={setOn} />
           </State>
           <State name="Off, on">
-            <Switch on={false} word="Off" label="Off" onChange={noop} />
-            <Switch on word="On" label="On" onChange={noop} />
+            <Switch on={false} requested={false} word="Off" label="Off" onChange={noop} />
+            <Switch on requested word="On" label="On" onChange={noop} />
           </State>
           <State name="No answer yet">
-            <Switch on={false} pending word="Off" label="Pending off" onChange={noop} />
-            <Switch on pending word="On" label="Pending on" onChange={noop} />
+            <Switch on={false} requested pending word="Off" label="Pending off" onChange={noop} />
+            <Switch on requested={false} pending word="On" label="Pending on" onChange={noop} />
           </State>
           <State name="Disabled">
-            <Switch on={false} disabled word="Off" label="Disabled off" onChange={noop} />
-            <Switch on disabled word="On" label="Disabled on" onChange={noop} />
+            <Switch on={false} requested={false} disabled word="Off" label="Disabled off" onChange={noop} />
+            <Switch on requested disabled word="On" label="Disabled on" onChange={noop} />
           </State>
         </Kind>
 
@@ -209,7 +209,9 @@ export const ControlsDemo: FC = () => {
             name="Garden"
             active={on}
             aside="18 min"
-            control={<Switch on={on} word={on ? 'On' : 'Off'} label="Garden" onChange={setOn} />}
+            control={
+              <Switch on={on} requested={on} word={on ? 'On' : 'Off'} label="Garden" onChange={setOn} />
+            }
           />
         </Kind>
 

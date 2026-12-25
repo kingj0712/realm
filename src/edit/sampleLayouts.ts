@@ -277,13 +277,9 @@ function thermostat(): PaneSpec {
   });
 }
 
-// Confirms before firing: moving a garage door is not a casual tap.
+// Asks before it opens, like every garage does (pane/guard.ts).
 function garageDoorButton(): PaneSpec {
-  return pane('ButtonTile', 'S', {
-    entityId: 'cover.garage_door',
-    icon: 'mdiGarage',
-    confirmBeforeAction: true,
-  });
+  return pane('ButtonTile', 'S', { entityId: 'cover.garage_door', icon: 'mdiGarage' });
 }
 
 // At M the picture is exactly 16:9 under its header: no black beside it and nothing

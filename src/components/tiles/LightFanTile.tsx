@@ -147,6 +147,7 @@ function useHalf(entityId: string, kind: keyof typeof KINDS, owner: string, room
     lamp: (
       <Lamp
         state={on ? 'on' : 'off'}
+        level={dims}
         pending={pending}
         {...k.icons}
         color={kind === 'light' ? lampColor(entity) : undefined}
@@ -183,7 +184,16 @@ function useHalf(entityId: string, kind: keyof typeof KINDS, owner: string, room
         onCommit={(value) => command.send(dimCommand(value))}
       />
     ),
-    toggle: <Switch on={on} word={word} label={name} pending={pending} onChange={toggle} />,
+    toggle: (
+      <Switch
+        on={on}
+        requested={wantsOn(command, on)}
+        word={word}
+        label={name}
+        pending={pending}
+        onChange={toggle}
+      />
+    ),
     done: command.phase === 'confirmed',
   };
 }

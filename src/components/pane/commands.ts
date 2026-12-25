@@ -146,6 +146,7 @@ export function dimCommand(percent: number): CommandSpec {
     service: percent > 0 ? 'turn_on' : 'turn_off',
     data: percent > 0 ? { brightness_pct: percent } : undefined,
     topic: LEVEL,
+    what: percent > 0 ? `Brightness ${percent}%` : 'Turning off',
     // Dimming switches it on by itself.
     replaces: percent > 0 ? [POWER] : 'all',
     value: percent,
@@ -256,6 +257,7 @@ export function coverPositionCommand(position: number): CommandSpec {
     service: 'set_cover_position',
     data: { position },
     topic: MOVE,
+    what: `Position ${position}%`,
     value: position,
     done: (e) => {
       const now = positionOf(e);
@@ -270,6 +272,7 @@ export const tiltCommand = (tilt: number): CommandSpec => ({
   service: 'set_cover_tilt_position',
   data: { tilt_position: tilt },
   topic: TILT,
+  what: `Slats ${tilt}%`,
   value: tilt,
   done: (e) => {
     const now = tiltOf(e);

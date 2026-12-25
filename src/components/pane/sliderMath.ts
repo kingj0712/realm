@@ -27,6 +27,10 @@ export function valueAt(
 // Px a finger has to travel before a touch means anything.
 const SLOP = 6;
 
+// Px above or below where it started at which a drag is off the slider.
+const AWAY = 48;
+export const isLetGo = (dy: number): boolean => Math.abs(dy) > AWAY;
+
 // Is this finger moving the handle, or scrolling the page? A slider that changed
 // because somebody scrolled past it is the best known complaint about touch
 // dashboards, so the handle moves only for a gesture that is mostly sideways.

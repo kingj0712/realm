@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HassEntity } from '../../types';
-import { buttonActions, isPressOnly, type ButtonInput } from './buttonActions';
+import { buttonActions, isPressOnly, mainOf, type ButtonInput } from './buttonActions';
 
 const entity = (id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity => ({
   entity_id: id,
@@ -23,7 +23,12 @@ describe('buttonActions', () => {
     expect(act('lock.front', 'jammed')).toEqual(['Lock: lock.lock']);
     expect(act('light.hall', 'off')).toEqual(['Turn on: light.turn_on']);
     expect(act('script.bedtime', 'off')).toEqual(['Run: script.turn_on']);
-    expect(act('input_button.bell', 'unknown')).toEqual(['Press: input_button.press']);
+    expect(act('input_button.bell', 'unknown')).toEqual(['Run: input_button.press']);
+    // A button has nothing but its name to say what it does.
+    expect(act('button.car_remote_start', 'unknown')).toEqual(['Start: button.press']);
+    expect(act('button.router', 'unknown', { attributes: { device_class: 'restart' } })).toEqual([
+      'Restart: button.press',
+    ]);
     expect(act('scene.movie', 'unknown')).toEqual(['Activate: scene.turn_on']);
   });
 
@@ -34,6 +39,19 @@ describe('buttonActions', () => {
     expect(act('cover.garage', 'opening', { attributes: { supported_features: 3 } })).toEqual([
       'Close: cover.close_cover',
     ]);
+  });
+
+  it('offers Stop as soon as it was told to move, whatever it reports', () => {
+    const shut = (attributes: Record<string, unknown> = {}) =>
+      buttonActions({
+        entity: entity('cover.garage', 'closed', attributes),
+        buttonText: 'Let me in',
+        sent: true,
+      });
+    expect(shut().map((a) => a.label)).toEqual(['Stop']);
+    // One that cannot stop keeps its button.
+    expect(shut({ supported_features: 3 })).toHaveLength(1);
+    expect(shut({ supported_features: 3 })[0].spec.service).toBe('open_cover');
   });
 
   it('has both ways to go for a cover that stands half open', () => {
@@ -47,10 +65,14 @@ describe('buttonActions', () => {
       'Open: cover.open_cover',
       'Close: cover.close_cover',
     ]);
+    // Open left, Close right, whichever is the likely one.
     expect(act('cover.garage', 'open', guess)).toEqual([
-      'Close: cover.close_cover',
       'Open: cover.open_cover',
+      'Close: cover.close_cover',
     ]);
+    const main = (state: string) =>
+      mainOf(buttonActions({ entity: entity('cover.garage', state, guess.attributes) }))?.label;
+    expect([main('closed'), main('open')]).toEqual(['Open', 'Close']);
   });
 
   it('calls only what Home Assistant has for the domain', () => {
@@ -105,7 +127,7 @@ describe('buttonActions', () => {
     const service = { domain: 'script', service: 'open_gate', data: { who: 'me' } };
     const [action] = buttonActions({ entity: entity('cover.gate', 'closed'), service });
     expect(action.label).toBe('Run');
-    expect(action.spec).toEqual(service);
+    expect(action.spec).toEqual({ ...service, what: 'Run' });
     expect(action.spec.done).toBeUndefined();
     // A plain toggle written out is the default written out.
     expect(act('cover.gate', 'closed', { service: { domain: 'cover', service: 'toggle' } })).toEqual([

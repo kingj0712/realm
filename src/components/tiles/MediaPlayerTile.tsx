@@ -13,6 +13,7 @@ import {
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { MediaArt } from './MediaArt';
+import { Named } from './Named';
 import {
   PLAY,
   SEEK,
@@ -38,6 +39,7 @@ import { useEntityDisplay, useHassEnv } from '../../hass';
 import { sentenceCase, stateText } from '../../format/stateText';
 import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { COL_GAP, SLIDER_MIN, footRows } from '../pane/fit';
 import { Icon } from '../Icon';
 import {
   Button,
@@ -50,6 +52,7 @@ import {
   askedNumber,
   askedText,
   attrText,
+  isAsked,
   isPending,
   switchCommand,
   useCommand,
@@ -57,7 +60,9 @@ import {
   useLampLead,
   usePaneSize,
   usePaneValue,
+  useRoomInRow,
   useRoomOver,
+  useTouchPx,
   type Command,
 } from '../pane';
 
@@ -76,13 +81,14 @@ const Square: FC<{
   icon: string;
   name: string;
   onPress: () => void;
+  asked?: boolean;
   pending?: boolean;
   disabled?: boolean;
   wide?: boolean;
-}> = ({ icon, name, onPress, pending = false, disabled = false, wide = false }) => (
+}> = ({ icon, name, onPress, asked = false, pending = false, disabled = false, wide = false }) => (
   <button
     type="button"
-    className={`btn btn--square${wide ? ' btn--play' : ''}${pending ? ' is-pending' : ''}`}
+    className={`btn btn--square${wide ? ' btn--play' : ''}${asked ? ' is-asked' : ''}${pending ? ' is-pending' : ''}`}
     aria-label={name}
     disabled={disabled}
     onClick={(e) => {
@@ -164,17 +170,28 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
   const [open, setOpen] = useState(false);
   const entity = display.missing ? null : display.entity;
   const { held, line: since } = useHeld(entity, NONE, env.locale);
-  // Transport and volume in one row take this much.
-  const oneRow = usePaneValue((box) => box.w >= 290 && box.h < 280);
+  const touch = useTouchPx();
   const wide = cls === 'L' || cls === 'XL';
   const track = entity && nowPlaying(entity);
   const off = entity?.state === 'off' || entity?.state === 'standby';
   // A cover is square: as high as the rows under it leave it, or all the way down
   // where they stand beside it.
-  const count = wide ? 0 : off ? 1 : 1 + (track?.duration ? 1 : 0) + (oneRow ? 0 : 1);
   const roomForCover = usePaneValue((box) => box.w >= 264);
+  const artOver = (px: number, width: number) => Math.floor(Math.min(px, (width - 24) * 0.45));
+  // Previous, play, next, mute and the gaps, and 100px for the volume, or it has a row
+  // of its own. Beside the cover of a wide pane on a small laptop there were 42.
+  const keyPx = touch > 32 ? 40 : 32;
+  const whole = useRoomOver(0);
+  const oneRow = usePaneValue((box) => {
+    const width = box.w - 24 - (wide ? artOver(whole, box.w) + COL_GAP : 0);
+    return (wide || box.h < 280) && width >= 5 * keyPx + 16 + 16 + 8 + 100;
+  });
+  const count = wide ? 0 : off ? 1 : 1 + (track?.duration ? 1 : 0) + (oneRow ? 0 : 1);
   const artHeight = useRoomOver(count);
-  const artPx = usePaneValue((box) => Math.floor(Math.min(artHeight, (box.w - 24) * 0.45)));
+  const artPx = usePaneValue((box) => artOver(artHeight, box.w));
+  const threeFit = usePaneValue((box) => footRows(box, 3, touch) === 3);
+  // Two times in front of and behind the track, beside two keys.
+  const roomForProgress = useRoomInRow(SLIDER_MIN + 100, 2 * keyPx + 8);
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (!entity) return <MissingTile label={friendly} icon={icon} state={display.missing!} />;
@@ -197,6 +214,7 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
     <Square
       icon={PLAY_ICONS[verb]}
       name={`${sentenceCase(verb)} ${friendly}`}
+      asked={isAsked(command, PLAY)}
       pending={isPending(command, PLAY)}
       wide
       onPress={play}
@@ -213,25 +231,28 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
     );
   const level = volumeOf(entity);
   const muted = level === 0;
-  const volume = level != null && mediaCan(entity, 'volume') && (
-    <div className="media-volume">
-      {mediaCan(entity, 'mute') && (
-        <Square
-          icon={muted ? mdiVolumeOff : level < 50 ? mdiVolumeMedium : mdiVolumeHigh}
-          name={muted ? 'Sound on' : 'Mute'}
-          onPress={() => command.send(muteCommand(!muted))}
+  const volume = (named = false) =>
+    level != null &&
+    mediaCan(entity, 'volume') && (
+      <div className="media-volume">
+        {mediaCan(entity, 'mute') && (
+          <Square
+            icon={muted ? mdiVolumeOff : level < 50 ? mdiVolumeMedium : mdiVolumeHigh}
+            name={muted ? 'Sound on' : 'Mute'}
+            onPress={() => command.send(muteCommand(!muted))}
+          />
+        )}
+        <Slider
+          label={`${friendly} volume`}
+          name={named || mediaCan(entity, 'mute') ? undefined : 'Volume'}
+          value={level}
+          requested={askedNumber(command, VOLUME)}
+          format={percent}
+          pending={isPending(command, VOLUME)}
+          onCommit={(v) => command.send(volumeCommand(v))}
         />
-      )}
-      <Slider
-        label={`${friendly} volume`}
-        value={level}
-        requested={askedNumber(command, VOLUME)}
-        format={percent}
-        pending={isPending(command, VOLUME)}
-        onCommit={(v) => command.send(volumeCommand(v))}
-      />
-    </div>
-  );
+      </div>
+    );
   const transport = (withVolume: boolean) => (
     <div className="media-transport">
       <div className="media-transport__keys">
@@ -239,16 +260,19 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
         {playButton}
         {skip(true)}
       </div>
-      {withVolume && volume}
+      {withVolume && volume()}
     </div>
   );
-  const progress = track?.duration ? (
-    <Progress
-      entity={entity}
-      duration={track.duration}
-      command={mediaCan(entity, 'seek') ? command : undefined}
-    />
-  ) : null;
+  const progressOf = (named: boolean) =>
+    track?.duration ? (
+      <Progress
+        entity={entity}
+        duration={track.duration}
+        // In half a phone the two times leave the track 63px. There it is only looked at.
+        command={mediaCan(entity, 'seek') && (named || w !== 'narrow') ? command : undefined}
+      />
+    ) : null;
+  const progress = progressOf(false);
   const turnOn = turn(true);
   const power = off && turnOn && (
     <Button label="Turn on" name={`Turn on ${friendly}`} icon={mdiPower} onPress={turnOn} />
@@ -273,9 +297,11 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
         </div>
       ),
     ];
-  } else if (oneRow || wide)
+  } else if (oneRow)
     rows = [transport(true), progress, cls === 'XL' && track && hasSources(entity) && sources()];
-  else rows = [transport(false), progress, volume];
+  // Where the song is, the keys, the volume, from the top down like everywhere. With
+  // room for two of them the volume is the one in the details.
+  else rows = threeFit ? [volume(), transport(false), progress] : [transport(false), progress, volume()];
   const footer = rows.filter(Boolean);
 
   const line = track ? (wide ? [track.by, track.from].filter(Boolean).join(', ') : track.by) : since;
@@ -290,7 +316,7 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
         meta={
           !track ? (
             held || undefined
-          ) : cls === 'S' && track.duration && w !== 'narrow' ? (
+          ) : track.duration && ((cls === 'S' && w !== 'narrow') || (cls === 'W' && !roomForProgress)) ? (
             <Times entity={entity} duration={track.duration} />
           ) : (
             source || undefined
@@ -338,7 +364,11 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
             <Art entity={entity} />
           </div>
         }
-        flex={cls === 'W' && progress ? <div className="flex-control">{progress}</div> : undefined}
+        flex={
+          cls === 'W' && progress && roomForProgress ? (
+            <div className="flex-control">{progress}</div>
+          ) : undefined
+        }
         attrs={
           track?.from && cls === 'T' && w !== 'narrow' ? (
             <div className="context-line media-by">{track.from}</div>
@@ -352,6 +382,7 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
           entityId={entityId}
           title={friendly}
           pill={word}
+          command={command}
           onClose={() => setOpen(false)}
           controls={
             <>
@@ -361,9 +392,9 @@ export const MediaPlayerTile: FC<MediaPlayerTileProps> = ({ entityId, label, ico
                   <div className="context-line">{[track.by, track.from].filter(Boolean).join(', ')}</div>
                 </div>
               )}
+              {!off && progressOf(true)}
               {off ? power : transport(false)}
-              {!off && progress}
-              {!off && volume}
+              {!off && level != null && <Named name="Volume">{volume(true)}</Named>}
               {hasSources(entity) && sources(true)}
               {!off && turnOff && (
                 <div className="control-row">

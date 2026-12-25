@@ -7,6 +7,7 @@ import {
   bodyOver,
   capsWidth,
   fitsBeside,
+  fitsInRow,
   footPx,
   heroRoom,
   listsFigures,
@@ -72,6 +73,11 @@ export function useRoomBeside(
     (box) => paneSizeFor(box.w, box.h).cls !== 'S' || fitsBeside(box, width + lead, side, line),
   );
 }
+
+// In a W pane: is there `least` px for the block beside `side` px of buttons (0 for
+// none)? See fitsInRow. True at every other size.
+export const useRoomInRow = (least: number, side: number = 0): boolean =>
+  usePaneValue((box) => fitsInRow(box, least, side));
 
 // Is there room for one of these words behind the number, on the same line, in the
 // smallest step of a state word? For a number that has a name (air quality).

@@ -25,12 +25,25 @@ export const SIZES: Array<[name: string, w: number, h: number, screen: number, c
   ['laptop W', 6, 4, 1160, 'W'],
   ['laptop L', 6, 8, 1160, 'L'],
   ['laptop XL', 6, 12, 1160, 'XL'],
+  ['small laptop W', 6, 4, 1024, 'W'],
   ['small laptop L', 6, 8, 1024, 'L'],
   ['small laptop XL', 6, 12, 1024, 'XL'],
   ['small laptop S', 3, 4, 1024, 'S'],
   ['small laptop M', 3, 8, 1024, 'M'],
   ['phone S', 3, 4, 390, 'S'],
   ['phone 6 rows', 3, 6, 390, 'M'],
+  ['phone M', 3, 8, 390, 'M'],
+  ['phone T', 3, 12, 390, 'T'],
+];
+
+// The same with a finger, where a control is half as high again: a tablet and a phone.
+export const TOUCH_SIZES: typeof SIZES = [
+  ['tablet S', 3, 4, 1024, 'S'],
+  ['tablet M', 3, 8, 1024, 'M'],
+  ['tablet W', 6, 4, 1024, 'W'],
+  ['tablet L', 6, 8, 1024, 'L'],
+  ['tablet XL', 6, 12, 1024, 'XL'],
+  ['phone S', 3, 4, 390, 'S'],
   ['phone M', 3, 8, 390, 'M'],
   ['phone T', 3, 12, 390, 'T'],
 ];

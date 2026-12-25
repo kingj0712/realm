@@ -2,6 +2,7 @@ import type { CSSProperties, FC, KeyboardEvent, MouseEvent, ReactNode } from 're
 import { mdiAlert, mdiAlertBox } from '@mdi/js';
 import { usePaneSize } from '../../layout/PaneContext';
 import { Icon } from '../Icon';
+import { ignoreHeldKey } from './heldKey';
 
 // The square at the front of a primary row (spec 7.6, 7.7). Two kinds, one
 // geometry: 32px in short panes, 36 from regular height up.
@@ -31,6 +32,9 @@ interface LampProps {
   // A light that reports a color lights the lamp with it. Clamp it to 3:1
   // against the pane first (format/color.ts).
   color?: string;
+  // The pane says how much, and Off when it is nothing: the square then stands still
+  // while the number and the word change places.
+  level?: boolean;
   // Seconds the glyph takes to turn once, while the thing itself turns (a fan).
   // Faster means more; never under 2 (spec 8.4). Still under reduced motion.
   turns?: number;
@@ -53,6 +57,7 @@ export const Lamp: FC<LampProps> = ({
   icon,
   iconOn,
   color,
+  level = false,
   turns,
   label,
   onPress,
@@ -63,12 +68,15 @@ export const Lamp: FC<LampProps> = ({
     e.stopPropagation();
     onPress?.();
   };
-  const keep = (e: KeyboardEvent) => e.stopPropagation();
+  const keep = (e: KeyboardEvent) => {
+    e.stopPropagation();
+    ignoreHeldKey(e);
+  };
   const turning = on && turns != null;
   return (
     <button
       type="button"
-      className={`lamp lamp--${state}${pending ? ' is-pending' : ''}${turning ? ' is-turning' : ''}`}
+      className={`lamp lamp--${state}${pending ? ' is-pending' : ''}${turning ? ' is-turning' : ''}${level ? ' lamp--level' : ''}`}
       style={
         {
           backgroundColor: on ? color : undefined,

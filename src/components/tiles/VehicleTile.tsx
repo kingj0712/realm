@@ -3,6 +3,7 @@ import { mdiAirConditioner, mdiCarKey, mdiLock, mdiLockOpenVariant } from '@mdi/
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
 import { CarSide } from './CarSide';
+import { useQuestion } from './useQuestion';
 import {
   climateCommand,
   isClimateOn,
@@ -14,7 +15,6 @@ import {
 import { useEntities, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import { stateText } from '../../format/stateText';
 import { formatNumber, joinUnitText, parseNumber } from '../../format/value';
-import { ConfirmModal } from '../ConfirmModal';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { paneSizeFor } from '../../layout/paneSize';
 import { cellOf } from '../pane/fit';
@@ -22,16 +22,21 @@ import {
   Button,
   ContextLine,
   Hero,
+  LOCK,
   Meter,
   Row,
   StateWord,
   Stats,
+  buttonsWidth,
+  isAsked,
+  isPending,
   lockCommand,
   needsCode,
   useCommand,
   usePaneSize,
   usePaneValue,
   useRoomBeside,
+  useRoomInRow,
   useTouchPx,
   type Stat,
 } from '../pane';
@@ -58,7 +63,6 @@ interface VehicleTileProps {
 
 const LOW = 20;
 const CAR_PX = 132;
-const LOCK_VERBS = { lock: 'Lock', unlock: 'Unlock' } as const;
 
 // A car: how far it will go is the hero, the car itself the picture, and under it
 // what can be done from here. Unlocking and starting it ask first.
@@ -91,20 +95,29 @@ export const VehicleTile: FC<VehicleTileProps> = ({
   const starting = useCommand(startCall?.target ?? '');
   const env = useHassEnv();
   const { locale } = env;
-  const { cls, w } = usePaneSize();
+  const { cls } = usePaneSize();
   // A small pane has no width for the car beside the number, nor for an icon in front
   // of each of three words. There the level is a bar.
   const slim = usePaneValue((box) => box.w < 290);
-  // Three keys with their icons want 260px, which the left cell of an XL pane on a small
-  // laptop does not have.
-  const plainKeys = usePaneValue(
-    (box) => box.w < 290 || (paneSizeFor(box.w, box.h).cls === 'XL' && cellOf(box) < 260),
-  );
+  // The keys with their icons want 350px, which neither one row nor the left cell of a
+  // wide pane has on a small laptop.
+  const keysPx = usePaneValue((box) => {
+    const { cls: size } = paneSizeFor(box.w, box.h);
+    return size === 'XL' ? cellOf(box) : size === 'L' ? 280 : size === 'W' ? box.w - 24 - 216 : box.w - 24;
+  });
+  const plainKeys = keysPx < 350;
+  // Start is not one of three equal keys: it stands apart, or it is in the details.
+  const roomForStart = keysPx >= 270;
   // Two rows over the buttons, in the column of an L pane as well.
   const touch = useTouchPx();
   const roomForBoth = usePaneValue((box) => box.h >= 280 || box.h - 48 - 64 - 16 - (16 + touch) >= 40);
   const [open, setOpen] = useState(false);
-  const [asking, setAsking] = useState<'start' | 'lock' | 'unlock' | null>(null);
+  const { ask, question } = useQuestion();
+  // Beside two keys on a small laptop it was a toy car.
+  const roomForSlot = useRoomInRow(
+    CAR_PX,
+    lockEntityId || climateEntityId || startCall ? buttonsWidth(['Unlock', 'Climate off']) : 0,
+  );
 
   const entity = display.missing ? null : display.entity;
   const car = entity && readVehicle(entity, { range, charging, odometer, tires }, env);
@@ -154,34 +167,54 @@ export const VehicleTile: FC<VehicleTileProps> = ({
       label={on ? 'Lock' : 'Unlock'}
       name={`${on ? 'Lock' : 'Unlock'} ${friendly}`}
       icon={plainKeys ? undefined : on ? mdiLock : mdiLockOpenVariant}
-      pending={locking.phase === 'pending'}
-      onPress={() => (on && !coded ? locking.send(lockCommand(true)) : setAsking(on ? 'lock' : 'unlock'))}
+      asked={isAsked(locking, LOCK, on ? 'lock' : 'unlock')}
+      pending={isPending(locking, LOCK, on ? 'lock' : 'unlock')}
+      onPress={() => {
+        if (on && !coded) return locking.send(lockCommand(true));
+        ask({
+          verb: on ? 'Lock' : 'Unlock',
+          name: friendly,
+          askCode: coded,
+          onYes: (code) => locking.send(lockCommand(on, code)),
+        });
+      }}
     />
   );
   const climateButton = climateEntityId && climate && (
     <Button
       key="climate"
-      label="Climate"
-      name={`Turn the climate ${climateOn ? 'off' : 'on'}, ${friendly}`}
+      label={climateOn ? 'Climate off' : 'Climate on'}
+      name={`${climateOn ? 'Climate off' : 'Climate on'}, ${friendly}`}
       icon={plainKeys ? undefined : mdiAirConditioner}
-      pending={cooling.phase === 'pending'}
+      asked={isAsked(cooling, '')}
+      pending={isPending(cooling, '')}
       onPress={() => cooling.send(climateCommand(!climateOn))}
     />
   );
   const startButton = startCall && (
-    <Button
-      key="start"
-      label="Start"
-      name={`Start ${friendly}`}
-      icon={plainKeys ? undefined : mdiCarKey}
-      pending={starting.phase === 'pending'}
-      onPress={() => setAsking('start')}
-    />
+    <span key="start" className="vehicle-start">
+      <Button
+        label="Start"
+        name={`Start ${friendly}`}
+        icon={plainKeys ? undefined : mdiCarKey}
+        asked={isAsked(starting, '')}
+        pending={isPending(starting, '')}
+        onPress={() =>
+          ask({
+            verb: 'Start',
+            name: friendly,
+            message: `Start ${friendly} engine remotely?`,
+            onYes: () =>
+              starting.send({ domain: startCall.domain, service: startCall.service, says: 'Starting' }),
+          })
+        }
+      />
+    </span>
   );
   // Not known (jammed, offline): Lock, which is the one that is safe to be wrong
   // about. The details have both.
   const main = lockEntityId && lock && lockButton(!locked);
-  const keys = [main, climateButton, w === 'narrow' ? null : startButton].filter(Boolean);
+  const keys = [main, climateButton, roomForStart ? startButton : null].filter(Boolean);
   const row = keys.length > 0 && <div className="vehicle-keys">{keys}</div>;
 
   // ---- what is known about it ----
@@ -253,7 +286,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
               facts
             )
           ) : (
-            <div className="car-slot">{picture}</div>
+            (cls !== 'W' || roomForSlot) && <div className="car-slot">{picture}</div>
           )
         }
         flexAtXL="side"
@@ -265,6 +298,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
           entityId={entityId}
           title={friendly}
           pill={word}
+          command={busy}
           onClose={() => setOpen(false)}
           controls={
             <>
@@ -293,24 +327,7 @@ export const VehicleTile: FC<VehicleTileProps> = ({
           }
         />
       )}
-      {asking && (
-        <ConfirmModal
-          title={asking === 'start' ? 'Remote start' : LOCK_VERBS[asking]}
-          message={
-            asking === 'start' ? `Start ${friendly} engine remotely?` : `${LOCK_VERBS[asking]} ${friendly}?`
-          }
-          confirmText={asking === 'start' ? 'Start' : LOCK_VERBS[asking]}
-          tone="caution"
-          askCode={asking !== 'start' && coded}
-          onCancel={() => setAsking(null)}
-          onConfirm={(code) => {
-            setAsking(null);
-            if (asking !== 'start') locking.send(lockCommand(asking === 'lock', code));
-            else if (startCall)
-              starting.send({ domain: startCall.domain, service: startCall.service, says: 'Starting' });
-          }}
-        />
-      )}
+      {question}
     </>
   );
 };

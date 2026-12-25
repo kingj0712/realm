@@ -1,6 +1,7 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
 import { MissingTile } from './MissingTile';
+import { Named } from './Named';
 import { useEntityDisplay } from '../../hass';
 import { lampColor } from '../../format/color';
 import type { HassEntity } from '../../types';
@@ -25,6 +26,7 @@ import {
   useLampLead,
   usePaneSize,
   useStateStory,
+  useTouchPx,
   wantsOn,
 } from '../pane';
 
@@ -55,6 +57,7 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
   const command = useCommand(entityId);
   const lead = useLampLead();
   const { cls } = usePaneSize();
+  const touch = useTouchPx();
   const [draft, setDraft] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const story = useStateStory({
@@ -117,6 +120,7 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
           <>
             <Lamp
               state={on ? 'on' : 'off'}
+              level={dims}
               pending={isPending(command, POWER)}
               {...lampIcons(icon, entityId)}
               color={lampColor(entity)}
@@ -135,18 +139,34 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
         flex={cls === 'W' ? undefined : story.flex}
         attrs={cls === 'W' ? undefined : story.attrs}
         footerAtS="under"
-        footer={dims ? [slider, levels] : undefined}
+        // For a finger the slider of a short pane is in the details: under the lamp there
+        // are 32px, and a thumb that wants the light took hold of the handle instead.
+        footer={!dims || (cls === 'S' && touch > 32) ? undefined : [slider, levels]}
       />
       {open && (
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
           pill={on ? 'On' : 'Off'}
+          command={command}
           onClose={() => setOpen(false)}
           controls={
             <>
-              <Switch on={on} word={on ? 'On' : 'Off'} label={friendly} onChange={toggle} />
-              {dims && slider}
+              <Named
+                name={dims ? 'Brightness' : 'Power'}
+                aside={
+                  <Switch
+                    on={on}
+                    requested={wantsOn(command, on)}
+                    word={on ? 'On' : 'Off'}
+                    label={friendly}
+                    pending={isPending(command, POWER)}
+                    onChange={toggle}
+                  />
+                }
+              >
+                {dims && slider}
+              </Named>
               {dims && levels}
             </>
           }

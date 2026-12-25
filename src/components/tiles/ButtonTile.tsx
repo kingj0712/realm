@@ -1,20 +1,32 @@
 import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { MissingTile } from './MissingTile';
-import { buttonActions, domainOf, isPressOnly, type ButtonAction, type ServiceCall } from './buttonActions';
+import {
+  buttonActions,
+  domainOf,
+  isPressOnly,
+  mainOf,
+  type ButtonAction,
+  type ServiceCall,
+} from './buttonActions';
+import { useQuestion } from './useQuestion';
 import { useEntityDisplay, useHassEnv } from '../../hass';
 import { ownWord, stateText } from '../../format/stateText';
 import { formatSince } from '../../format/time';
-import { ConfirmModal } from '../ConfirmModal';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { Icon } from '../Icon';
 import {
   Annunciator,
   Button,
   ContextLine,
-  Lamp,
+  DAYS_MIN,
+  MOVE,
   StateWord,
+  TILT,
+  askedText,
+  asksFirst,
   buttonsWidth,
+  isAsked,
   isPending,
   isRestState,
   lampIcons,
@@ -22,7 +34,9 @@ import {
   useLampLead,
   usePaneSize,
   useRoomBeside,
+  useRoomInRow,
   useStateStory,
+  type Ask,
   type CommandSpec,
 } from '../pane';
 
@@ -44,9 +58,10 @@ interface ButtonTileProps {
   service?: ServiceCall;
   // Per-state overrides for the state word, its status, and the button label.
   states?: Record<string, StateConfig>;
-  // When true, show a confirmation modal before firing the service. Good for
-  // garage doors, locks, or anything where an accidental tap is consequential.
-  // Stop never asks.
+  // Ask before it acts. Left out, it does for what is hard to take back: unlocking,
+  // a garage or a gate that opens, a car that starts. Stop never asks.
+  ask?: Ask;
+  // The same from before there was a choice. A saved pane that says true asks always.
   confirmBeforeAction?: boolean;
   confirmMessage?: string;
 }
@@ -82,6 +97,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   service,
   states,
   confirmBeforeAction,
+  ask = confirmBeforeAction ? 'always' : undefined,
   confirmMessage,
 }) => {
   const display = useEntityDisplay(entityId);
@@ -90,7 +106,7 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   const lead = useLampLead();
   const { cls } = usePaneSize();
   const [open, setOpen] = useState(false);
-  const [asking, setAsking] = useState<ButtonAction | null>(null);
+  const { ask: question, question: asked } = useQuestion();
   const { locale } = env;
 
   const { entity } = display;
@@ -124,11 +140,13 @@ export const ButtonTile: FC<ButtonTileProps> = ({
   });
 
   const now = describe(state);
+  const way = askedText(command, MOVE) ?? askedText(command, TILT);
+  const sent = way != null && !way.startsWith('stop');
   const actions = live
-    ? buttonActions({ entity: live, stateLabel: states?.[state]?.buttonText, buttonText, service })
+    ? buttonActions({ entity: live, stateLabel: states?.[state]?.buttonText, buttonText, service, sent })
     : [];
   // One beside the word in a short pane. The second one is in the details.
-  const shown = cls === 'S' ? actions.slice(0, 1) : actions;
+  const shown = cls === 'S' ? actions.filter((action) => action === mainOf(actions)) : actions;
   const line = pressOnly
     ? state === 'unknown'
       ? 'Not pressed yet'
@@ -141,6 +159,8 @@ export const ButtonTile: FC<ButtonTileProps> = ({
     line,
   );
 
+  const roomForDays = useRoomInRow(DAYS_MIN, buttonsWidth(shown.map((action) => action.label)));
+
   const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
   if (missing || !live) {
     return <MissingTile label={friendly} icon={icon} state={missing ?? display.missing!} />;
@@ -148,22 +168,28 @@ export const ButtonTile: FC<ButtonTileProps> = ({
 
   const active = !pressOnly && !isRestState(state);
   const wrong = now.status === 'warn' || now.status === 'alarm' ? now.status : null;
-  const pending = command.phase === 'pending';
   const icons = lampIcons(icon, entityId);
   const brief = states?.[state]?.pill ? undefined : SHORT[domain]?.[state];
 
   // The service stands in for a value: it says which of two buttons is waiting.
   const send = (spec: CommandSpec) => command.send({ ...spec, value: spec.service });
   const press = (action: ButtonAction) => {
-    const asks = confirmBeforeAction || action.asks || action.withCode;
-    if (asks && !action.always) setAsking(action);
-    else send(action.spec);
+    const asks = action.asks || action.withCode || asksFirst(action.spec, live, ask);
+    if (action.always || !asks) return send(action.spec);
+    question({
+      verb: action.label,
+      name: friendly,
+      message: confirmMessage,
+      askCode: action.withCode != null,
+      onYes: (code) => send(action.withCode?.(code) ?? action.spec),
+    });
   };
   const button = (action: ButtonAction) => (
     <Button
       key={action.spec.service}
       label={action.label}
       name={`${action.label} ${friendly}`}
+      asked={isAsked(command, action.spec.topic ?? '', action.spec.service)}
       pending={isPending(command, action.spec.topic ?? '', action.spec.service)}
       onPress={() => press(action)}
     />
@@ -176,28 +202,18 @@ export const ButtonTile: FC<ButtonTileProps> = ({
         label={friendly}
         status={now.status}
         since={live.last_changed}
-        // Without a button the square is the button, and a lamp carries no mark.
-        indicator={roomForButton || actions.length === 0 ? 'body' : 'header'}
+        indicator="body"
         meta={story.held || undefined}
         command={actions.length > 0 ? command : undefined}
         onClick={() => setOpen(true)}
         primary={
           <>
-            {/* A sensor has nothing to press: then it is a window, too. */}
-            {roomForButton || actions.length === 0 ? (
-              <Annunciator
-                status={wrong ?? (active ? 'active' : 'rest')}
-                icon={<Icon path={active ? icons.iconOn : icons.icon} />}
-              />
-            ) : (
-              <Lamp
-                state={active ? 'on' : 'off'}
-                pending={pending}
-                {...icons}
-                label={`${actions[0].label} ${friendly}`}
-                onPress={() => press(actions[0])}
-              />
-            )}
+            {/* Only ever a window. It used to be the button of a pane too narrow for
+                one, and nothing about it said that a tap would open the garage. */}
+            <Annunciator
+              status={wrong ?? (active ? 'active' : 'rest')}
+              icon={<Icon path={active ? icons.iconOn : icons.icon} />}
+            />
             <StateWord
               text={now.text}
               words={words}
@@ -208,33 +224,23 @@ export const ButtonTile: FC<ButtonTileProps> = ({
           </>
         }
         context={line ? <ContextLine>{line}</ContextLine> : undefined}
-        flex={story.flex}
+        flex={roomForDays ? story.flex : undefined}
         attrs={story.attrs}
-        footer={roomForButton && shown.length > 0 ? <>{shown.map(button)}</> : undefined}
+        // Where the button does not fit beside the word it takes the line under it.
+        footerAtS={roomForButton ? 'beside' : 'under'}
+        footer={shown.length > 0 ? <>{shown.map(button)}</> : undefined}
       />
       {open && (
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
           pill={now.text}
+          command={command}
           onClose={() => setOpen(false)}
           controls={actions.length > 0 ? <>{actions.map(button)}</> : undefined}
         />
       )}
-      {asking && (
-        <ConfirmModal
-          title={asking.label}
-          message={confirmMessage || `${asking.label} ${friendly}?`}
-          confirmText={asking.label}
-          tone="caution"
-          askCode={asking.withCode != null}
-          onCancel={() => setAsking(null)}
-          onConfirm={(code) => {
-            setAsking(null);
-            send(asking.withCode?.(code) ?? asking.spec);
-          }}
-        />
-      )}
+      {asked}
     </>
   );
 };

@@ -37,7 +37,8 @@ const membersOf = (entity: HassEntity | null): string[] => {
 };
 
 // A scene is a button and nothing else, so the button is what the pane shows. From
-// regular height up it lists what the scene sets, and how that stands right now.
+// regular height up it lists what the scene sets, and how that stands right now. It
+// says "Now" over them: 50% under a button that says Run scene read like the recipe.
 export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, icon }) => {
   const display = useEntityDisplay(entityId);
   const env = useHassEnv();
@@ -63,7 +64,8 @@ export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, ico
     <button
       type="button"
       className={`btn scene-button${command.phase === 'pending' ? ' is-pending' : ''}`}
-      aria-label={`Run ${friendly}`}
+      // Voice control finds a button by the words that are on it.
+      aria-label={`Run scene, ${friendly}`}
       onClick={(e) => {
         e.stopPropagation();
         run();
@@ -75,20 +77,23 @@ export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, ico
   );
   const known = members.filter((m): m is HassEntity => m != null);
   const list = known.length > 0 && (
-    <ListSlot
-      rows={known}
-      columnPx={200}
-      first={(m) => !isRestState(m.state)}
-      render={(m) => (
-        <Row
-          key={m.entity_id}
-          name={String(m.attributes.friendly_name ?? m.entity_id)}
-          word={stateText(m, { formatEntityState: env.formatEntityState, language: locale?.language }).text}
-          active={!isRestState(m.state)}
-          aside={levelOf(m)}
-        />
-      )}
-    />
+    <div className="scene-now">
+      <span className="scene-now__head">Now</span>
+      <ListSlot
+        rows={known}
+        columnPx={200}
+        first={(m) => !isRestState(m.state)}
+        render={(m) => (
+          <Row
+            key={m.entity_id}
+            name={String(m.attributes.friendly_name ?? m.entity_id)}
+            word={stateText(m, { formatEntityState: env.formatEntityState, language: locale?.language }).text}
+            active={!isRestState(m.state)}
+            aside={levelOf(m)}
+          />
+        )}
+      />
+    </div>
   );
   return (
     <>
@@ -107,6 +112,7 @@ export const SceneButtonTile: FC<SceneButtonTileProps> = ({ entityId, label, ico
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
+          command={command}
           onClose={() => setOpen(false)}
           controls={button}
         />

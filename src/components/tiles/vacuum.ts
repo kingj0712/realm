@@ -1,4 +1,5 @@
 // What a robot vacuum can be told to do in the state it is in. Pure.
+import { sentenceCase } from '../../format/stateText';
 import type { HassEntity } from '../../types';
 import type { CommandSpec } from '../pane/command';
 import { supports } from '../pane/commands';
@@ -66,6 +67,7 @@ export const suctionCommand = (speed: string): CommandSpec => ({
   service: 'set_fan_speed',
   data: { fan_speed: speed },
   topic: SUCTION,
+  what: `Suction ${sentenceCase(speed).toLowerCase()}`,
   value: speed,
   done: (e) => e.attributes.fan_speed === speed,
 });

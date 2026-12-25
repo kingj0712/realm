@@ -26,6 +26,7 @@ import {
   ContextLine,
   Lamp,
   ListSlot,
+  POWER,
   Row,
   StateHistory,
   StateStrip,
@@ -35,6 +36,7 @@ import {
   buttonsWidth,
   hasStateHistory,
   heldSince,
+  isPending,
   isKnownState,
   lampIcons,
   switchCommand,
@@ -107,6 +109,7 @@ function useZones(zones: readonly IrrigationZone[], timerEntityId: string | unde
 const water = (zone: Zone, on: boolean) => ({
   ...switchCommand(zone.entityId, on),
   says: on ? 'Starting' : 'Stopping',
+  what: undefined,
 });
 
 const tone = (state: string): StripTone =>
@@ -164,7 +167,8 @@ const ZoneRow: FC<ZoneRowProps> = ({ zone, now, under, strip, gauge = false }) =
           <Switch
             on={zone.active}
             label={zone.name}
-            pending={command.phase === 'pending'}
+            requested={wantsOn(command, zone.active)}
+            pending={isPending(command, POWER)}
             onChange={() => command.send(water(zone, !wantsOn(command, zone.active)))}
           />
         )
@@ -204,7 +208,7 @@ export const IrrigationTile: FC<IrrigationTileProps> = ({
   // The rows have the times, so with rows the line says what they do not: when it
   // is over, and when the last water ran.
   const listed = cls !== 'S' && zones.length > 1;
-  const line = contextLine(zones, listed, now, locale);
+  const line = contextLine(zones, listed, cls === 'W', now, locale);
   const roomBeside = useRoomBeside({ words: summary.words }, lead, buttonsWidth(['Start']), line);
 
   if (zones.length === 0) {
@@ -237,16 +241,18 @@ export const IrrigationTile: FC<IrrigationTileProps> = ({
         primary={
           hero ? (
             <>
-              {summary.active || target ? (
+              {/* Two that run have two switches, in the rows. A square lit like the one of
+                  the pane beside it and dead to a press was neither. */}
+              {target ? (
                 <Lamp
                   state={summary.active ? 'on' : 'off'}
                   pending={command.phase === 'pending'}
                   {...lampIcons(icon, zones[0].entityId)}
-                  label={target?.name ?? label}
+                  label={target.name}
                   onPress={press}
                 />
               ) : (
-                <Annunciator status="rest" icon={icon} />
+                <Annunciator status={summary.active ? 'active' : 'rest'} icon={icon} />
               )}
               <StateWord
                 text={summary.text}
@@ -323,7 +329,14 @@ export const IrrigationTile: FC<IrrigationTileProps> = ({
 
 type Locale = ReturnType<typeof useHassEnv>['locale'];
 
-function contextLine(zones: readonly Zone[], listed: boolean, now: number, locale: Locale): string {
+// `low` = a pane with one row or two: the hero counts more than there are to be seen.
+function contextLine(
+  zones: readonly Zone[],
+  listed: boolean,
+  low: boolean,
+  now: number,
+  locale: Locale,
+): string {
   const running = zones.filter((z) => z.active);
   const one = running.length === 1 ? running[0] : null;
   if (one) {
@@ -334,7 +347,7 @@ function contextLine(zones: readonly Zone[], listed: boolean, now: number, local
     const time = one.end != null ? leftText(one.end, now, locale) : one.held ? `for ${one.held}` : '';
     return [one.name, time].filter(Boolean).join(zones.length > 1 || one.end != null ? ', ' : ' ');
   }
-  if (running.length > 1) return listed ? '' : running.map((z) => z.name).join(', ');
+  if (running.length > 1) return listed && !low ? '' : running.map((z) => z.name).join(', ');
   // Nothing runs. The latest run of them all.
   const runs = zones.map((zone) => ({ zone, run: lastRun(zone.segments) })).filter((r) => r.run != null);
   if (runs.length === 0) return '';

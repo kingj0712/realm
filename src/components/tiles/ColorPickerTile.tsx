@@ -43,6 +43,7 @@ import {
   wantsOn,
 } from '../pane';
 import { paneSizeFor } from '../../layout/paneSize';
+import { footRows } from '../pane/fit';
 
 interface ColorPickerTileProps {
   entityId: string;
@@ -100,8 +101,12 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
     const foot = h === 'tall' && !wide ? 16 + touch * 2 : 48;
     const tall = size === 'S' ? 0 : size === 'W' ? 64 : wide ? box.h - 48 : box.h - 48 - 76 - 16 - foot;
     const across = Math.min(8, Math.floor((w + 4) / rowPx));
-    return size === 'S' && across < 4 ? '0|0' : `${across}|${Math.max(1, Math.floor((tall + 4) / rowPx))}`;
+    // Two of them are no choice of colors, and they squeeze the slider beside them.
+    return (size === 'S' || size === 'W') && across < 4
+      ? '0|0'
+      : `${across}|${Math.max(1, Math.floor((tall + 4) / rowPx))}`;
   });
+  const twoRows = usePaneValue((box) => footRows(box, 2, touch) === 2);
   const [columns, rowsDown] = chartSize.split('|').map(Number);
 
   const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
@@ -119,9 +124,12 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
   const asked = askedNumber(command, LEVEL);
   const shown = level ?? asked ?? reported;
   const toggle = () => command.send(switchCommand(entityId, !wantsOn(command, on)));
-  const slider = (
+  const stacked =
+    twoRows && !(cls === 'S' || cls === 'W' || (cls === 'M' && skills.color)) && skills.white != null;
+  const slider = (named = false) => (
     <Slider
       label={`${friendly} brightness`}
+      name={named ? 'Level' : undefined}
       value={reported}
       requested={asked}
       format={percent}
@@ -170,24 +178,26 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
       </div>
     </Named>
   );
-  const warm = skills.white && (
-    <div className="color-slider">
-      <Slider
-        label={`${friendly} white`}
-        value={kelvin ?? Math.round((skills.white.min + skills.white.max) / 200) * 100}
-        requested={askedKelvin}
-        min={skills.white.min}
-        max={skills.white.max}
-        step={50}
-        nudge={250}
-        format={kelvins}
-        track={whites(skills.white.min, skills.white.max)}
-        pending={isPending(command, COLOR)}
-        onDraft={setWarmth}
-        onCommit={(value) => command.send(whiteCommand(value))}
-      />
-    </div>
-  );
+  const warm = (named = false) =>
+    skills.white && (
+      <div className="color-slider">
+        <Slider
+          label={`${friendly} white`}
+          name={named ? 'White' : undefined}
+          value={kelvin ?? Math.round((skills.white.min + skills.white.max) / 200) * 100}
+          requested={askedKelvin}
+          min={skills.white.min}
+          max={skills.white.max}
+          step={50}
+          nudge={250}
+          format={kelvins}
+          track={whites(skills.white.min, skills.white.max)}
+          pending={isPending(command, COLOR)}
+          onDraft={setWarmth}
+          onCommit={(value) => command.send(whiteCommand(value))}
+        />
+      </div>
+    );
 
   // What it shows, or what is being picked, in words.
   const name = tint
@@ -207,8 +217,9 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
   const short = cls === 'S' || cls === 'W';
   // At M there is one block between the line and the slider: the chart, or the
   // whites of a light that has nothing else.
-  const rows = short || (cls === 'M' && skills.color) ? [slider] : [slider, warm];
-  const field = !short || cls === 'W' ? skills.color && chart(columns, rowsDown) : null;
+  // A short pane has no room for a finger to take the handle, see SliderTile.
+  const rows = cls === 'S' && touch > 32 ? [] : stacked ? [slider(true), warm(true)] : [slider()];
+  const field = !short || (cls === 'W' && columns > 0) ? skills.color && chart(columns, rowsDown) : null;
   return (
     <>
       <BaseTile
@@ -222,6 +233,7 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
           <>
             <Lamp
               state={on ? 'on' : 'off'}
+              level
               pending={isPending(command, POWER)}
               {...lampIcons(icon, entityId)}
               color={lampColor(entity)}
@@ -252,18 +264,28 @@ export const ColorPickerTile: FC<ColorPickerTileProps> = ({ entityId, label, ico
           entityId={entityId}
           title={friendly}
           pill={on ? 'On' : 'Off'}
+          command={command}
           onClose={() => setOpen(false)}
           controls={
             <>
               <Named
                 name="Brightness"
-                aside={<Switch on={on} word={on ? 'On' : 'Off'} label={friendly} onChange={toggle} />}
+                aside={
+                  <Switch
+                    on={on}
+                    requested={wantsOn(command, on)}
+                    word={on ? 'On' : 'Off'}
+                    label={friendly}
+                    pending={isPending(command, POWER)}
+                    onChange={toggle}
+                  />
+                }
               >
-                {slider}
+                {slider()}
               </Named>
               {skills.color && tune('Color', 0, HUES)}
               {skills.color && tune('Strength', 1, strengths(mix[0]))}
-              {warm && <Named name="White">{warm}</Named>}
+              {skills.white && <Named name="White">{warm()}</Named>}
               <div className="color-chart-box">{chart(8, skills.color ? 3 : 1)}</div>
             </>
           }

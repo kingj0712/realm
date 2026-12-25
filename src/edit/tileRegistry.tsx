@@ -64,7 +64,8 @@ import {
   type AreaRow,
 } from '../components/tiles';
 import { Icon } from '../components/Icon';
-import { SIZE, type TileMeta } from './types';
+import type { Ask } from '../components/pane';
+import { SIZE, type PropDescriptor, type TileMeta } from './types';
 import { resolveIcon } from './iconLookup';
 
 // Wrap icon name → React element (the only non-serializable prop on tiles).
@@ -94,6 +95,14 @@ function resolveAreaRows(rows: unknown): AreaRow[] {
     return { label: row.label as string, cells: resolveAreaCells(row.cells) };
   });
 }
+
+// Left empty it asks where a press is hard to take back (pane/guard.ts).
+const ASK: PropDescriptor = {
+  kind: 'select',
+  label: 'Ask before it acts (none: only to unlock, to open a garage or a gate, to start)',
+  optional: true,
+  options: ['always', 'never'],
+};
 
 type Renderer = (props: Record<string, unknown>) => ReactNode;
 
@@ -242,8 +251,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         hint: '{ "domain":"cover", "service":"toggle" }',
       },
       states: { kind: 'json', label: 'States map', optional: true },
-      confirmBeforeAction: { kind: 'boolean', label: 'Confirm before action', optional: true },
-      confirmMessage: { kind: 'string', label: 'Confirm message', optional: true },
+      ask: ASK,
+      confirmMessage: {
+        kind: 'string',
+        label: 'Question (left out, the button and the name)',
+        optional: true,
+      },
     },
     render: (p) => (
       <ButtonTile
@@ -253,6 +266,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         buttonText={p.buttonText as string | undefined}
         service={p.service as never}
         states={p.states as never}
+        ask={p.ask as Ask | undefined}
         confirmBeforeAction={p.confirmBeforeAction as boolean | undefined}
         confirmMessage={p.confirmMessage as string | undefined}
       />
@@ -1383,12 +1397,14 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       entityId: { kind: 'entity', label: 'Cover entity', domains: ['cover'] },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
+      ask: ASK,
     },
     render: (p) => (
       <CurtainTile
         entityId={p.entityId as string}
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
+        ask={p.ask as Ask | undefined}
       />
     ),
   },
@@ -1801,6 +1817,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
       slatCount: { kind: 'number', label: 'Slats (left out, by height)', optional: true },
+      ask: ASK,
     },
     render: (p) => (
       <BlindsTile
@@ -1808,6 +1825,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
         slatCount={p.slatCount as number | undefined}
+        ask={p.ask as Ask | undefined}
       />
     ),
   },

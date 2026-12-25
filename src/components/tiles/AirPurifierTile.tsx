@@ -15,6 +15,7 @@ import {
   Hero,
   Lamp,
   Meter,
+  PLOT_MIN,
   POWER,
   Segmented,
   StateWord,
@@ -34,6 +35,7 @@ import {
   usePaneValue,
   useRoomAfter,
   useRoomBeside,
+  useRoomInRow,
   wantsOn,
   type Stat,
 } from '../pane';
@@ -95,6 +97,8 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
   const wordHere = cls !== 'S' && roomForWord;
   const line = wordHere || !grade ? machineText : `${grade}, ${lower(machineText)}`;
   const roomForTrend = useRoomBeside({ value: reading?.text ?? '', unit }, lead, 132, line);
+  // The slider of a short wide pane takes 200px of its row.
+  const roomForPlot = useRoomInRow(PLOT_MIN, 200);
   const wideEnough = usePaneValue((box) => box.w >= 264);
 
   if (!fan && !reading)
@@ -105,9 +109,17 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
 
   // ---- the machine ----
   const toggle = () => command.send(switchCommand(fanEntityId, !wantsOn(command, on)));
-  const slider = fan && hasSpeeds(fan) && (
-    <FanSlider label={`${label} speed`} entity={fan} command={command} onDraft={setDraft} />
-  );
+  const slider = (named = false) =>
+    fan &&
+    hasSpeeds(fan) && (
+      <FanSlider
+        label={`${label} speed`}
+        name={named ? undefined : 'Speed'}
+        entity={fan}
+        command={command}
+        onDraft={setDraft}
+      />
+    );
   const presets =
     fan && Array.isArray(fan.attributes.preset_modes) ? fan.attributes.preset_modes.map(String) : [];
   const askedPreset = askedText(command, SPEED);
@@ -145,7 +157,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
   // Tall panes have a line for the filter, the others say it in the header.
   const tall = cls === 'T' || cls === 'XL';
 
-  const rows = (cls === 'S' ? [] : cls === 'W' ? [slider] : [slider, modes()]).filter(Boolean);
+  const rows = (cls === 'S' ? [] : cls === 'W' ? [slider()] : [slider(), modes()]).filter(Boolean);
   const trend = reading &&
     hasTrend(points) && {
       points,
@@ -195,7 +207,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
         }
         context={<ContextLine>{line}</ContextLine>}
         micro={trend && roomForTrend && wideEnough ? <TrendSlot {...trend} micro /> : undefined}
-        flex={trend ? <TrendSlot {...trend} /> : undefined}
+        flex={trend && roomForPlot ? <TrendSlot {...trend} /> : undefined}
         flexAtXL="side"
         attrs={
           cls === 'XL' ? (
@@ -217,6 +229,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
           entityId={reading ? pm25EntityId : fanEntityId}
           title={label}
           pill={grade ?? undefined}
+          command={command}
           onClose={() => setOpen(false)}
           controls={
             <>
@@ -226,6 +239,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
                   aside={
                     <Switch
                       on={on}
+                      requested={wantsOn(command, on)}
                       word={on ? 'On' : 'Off'}
                       label={label}
                       onChange={toggle}
@@ -233,7 +247,7 @@ export const AirPurifierTile: FC<AirPurifierTileProps> = ({
                     />
                   }
                 >
-                  {slider}
+                  {slider(true)}
                 </Named>
               )}
               {modes(true)}

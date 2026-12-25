@@ -250,11 +250,19 @@ export function fitTable(table: Table, room: number, look: Look): Fit {
     const left = all.filter((i) => !dropped.slice(0, n).includes(i));
     const tries = heads
       ? [build(left, true, GAP), build(left, false, GAP_TIGHT)]
-      : [build(left, false, GAP_TIGHT)];
+      : // The tight gap is for when it would not fit otherwise.
+        [build(left, false, GAP), build(left, false, GAP_TIGHT)];
     const fit = tries.find(fits);
     if (fit) return fit;
   }
   return build(first < 0 ? [] : [first], false, GAP_TIGHT);
+}
+
+// Px of the whole table with its headings, in the big numbers of a high row.
+export function tablePx(table: Table): number {
+  const all = table.columns.map((_, i) => i);
+  const look: Look = { px: 20, heads: true, words: false, press: true };
+  return NAME_MIN + all.reduce((sum, i) => sum + columnPx(table, i, look) + GAP, 0);
 }
 
 // ---- heights ------------------------------------------------------------------
@@ -276,11 +284,19 @@ export const SWITCH_ROW = 32;
 export const COLUMN_PX = 280;
 const COLUMN_GAP = 32;
 
-// `cardPx` is what one room needs to stand beside another.
+interface AreaNeeds {
+  switches: boolean;
+  // The word that would be the hero. Null for a list of readings only.
+  summary: string | null;
+  // What one room needs to stand beside another, and what all of the table needs.
+  cardPx: number;
+  tablePx: number;
+}
+
 export function planAreas(
   box: PaneBox,
   count: number,
-  { switches, summary, cardPx }: { switches: boolean; summary: boolean; cardPx: number },
+  { switches, summary, cardPx, tablePx }: AreaNeeds,
   touch: number,
 ): string {
   const { cls, h, w } = paneSizeFor(box.w, box.h);
@@ -311,7 +327,11 @@ export function planAreas(
   }
   if (cls === 'L') {
     const px = row(body - HEAD_PX);
-    return plan('table', summary ? 'full' : 'none', px ?? low, px != null);
+    // Beside the hero there are 250px on a small laptop. The table lost its headings
+    // there, and then the space between its columns, with the hero over 110 empty px.
+    // The count goes in the header instead.
+    const beside = summary != null && tablePx <= tableRoom(box, summary);
+    return plan('table', beside ? 'full' : 'none', px ?? low, px != null);
   }
   const under = roomUnderLead(box);
   const bare = body - NUMERAL_PX[h] - GROUP_GAP;

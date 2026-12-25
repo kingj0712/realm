@@ -1,4 +1,4 @@
-import type { FC, ReactNode, KeyboardEvent, MouseEvent } from 'react';
+import { useState, type FC, type ReactNode, type KeyboardEvent, type MouseEvent } from 'react';
 import { usePaneSize, usePaneValue } from '../../layout/PaneContext';
 import { useAlarmBlink } from '../pane/alarmBlink';
 import type { CommandView } from '../pane/command';
@@ -13,6 +13,7 @@ import {
   type LeadPlace,
 } from '../pane/fit';
 import { LeadContext } from '../pane/leadContext';
+import { MoreContext } from '../pane/moreContext';
 import { RequestLine } from '../pane/RequestLine';
 import { FootContext, useTouchPx } from '../pane/room';
 import { StatusGlyph, type GlyphKind } from '../pane/StatusGlyph';
@@ -171,6 +172,9 @@ const Slots: FC<SlotProps> = ({
   const oneRow = usePaneValue((box) => roomUnderLead(box, foot) >= ROW_PX);
   // On a touch screen that same pane has its controls instead of the line.
   const cramped = usePaneValue((box) => foot > 0 && roomUnderLead(box, foot) < -GROUP_GAP);
+  // With the picture beside them at XL the figures share a column with the controls.
+  // Three rows for a finger leave them nothing, and the last row was pushed off the pane.
+  const roomBetween = usePaneValue((box) => roomUnderLead(box, foot) >= 3 * ROW_PX);
   const short = cls === 'S' || cls === 'W';
   const under = cls === 'S' && footerAtS === 'under' && rows.length > 0;
   // What was asked for, or why it did not work, for as long as that is news.
@@ -179,6 +183,7 @@ const Slots: FC<SlotProps> = ({
   // A list with nothing above it has the whole body, however low the pane is.
   const bare = primary === null && line == null;
   const block = flex != null && (bare || (cls !== 'S' && (cls !== 'M' || roomy)));
+  const half = cls === 'XL' && flexAtXL === 'side' && block;
   const show = {
     lead: primary != null || line != null,
     graphic: !short && graphic != null,
@@ -188,7 +193,7 @@ const Slots: FC<SlotProps> = ({
     flex: block,
     // At M there is one block under the hero. With no chart to be that block,
     // the figures are.
-    attrs: attrs != null && (cls === 'M' ? !block && oneRow : figures),
+    attrs: attrs != null && (cls === 'M' ? !block && oneRow : figures && (!half || roomBetween)),
   };
   const classes = ['tile__body', 'tile__body--slots'];
   if (show.graphic) classes.push('has-graphic');
@@ -200,7 +205,6 @@ const Slots: FC<SlotProps> = ({
   if (rows.length > 0) classes.push('has-foot');
   if (rows.length > 0 && short && !under) classes.push('has-side');
   if (under) classes.push('has-under');
-  const half = cls === 'XL' && flexAtXL === 'side' && show.flex;
   if (half) classes.push('flex-beside');
   return (
     <FootContext.Provider value={foot}>
@@ -267,6 +271,8 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
     primary,
     children,
   } = props;
+  // Rows of a list in the body that have no line of their own to be counted in.
+  const [more, setMore] = useState(0);
   const blinking = useAlarmBlink(`${entityId ?? label}|${since ?? ''}`, status === 'alarm');
 
   const classes = ['tile', `tile--${status}`];
@@ -331,9 +337,10 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
             <span className="tile__label">{label}</span>
           )}
         </span>
-        {(meta != null || state || tag || request || glyph) && (
+        {(meta != null || more > 0 || state || tag || request || glyph) && (
           <span className="tile__aside">
             {meta != null && <span className="tile__meta">{meta}</span>}
+            {more > 0 && <span className="tile__more">+{more} more</span>}
             {state && <span className="tile__word">{state}</span>}
             {tag && <span className="tile__tag">{tag}</span>}
             {request && <span className="tile__tag tile__tag--operator">{request}</span>}
@@ -341,7 +348,15 @@ export const BaseTile: FC<BaseTileProps> = (props) => {
           </span>
         )}
       </div>
-      {primary !== undefined ? <Slots {...props} /> : <div className="tile__body">{children}</div>}
+      {/* What the accent line says to an eye. A refusal has the toast, which speaks. */}
+      {command && (
+        <span className="sr-only" role="status">
+          {[command.says, request].filter(Boolean).join(', ')}
+        </span>
+      )}
+      <MoreContext.Provider value={setMore}>
+        {primary !== undefined ? <Slots {...props} /> : <div className="tile__body">{children}</div>}
+      </MoreContext.Provider>
     </div>
   );
 };

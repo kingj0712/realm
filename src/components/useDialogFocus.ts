@@ -18,6 +18,15 @@ const stopsOf = (panel: HTMLElement): HTMLElement[] =>
 // closed by Escape alone.
 const stack: object[] = [];
 
+// Everything behind the windows. Dimmed is not enough: a screen reader walks past the
+// scrim, and a click that a script or a switch device sends lands on what is under it.
+function holdPage(panel: HTMLElement | null): () => void {
+  const root = panel?.getRootNode();
+  const page = root instanceof ShadowRoot ? root.getElementById('realm-root') : null;
+  page?.toggleAttribute('inert', true);
+  return () => page?.toggleAttribute('inert', stack.length > 0);
+}
+
 interface DialogFocus {
   ref: RefObject<HTMLDivElement | null>;
   onKeyDown: (e: KeyboardEvent) => void;
@@ -45,6 +54,7 @@ export function useDialogFocus(onClose: () => void): DialogFocus {
     const me = {};
     stack.push(me);
     const panel = ref.current;
+    const letGo = holdPage(panel);
     (panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel)?.focus({ preventScroll: true });
     const escape = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape' && stack[stack.length - 1] === me) close.current();
@@ -53,6 +63,8 @@ export function useDialogFocus(onClose: () => void): DialogFocus {
     return () => {
       window.removeEventListener('keydown', escape);
       stack.splice(stack.indexOf(me), 1);
+      // Before the focus goes back: what is inert cannot take it.
+      letGo();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, [opener]);

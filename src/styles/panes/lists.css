@@ -26,6 +26,18 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+/* Rows that are pressed are as high here as they are in the pane. With 28px between
+   them a thumb that wanted Mow lawn ticked off Take out trash. */
+.list-window:has(.row--press) {
+  gap: 0;
+}
+/* On the edge the switches of the other windows stand on. */
+.list-window > .room {
+  max-width: none;
+}
+.list-window :is(.row--press, .room:has(.switch), .row:has(.switch)) {
+  min-height: var(--touch-min);
+}
 /* In a list the strips are a texture beside the words, not a chart. */
 .row .state-strip__track {
   height: var(--strip-track-h);
@@ -160,6 +172,14 @@
   padding-left: var(--space-4);
 }
 /* What is left of the run, as a line that gets shorter. */
+/* On the bottom edge of the row, or it pushes the switch over it onto the one above. */
+.zones .row:has(.zone__left) {
+  position: relative;
+}
+.zones .row__below:has(.zone__left) {
+  position: absolute;
+  inset: auto 0 0;
+}
 .zone__left {
   display: block;
   height: 2px;
@@ -238,7 +258,7 @@
   color: var(--on-surface-muted);
 }
 .list-window__head:not(:first-child) {
-  margin-top: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 /* ---- notifications ------------------------------------------------------------------ */
@@ -477,6 +497,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+/* One room alone is not a card among others: its switch stands where every other pane
+   has its controls, on the right edge. */
+.list-slot > .room:only-child {
+  max-width: none;
 }
 .room__main {
   flex: 1;

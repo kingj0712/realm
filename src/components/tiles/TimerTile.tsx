@@ -16,6 +16,7 @@ import {
   Lamp,
   StateWord,
   Stats,
+  isAsked,
   isPending,
   useCommand,
   useLampLead,
@@ -68,6 +69,7 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
       key={what}
       label={verb}
       name={`${verb} ${friendly}`}
+      asked={isAsked(command, RUN, what)}
       pending={isPending(command, RUN, what)}
       onPress={() => send(what)}
     />
@@ -172,6 +174,7 @@ export const TimerTile: FC<TimerTileProps> = ({ entityId, label, icon }) => {
           entityId={entityId}
           title={friendly}
           pill={word ?? (running ? 'Running' : 'Idle')}
+          command={command}
           onClose={() => setOpen(false)}
           controls={<div className="control-row">{buttons}</div>}
         />

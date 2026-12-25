@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import { Icon } from '../Icon';
+import { ignoreHeldKey } from './heldKey';
 
 interface ButtonProps {
   // The verb, natural case: Open, Stop, Run test. Never the state, and never
@@ -11,7 +12,10 @@ interface ButtonProps {
   kind?: 'plain' | 'primary';
   // An mdi path in front of the label, never instead of it.
   icon?: string;
-  // Its command is out and the device has not reported yet.
+  // It has just been pressed and the device has not answered: the verb goes to the
+  // operator's color, from the first frame (isAsked).
+  asked?: boolean;
+  // Its command has been out for a second.
   pending?: boolean;
   // What it started is still going on (a speed test): a line runs along its
   // bottom edge and it takes no press.
@@ -28,6 +32,7 @@ export const Button: FC<ButtonProps> = ({
   onPress,
   kind = 'plain',
   icon,
+  asked = false,
   pending = false,
   busy = false,
   disabled = false,
@@ -35,10 +40,11 @@ export const Button: FC<ButtonProps> = ({
 }) => (
   <button
     type="button"
-    className={`btn btn--${kind}${pending ? ' is-pending' : ''}${busy ? ' is-busy' : ''}`}
+    className={`btn btn--${kind}${asked || pending ? ' is-asked' : ''}${pending ? ' is-pending' : ''}${busy ? ' is-busy' : ''}`}
     aria-label={name}
     aria-busy={busy || undefined}
     disabled={disabled || busy}
+    onKeyDown={ignoreHeldKey}
     onClick={(e) => {
       e.stopPropagation();
       onPress();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dialGeometry, dialPoint, dialSizeFor, footFits, fractionOf } from './dialGeometry';
-import { rowsThatFit, withoutLastHeading } from './rows';
+import { pickWithHeadings, rowsThatFit } from './rows';
 import { splitDays } from './stateDays';
 import { bandOf, evaluateThresholds, limitsOf } from './thresholds';
 import { parseCapacity, percentFactor } from '../tiles/capacity';
@@ -14,9 +14,21 @@ describe('rowsThatFit', () => {
   it('does not end on a heading, or count one as left out', () => {
     const rows = ['a', '-', 'b', '-', 'c', 'd'];
     const heading = (r: string) => r === '-';
-    expect(withoutLastHeading(rows, 4, heading)).toEqual({ shown: 3, more: 2 });
-    expect(withoutLastHeading(rows, 3, heading)).toEqual({ shown: 3, more: 2 });
-    expect(withoutLastHeading(rows, 2, heading)).toEqual({ shown: 1, more: 3 });
+    const pick = (room: number, first?: (r: string) => boolean) => {
+      const { shown, more } = pickWithHeadings(rows, room, heading, first);
+      return `${shown.join('')} +${more}`;
+    };
+    expect([6, 5, 4, 3, 2].map((room) => pick(room))).toEqual([
+      'a-b-cd +0',
+      'a-b +2',
+      'a-b +2',
+      'a +3',
+      'a +3',
+    ]);
+    // In a slot of one the row, and not the line that counts.
+    expect(pick(1)).toBe('a +3');
+    // The one that matters stays, with the heading it stands under.
+    expect(pick(3, (r) => r === 'd')).toBe('-d +3');
   });
 
   it('gives one row to the count when they do not', () => {

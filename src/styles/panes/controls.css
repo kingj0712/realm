@@ -52,10 +52,19 @@
   gap: 0;
 }
 .named-control__name {
+  margin-right: auto;
   font: var(--type-label);
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
   color: var(--on-surface-muted);
+}
+/* "60% open", "Orange": words as often as numbers. */
+.named-control__value {
+  font: var(--weight-label) var(--fs-value-sm) / var(--lh-20) var(--font-display);
+  color: var(--on-surface);
+}
+.named-control__value.is-asked {
+  color: var(--accent);
 }
 .named-control > :is(.slider, .stepper) {
   height: var(--touch-min);
@@ -63,7 +72,7 @@
 .named-control__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-3);
 }
 /* A control in the flex slot of a strip stands on the line of the hero. */
 .flex-control {
@@ -130,6 +139,22 @@
 .pane[data-pane='L'] .tile__body--slots.has-foot.has-flex:has(.climate-line) {
   grid-template-columns: var(--cell-w) minmax(0, 1fr);
   column-gap: var(--col-gap-split);
+}
+/* The controls that found no room under the hero, at the foot of the other column: on
+   one line with the one that did. */
+.climate-side {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* One stepper needs no more than half, and then MODE is on the button that sets it. */
+.pane[data-pane='L'] .tile__body--slots.has-foot.has-flex:has(.climate-line):has(.climate-side--even) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.climate-side__rows {
+  margin-top: auto;
+  padding-top: var(--stack-group);
 }
 
 .climate-scale__lane {
@@ -746,6 +771,11 @@
   flex: 1 1 0;
   width: auto;
 }
+/* Beside a title they have no width to share out, only their own. */
+.has-side .media-transport__keys:only-child > .btn {
+  flex: none;
+  width: var(--control-h);
+}
 .media-transport > .media-volume {
   flex: 1;
 }
@@ -949,13 +979,25 @@
   display: flex;
   gap: var(--space-2);
 }
-.vehicle-keys > .btn {
+.vehicle-keys > * {
   flex: 1 1 0;
   min-width: 0;
 }
+/* Twice the gap: starting an engine is not one more key like the air conditioner. */
+/* Half a phone: as wide as their words, or CLIMATE ON ends in dots. */
+.pane[data-pane-w='narrow'] .vehicle-keys > * {
+  flex: 1 1 auto;
+}
+.vehicle-start {
+  display: flex;
+  margin-left: var(--space-2);
+}
+.vehicle-start > .btn {
+  flex: 1;
+}
 /* Three of them in a small pane, already without their icons. */
 @container keys (max-width: 288px) {
-  .vehicle-keys > .btn {
+  .vehicle-keys .btn {
     padding: 0 var(--space-1);
   }
 }
@@ -963,7 +1005,7 @@
 .has-side .vehicle-keys {
   container-type: normal;
 }
-.has-side .vehicle-keys > .btn {
+.has-side .vehicle-keys > * {
   flex: none;
 }
 
@@ -1036,6 +1078,20 @@
 }
 .scene-button::after {
   inset: calc((var(--hero-step, var(--control-h)) - var(--touch-min)) / 2 - 1px) -1px;
+}
+/* How things are, under a word that says so. */
+.scene-now {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.scene-now__head {
+  flex: none;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
 }
 .scene-button__icon {
   display: inline-flex;

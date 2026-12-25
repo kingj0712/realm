@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { observeSize } from '../../layout/observeSize';
-import { columnsThatFit, pickRows, rowsThatFit, withoutLastHeading } from './rows';
+import { MoreContext } from './moreContext';
+import { columnsThatFit, pickRows, pickWithHeadings, rowsThatFit } from './rows';
 
 interface ListSlotProps<T> {
   rows: readonly T[];
@@ -16,7 +17,7 @@ interface ListSlotProps<T> {
   // name and its state 600px apart are not read as one line. About 200.
   columnPx?: number;
   // Rows that only introduce the ones after them ("Yesterday"). They do not count
-  // as left out, and never stand last. Not together with `first`.
+  // as left out, and never stand last.
   heading?: (row: T) => boolean;
   // The last line, when some are left out. "+3 more" unless you can say it
   // better ("+3 closed").
@@ -28,6 +29,14 @@ interface ListSlotProps<T> {
 // Mirrors --col-gap-split in tokens.css.
 const COLUMN_GAP = 32;
 const FOOT_PX = 16;
+// The slot clips, and it is this much wider than its rows on both sides (pane.css), so
+// the focus ring of a row or a switch has room.
+const RING = 4;
+
+function pickPlain<T>(rows: readonly T[], room: number | null, first?: (row: T) => boolean) {
+  const { shown } = rowsThatFit(rows.length, room);
+  return { shown: pickRows(rows, shown, first), more: rows.length - shown };
+}
 
 // Whole rows, then "+N more" (spec 4.8). Never half a row, never a scrollbar.
 //
@@ -37,6 +46,8 @@ const FOOT_PX = 16;
 //   once per row gained or lost.
 // - The slot has min-height: 0 and no height of its own in pane.css. If the
 //   rows could push it taller, the measurement would feed itself.
+// - With room for a single row the row goes there and not the line that counts. The
+//   count is then in the pane's header: nothing is ever left out in silence.
 // - Outside a pane of fixed height there is nothing to fit into and every row
 //   shows.
 export function ListSlot<T>({
@@ -66,15 +77,24 @@ export function ListSlot<T>({
     // list before the first paint. The observer's own first report comes too
     // late for that: state set from its callback is rendered after the paint, and
     // for a frame every row was drawn, the last one cut in half.
-    if (el.clientHeight > 0) fit(el.clientWidth, el.clientHeight);
+    if (el.clientHeight > 0) fit(el.clientWidth - 2 * RING, el.clientHeight);
     return observeSize(el, fit);
   }, [rowPx, columnPx, footPx]);
 
   const [down, across] = room ? room.split('|').map(Number) : [null, 1];
-  const fitted = rowsThatFit(rows.length, down == null ? null : down * across);
+  const fits = down == null ? null : down * across;
   const { shown, more } =
-    heading && fitted.more > 0 ? withoutLastHeading(rows, fitted.shown, heading) : fitted;
-  const lines = shown + (more > 0 ? 1 : 0);
+    heading && fits != null ? pickWithHeadings(rows, fits, heading, first) : pickPlain(rows, fits, first);
+  // With one row of space there is none for the line that counts.
+  const counted = more > 0 && (fits ?? 0) > 1;
+  const lines = shown.length + (counted ? 1 : 0);
+  const unsaid = counted ? 0 : more;
+  const count = useContext(MoreContext);
+  useLayoutEffect(() => {
+    if (!count || unsaid === 0) return;
+    count((n) => n + unsaid);
+    return () => count((n) => n - unsaid);
+  }, [count, unsaid]);
   // Three rows in a strip that has room for five columns are three wide ones.
   const columns = Math.min(across, Math.max(1, lines));
   return (
@@ -90,8 +110,8 @@ export function ListSlot<T>({
         } as CSSProperties
       }
     >
-      {pickRows(rows, shown, first).map(render)}
-      {more > 0 && <div className="list-slot__more">{moreText(more)}</div>}
+      {shown.map(render)}
+      {counted && <div className="list-slot__more">{moreText(more)}</div>}
       {foot != null && <div className="list-slot__foot">{foot}</div>}
     </div>
   );

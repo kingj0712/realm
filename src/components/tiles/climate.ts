@@ -117,6 +117,7 @@ export const setpointCommand = (temperature: number, step: number = 1): CommandS
   service: 'set_temperature',
   data: { temperature },
   topic: SETPOINT,
+  what: `Target ${temperature}\u00b0`,
   value: temperature,
   done: (e, before) => arrived(e.attributes.temperature, before?.attributes.temperature, temperature, step),
   reads: (e) => e.attributes.temperature,
@@ -127,6 +128,7 @@ export const rangeCommand = (low: number, high: number, step: number = 1): Comma
   service: 'set_temperature',
   data: { target_temp_low: low, target_temp_high: high },
   topic: SETPOINT,
+  what: `Heat to ${low}\u00b0, cool to ${high}\u00b0`,
   value: `${low}/${high}`,
   done: ({ attributes: now }, before) =>
     arrived(now.target_temp_low, before?.attributes.target_temp_low, low, step) &&
@@ -140,11 +142,13 @@ export function askedRange(value: string | undefined): [low?: number, high?: num
   return [low, high];
 }
 
+const NAMES: Record<ClimateTopic, string> = { mode: 'Mode', fan: 'Fan', preset: 'Preset' };
 const choose = (topic: ClimateTopic, service: string, attribute: string, value: string): CommandSpec => ({
   domain: 'climate',
   service,
   data: { [attribute]: value },
   topic,
+  what: `${NAMES[topic]} ${stateText('climate', value).toLowerCase()}`,
   value,
   done: (e) => (topic === 'mode' ? e.state : e.attributes[attribute]) === value,
 });

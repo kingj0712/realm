@@ -90,6 +90,7 @@ export function colorCommand([hue, saturation]: Hs): CommandSpec {
     service: 'turn_on',
     data: { hs_color: hs },
     ...about,
+    what: `Color ${colorName(hs).toLowerCase()}`,
     value: `color:${hs.join('/')}`,
     done: (e) => {
       const now = readColor(e.attributes);
@@ -107,6 +108,7 @@ export function whiteCommand(kelvin: number): CommandSpec {
     service: 'turn_on',
     data: { color_temp_kelvin: kelvin },
     ...about,
+    what: `White ${kelvin} K`,
     value: `white:${kelvin}`,
     done: (e) => {
       const now = readKelvin(e.attributes);
