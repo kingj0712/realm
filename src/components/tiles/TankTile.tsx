@@ -25,6 +25,7 @@ import {
   amountStat,
   type Reading,
   type Stat,
+  type Thresholds,
 } from '../pane';
 import { parseCapacity, percentFactor } from './capacity';
 
@@ -36,9 +37,10 @@ interface TankTileProps {
   // the pane works out how much is left. A sensor that reports gallons and not
   // percent needs it.
   capacity?: string;
-  // Level thresholds (in %). Defaults assume tanks where low = bad.
-  warnBelow?: number;
-  alarmBelow?: number;
+  // Level thresholds (in %). Left out, the marks of a tank that has to be filled. Null is
+  // none at all: nobody orders rain.
+  warnBelow?: number | null;
+  alarmBelow?: number | null;
 }
 
 // A month, four samples a day: long enough to see a delivery.
@@ -126,7 +128,11 @@ export const TankTile: FC<TankTileProps> = ({
     formatLimit: (v) => formatNumber(v, Number.isInteger(v) ? 0 : 1, env.locale),
   };
   // At or under, not under: a tank that reads exactly 25 is low.
-  const thresholds = { warn: { lt: warnBelow }, alarm: { lt: alarmBelow }, inclusive: true };
+  const thresholds: Thresholds = {
+    warn: { lt: warnBelow ?? undefined },
+    alarm: { lt: alarmBelow ?? undefined },
+    inclusive: true,
+  };
   const verdict = evaluateThresholds(level, thresholds);
 
   // Whole units for a tank of a hundred or more, a decimal for a small one and
@@ -160,7 +166,9 @@ export const TankTile: FC<TankTileProps> = ({
   if (left && !full)
     stats.push({ label: 'Use', value: formatNumber(left.perDay, 1, env.locale), unit: '%/day' });
   const lowIn =
-    left && level > warnBelow ? amountStat('Low in', daysLeftText((level - warnBelow) / left.perDay)) : null;
+    left && warnBelow != null && level > warnBelow
+      ? amountStat('Low in', daysLeftText((level - warnBelow) / left.perDay))
+      : null;
   const empty: Stat | null =
     left && left.days < 365
       ? {
