@@ -235,13 +235,17 @@ function layOut(sections: SectionSpec[]): LayoutItem[] {
 }
 
 // ---- Panes the templates share ----------------------------------------------
+//
+// Pane labels are written in natural case. The header prints them in capitals
+// through CSS, and the same string is the title of the pane's modal and part of
+// the "Deleted ..." toast, where capitals would shout.
 
 function alarm(entityId: string, label: string, icon: string): PaneSpec {
   return pane('AlarmTile', 'S', { entityId, label, icon });
 }
-const waterLeakAlarm = () => alarm('binary_sensor.water_leak_basement', 'WATER LEAK', 'mdiWaterAlert');
-const sumpHighAlarm = () => alarm('binary_sensor.sump_high_water', 'SUMP HIGH', 'mdiWaterAlert');
-const smokeAlarm = () => alarm('binary_sensor.smoke_basement', 'SMOKE', 'mdiSmokeDetectorVariant');
+const waterLeakAlarm = () => alarm('binary_sensor.water_leak_basement', 'Water leak', 'mdiWaterAlert');
+const sumpHighAlarm = () => alarm('binary_sensor.sump_high_water', 'Sump high', 'mdiWaterAlert');
+const smokeAlarm = () => alarm('binary_sensor.smoke_basement', 'Smoke', 'mdiSmokeDetectorVariant');
 
 // Four doors keep the list at M honest: three rows or fewer would fit S.
 function entryPoints(): PaneSpec {
@@ -252,7 +256,7 @@ function entryPoints(): PaneSpec {
     activeStatus: 'warn',
   });
   return pane('StatusListTile', 'M', {
-    label: 'ENTRY POINTS',
+    label: 'Entry points',
     icon: 'mdiDoor',
     entries: [
       door('binary_sensor.front_door', 'FRONT'),
@@ -287,7 +291,7 @@ function camera(size: SizeClass, entityId: string, placeholderLabel: string): Pa
 function presence(): PaneSpec {
   // Three people measure 91px against the 86px an S pane holds, so M.
   return pane('PresenceListTile', 'M', {
-    label: 'PRESENCE',
+    label: 'Presence',
     icon: 'mdiAccountGroup',
     personIds: ['person.user_1', 'person.user_2', 'person.guest'],
   });
@@ -298,7 +302,7 @@ function outdoorTemp(): PaneSpec {
     entityId: 'sensor.outdoor_temperature',
     precision: 0,
     icon: 'mdiThermometer',
-    label: 'OUTDOOR TEMP',
+    label: 'Outdoor temp',
   });
 }
 
@@ -307,7 +311,7 @@ function outdoorTemp(): PaneSpec {
 function outdoorTempTrend(): PaneSpec {
   return pane('PlotTile', 'M', {
     entityId: 'sensor.outdoor_temperature',
-    label: 'TEMP TREND',
+    label: 'Temp trend',
     precision: 0,
     points: 96,
     timeRange: '24h',
@@ -404,7 +408,7 @@ export function homesteadOpsLayout(): LayoutItem[] {
         pane('GeneratorTile', 'S'),
         pane('BarTile', 'S', {
           entityId: 'sensor.softener_salt',
-          label: 'SOFTENER SALT',
+          label: 'Softener salt',
           icon: 'mdiShakerOutline',
           min: 0,
           max: 100,
@@ -418,7 +422,7 @@ export function homesteadOpsLayout(): LayoutItem[] {
     // The brief is the wide pane, so it takes the left edge. It shows an
     // excerpt and opens in full on click (the pane never scrolls).
     section('OPERATIONS', [
-      pane('WeeklyDigestTile', 'L', { demo: true, label: 'OPERATIONS BRIEF' }),
+      pane('WeeklyDigestTile', 'L', { demo: true, label: 'Operations brief' }),
       pane('WeatherTile', 'M'),
       pane('WindCompassTile', 'M'),
     ]),
@@ -430,10 +434,10 @@ export function homesteadOpsLayout(): LayoutItem[] {
       irrigation(),
       stack(
         pane('BeehiveTile', 'S'),
-        pane('SparklineTile', 'S', { entityId: 'sensor.beehive_weight', label: 'HIVE WEIGHT' }),
+        pane('SparklineTile', 'S', { entityId: 'sensor.beehive_weight', label: 'Hive weight' }),
       ),
       stack(pane('MailboxTile', 'S'), pane('TrashScheduleTile', 'S')),
-      pane('TodoListTile', 'M', { label: 'CHORES' }),
+      pane('TodoListTile', 'M', { label: 'Chores' }),
     ]),
 
     // Line chart as the wide pane, then the two narrower trends. The bars are
@@ -482,7 +486,7 @@ export function showcaseLayout(): LayoutItem[] {
             entityId: 'sensor.outdoor_humidity',
             precision: 0,
             icon: 'mdiWaterPercent',
-            label: 'HUMIDITY',
+            label: 'Humidity',
           }),
         ),
         outdoorTempTrend(),

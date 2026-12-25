@@ -39,7 +39,7 @@ const PMReading: FC<{ label: string; entity: ReturnType<typeof useEntity>; warn:
 };
 
 export const AirPurifierTile: FC<AirPurifierTileProps> = ({
-  label = 'AIR PURIFIER',
+  label = 'Air purifier',
   icon,
   fanEntityId,
   pm1EntityId,

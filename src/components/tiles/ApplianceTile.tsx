@@ -70,7 +70,7 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
           {showCycle && cycle && (
             <div className="appliance-tile__row">
               <span className="appliance-tile__row-label">CYCLE</span>
-              <span className="appliance-tile__row-val">{cycle}</span>
+              <span className="appliance-tile__row-val appliance-tile__row-val--word">{cycle}</span>
             </div>
           )}
           {/* Hide the row when nothing is left. Compare the parsed duration,
@@ -95,14 +95,20 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
             <div className="appliance-tile__row appliance-tile__row--temps">
               {fridgeTemp != null && (
                 <span>
-                  <span className="appliance-tile__row-label">FRIDGE</span> {fridgeTemp}
-                  {unit}
+                  <span className="appliance-tile__row-label">FRIDGE</span>{' '}
+                  <span className="appliance-tile__row-val">
+                    {fridgeTemp}
+                    {unit}
+                  </span>
                 </span>
               )}
               {freezerTemp != null && (
                 <span>
-                  <span className="appliance-tile__row-label">FREEZER</span> {freezerTemp}
-                  {unit}
+                  <span className="appliance-tile__row-label">FREEZER</span>{' '}
+                  <span className="appliance-tile__row-val">
+                    {freezerTemp}
+                    {unit}
+                  </span>
                 </span>
               )}
             </div>
@@ -110,7 +116,9 @@ export const ApplianceTile: FC<ApplianceTileProps> = ({
           {showDoor && doorOpen != null && (
             <div className="appliance-tile__row">
               <span className="appliance-tile__row-label">DOOR</span>
-              <span className={`appliance-tile__row-val${doorOpen ? ' appliance-tile__row-val--warn' : ''}`}>
+              <span
+                className={`appliance-tile__row-val appliance-tile__row-val--state${doorOpen ? ' appliance-tile__row-val--warn' : ''}`}
+              >
                 {doorOpen ? 'OPEN' : 'CLOSED'}
               </span>
             </div>

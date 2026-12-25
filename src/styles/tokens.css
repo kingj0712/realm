@@ -1,7 +1,25 @@
 /* Realm design tokens. Locked surface; all components reference these via var(). */
 /* Hybrid: neutral near-black surfaces (Realm) + SCADA state palette and typography. */
+/* The reference for every value here is docs/design/visual-language.md. Section
+   numbers in the notes below (3.5, 4.2, 5.8, 6.6, 8.1) point into that file.
+   Notes to self on how this file is laid out:
+   - Palette hexes never change. What changes is where each color is spent.
+   - New role tokens sit next to the raw ones they are built from. A component
+     should use the role name (--bg-pane, --line-edge, --stack-row), not the raw
+     step, so a device profile can move a value without touching components.
+   - Names the spec retired are kept as aliases under "Legacy" headings so old
+     rules keep working. Delete an alias once nothing in components.css uses it. */
 
 :host {
+  /* Canvas scale. Notes to self: rem does NOT work here, it resolves against
+     Home Assistant's <html>. Every size token below is multiplied by this one
+     number instead. Nothing writes it yet (it stays 1 until the device profiles
+     land, spec step 11); JS will set it on the host element. Never override it
+     on a descendant: the size tokens are computed on :host. The raw --space-*
+     steps are NOT scaled yet because the literal px still in components.css
+     would not follow; scale both together. */
+  --canvas-scale: 1;
+
   /* Surface tones (neutral near-black) */
   --surface: #0d0f12;
   --surface-container-lowest: #0a0c0f;
@@ -10,7 +28,26 @@
   --surface-container-high: #20242a;
   --surface-container-highest: #272b32;
 
-  /* Foreground on surface (slate scale, matches SCADA card) */
+  /* Surface roles (5.8). Notes to self: new component CSS uses these names
+     only. Lighter means closer. A control on a pane is one step up (1.06:1),
+     which is too little to read as pressable on its own: the stroke and the
+     label do that. */
+  --bg-well: var(--surface-container-lowest);
+  --bg-page: var(--surface);
+  --bg-pane: var(--surface-container-low);
+  --bg-control: var(--surface-container);
+  --bg-control-hover: var(--surface-container-high);
+  --bg-control-pressed: var(--surface-container-highest);
+  --bg-overlay: var(--surface-container-high);
+  --bg-overlay-control: var(--surface-container-highest);
+
+  /* Foreground on surface (slate scale, matches SCADA card). Three text tones
+     (6.6): --on-surface for live values and active things, -variant for resting
+     state words, prose and all 11px text, -muted for static labels, units and
+     meta at 12px or larger.
+     --on-surface-faint (4.00:1) is being retired as a TEXT color: move a rule
+     up to -muted when you touch it. Its hex lives on as --stroke-faint.
+     --on-surface-dim is non-text only (ghost skeletons). */
   --on-surface: #e2e8f0;
   --on-surface-variant: #b0bcd0;
   --on-surface-muted: #8a96ac;
@@ -20,77 +57,310 @@
   /* Accent (operator/primary) */
   --accent: #22d3ee;
   --accent-on: #042c33;
+  --accent-bg: rgba(34, 211, 238, 0.12);
 
-  /* Status semantics (SCADA palette) */
+  /* Status semantics (SCADA palette). Color contract (6.1), notes to self: one
+     meaning per hue. Before adding a use, find its row in the contract table.
+     If there is no row, use shape or line style, not a new color. */
   --status-ok: #22c55e;
   --status-warn: #f59e0b;
   --status-alarm: #f87171;
-  --status-info: #0ea5e9;
+  --status-active: #0ea5e9; /* sky = live process. This was --status-info. */
+  /* Migration alias. Never alias the other way as well: the two would form a
+     cycle and both go invalid. */
+  --status-info: var(--status-active);
   --status-stale: #64748b;
 
-  /* Status background tints for pills/chips */
+  /* Derived roles per hue: solid (the hex), on-solid, bg 12%, bg-strong 24%,
+     border 30%. No other alphas on a status hue. */
   --status-ok-bg: rgba(34, 197, 94, 0.12);
   --status-ok-border: rgba(34, 197, 94, 0.3);
   --status-warn-bg: rgba(245, 158, 11, 0.12);
+  --status-warn-bg-strong: rgba(245, 158, 11, 0.24);
   --status-warn-border: rgba(245, 158, 11, 0.3);
   --status-alarm-bg: rgba(248, 113, 113, 0.12);
+  --status-alarm-bg-strong: rgba(248, 113, 113, 0.24);
   --status-alarm-border: rgba(248, 113, 113, 0.3);
-  --status-info-bg: rgba(14, 165, 233, 0.12);
-  --status-info-border: rgba(14, 165, 233, 0.3);
+  --status-active-bg: rgba(14, 165, 233, 0.12);
+  --status-active-bg-strong: rgba(14, 165, 233, 0.24);
+  --status-active-border: rgba(14, 165, 233, 0.3);
+  --status-info-bg: var(--status-active-bg); /* migration alias */
+  --status-info-border: var(--status-active-border); /* migration alias */
   --status-idle-bg: rgba(100, 116, 139, 0.1);
   --status-idle-border: rgba(100, 116, 139, 0.2);
+  /* Marks and glyphs on a solid status fill: 7.08:1 on red, 9.12:1 on amber, 7.07:1 on sky */
+  --on-status: var(--surface-container-lowest);
 
-  /* Borders */
-  --border-subtle: 1px solid rgba(255, 255, 255, 0.06);
-  --border-strong: 1px solid rgba(255, 255, 255, 0.12);
+  /* Instrument fills and edit chrome (6.6). Nothing reads these yet: they are
+     here so the instrument and edit-mode steps change rules, not this file. */
+  --fill-normal: var(--status-active); /* instrument fills with no limits configured; tank liquid */
+  /* Gauge, bar and ring fills whose configured limits are met. Owner fallback
+     (all-sky instruments): var(--status-active). */
+  --fill-in-band: var(--status-ok);
+  --edit: var(--accent); /* edit mode stops borrowing amber and green */
 
   /* Missing and empty states (src/components/MissingState.tsx).
      Notes to self:
      - The ghost is the dashed skeleton under the message. Keep its opacity
        between 0.25 and 0.35: fainter and it disappears on the wall tablet,
        stronger and an empty outline starts to read as a real zero.
+     - The value block is exactly the room a two-line message leaves in a short
+       pane (16px of its 64px body). Taller, and it is cut off at the bottom.
      - The hint is the smallest body text in a pane. Do not take it under
        12px, and keep it on --on-surface-muted or brighter: the fainter grays
        fail contrast for text on the pane surface. */
-  --missing-hint: 400 12px/1.35 var(--font-body);
-  --missing-action-tracking: 0.1em; /* same tracking as the pane label */
+  --missing-hint: var(--weight-body) var(--fs-caption) / var(--lh-16) var(--font-body);
+  --missing-action-tracking: var(--track-caps); /* same tracking as the pane label */
   --ghost-opacity: 0.3;
   --ghost-outline: 1px dashed var(--on-surface-muted);
-  --ghost-value-width: 84px; /* about five digits of the value face */
-  --ghost-value-height: 20px;
-  --ghost-row-height: 12px;
+  --ghost-value-width: calc(84px * var(--canvas-scale)); /* about five digits of the value face */
+  --ghost-value-height: calc(16px * var(--canvas-scale));
+  --ghost-row-height: calc(12px * var(--canvas-scale));
 
-  /* Typography */
-  --font-display: 'Barlow Condensed', 'Barlow', 'Roboto Condensed', system-ui, sans-serif;
+  /* Context ink for instruments (spec section 7). */
+  --ink-track: var(--surface-container-highest); /* inactive tracks, 1.27:1 */
+  --ink-band: var(--stroke-faint); /* normal band on a strip: 3.16:1 against the track */
+  --ink-band-area: rgba(255, 255, 255, 0.06); /* normal band behind a trend */
+  --ink-limit: var(--on-surface-variant); /* 2px limit ticks */
+  --ink-pointer: var(--on-surface);
+  --ink-setpoint: var(--accent);
+
+  /* Series. Same hexes the charts draw today. Charts still hardcode their
+     colors; move them onto these names when a chart is next touched.
+     --series-1 is sky on purpose: a plain trend should not imply "checked and
+     fine". PlotTile still draws green until the owner has seen the preview. */
+  --series-1: var(--status-active);
+  --series-grid: #0ea5e9;
+  --series-solar: #f59e0b;
+  --series-sun: #f59e0b; /* sun glyph and sun arc */
+  --series-light: #f59e0b;
+  --series-battery: #22c55e;
+  --series-home: #22d3ee; /* tolerated exception inside Energy and Sankey only */
+  --series-down: #0ea5e9;
+  --series-up: #0ea5e9; /* mirrored below zero; no violet */
+
+  /* Lines (5.8). Three hairlines and one stroke. A solid --line-required stroke
+     means "you can press this"; never put it on something static. */
+  --stroke-faint: #6b7791; /* the old --on-surface-faint hex, non-text only */
+  --line-divider: rgba(255, 255, 255, 0.06);
+  --line-edge: rgba(255, 255, 255, 0.08);
+  --line-control: rgba(255, 255, 255, 0.12);
+  --line-required: var(--stroke-faint);
+
+  /* Borders. Existing names, now built from the line tokens (same values). */
+  --border-subtle: 1px solid var(--line-divider);
+  --border-strong: 1px solid var(--line-control);
+
+  /* Typography (3.5).
+     Faces. Notes to self: three faces, three jobs.
+     display = anything static or verbal set in capitals, plus units and chart ticks.
+     body    = sentences a person reads.
+     mono    = live numerals and machine strings (ids, IPs, timestamps). Nothing else.
+     If a new element needs a face, pick by job, not by looks.
+
+     --font-mono-face is THE numeral face, named once, in quotes. To swap it
+     (the bake-off runner-up is JetBrains Mono) change this one line:
+     src/styles/fonts.ts reads the name from this file to build the Google Fonts
+     request, and PlotTile reads --font-mono at run time. The face must ship
+     real 400, 500 and 600 weights, or the whole font request fails and every
+     face falls back to system fonts. */
+  --font-mono-face: 'IBM Plex Mono';
+  --font-display: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif-condensed, system-ui, sans-serif;
   --font-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Share Tech Mono', 'JetBrains Mono', 'Roboto Mono', ui-monospace, monospace;
+  --font-mono: var(--font-mono-face), ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-hero: var(--font-mono);
 
-  /* Type scale (SCADA density). Labels condensed; values mono. */
-  --type-display: 600 24px/1.15 var(--font-display);
-  --type-headline: 600 18px/1.2 var(--font-display);
-  --type-title: 600 13px/1.2 var(--font-display);
-  --type-body: 400 13px/1.4 var(--font-body);
-  --type-label: 600 11px/1.2 var(--font-display);
-  --type-label-sm: 600 10px/1.2 var(--font-display);
-  --type-value-lg: 700 24px/1 var(--font-mono);
-  --type-value: 700 17px/1 var(--font-mono);
-  --type-value-sm: 700 14px/1 var(--font-mono);
-  --type-pill: 700 10px/1 var(--font-mono);
+  /* Sizes: nine values (11, 12, 14, 16, 20, 24, 32, 44, 56). */
+  /* Capitals, digits and unit symbols only: chart ticks, tags, range ends */
+  --fs-micro: calc(11px * var(--canvas-scale));
+  --fs-label: calc(12px * var(--canvas-scale)); /* pane label, stat label, control label */
+  --fs-caption: calc(12px * var(--canvas-scale)); /* meta, context line, timestamps. Floor for lowercase. */
+  --fs-body: calc(14px * var(--canvas-scale)); /* sentences and list rows. Floor for prose. */
+  --fs-value-sm: calc(14px * var(--canvas-scale)); /* numerals in list rows */
+  --fs-title: calc(16px * var(--canvas-scale)); /* section headers */
+  --fs-value: calc(20px * var(--canvas-scale)); /* secondary values */
+  --fs-value-lg: calc(32px * var(--canvas-scale)); /* primary number in multi-part panes */
+  --hero-short: calc(32px * var(--canvas-scale)); /* S and W */
+  --hero-regular: calc(44px * var(--canvas-scale)); /* M and L */
+  --hero-tall: calc(56px * var(--canvas-scale)); /* T and XL */
+  /* Hero state words sit one rung below the numeral of their class. A caps word
+     at 600 is far heavier than a 400 numeral, and far wider. */
+  --hero-word-short: calc(24px * var(--canvas-scale));
+  --hero-word-regular: calc(32px * var(--canvas-scale));
+  --hero-word-tall: calc(44px * var(--canvas-scale));
+  /* 16px in regular panes, 20px in tall ones, once panes know their height class */
+  --unit-size: calc(12px * var(--canvas-scale));
+  /* Number to unit. Apply as the unit's left margin, never as a flex gap. 0 for %. */
+  --unit-gap: calc(4px * var(--canvas-scale));
+  /* Last rung of the stepped fit. Reformat the number before it gets here. */
+  --fs-hero-min: calc(20px * var(--canvas-scale));
+  --lh-16: calc(16px * var(--canvas-scale));
+  --lh-20: calc(20px * var(--canvas-scale));
+  --lh-24: calc(24px * var(--canvas-scale));
 
-  /* Spacing scale */
-  --space-half: 2px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
+  /* Weights. Only weights the font request really loads (Barlow Semi Condensed
+     500 and 600, Barlow 400 and 500, the mono 400, 500 and 600). There is no
+     700 anywhere: font-synthesis is off below, so asking for one gets the
+     nearest real weight, not a smeared fake. */
+  --weight-label: 600;
+  --weight-meta: 500;
+  --weight-body: 400;
+  --weight-strong: 500;
+  --weight-value: 500;
+  --hero-weight: 500; /* numerals up to the 32px step */
+  --hero-weight-lg: 400; /* 44px and up: weight goes down as size goes up */
 
-  /* Radii (sharper, SCADA-leaning) */
-  --radius-sm: 3px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  /* Tracking: six values. Lowercase and units are never tracked. */
+  --track-none: 0;
+  --track-caps: 0.06em; /* 12 to 16px capitals, hero state words */
+  --track-caps-narrow: 0.04em; /* pane labels in panes under 200px wide (phone half panes) */
+  --track-caps-sm: 0.08em; /* 11px capitals (tags) */
+  --track-caps-wide: 0.12em; /* section headers and nav */
+  --track-tight: -0.02em; /* hero numerals, so a number reads as one object */
+  --track-wordmark: 0.28em; /* the REALM wordmark only. It keeps its own wider value. */
+
+  /* Role shorthands, built from the values above. Use these in `font:`. */
+  /* display = sheet and faceplate titles, sentence case, no tracking. */
+  --type-display: var(--weight-label) calc(20px * var(--canvas-scale)) / var(--lh-24) var(--font-display);
+  --type-title: var(--weight-label) var(--fs-title) / var(--lh-20) var(--font-display);
+  --type-nav: var(--weight-label) var(--fs-body) / var(--lh-20) var(--font-display);
+  --type-label: var(--weight-label) var(--fs-label) / var(--lh-16) var(--font-display);
+  --type-control: var(--weight-label) var(--fs-label) / var(--lh-16) var(--font-display);
+  --type-tag: var(--weight-label) var(--fs-micro) / var(--lh-16) var(--font-display);
+  --type-meta: var(--weight-meta) var(--fs-caption) / var(--lh-16) var(--font-display);
+  /* context = the live line under a hero: variant words, numerals in a span at 600 and --on-surface. */
+  --type-context: var(--weight-meta) var(--fs-caption) / var(--lh-16) var(--font-display);
+  --type-micro: var(--weight-meta) var(--fs-micro) / var(--lh-16) var(--font-display);
+  --type-body: var(--weight-body) var(--fs-body) / var(--lh-20) var(--font-body);
+  --type-value: var(--weight-value) var(--fs-value) / var(--lh-24) var(--font-mono);
+  --type-value-sm: var(--weight-value) var(--fs-value-sm) / var(--lh-20) var(--font-mono);
+  --type-stamp: var(--weight-value) var(--fs-caption) / var(--lh-16) var(--font-mono);
+
+  /* Legacy type roles. The spec retires the first four names. They stay as
+     aliases so the tiles that still use them pick up the new faces and the 11px
+     floor without being edited one by one. When a tile is migrated, move each
+     rule to the role that matches its job and drop the alias once it has no
+     users.
+     - headline (was 18px): section headers and sheet titles. Now --type-title.
+     - label-sm (was 10px): stat labels, units, small state words. Now 11px in
+       its old 12px line box, so the rows of an unmigrated tile do not move.
+       A migrated rule takes --type-label, --type-micro or the unit role.
+     - pill (was 10px mono at a faked 700): the display face at 11px, the same
+       letters as --type-tag. It keeps a 12px line box because the old pill
+       still has 1px of padding and a 1px border: 12 + 2 + 2 is the 16px tag
+       height of the spec. A migrated tag (no border, no vertical padding)
+       takes --type-tag and its 16px line box.
+     - value-lg (was 24px at a faked 700): the primary number of a multi-part
+       pane. Still 24px until those panes take the hero steps (32, 44, 56).
+     - state-word is new and temporary: the state word of an unmigrated Status,
+       Alarm or Toggle pane, in the display face at the size of the numerals in
+       the panes beside it. The hero component replaces it with --hero-word-*. */
+  --type-headline: var(--type-title);
+  --type-label-sm: var(--weight-label) var(--fs-micro) / calc(12px * var(--canvas-scale)) var(--font-display);
+  --type-pill: var(--type-label-sm);
+  --type-value-lg: var(--hero-weight) calc(24px * var(--canvas-scale)) / var(--lh-24) var(--font-mono);
+  --type-state-word: var(--weight-label) var(--fs-value) / var(--lh-24) var(--font-display);
+
+  /* Spacing scale. Every vertical metric is a multiple of 4. */
+  --space-half: 2px; /* inline nudges only */
+  --space-1: 4px; /* tight */
+  --space-1h: 6px; /* inline only: icon to label, tag padding */
+  --space-2: 8px; /* row, gutter */
+  --space-3: 12px; /* side inset; fit fallback for a group gap */
+  --space-4: 16px; /* group */
+  --space-5: 24px; /* page margin on wide windows */
+  --space-6: 32px; /* split columns, page bottom */
+  --space-7: 48px; /* section header row, top bar */
+
+  /* Pane frame (4.2). Notes to self: an inset is measured from the pane's OUTER
+     edge to the content, border included, so 104/216/328 leave bodies on the
+     4px grid. Derive padding with calc(inset - border); never write 7px or 11px
+     by hand. Top and side insets are the same in every size class so headers
+     line up across a band and labels line up down a column. Only the head gap
+     and the bottom inset step: components.css swaps in the -regular values on
+     panes whose grid height class is regular or tall (data-pane-h). */
+  --pane-border-w: 1px;
+  --pane-inset-top: calc(8px * var(--canvas-scale));
+  --pane-inset-x: calc(12px * var(--canvas-scale)); /* phone profile: 8px, for every pane */
+  --pane-inset-bottom: calc(8px * var(--canvas-scale)); /* short panes */
+  --pane-inset-bottom-regular: calc(12px * var(--canvas-scale)); /* regular and tall panes */
+  --pane-head-h: calc(20px * var(--canvas-scale)); /* tv profile: 24px */
+  --pane-head-gap: calc(4px * var(--canvas-scale)); /* short panes */
+  --pane-head-gap-regular: calc(8px * var(--canvas-scale)); /* regular and tall panes */
+  /* Status stripe on the pane's left edge. It is painted over the border and
+     the first px of padding, so it takes no layout width. Becomes the 4px
+     status tab when the status step lands (spec 6.2). */
+  --pane-stripe-w: 2px;
+  /* What the hero fit-to-width rule subtracts from the pane width */
+  --fit-inset: calc(2 * var(--pane-inset-x));
+
+  /* Stacks inside the body. The ladder has four rungs and nothing in between:
+     pair 0, tight 4, row 8, group 16. */
+  --stack-tight: var(--space-1);
+  --stack-row: var(--space-2);
+  --stack-group: var(--space-4);
+  --inline-icon: var(--space-1h);
+  --col-gap: var(--space-4); /* primary column to flex column; stat cell to stat cell */
+  /* Two-up columns; carries a centerline hairline. Inset + gutter + inset, so it
+     follows the inset: 32px, and 24px in the phone profile. Never a fixed 32. */
+  --col-gap-split: calc(2 * var(--pane-inset-x) + var(--grid-gutter));
+
+  /* Rows never stretch. More height shows more rows. */
+  --row-h-compact: calc(20px * var(--canvas-scale)); /* 12px caps tag plus value */
+  --row-h: calc(24px * var(--canvas-scale)); /* sentence rows */
+  /* Two-line rows: a 12/16 meta line on a 14/20 title, 4 below. 44px on wall and phone */
+  --row-h-2: calc(40px * var(--canvas-scale));
+  --row-h-lg: calc(32px * var(--canvas-scale)); /* avatar rows, tappable rows on fine pointers */
+
+  /* Controls. --touch-min is the hit box and the row pitch; --control-h is what is drawn. */
+  --touch-min: calc(32px * var(--canvas-scale));
+  --control-h: calc(32px * var(--canvas-scale));
+
+  /* Page */
+  --grid-gutter: 8px; /* mirrors GRID_MARGIN in src/layout/grid.ts; change both */
+  /* 16 up to a 1280px container, 24 from 1296 (to be set from the measured container). */
+  --page-margin: 16px;
+  /* Widest the page content gets: the 1368px grid plus a page margin each side. */
+  --page-max: 1400px;
+  --section-row: 48px;
+  --topbar-h: 48px;
+  /* Section header row (4.9): 24 empty, a 20px title line box, 4 below. The
+     rule sits on the title's center line and starts this far after the title. */
+  --section-title-gap: var(--space-3);
+  --section-title-below: var(--space-1);
+
+  /* Focus (5.6). One ring for the whole shadow root, drawn with outline so
+     forced-colors modes keep it. Ring plus offset is 4px, half the gutter. */
+  --focus-ring-w: 2px;
+  --focus-ring: var(--focus-ring-w) solid var(--accent);
+  --focus-offset: 2px;
+  /* Selected option (5.5): a 2px accent bar along the bottom edge, inside the control. */
+  --select-bar-w: 2px;
+
+  /* Radii (5.8): inner always sharper than outer. Were 3, 6, 10. */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+
+  /* Elevation is a lighter tone plus a line. The shadow is a bonus on floating
+     overlays; nothing depends on it. */
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  /* Motion (8.1). Notes to self: chrome gets productive motion only: short, no
+     overshoot, no springs. Animate transform and opacity only (wall tablets are
+     weak hardware). Exits run at about three quarters of the entrance. Linear
+     is for loops only. components.css still has its own literal durations;
+     move a rule onto these when you touch it. */
+  --motion-instant: 80ms; /* press, toggle knob */
+  --motion-fast: 120ms; /* hover color, lamp, fades, chip select, snap settle */
+  --motion-base: 200ms; /* popover, toast, sheet exit, drag glide home */
+  --motion-slow: 300ms; /* sheet, faceplate and inspector enter */
+  --motion-data: 400ms; /* geometry of data: liquid level, arc, bar, pointer */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --blink-period: 1s; /* alarm only. Ambient loops are never faster than 2s. */
 
   /* Defaults applied to the panel root */
   display: block;
@@ -98,11 +368,75 @@
   height: 100%;
   background: var(--surface);
   color: var(--on-surface);
+  color-scheme: dark; /* native scrollbars, inputs and pickers draw dark to match */
   font: var(--type-body);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
+  /* Unitless on purpose (20 / 14, the body role's own ratio). The role
+     shorthands carry absolute line boxes, and an absolute line-height is
+     inherited as that many px: left as 20px here, every old rule that sets only
+     a font-size (a 10px timestamp, a 9px unit) would sit in a 20px line box and
+     its rows would grow. A rule that uses a --type-* role gets that role's
+     whole-px line box; everything else keeps leading in proportion to its size.
+     Written as a plain number (not calc) so old tablet WebViews cannot drop it,
+     and rounded UP: 14px x 1.4286 lands on 20px, 1.4285 would land a hair under. */
+  line-height: 1.4286;
+  /* Never let the browser fake a weight or a slant. A missing weight should
+     look thin in review, not smeared in production: synthesized bold is how the
+     slashed zeros of the old readout face came to read as eights. This also
+     means font-style: italic does nothing (no italic file is loaded). */
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased; /* macOS only: stops light-on-dark text bloating */
+  -moz-osx-font-smoothing: grayscale;
+  /* Was 0.01em on everything, lowercase included. Capitals get a --track-*
+     token in the rule that sets them. */
+  letter-spacing: 0;
+}
+
+/* Touch sizes. Notes to self: forced profiles set touch sizes themselves. Do not
+   trust the pointer query on a kiosk: it reports only the PRIMARY pointer, so a
+   wall touchscreen with a mouse or keyboard dongle attached says "fine" and
+   would get 32px targets. data-profile is not written by anything yet. */
+@media (pointer: coarse) {
+  :host {
+    --touch-min: calc(48px * var(--canvas-scale));
+    --control-h: calc(40px * var(--canvas-scale));
+  }
+}
+:host([data-profile='wall']),
+:host([data-profile='phone']) {
+  --touch-min: calc(48px * var(--canvas-scale));
+  --control-h: calc(40px * var(--canvas-scale));
 }
 
 * {
   box-sizing: border-box;
+  /* Digits of one width everywhere, so a live number never moves its neighbors
+     (in the label face a proportional 1 is 40% narrower than a 0), and no
+     contextual alternates: IBM Plex Mono has none to lose, but the runner-up
+     (JetBrains Mono) keeps its code ligatures there and would merge strings such
+     as -- and <= that a dashboard prints literally.
+     Notes to self: !important on purpose, and here rather than on :host. The
+     font: shorthand resets every font-variant-* property, and nearly every rule
+     uses font: var(--type-*), so a value that is only inherited never reaches
+     the text. */
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-variant-ligatures: no-contextual !important;
+}
+
+/* Mono role for new markup: live numerals and machine strings only. Old rules
+   still set font-family: var(--font-mono) themselves. */
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Unit role for new markup. Notes to self: its own stepped size, never an em of
+   the number beside it. Units are mostly lowercase, so no tracking and no
+   uppercase (kW stays kW, mW is not MW). The degree variant of the spec
+   (.unit--deg, hung from the cap line) needs --hero-step, so it arrives with
+   the hero component. */
+.unit {
+  font: var(--weight-meta) var(--unit-size) / 1 var(--font-display);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--on-surface-muted);
+  margin-left: var(--unit-gap);
 }

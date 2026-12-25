@@ -31,7 +31,7 @@ function fmtTime(iso: string | undefined): string {
 }
 
 export const SunMoonTile: FC<SunMoonTileProps> = ({
-  label = 'SUN & MOON',
+  label = 'Sun & moon',
   icon,
   sunEntityId,
   moonEntityId,

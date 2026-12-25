@@ -25,7 +25,7 @@ export const SampleBrowser: FC<SampleBrowserProps> = ({ open, onClose }) => {
         <div className="tile-modal tile-modal--lg" onClick={(e) => e.stopPropagation()}>
           <div className="tile-modal__head">
             <div className="tile-modal__head-titles">
-              <div className="tile-modal__title">TEMPLATES</div>
+              <div className="tile-modal__title">Templates</div>
               <div className="tile-modal__subtitle">Load a starter layout as a new tab</div>
             </div>
             <button type="button" className="tile-modal__close" onClick={onClose} aria-label="close">

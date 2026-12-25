@@ -64,7 +64,7 @@ export const SliderTile: FC<SliderTileProps> = ({ entityId, label, icon, min = 0
       <div className="slider-tile">
         <div className="slider-tile__head">
           <span className="slider-tile__num">{value}</span>
-          <span className="slider-tile__unit">%</span>
+          <span className="slider-tile__unit unit--tight">%</span>
         </div>
         <input
           type="range"

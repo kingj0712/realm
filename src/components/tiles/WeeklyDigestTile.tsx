@@ -168,7 +168,7 @@ interface DigestPayload {
 // (`content`/`text`/`body` field) or plain text. Needs CORS headers on the
 // server side since the request is cross-origin from the HA frontend.
 export const WeeklyDigestTile: FC<WeeklyDigestTileProps> = ({
-  label = 'WEEKLY DIGEST',
+  label = 'Weekly digest',
   icon,
   url = '',
   refreshMinutes = 60,

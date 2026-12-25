@@ -27,7 +27,7 @@ function readPower(entity: ReturnType<typeof useEntity>): NodeData | null {
 }
 
 export const EnergyFlowTile: FC<EnergyFlowTileProps> = ({
-  label = 'ENERGY',
+  label = 'Energy',
   icon,
   gridEntityId,
   solarEntityId,

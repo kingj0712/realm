@@ -2,6 +2,7 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity, useHistory } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { unitClass } from '../../format/value';
 
 interface SparklineTileProps {
   entityId: string;
@@ -88,7 +89,7 @@ export const SparklineTile: FC<SparklineTileProps> = ({
         <div className="sparkline-tile">
           <div className="sparkline-tile__head">
             <span className="sparkline-tile__num">{display}</span>
-            {unit && <span className="sparkline-tile__unit">{unit}</span>}
+            {unit && <span className={unitClass('sparkline-tile__unit', unit)}>{unit}</span>}
           </div>
           <svg
             className={`sparkline-tile__svg sparkline-tile__svg--${status}`}

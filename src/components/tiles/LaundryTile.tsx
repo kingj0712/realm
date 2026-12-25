@@ -98,7 +98,7 @@ const ApplianceCell: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: Ex
 };
 
 export const LaundryTile: FC<LaundryTileProps> = ({
-  label = 'LAUNDRY',
+  label = 'Laundry',
   icon,
   washerEntityId,
   dryerEntityId,
@@ -185,7 +185,7 @@ const ApplianceDetail: FC<{ entityId: string; kind: 'WASHER' | 'DRYER'; extras: 
       <div className="laundry-modal__metrics">
         <div className="laundry-modal__metric">
           <span className="laundry-modal__metric-label">CYCLE</span>
-          <span className="laundry-modal__metric-value">{cycle}</span>
+          <span className="laundry-modal__metric-value laundry-modal__metric-value--word">{cycle}</span>
         </div>
         <div className="laundry-modal__metric">
           <span className="laundry-modal__metric-label">REMAINING</span>

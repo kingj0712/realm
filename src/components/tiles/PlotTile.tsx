@@ -6,6 +6,7 @@ import { GridComponent, TooltipComponent, MarkLineComponent } from 'echarts/comp
 import { SVGRenderer } from 'echarts/renderers';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity, useHistory } from '../../hass';
+import { unitClass } from '../../format/value';
 
 echarts.use([LineChart, GridComponent, TooltipComponent, MarkLineComponent, SVGRenderer]);
 
@@ -33,6 +34,24 @@ function evaluateStatus(value: number, t?: PlotTileProps['thresholds']): TileSta
     if (t.warn.gt != null && value > t.warn.gt) return 'warn';
   }
   return 'ok';
+}
+
+// Chart text comes from the design tokens, read off the chart's own element at
+// draw time. Notes to self: ECharts writes the family into each SVG text node
+// as an inline style, so CSS cannot restyle it afterwards and a literal family
+// name here would go stale the day the token changes (it named the retired
+// readout face once already). No redraw when a web font arrives late: the SVG
+// renderer's labels are real text nodes, so the browser repaints them itself,
+// and the grid's margins are fixed px. (A second setOption would not re-measure
+// anyway: zrender caches text widths per font string.) Tick labels use the display face at the 11px
+// floor, because the mono is never set below 12px; the tooltip value is a live
+// numeral, so it takes the mono.
+// Double quotes become single quotes: the build minifier rewrites the family
+// names in tokens.css with double quotes, and the tooltip puts the family
+// inside a style="..." attribute, which a double quote would end early.
+function readToken(el: Element, name: string, fallback: string): string {
+  const value = getComputedStyle(el).getPropertyValue(name).trim().replace(/"/g, "'");
+  return value || fallback;
 }
 
 const COLOR_BY_STATUS: Record<TileStatus, string> = {
@@ -77,7 +96,14 @@ export const PlotTile: FC<PlotTileProps> = ({
   // Re-set options when data or formatting changes.
   useEffect(() => {
     const chart = chartRef.current;
-    if (!chart || history.length < 2) return;
+    const host = ref.current;
+    if (!chart || !host || history.length < 2) return;
+
+    const displayFont = readToken(host, '--font-display', 'sans-serif');
+    const monoFont = readToken(host, '--font-mono', 'monospace');
+    const textTone = readToken(host, '--on-surface', '#e2e8f0');
+    // 11px text takes the brighter of the two quiet tones (variant, not muted).
+    const tickTone = readToken(host, '--on-surface-variant', '#b0bcd0');
 
     const cur = entity ? parseFloat(entity.state) : NaN;
     const unit = (entity?.attributes.unit_of_measurement as string | undefined) ?? '';
@@ -93,13 +119,15 @@ export const PlotTile: FC<PlotTileProps> = ({
         backgroundColor: 'rgba(26,29,34,0.95)',
         borderColor: 'rgba(255,255,255,0.10)',
         borderWidth: 1,
-        textStyle: { color: '#e2e8f0', fontFamily: 'Share Tech Mono', fontSize: 10 },
+        textStyle: { color: textTone, fontFamily: monoFont, fontSize: 12, fontWeight: 500 },
         padding: [4, 8],
         formatter: (params: { value: number; dataIndex: number }[]) => {
-          // Unit is printed as HA reports it (kW stays kW), same as the tile.
           const p = params[0];
           const tFromNow = history.length - 1 - p.dataIndex;
-          return `<div style="color:#8a96ac;font-size:9px;letter-spacing:0.08em">T-${tFromNow}</div><div style="color:#e2e8f0;font-weight:700">${p.value.toFixed(precision)} <span style="color:#8a96ac;font-size:9px">${unit}</span></div>`;
+          // Label and unit in the display face at 11px, value in the mono at 12px.
+          // The unit keeps its true case (kW stays kW).
+          const quiet = `color:${tickTone};font:500 11px/16px ${displayFont}`;
+          return `<div style="${quiet}">T-${tFromNow}</div><div>${p.value.toFixed(precision)} <span style="${quiet}">${unit}</span></div>`;
         },
         axisPointer: {
           type: 'line',
@@ -120,9 +148,10 @@ export const PlotTile: FC<PlotTileProps> = ({
         scale: true,
         axisLine: { lineStyle: { color: 'rgba(255,255,255,0.10)' } },
         axisLabel: {
-          color: '#8a96ac',
-          fontFamily: 'Share Tech Mono',
-          fontSize: 9,
+          color: tickTone,
+          fontFamily: displayFont,
+          fontSize: 11,
+          fontWeight: 500,
           formatter: (v: number) => v.toFixed(precision),
         },
         axisTick: { show: false },
@@ -159,7 +188,7 @@ export const PlotTile: FC<PlotTileProps> = ({
       <div className="plot-tile">
         <div className="plot-tile__head">
           <span className="plot-tile__num">{display}</span>
-          {unit && <span className="plot-tile__unit">{unit}</span>}
+          {unit && <span className={unitClass('plot-tile__unit', unit)}>{unit}</span>}
           <span className="plot-tile__range">{timeRange}</span>
         </div>
         <div ref={ref} className="plot-tile__chart" />

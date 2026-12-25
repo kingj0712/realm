@@ -2,6 +2,7 @@ import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
 import { useEntity, useHass, getEntityDisplayState } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { unitClass } from '../../format/value';
 
 interface BarTileProps {
   entityId: string;
@@ -71,7 +72,7 @@ export const BarTile: FC<BarTileProps> = ({
         <div className="bar-tile">
           <div className="bar-tile__value">
             <span className="bar-tile__num">{display}</span>
-            {unit && <span className="bar-tile__unit">{unit}</span>}
+            {unit && <span className={unitClass('bar-tile__unit', unit)}>{unit}</span>}
           </div>
           <div className={`bar-tile__track bar-tile__track--${status}`}>
             <div className="bar-tile__fill" style={{ width: `${pct}%` }} />

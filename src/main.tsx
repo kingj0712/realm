@@ -5,28 +5,27 @@ import { createLiveHistoryProvider, createMockStore, type HassStore } from './ha
 import type { HassLike } from './types';
 import tokensCss from './styles/tokens.css?inline';
 import componentsCss from './styles/components.css?inline';
+import { fontRequestUrl } from './styles/fonts';
 import { setModalPortalRoot } from './components/ModalPortal';
 // react-grid-layout ships its own stylesheets — pull them as ?inline so they
 // land inside our Shadow DOM along with the rest of Realm's CSS.
 import rglCss from 'react-grid-layout/css/styles.css?inline';
 import resizableCss from 'react-resizable/css/styles.css?inline';
 
-// Load Realm's typography (Barlow Condensed for labels, Share Tech Mono for
-// values, Barlow for body) at the document level. Fonts loaded via a link in
-// document.head are available to Shadow DOM children because font registration
-// is global. Idempotent: re-mounting the element doesn't re-add the link.
+// Load Realm's typography at the document level: Barlow Semi Condensed for
+// labels, Barlow for sentences and the mono named by --font-mono-face in
+// tokens.css for live numerals (see src/styles/fonts.ts for the exact request).
+// Fonts loaded via a link in document.head are available to Shadow DOM children
+// because font registration is global; an @font-face rule inside the shadow
+// root would NOT be registered. Idempotent: re-mounting the element doesn't
+// re-add the link.
 function ensureFonts(): void {
   const id = 'realm-fonts';
   if (document.getElementById(id)) return;
   const link = document.createElement('link');
   link.id = id;
   link.rel = 'stylesheet';
-  link.href =
-    'https://fonts.googleapis.com/css2?' +
-    'family=Barlow+Condensed:wght@400;600;700' +
-    '&family=Barlow:wght@400;600' +
-    '&family=Share+Tech+Mono' +
-    '&display=swap';
+  link.href = fontRequestUrl(tokensCss);
   document.head.appendChild(link);
 }
 

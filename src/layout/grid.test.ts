@@ -4,6 +4,8 @@ import {
   collides,
   findFreeSlot,
   hasOverlaps,
+  paneHeightClass,
+  paneHeightPx,
   reflow,
   repairLayout,
   scaleWidth,
@@ -33,6 +35,27 @@ describe('breakpointForWidth', () => {
     expect(breakpointForWidth(899)).toEqual({ bp: 'sm', cols: 6 });
     expect(breakpointForWidth(900)).toEqual({ bp: 'md', cols: 8 });
     expect(breakpointForWidth(380)).toEqual({ bp: 'xs', cols: 4 });
+  });
+});
+
+describe('paneHeightClass', () => {
+  it('gives the three pane heights of the cell grid', () => {
+    expect(paneHeightPx(4)).toBe(104);
+    expect(paneHeightPx(8)).toBe(216);
+    expect(paneHeightPx(12)).toBe(328);
+  });
+  it('classes the cell-grid sizes as short, regular and tall', () => {
+    expect(paneHeightClass(4)).toBe('short');
+    expect(paneHeightClass(8)).toBe('regular');
+    expect(paneHeightClass(12)).toBe('tall');
+  });
+  it('steps at 150px and 280px for the in-between legacy sizes', () => {
+    // 2 rows is the section header row (48px); 5 rows (132px) is still short.
+    expect(paneHeightClass(2)).toBe('short');
+    expect(paneHeightClass(5)).toBe('short');
+    expect(paneHeightClass(6)).toBe('regular'); // 160px
+    expect(paneHeightClass(10)).toBe('regular'); // 272px
+    expect(paneHeightClass(11)).toBe('tall'); // 300px
   });
 });
 
