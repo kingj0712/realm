@@ -22,14 +22,19 @@ The last row is the least visible and the most wrong. The recorder deletes raw h
 2. **One path for demo and live.** The hook answers for a sample entity from the demo store and for a real one from Home Assistant, in the same shape. A tile has no `if (live)`.
 3. **One subscription per question.** Two panes on one calendar with the same window share it. It is counted, and let go 30 seconds after the last pane went away, so a tab switch and back costs nothing.
 4. **Nothing flashes.** Until the first answer a pane shows what the entity itself says (the temperature, the next event, the count) and leaves the rest out. It never shows an empty list, a zero or "Nothing planned" that turns into something else a moment later.
-5. **Old data stays while new data is fetched**, also across a lost connection. It goes when the entity goes.
+5. **Old data stays while new data is fetched**, also across a lost connection, a refusal and a new window of days. It goes when the entity goes.
 6. **An error is said once and quietly**, in the place where the data would stand ("Forecast not available"), never as a toast. A refused subscription is tried again after 1, 2, 4, 8 and then every 15 minutes, and at once when the connection comes back.
-7. **Whatever is missing on this version is left out.** `unknown_command` means older Home Assistant: use the fallback in section 3, or leave the slot out. Do not ask again until the page is loaded again.
+7. **Whatever is missing on this version is left out.** `unknown_command` means older Home Assistant: use the fallback in section 3, or leave the slot out. Do not ask again until the page is loaded again. It means that only when the integration is loaded (`components` of `get_config`, asked for at that moment). For some seconds after a restart the websocket is up and the to-do lists are not, and the answer is the same. Then the slot is left out and the question is asked again, as after a refusal.
 8. **Days are the days of the house** (`src/format/zone.ts`).
 
 ## 3. Sources
 
-Subscriptions go through `hass.connection.subscribeMessage(callback, message)`. It resubscribes by itself after a reconnect. The first message after that is a full answer again.
+Subscriptions go through `hass.connection.subscribeMessage(callback, message, { resubscribe: false })`, and Realm subscribes again itself when the connection says `ready`. The first message after that is a full answer again. The connection could do it by itself, but:
+
+- it says nothing when the second time is refused, and after a restart of Home Assistant it is (rule 7). The pane would keep its old data until the page is loaded again;
+- it sends the same message again, with a `start_time` from hours ago.
+
+**A subscription can also die in silence.** An integration that is reloaded makes new entities, and the subscriptions stay with the old ones. The only sign is the state of the entity: it was `unavailable` and is back, or, when that took a few milliseconds, it is the same state with a new `last_changed`. Then Realm subscribes again too.
 
 ### 3.1 Forecast
 

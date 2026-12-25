@@ -84,6 +84,24 @@ export interface HassWsMessage {
   [key: string]: unknown;
 }
 
+// The part of hass.connection Realm uses (home-assistant-js-websocket).
+// Unlike `hass` itself this object stays the same for the life of the page.
+// Notes to self:
+// - resubscribe: false makes the caller responsible for subscribing again
+//   after a dropped link. src/hass/live/link.ts says why Realm wants that.
+// - 'ready' fires on every (re)connect, 'disconnected' on every drop.
+// - It writes the id of the message into the message object it is given.
+export interface HassConnection {
+  connected?: boolean;
+  subscribeMessage: (
+    callback: (message: unknown) => void,
+    message: HassWsMessage,
+    options?: { resubscribe?: boolean },
+  ) => Promise<() => unknown>;
+  addEventListener?: (event: 'ready' | 'disconnected', listener: () => void) => void;
+  removeEventListener?: (event: 'ready' | 'disconnected', listener: () => void) => void;
+}
+
 // HA's own formatter for a state: translated, with the unit for numbers.
 // On hass from HA 2023.9. Pass `state` to format a value other than the
 // entity's current one (a history row, an option in a list).
@@ -103,7 +121,7 @@ export interface Hass {
     target?: ServiceTarget,
   ) => Promise<unknown>;
   callApi: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
-  connection: unknown;
+  connection: HassConnection;
 }
 
 // The part of HA's `hass` object Realm reads, with every field optional.
@@ -115,8 +133,8 @@ export interface Hass {
 //   state change, so anything holding it would re-render constantly).
 // - locale, entities and formatEntityState feed the formatters in src/format
 //   (through HassStore.setEnv and the useHassEnv hook).
-// - callWS is declared for the live data sources (todo items, forecasts,
-//   websocket history). Nothing calls it yet.
+// - callWS and connection are for the live data sources, which get at them
+//   through src/hass/live/link.ts.
 export interface HassLike {
   states?: Record<string, HassEntity>;
   callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
@@ -126,6 +144,7 @@ export interface HassLike {
   entities?: Record<string, HassEntityRegistryEntry>;
   formatEntityState?: HassFormatEntityState;
   callWS?: <T = unknown>(msg: HassWsMessage) => Promise<T>;
+  connection?: HassConnection;
 }
 
 export interface Route {
