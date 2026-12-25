@@ -1,41 +1,9 @@
 /* Where the dashboard is saved: the slim bar (its place on the dock is in editor/dock.css),
-   the question when two devices changed the dashboard, and the frame that is
-   held before the first dashboard is known. Notes to self:
+   the frame that is held before the first dashboard is known. Notes to self:
    - Chrome, so neutral surfaces and the accent. No amber or red anywhere: an
      edit that waits for the network is not a process alarm (visual-language.md
      6.1).
    - Everything to press here is --touch-always tall, on any pointer. */
-
-.storage-btn {
-  flex: none;
-  min-height: var(--touch-always);
-  padding: 0 var(--space-4);
-  background: var(--bg-overlay-control);
-  border: 1px solid var(--line-required);
-  border-radius: var(--radius-sm);
-  color: var(--on-surface);
-  font: var(--type-control);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-standard);
-}
-.storage-btn--quiet {
-  background: transparent;
-}
-.storage-btn--icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--touch-always);
-  padding: 0;
-  border-color: transparent;
-}
-@media (hover: hover) {
-  .storage-btn:hover {
-    background: var(--accent-bg);
-  }
-}
 
 /* The dot in the top bar without a connection: hollow, so it differs by shape
    too. */
@@ -67,7 +35,14 @@
   font: var(--type-body);
   color: var(--on-surface);
 }
-.storage-bar__text + .storage-btn {
+.storage-bar :is(.btn, .ed-icon-btn),
+.dashboard-hold .btn {
+  height: var(--touch-always);
+}
+.storage-bar .ed-icon-btn {
+  width: var(--touch-always);
+}
+.storage-bar__text + .btn {
   margin-left: auto;
 }
 .storage-bar--page {
@@ -84,73 +59,6 @@
 }
 .storage-bar--screen {
   box-shadow: var(--shadow-overlay);
-}
-
-/* ---- two versions ---- */
-.conflict-dialog {
-  width: 560px;
-  padding: var(--space-5);
-  gap: var(--space-4);
-  overflow-y: auto;
-}
-/* Focus lands here only to get it into the dialog. The ring belongs on the
-   choices. */
-.conflict-dialog:focus-visible {
-  outline: none;
-}
-.conflict-dialog__title {
-  margin: 0;
-  font: var(--type-display);
-  color: var(--on-surface);
-}
-.conflict-dialog__text {
-  margin: 0;
-  max-width: 68ch;
-  font: var(--type-body);
-  color: var(--on-surface-variant);
-}
-.conflict-dialog__choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-.conflict-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  min-height: var(--touch-always);
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-overlay-control);
-  border: 1px solid var(--line-required);
-  border-radius: var(--radius-md);
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-standard);
-}
-@media (hover: hover) {
-  .conflict-choice:hover:not(:disabled) {
-    background: var(--accent-bg);
-  }
-}
-.conflict-choice:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.conflict-choice__title {
-  font: var(--type-title);
-  color: var(--on-surface);
-}
-.conflict-choice__difference {
-  font: var(--type-body);
-  color: var(--on-surface);
-}
-.conflict-choice__text {
-  font: var(--type-body);
-  color: var(--on-surface-variant);
-}
-.conflict-dialog .storage-btn {
-  align-self: flex-end;
 }
 
 /* ---- before the first dashboard ---- */
@@ -174,18 +82,12 @@
   font: var(--type-body);
   color: var(--on-surface-variant);
 }
-.dashboard-hold .storage-btn {
+.dashboard-hold .btn {
   margin-top: var(--space-3);
 }
 
 @media (max-width: 600px) {
   .storage-bar {
     gap: var(--space-2);
-  }
-  .conflict-dialog {
-    padding: var(--space-4);
-  }
-  .conflict-dialog__choices {
-    grid-template-columns: 1fr;
   }
 }

@@ -63,41 +63,8 @@
   padding-right: var(--space-2);
 }
 
-/* My home, Gallery: like the tabs of the page. */
 .panel__tabs {
-  display: flex;
   flex: 1;
-  gap: var(--space-5);
-  align-self: stretch;
-}
-.panel__tab {
-  position: relative;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  color: var(--on-surface-muted);
-  font: var(--type-nav);
-  letter-spacing: var(--track-caps-wide);
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: color var(--motion-fast) var(--ease-standard);
-}
-.panel__tab[aria-selected='true'] {
-  color: var(--on-surface);
-}
-.panel__tab[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  right: var(--track-caps-wide);
-  bottom: 12px;
-  left: 0;
-  height: var(--select-bar-w);
-  background: var(--accent);
-}
-@media (hover: hover) {
-  .panel__tab:hover {
-    color: var(--on-surface);
-  }
 }
 
 .panel__tools {

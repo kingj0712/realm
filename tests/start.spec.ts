@@ -29,7 +29,7 @@ async function moveIn(page: Page) {
 
 const tabs = (page: Page) => page.locator('.tab-bar__label');
 const panes = (page: Page) => page.locator('.grid-tile');
-const makes = (page: Page) => page.locator('.start-window__makes');
+const makes = (page: Page) => page.locator('.ed-window__says');
 const create = (page: Page) => page.locator('[data-testid="start-create"]');
 const numbers = async (at: Locator) => ((await at.textContent()) ?? '').match(/\d+/g)!.map(Number);
 
@@ -41,7 +41,7 @@ test.describe('build from my home', () => {
     const [tabCount] = await numbers(makes(page));
     await create(page).click();
 
-    await expect(page.locator('.start-window')).toHaveCount(0);
+    await expect(page.locator('.ed-window--page')).toHaveCount(0);
     // In the place of the empty tab, and the first one is open.
     await expect(tabs(page)).toHaveCount(tabCount + 1);
     await expect(tabs(page).first()).toHaveText('Home');
@@ -59,7 +59,7 @@ test.describe('build from my home', () => {
   test('the page at the right follows every tick', async ({ page }) => {
     await gotoFresh(page);
     await page.getByRole('button', { name: 'Build from my home' }).click();
-    const window = page.locator('.start-window');
+    const window = page.locator('.ed-window--page');
     const before = await numbers(makes(page));
     const kitchen = window.getByRole('checkbox', { name: /^Kitchen/ });
     const section = window.locator('.start-section', { has: page.getByRole('heading', { name: 'Kitchen' }) });
@@ -116,7 +116,7 @@ test.describe('build from my home', () => {
   test('nothing chosen is nothing to make', async ({ page }) => {
     await gotoFresh(page);
     await page.getByRole('button', { name: 'Build from my home' }).click();
-    const window = page.locator('.start-window');
+    const window = page.locator('.ed-window--page');
     for (const box of await window.locator('.start-tick--head input').all()) await box.uncheck();
     await expect(makes(page)).toHaveText('Nothing is chosen');
     await expect(create(page)).toBeDisabled();
@@ -127,7 +127,7 @@ test.describe('build from my home', () => {
     const start = page.getByRole('button', { name: 'Build from my home' });
     await start.focus();
     await page.keyboard.press('Enter');
-    const window = page.locator('.start-window');
+    const window = page.locator('.ed-window--page');
     await expect(window).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(start).toBeFocused();
@@ -157,7 +157,7 @@ test.describe('build from my home', () => {
     const page = await context.newPage();
     await gotoFresh(page);
     await page.getByRole('button', { name: 'Build from my home' }).tap();
-    const window = page.locator('.start-window');
+    const window = page.locator('.ed-window--page');
     await expect(window.locator('.start-page')).toHaveCount(0);
     const low = await window
       .locator('button, .start-tick')
@@ -252,7 +252,7 @@ test.describe('in a house with devices of its own', () => {
       /^Home Assistant knows 4 floors, 28 rooms and \d+ devices\.$/,
     );
     await page.getByRole('button', { name: 'From a template' }).click();
-    const window = page.locator('.start-window');
+    const window = page.locator('.ed-window--page');
     await expect(window.locator('.start-card__found')).toHaveText([
       'All 17 panes found a device',
       /^\d+ of 24 panes found a device$/,
@@ -295,22 +295,24 @@ test.describe('in a house with devices of its own', () => {
     await page.locator('[data-testid="edit-remap"]').click();
     const window = page.getByRole('dialog', { name: 'Replace devices' });
     const row = (name: string) => window.locator('.swap-row', { hasText: name });
-    await expect(row('Sump pit').first().locator('.swap-pick')).toContainText('Sump pump High water');
+    await expect(row('Sump pit').first().locator('.ent')).toContainText('Sump pump High water');
     const replace = window.locator('[data-testid="replace-devices"]');
     const [all] = await numbers(replace);
 
     // Another one, by typing.
-    await row('Fuel Oil').locator('.swap-pick').click();
+    await row('Fuel Oil').locator('.ent').click();
     await page.keyboard.type('softener');
     const picker = page.getByRole('dialog', { name: 'Instead of Fuel Oil' });
     await picker
       .getByRole('button', { name: /softener/i })
       .first()
       .click();
-    await expect(row('Fuel Oil').locator('.swap-pick')).toContainText(/softener/i);
+    await expect(row('Fuel Oil').locator('.ent')).toContainText(/softener/i);
     // And one that stays.
-    await row('Sump pit').first().locator('.swap-pick').click();
-    await page.getByRole('button', { name: 'Leave it as it is' }).click();
+    await row('Sump pit')
+      .first()
+      .getByRole('button', { name: /^Take .* away$/ })
+      .click();
     await expect(replace).toHaveText(`Replace ${all - 1}`);
 
     const samples = page.locator('[data-missing="demo"]');

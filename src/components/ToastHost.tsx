@@ -141,7 +141,7 @@ export const ToastHost: FC = () => {
             {t.action && (
               <button
                 type="button"
-                className="toast__action"
+                className="btn toast__action"
                 onClick={() => {
                   t.action?.run();
                   dismiss(t.id);

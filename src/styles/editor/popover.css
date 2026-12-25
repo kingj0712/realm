@@ -3,6 +3,100 @@
    - Overlay tone, one line around it, 8px corners (5.4). No shadow does any work.
    - Menu items are phrases, so they keep their case. Only buttons are in capitals. */
 
+.panel,
+.ed-popover,
+.ed-window,
+.edit-dock,
+.storage-bar,
+.toast {
+  /* A control is one step up from what it stands on. The buttons of the panes would be
+     darker than an overlay, like a hole in it. */
+  --bg-control: var(--bg-overlay-control);
+  --bg-control-hover: var(--bg-overlay-hover);
+  --bg-control-pressed: var(--bg-overlay-hover);
+}
+/* Not for the pictures of panes in them. */
+.look-picture,
+.page-view {
+  --bg-control: var(--surface-container);
+  --bg-control-hover: var(--surface-container-high);
+  --bg-control-pressed: var(--surface-container-highest);
+}
+
+/* Boxes to tick. Twenty filled ones would be the loudest thing in a window, and they all
+   say that nothing has to be done. So a box is a line, and what is in it is the accent. */
+.ed-box {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  background: var(--bg-well);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.ed-box::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  clip-path: polygon(14% 47%, 4% 58%, 38% 90%, 97% 24%, 86% 14%, 38% 67%);
+  opacity: 0;
+}
+.ed-box:checked::before,
+.ed-box:indeterminate::before {
+  opacity: 1;
+}
+.ed-box:indeterminate::before {
+  clip-path: inset(5px 2px);
+}
+@media (forced-colors: active) {
+  .ed-box {
+    appearance: auto;
+  }
+}
+
+/* The tabs of a window or a panel, like those of the page. */
+.ed-tabs {
+  display: flex;
+  gap: var(--space-5);
+}
+.ed-tab {
+  position: relative;
+  flex: none;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--on-surface-muted);
+  font: var(--type-nav);
+  letter-spacing: var(--track-caps-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+.ed-tab[aria-selected='true'] {
+  color: var(--on-surface);
+}
+.ed-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: var(--track-caps-wide);
+  bottom: 4px;
+  left: 0;
+  height: var(--select-bar-w);
+  background: var(--accent);
+}
+@media (hover: hover) {
+  .ed-tab:hover {
+    color: var(--on-surface);
+  }
+}
+
 .ed-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -145,7 +239,8 @@
 }
 @media (pointer: coarse) {
   .ed-item,
-  .ed-back {
+  .ed-back,
+  .ed-tab {
     min-height: 48px;
   }
   /* There are no keys to press. */

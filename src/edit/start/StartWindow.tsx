@@ -1,8 +1,5 @@
-import { useEffect, useId, useRef, type FC, type ReactNode } from 'react';
-import { mdiClose } from '@mdi/js';
-import { Icon } from '../../components/Icon';
-import { ModalPortal } from '../../components/ModalPortal';
-import { useDialogFocus } from '../../components/useDialogFocus';
+import { useEffect, useRef, type FC, type ReactNode } from 'react';
+import { EditorWindow } from '../ui/EditorWindow';
 import { useMedia } from '../ui/useMedia';
 
 // Where there is no room for two columns (the canvas of edit mode is a list there too).
@@ -44,69 +41,54 @@ export const StartWindow: FC<StartWindowProps> = ({
   onAct,
   onClose,
 }) => {
-  const { ref, onKeyDown } = useDialogFocus(onClose, AFTERWARDS);
-  const titleId = useId();
   const isSteps = useSteps();
   const shown = useRef(step);
+  const body = useRef<HTMLDivElement>(null);
   // The button that went to the next step is gone with the step it was on.
   useEffect(() => {
     if (shown.current === step) return;
     shown.current = step;
-    if (isSteps) ref.current?.focus({ preventScroll: true });
-  }, [step, isSteps, ref]);
+    if (isSteps) body.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+  }, [step, isSteps]);
 
   const isLast = !isSteps || step === 'look';
   return (
-    <ModalPortal>
-      {/* A press beside it does not close it: it is as large as the screen nearly everywhere,
-          and somebody may have been ticking for a minute. */}
-      <div className="tile-modal-backdrop start-backdrop">
-        <div
-          ref={ref}
-          className="start-window"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          tabIndex={-1}
-          onKeyDown={onKeyDown}
-        >
-          <header className="start-window__head">
-            <h2 id={titleId} className="start-window__title">
-              {title}
-            </h2>
-            <button type="button" className="ed-icon-btn" onClick={onClose} aria-label="Close" title="Close">
-              <Icon path={mdiClose} size={20} />
+    <EditorWindow
+      title={title}
+      size="page"
+      staysOpen
+      instead={AFTERWARDS}
+      onClose={onClose}
+      foot={
+        <>
+          <p className="ed-window__says" role="status">
+            {makes}
+          </p>
+          {isSteps && step === 'look' ? (
+            <button type="button" className="btn" onClick={() => onStep('choose')}>
+              Back
             </button>
-          </header>
-          <div className="start-window__body">
-            {(!isSteps || step === 'choose') && <div className="start-window__choose">{choose}</div>}
-            {isLast && <div className="start-window__page">{page}</div>}
-          </div>
-          <footer className="start-window__foot">
-            <p className="start-window__makes" role="status">
-              {makes}
-            </p>
-            {isSteps && step === 'look' ? (
-              <button type="button" className="btn" onClick={() => onStep('choose')}>
-                Back
-              </button>
-            ) : (
-              <button type="button" className="btn" onClick={onClose}>
-                Cancel
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={!canAct}
-              onClick={isLast ? onAct : () => onStep('look')}
-              data-testid={isLast ? 'start-create' : 'start-next'}
-            >
-              {isLast ? action : 'Look at it'}
+          ) : (
+            <button type="button" className="btn" onClick={onClose}>
+              Cancel
             </button>
-          </footer>
-        </div>
+          )}
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!canAct}
+            onClick={isLast ? onAct : () => onStep('look')}
+            data-testid={isLast ? 'start-create' : 'start-next'}
+          >
+            {isLast ? action : 'Look at it'}
+          </button>
+        </>
+      }
+    >
+      <div ref={body} className="start-steps">
+        {(!isSteps || step === 'choose') && <div className="start-steps__choose">{choose}</div>}
+        {isLast && <div className="start-steps__page">{page}</div>}
       </div>
-    </ModalPortal>
+    </EditorWindow>
   );
 };

@@ -28,14 +28,14 @@ export const AddFace: FC<{ onClose: () => void }> = ({ onClose }) => {
   return (
     <>
       <header className="panel__head">
-        <div className="panel__tabs" role="tablist" aria-label="Add from">
+        <div className="ed-tabs panel__tabs" role="tablist" aria-label="Add from">
           {TABS.map((tab) => (
             <button
               key={tab.from}
               type="button"
               role="tab"
               aria-selected={tab.from === from}
-              className="panel__tab"
+              className="ed-tab"
               onClick={() => setCanvas({ add: { from: tab.from } })}
             >
               {tab.label}

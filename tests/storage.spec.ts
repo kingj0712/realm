@@ -177,6 +177,8 @@ test.describe('conflicts', () => {
     // Not on a choice: a stray Enter must not answer.
     expect(await focused()).toBe('dialog');
     const stops: Array<string | null> = [];
+    // The first one is the cross.
+    await page.keyboard.press('Tab');
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('Tab');
       stops.push(await focused());
@@ -184,7 +186,8 @@ test.describe('conflicts', () => {
     expect(stops[0]).toMatch(/^Use the other version/);
     expect(stops[1]).toMatch(/^Keep mine/);
     expect(stops[2]).toBe('Decide later');
-    expect(stops[3]).toBe(stops[0]);
+    // And around.
+    expect(stops[3]).toBe('');
     await page.keyboard.press('Shift+Tab');
     expect(await focused()).toBe('Decide later');
     // The editor shortcuts are out of reach behind it.
@@ -467,9 +470,8 @@ test.describe('replacing the dashboard on every device', () => {
     await desk.more('snapshots');
     const button = (name: string) => desk.page.getByRole('button', { name, exact: true });
     for (const row of ['One', 'Two']) {
-      for (const what of ['Restore', 'Rename', 'Export', 'Delete']) {
-        await expect(button(`${what} ${row}`)).toHaveCount(1);
-      }
+      await expect(button(`Restore ${row}`)).toHaveCount(1);
+      await expect(button(`More for ${row}`)).toHaveCount(1);
     }
     await button('Restore One').click();
     await button('Restore Dashboard from this browser').click();
@@ -566,7 +568,7 @@ test.describe('the first save', () => {
     await expect(kitchen.page.getByRole('region', { name: 'Only in this browser' })).toContainText(
       'Dashboard from this browser',
     );
-    await kitchen.page.locator('.tile-modal__close').click();
+    await kitchen.page.getByRole('button', { name: 'Close', exact: true }).click();
     await kitchen.bar.getByRole('button', { name: 'Dismiss' }).click();
     await expect(kitchen.bar).toHaveCount(0);
     await kitchen.page.reload();
@@ -666,7 +668,7 @@ test.describe('without the integration', () => {
       await page.locator('[data-testid="edit-more"]').click();
       await page.locator('[data-testid="edit-snapshots"]').click();
       await expect(page.getByText('Only in this browser')).toHaveCount(0);
-      await page.locator('.tile-modal__close').click();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.locator('[data-testid="save-status"], [data-testid="storage-bar"]')).toHaveCount(0);
     }
     const expected = await look(devPage);
@@ -851,13 +853,13 @@ test.describe('on a phone', () => {
     expect(await sideways()).toBe(0);
     await phone.bar.getByRole('button', { name: 'Choose' }).click();
     await expect(phone.dialog).toBeVisible();
-    expect(await tooSmall('.conflict-dialog button')).toEqual([]);
+    expect(await tooSmall('.ed-window button')).toEqual([]);
     await phone.dialog.getByRole('button', { name: /^Keep mine/ }).click();
     await expect(phone.status).toHaveText('Saved');
 
     await phone.more('snapshots');
     await expect(page.locator('.snap-save')).toBeVisible();
-    expect(await tooSmall('.tile-modal__body button')).toEqual([]);
+    expect(await tooSmall('.ed-window button')).toEqual([]);
     expect(await sideways()).toBe(0);
   });
 

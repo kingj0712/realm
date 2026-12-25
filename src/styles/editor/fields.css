@@ -104,8 +104,7 @@
 }
 @media (hover: hover) {
   .ent:hover {
-    background: var(--bg-control-hover);
-    border-color: var(--on-surface-muted);
+    background: var(--bg-overlay-hover);
   }
 }
 

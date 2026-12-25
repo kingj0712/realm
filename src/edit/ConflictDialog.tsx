@@ -1,8 +1,7 @@
 import { useId, useState, type FC } from 'react';
-import { ModalPortal } from '../components/ModalPortal';
-import { useDialogFocus } from '../components/useDialogFocus';
 import { dashboardSync, useDashboard, useSyncState, type DashboardState } from '../state';
 import { differences, shortList } from './compareDashboards';
+import { EditorWindow } from './ui/EditorWindow';
 
 // What picking a version means: what was done to it since the two parted, or,
 // when that is not known any more, what it has that the other one has not.
@@ -39,67 +38,58 @@ export function useConflictDialog(): { isOpen: boolean; open: () => void; later:
   };
 }
 
+// It opens by itself after Done, and then what had the focus is gone. The bar's button is
+// the way back to this question, and once it is answered there is only the edit button.
+const AFTERWARDS = ['.storage-bar button', '.shell__edit-toggle'];
+
 export const ConflictDialog: FC<{ onLater: () => void }> = ({ onLater }) => {
   const { engine } = dashboardSync;
   const resolving = useSyncState((s) => s.resolving);
   // Again when yet another version comes in while this is open.
   useSyncState((s) => s.theirRevision);
-  const titleId = useId();
   const textId = useId();
-  // It opens by itself after Done, and then what had the focus is gone. The bar's
-  // button is the way back to this question, and once it is answered there is
-  // only the edit button.
-  const { ref, onKeyDown } = useDialogFocus(onLater, ['.storage-bar button', '.shell__edit-toggle']);
   const mine = engine.document();
   const theirs = engine.waiting();
 
   return (
-    <ModalPortal>
-      <div className="tile-modal-backdrop">
-        <div
-          ref={ref}
-          className="tile-modal conflict-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={textId}
-          tabIndex={-1}
-          onKeyDown={onKeyDown}
+    <EditorWindow
+      title="Two versions of this dashboard"
+      staysOpen
+      describedBy={textId}
+      instead={AFTERWARDS}
+      onClose={onLater}
+      foot={
+        <button type="button" className="btn" onClick={onLater}>
+          Decide later
+        </button>
+      }
+    >
+      <p id={textId} className="ed-note">
+        It was changed on another device while this one had changes that were not saved. Pick the version
+        every device should show.
+      </p>
+      <div className="conflict-choices">
+        <button
+          type="button"
+          className="conflict-choice"
+          disabled={resolving}
+          onClick={() => void engine.resolveConflict('theirs')}
         >
-          <h2 id={titleId} className="conflict-dialog__title">
-            Two versions of this dashboard
-          </h2>
-          <p id={textId} className="conflict-dialog__text">
-            It was changed on another device while this one had changes that were not saved. Pick the version
-            every device should show.
-          </p>
-          <div className="conflict-dialog__choices">
-            <button
-              type="button"
-              className="conflict-choice"
-              disabled={resolving}
-              onClick={() => void engine.resolveConflict('theirs')}
-            >
-              <span className="conflict-choice__title">Use the other version</span>
-              <Differences lines={describe(theirs, mine)} />
-              <span className="conflict-choice__text">Yours is kept in Snapshots.</span>
-            </button>
-            <button
-              type="button"
-              className="conflict-choice"
-              disabled={resolving}
-              onClick={() => void engine.resolveConflict('mine')}
-            >
-              <span className="conflict-choice__title">Keep mine</span>
-              <Differences lines={describe(mine, theirs)} />
-              <span className="conflict-choice__text">The other one is kept in Snapshots.</span>
-            </button>
-          </div>
-          <button type="button" className="storage-btn storage-btn--quiet" onClick={onLater}>
-            Decide later
-          </button>
-        </div>
+          <span className="conflict-choice__title">Use the other version</span>
+          <Differences lines={describe(theirs, mine)} />
+          <span className="conflict-choice__text">Yours is kept in Snapshots.</span>
+        </button>
+        <button
+          type="button"
+          className="conflict-choice"
+          disabled={resolving}
+          onClick={() => void engine.resolveConflict('mine')}
+        >
+          <span className="conflict-choice__title">Keep mine</span>
+          <Differences lines={describe(mine, theirs)} />
+          <span className="conflict-choice__text">The other one is kept in Snapshots.</span>
+        </button>
       </div>
-    </ModalPortal>
+    </EditorWindow>
   );
 };

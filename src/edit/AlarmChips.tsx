@@ -1,11 +1,12 @@
 import { useState, type FC } from 'react';
 import { useActiveTab, useDashboardActions } from '../state';
 import { useEntity } from '../hass';
-import type { Thing } from '../house';
+import { useHouse, type Thing } from '../house';
 import { ThingPicker } from './panel/ThingPicker';
-import { mdiClose } from '@mdi/js';
+import { whereOf } from './panel/tree';
+import { mdiClose, mdiPlus } from '@mdi/js';
 import { Icon } from '../components/Icon';
-import { TileModal } from '../components/tiles/TileModal';
+import { EditorWindow } from './ui/EditorWindow';
 
 interface AlarmChipsProps {
   // entity IDs to monitor; chip appears only when entity is in an alarm-y state.
@@ -59,30 +60,27 @@ export const AlarmsConfig: FC<{ open: boolean; onClose: () => void }> = ({ open,
 
   const onRemove = (id: string) => setActiveTabAlarmEntities(entities.filter((x) => x !== id));
   return (
-    <TileModal title="Alarms of this tab" subtitle={activeTab.name} onClose={onClose}>
+    <EditorWindow title="Alarms of this tab" subtitle={activeTab.name} onClose={onClose}>
       <p className="ed-note">
         A device in this list gets a chip at the top of the page while it is on, or reports a problem or an
         alarm.
       </p>
-      {entities.length === 0 ? (
-        <p className="ed-empty">No devices yet.</p>
-      ) : (
+      {entities.length > 0 && (
         <ul className="ed-rows">
           {entities.map((id) => (
             <AlarmRow key={id} entityId={id} onRemove={() => onRemove(id)} />
           ))}
         </ul>
       )}
-      <div className="ed-actions alarms-actions">
-        <button
-          type="button"
-          className="btn"
-          aria-haspopup="dialog"
-          onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
-        >
-          Add devices
-        </button>
-      </div>
+      <button
+        type="button"
+        className="rows__add"
+        aria-haspopup="dialog"
+        onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
+      >
+        <Icon path={mdiPlus} size={18} />
+        Add devices
+      </button>
       {anchor && (
         <ThingPicker
           label="Add devices"
@@ -97,18 +95,26 @@ export const AlarmsConfig: FC<{ open: boolean; onClose: () => void }> = ({ open,
           onClose={() => setAnchor(null)}
         />
       )}
-    </TileModal>
+    </EditorWindow>
   );
 };
 
 const AlarmRow: FC<{ entityId: string; onRemove: () => void }> = ({ entityId, onRemove }) => {
+  const house = useHouse();
   const entity = useEntity(entityId);
-  const name = (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const thing = house.things.get(entityId);
+  const name = thing?.name ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
   return (
     <li className="ed-row">
       <div className="ed-row__text">
         <div className="ed-row__title">{name}</div>
-        {name !== entityId && <div className="ed-row__meta mono">{entityId}</div>}
+        <div className="ed-row__meta">
+          {thing
+            ? whereOf(house).ofThing(thing)
+            : entity
+              ? 'Hidden in Home Assistant'
+              : 'Not found in your home'}
+        </div>
       </div>
       <button type="button" className="ed-icon-btn" onClick={onRemove} aria-label={`Remove ${name}`}>
         <Icon path={mdiClose} size={18} />

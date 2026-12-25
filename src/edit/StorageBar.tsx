@@ -71,17 +71,12 @@ export const StorageBar: FC<StorageBarProps> = ({ place, onChoose, onOpenSnapsho
         {message.text}
       </span>
       {run && (
-        <button type="button" className="storage-btn" onClick={run}>
+        <button type="button" className="btn" onClick={run}>
           {message.button}
         </button>
       )}
       {message.canDismiss && (
-        <button
-          type="button"
-          className="storage-btn storage-btn--quiet storage-btn--icon"
-          onClick={engine.dismissSwapped}
-          aria-label="Dismiss"
-        >
+        <button type="button" className="ed-icon-btn" onClick={engine.dismissSwapped} aria-label="Dismiss">
           <Icon path={mdiClose} size={20} />
         </button>
       )}

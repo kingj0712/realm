@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type FC } from 'react';
-import { TileModal } from '../components/tiles/TileModal';
+import { SwitchField } from './panel/fields/SwitchField';
 import { SHORTCUTS, SINGLE_KEYS, singleKeys, type Shortcut } from './shortcuts';
+import { EditorWindow } from './ui/EditorWindow';
 
 const Rows: FC<{ rows: readonly Shortcut[] }> = ({ rows }) => (
   <dl className="keys">
@@ -22,7 +23,7 @@ const Rows: FC<{ rows: readonly Shortcut[] }> = ({ rows }) => (
 export const ShortcutSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
   const isOn = useSyncExternalStore(singleKeys.subscribe, singleKeys.get);
   return (
-    <TileModal title="Shortcuts" size="lg" onClose={onClose}>
+    <EditorWindow title="Shortcuts" size="lg" onClose={onClose}>
       <div className="key-sheet">
         {SHORTCUTS.map((group) => (
           <section key={group.name}>
@@ -35,15 +36,14 @@ export const ShortcutSheet: FC<{ onClose: () => void }> = ({ onClose }) => {
           <div className={isOn ? undefined : 'keys-off'}>
             <Rows rows={SINGLE_KEYS} />
           </div>
-          <label className="ed-check">
-            <input type="checkbox" checked={isOn} onChange={(e) => singleKeys.set(e.target.checked)} />
-            <span>
-              Single-key shortcuts
-              <small>Turn them off if you speak to this device instead of typing.</small>
-            </span>
-          </label>
+          <SwitchField
+            label="Single-key shortcuts"
+            note="Turn them off if you speak to this device instead of typing."
+            isOn={isOn}
+            onChange={singleKeys.set}
+          />
         </section>
       </div>
-    </TileModal>
+    </EditorWindow>
   );
 };

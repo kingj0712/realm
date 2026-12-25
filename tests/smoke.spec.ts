@@ -86,7 +86,7 @@ test.describe('Realm dashboard — smoke', () => {
     await page.keyboard.press('?');
     const sheet = page.getByRole('dialog', { name: 'Shortcuts' });
     await expect(sheet).toContainText('Move, or trade places');
-    await sheet.getByRole('checkbox', { name: /Single-key shortcuts/ }).uncheck();
+    await sheet.getByRole('switch', { name: 'Single-key shortcuts' }).click();
     await page.keyboard.press('Escape');
     await page.keyboard.press('e');
     await page.keyboard.press('?');
@@ -94,7 +94,7 @@ test.describe('Realm dashboard — smoke', () => {
     await expect(sheet).toHaveCount(0);
     // It is on again for the next one, from the dock.
     await page.locator('[data-testid="edit-help"]').click();
-    await sheet.getByRole('checkbox', { name: /Single-key shortcuts/ }).check();
+    await sheet.getByRole('switch', { name: 'Single-key shortcuts' }).click();
     await page.keyboard.press('Escape');
     await page.keyboard.press('e');
     await expect(page.locator('[data-testid="edit-dock"]')).toHaveCount(0);
@@ -124,9 +124,10 @@ test.describe('Realm dashboard — smoke', () => {
       await page.locator('[data-testid="edit-start"]').click();
       await page.locator('[data-testid="edit-more"]').click();
       await page.locator(`[data-testid="edit-${what}"]`).click();
-      await expect(page.locator('.tile-modal__title')).toHaveText(title);
-      await page.locator('.tile-modal__close').click();
-      await expect(page.locator('.tile-modal')).toHaveCount(0);
+      const window = page.getByRole('dialog', { name: title });
+      await expect(window).toBeVisible();
+      await window.getByRole('button', { name: 'Close', exact: true }).first().click();
+      await expect(window).toHaveCount(0);
     });
   }
 

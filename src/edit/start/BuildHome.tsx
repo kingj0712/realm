@@ -77,14 +77,14 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
       }
       page={
         <>
-          <div className="start-tabs" role="tablist" aria-label="The tabs it makes">
+          <div className="ed-tabs start-tabs" role="tablist" aria-label="The tabs it makes">
             {pages.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === page}
-                className="start-tab"
+                className="ed-tab"
                 onClick={() => {
                   setOpen(tab.id);
                   setGoTo(null);
@@ -176,7 +176,13 @@ const TickRow: FC<TickRowProps> = ({ name, ticked, count, isHead, onTick }) => {
   return (
     <label className={`start-tick${isHead ? ' start-tick--head' : ''}${ticked === 'none' ? ' is-off' : ''}`}>
       {/* Some of a floor are ticked: the press means the rest as well. */}
-      <input ref={box} type="checkbox" checked={ticked === 'all'} onChange={() => onTick(ticked !== 'all')} />
+      <input
+        ref={box}
+        className="ed-box"
+        type="checkbox"
+        checked={ticked === 'all'}
+        onChange={() => onTick(ticked !== 'all')}
+      />
       <span className="start-tick__name">{name}</span>
       {count > 0 && (
         <span className="start-tick__count">

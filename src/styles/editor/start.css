@@ -34,73 +34,26 @@
   position: absolute;
 }
 
-/* ---- the window ---- */
-.start-backdrop {
-  padding: var(--space-5);
-}
-.start-window {
-  display: flex;
-  flex-direction: column;
-  width: min(1360px, 100%);
-  height: min(920px, 100%);
-  background: var(--bg-overlay);
-  border: 1px solid var(--line-control);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-.start-window:focus {
-  outline: none;
-}
-.start-window__head,
-.start-window__foot {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-}
-.start-window__head {
-  padding-left: var(--space-5);
-}
-.start-window__title {
-  flex: 1;
-  margin: 0;
-  font: var(--type-display);
-  color: var(--on-surface);
-}
-.start-window__body {
+/* ---- the window: what there is to choose, and the page it makes ---- */
+.start-steps {
   display: grid;
   grid-template-columns: 304px minmax(0, 1fr);
-  flex: 1;
-  min-height: 0;
+  height: 100%;
 }
-.start-window__choose {
+.start-steps__choose {
+  min-height: 0;
   overflow-y: auto;
   padding: 0 var(--space-3) var(--space-4);
 }
-.start-window__page {
+.start-steps__page {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   background: var(--bg-page);
 }
-.start-window__foot {
-  border-top: 1px solid var(--line-control);
-}
-.start-window__makes {
-  flex: 1;
-  margin: 0 0 0 var(--space-2);
-  font: var(--type-body);
-  color: var(--on-surface-variant);
-}
-.start-window__foot .btn {
-  flex: none;
-  height: 40px;
-  min-width: 96px;
-}
 /* What was just undoable must not lie on the button that makes the next thing. */
-#realm-modal-root:has(.start-window) .toast-host.toast-host {
+#realm-modal-root:has(.ed-window--page) .toast-host.toast-host {
   bottom: 80px;
 }
 
@@ -128,41 +81,6 @@
 }
 .start-tick.is-off {
   color: var(--on-surface-muted);
-}
-/* Twenty filled boxes would be the loudest thing in the window, and they all say that
-   nothing has to be done. So a box is a line, and what is in it is the accent. */
-.start-tick input {
-  appearance: none;
-  display: grid;
-  place-content: center;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  background: var(--bg-well);
-  border: 1px solid var(--line-required);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.start-tick input::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  background: var(--accent);
-  clip-path: polygon(14% 47%, 4% 58%, 38% 90%, 97% 24%, 86% 14%, 38% 67%);
-  opacity: 0;
-}
-.start-tick input:checked::before,
-.start-tick input:indeterminate::before {
-  opacity: 1;
-}
-.start-tick input:indeterminate::before {
-  clip-path: inset(5px 2px);
-}
-@media (forced-colors: active) {
-  .start-tick input {
-    appearance: auto;
-  }
 }
 .start-tick__name {
   flex: 1;
@@ -197,49 +115,13 @@
 
 /* ---- the page it makes ---- */
 .start-tabs {
-  display: flex;
   flex: none;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-3) 0;
+  padding: var(--space-2) var(--space-5) 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .start-tabs::-webkit-scrollbar {
   display: none;
-}
-.start-tab {
-  position: relative;
-  flex: none;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  background: transparent;
-  border: 0;
-  color: var(--on-surface-muted);
-  font: var(--type-nav);
-  letter-spacing: var(--track-caps-wide);
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.start-tab[aria-selected='true'] {
-  color: var(--on-surface);
-}
-.start-tab[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  left: var(--space-3);
-  right: calc(var(--space-3) + var(--track-caps-wide));
-  bottom: 0;
-  height: var(--select-bar-w);
-  background: var(--accent);
-}
-.start-tab:focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring-w));
-}
-@media (hover: hover) {
-  .start-tab:not([aria-selected='true']):hover {
-    color: var(--on-surface-variant);
-  }
 }
 .start-page {
   flex: 1;
@@ -564,41 +446,19 @@
 }
 
 @media (max-width: 899px) {
-  #realm-modal-root:has(.start-window) .toast-host.toast-host {
+  #realm-modal-root:has(.ed-window--page) .toast-host.toast-host {
     bottom: 124px;
-  }
-  .start-backdrop {
-    padding: 0;
-  }
-  .start-window {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-  }
-  .start-window__head {
-    padding-top: calc(var(--space-3) + var(--safe-area-inset-top, 0px));
-    padding-left: var(--space-4);
-  }
-  .start-window__foot {
-    padding-bottom: calc(var(--space-3) + var(--safe-area-inset-bottom, 0px));
-  }
-  .start-window__foot .btn {
-    height: 48px;
   }
   /* A name and its number stay within one glance. */
   .start-floor,
   .start-note {
     max-width: 480px;
   }
-  .start-window__body {
-    display: flex;
-    flex-direction: column;
+  .start-steps {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .start-window__choose,
-  .start-window__page {
-    flex: 1;
-    min-height: 0;
+  .start-tabs {
+    padding-inline: var(--space-4);
   }
   .start-page {
     padding-inline: var(--space-4);
@@ -616,16 +476,6 @@
   }
 }
 @media (max-width: 600px) {
-  .start-window__foot {
-    flex-wrap: wrap;
-  }
-  .start-window__foot .btn {
-    flex: 1;
-  }
-  .start-window__makes {
-    flex: 1 0 100%;
-    margin: 0;
-  }
   .start-offer {
     flex-direction: column;
     align-items: stretch;
@@ -635,8 +485,7 @@
     height: 48px;
   }
   .start-way__btn,
-  .start-offer .btn,
-  .start-window__foot .btn {
+  .start-offer .btn {
     max-width: none;
   }
 }

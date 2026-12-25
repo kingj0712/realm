@@ -23,8 +23,13 @@ export interface Stray {
   name: string;
   // The panes it is in, by what they say.
   panes: string[];
+  // The look of the one that is about it: "Tank". Not of a thing nobody here knows, whose
+  // id is all there is to recognize it by.
+  look?: string;
   // What could take its place, best first.
   offers: Thing[];
+  // Whether something else would work there too.
+  fits: (thing: Thing) => boolean;
   // The one of them that is probably meant. Left out when that would be a guess.
   best?: Thing;
 }
@@ -42,7 +47,7 @@ export interface Strays {
   panes: StrayPane[];
 }
 
-const MOST_OFFERED = 8;
+const MOST_OFFERED = 4;
 
 interface Place {
   look?: Look;
@@ -184,6 +189,8 @@ export function straysIn(
       id,
       name: lead.name ?? was?.name ?? wordsOfId(id),
       panes: [...new Set(at.map((place) => paneName(place.item, sample)))],
+      fits: (thing: Thing) => pointsOf(lead, was, thing, house) > 0,
+      look: was && lead.role === 'main' ? lead.look?.name : undefined,
       isKnown: was !== undefined,
       scored,
     };
@@ -203,14 +210,16 @@ export function straysIn(
     best.set(row.id, thing);
     taken.add(thing.id);
   }
-  const things = rows.map(({ id, name, panes: inPanes, scored }): Stray => {
+  const things = rows.map(({ id, name, panes: inPanes, look, fits, scored }): Stray => {
     const first = best.get(id);
     const others = scored.map((s) => s.thing).filter((thing) => thing !== first);
     return {
       id,
       name,
       panes: inPanes,
+      ...(look && { look }),
       offers: [...(first ? [first] : []), ...others].slice(0, MOST_OFFERED),
+      fits,
       ...(first && { best: first }),
     };
   });

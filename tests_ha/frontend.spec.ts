@@ -125,7 +125,7 @@ test('it fills Home Assistant’s frame, scrolls, and keeps its toolbar in sight
   await desk.edit();
   await desk.more('build-from-ha');
   await page.locator('[data-testid="start-create"]').click();
-  await expect(page.locator('.start-window')).toHaveCount(0);
+  await expect(page.locator('.ed-window--page')).toHaveCount(0);
   // Everything this house has, by kind.
   await desk.tab('Devices').click();
   await expect.poll(async () => (await page100()).tooTall).toBeGreaterThan(500);

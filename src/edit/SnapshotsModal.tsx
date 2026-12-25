@@ -1,5 +1,6 @@
-import { useMemo, useState, type FC } from 'react';
-import { TileModal } from '../components/tiles/TileModal';
+import { useEffect, useMemo, useRef, useState, type FC } from 'react';
+import { mdiDotsHorizontal, mdiPencil, mdiTrashCanOutline, mdiTrayArrowDown } from '@mdi/js';
+import { Icon } from '../components/Icon';
 import { pushToast } from '../components/toasts';
 import {
   dashboardSync,
@@ -10,6 +11,8 @@ import {
 } from '../state';
 import { downloadDashboard } from './download';
 import { restoreQuestion } from './storageCopy';
+import { EditorWindow } from './ui/EditorWindow';
+import { MenuItem, MenuLine, Popover } from './ui/Popover';
 
 interface SnapshotsModalProps {
   open: boolean;
@@ -46,7 +49,7 @@ export const SnapshotsModal: FC<SnapshotsModalProps> = ({ open, onClose }) => {
   };
 
   return (
-    <TileModal title="Snapshots" onClose={onClose} size="lg">
+    <EditorWindow title="Snapshots" onClose={onClose} size="lg">
       <p className="ed-note">
         {shared
           ? 'Saved versions of the whole dashboard. They are kept in Home Assistant, and you can go back to one on any device.'
@@ -87,9 +90,12 @@ export const SnapshotsModal: FC<SnapshotsModalProps> = ({ open, onClose }) => {
         </ul>
       )}
       {shared && <OnlyInThisBrowser shared={snapshots} onRestored={onClose} />}
-    </TileModal>
+    </EditorWindow>
   );
 };
+
+// What the menu of a row leads to stands in the place of the button that opened it.
+const AFTER_MENU = ['.snap-row .ed-input', '.snap-row__cancel'];
 
 interface SnapshotRowProps {
   version: Pick<LayoutSnapshot, 'name' | 'state'> & { createdAt: string | null };
@@ -115,7 +121,16 @@ const SnapshotRow: FC<SnapshotRowProps> = ({
   const { name, state, createdAt } = version;
   const [asks, setAsks] = useState<'restore' | 'delete' | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const isRenaming = draft !== null;
+  // The keyboard goes back to the button the menu came from, once that is there again.
+  const more = useRef<HTMLButtonElement>(null);
+  const comesBack = useRef(false);
+  useEffect(() => {
+    if (!comesBack.current || !more.current) return;
+    comesBack.current = false;
+    more.current.focus();
+  });
 
   const commit = () => {
     if (isRenaming) onRename?.(draft.trim() || name);
@@ -135,15 +150,31 @@ const SnapshotRow: FC<SnapshotRowProps> = ({
       });
     }
   };
-  const button = (label: string, run: () => void, primary = false, named = true) => (
-    <button
-      type="button"
-      className={`btn${primary ? ' btn--primary' : ''}`}
-      onClick={run}
-      aria-label={named ? `${label} ${name}` : undefined}
-    >
+  const exportIt = () => downloadDashboard(name, state);
+  const button = (label: string, run: () => void) => (
+    <button type="button" className="btn" onClick={run} aria-label={`${label} ${name}`}>
       {label}
     </button>
+  );
+
+  const question = (text: string, yes: string, run: () => void) => (
+    <>
+      <span className="snap-row__confirm-text">{text}</span>
+      <button
+        type="button"
+        className="btn snap-row__cancel"
+        autoFocus
+        onClick={() => {
+          comesBack.current = true;
+          setAsks(null);
+        }}
+      >
+        Cancel
+      </button>
+      <button type="button" className="btn btn--primary" onClick={run}>
+        {yes}
+      </button>
+    </>
   );
 
   return (
@@ -156,15 +187,18 @@ const SnapshotRow: FC<SnapshotRowProps> = ({
             autoFocus
             value={draft}
             aria-label="New name"
+            onFocus={(e) => e.target.select()}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') commit();
-              if (e.key === 'Escape') {
-                // Only the name: without this the window would close as well.
-                e.nativeEvent.stopPropagation();
-                setDraft(null);
-              }
+              if (e.key !== 'Enter' && e.key !== 'Escape') return;
+              comesBack.current = true;
+              // Or the button that gets the focus is pressed by the rest of this Enter.
+              e.preventDefault();
+              if (e.key === 'Enter') return commit();
+              // Only the name: without this the window would close as well.
+              e.nativeEvent.stopPropagation();
+              setDraft(null);
             }}
           />
         ) : (
@@ -176,29 +210,49 @@ const SnapshotRow: FC<SnapshotRowProps> = ({
         </div>
       </div>
       <div className="snap-row__actions">
-        {asks === null && (
+        {asks === null && !isRenaming && (
           <>
             {button('Restore', () => setAsks('restore'))}
-            {onRename && button('Rename', () => setDraft(name))}
-            {button('Export', () => downloadDashboard(name, state))}
-            {onDelete && button('Delete', () => setAsks('delete'))}
+            {onDelete ? (
+              <button
+                ref={more}
+                type="button"
+                className="ed-icon-btn"
+                aria-label={`More for ${name}`}
+                aria-haspopup="dialog"
+                aria-expanded={anchor !== null}
+                onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
+              >
+                <Icon path={mdiDotsHorizontal} size={20} />
+              </button>
+            ) : (
+              button('Export', exportIt)
+            )}
           </>
         )}
-        {asks === 'restore' && (
-          <>
-            <span className="snap-row__confirm-text">{restoreQuestion(shared)}</span>
-            {button('Yes, restore', restore, true, false)}
-            {button('Cancel', () => setAsks(null), false, false)}
-          </>
-        )}
-        {asks === 'delete' && (
-          <>
-            <span className="snap-row__confirm-text">Delete for good?</span>
-            {button('Yes, delete', () => onDelete?.(), true, false)}
-            {button('Cancel', () => setAsks(null), false, false)}
-          </>
-        )}
+        {asks === 'restore' && question(restoreQuestion(shared), 'Yes, restore', restore)}
+        {asks === 'delete' && question('Delete for good?', 'Yes, delete', () => onDelete?.())}
       </div>
+      {anchor && (
+        <Popover
+          label={`More for ${name}`}
+          anchor={anchor}
+          align="end"
+          instead={AFTER_MENU}
+          onClose={() => setAnchor(null)}
+        >
+          <MenuItem icon={mdiPencil} onSelect={() => setDraft(name)}>
+            Rename
+          </MenuItem>
+          <MenuItem icon={mdiTrayArrowDown} onSelect={exportIt}>
+            Export
+          </MenuItem>
+          <MenuLine />
+          <MenuItem icon={mdiTrashCanOutline} onSelect={() => setAsks('delete')}>
+            Delete
+          </MenuItem>
+        </Popover>
+      )}
     </li>
   );
 };

@@ -1,14 +1,12 @@
 import { useMemo, useState, type FC, type ReactNode } from 'react';
-import { mdiArrowRight, mdiChevronDown, mdiClose } from '@mdi/js';
-import { TileModal } from '../../components/tiles/TileModal';
+import { mdiArrowRight } from '@mdi/js';
 import { Icon } from '../../components/Icon';
-import { stateText } from '../../format/stateText';
-import { useEntity, useHass } from '../../hass';
-import { searchHouse, useHouse, type House, type Thing } from '../../house';
+import { useHass } from '../../hass';
+import { useHouse, type Thing } from '../../house';
 import { useActiveTab, useDashboardActions } from '../../state';
 import { offerUndo } from '../canvas/commands';
-import { MenuItem, MenuLine, Popover } from '../ui/Popover';
-import { useMedia } from '../ui/useMedia';
+import { EntityPicker } from '../EntityPicker';
+import { EditorWindow } from '../ui/EditorWindow';
 import { someOf } from './choice';
 import { straysIn, withReplaced, type Stray } from './replace';
 
@@ -48,7 +46,6 @@ export const ReplaceDevices: FC<{ onClose: () => void }> = ({ onClose }) => {
           key={stray.id}
           stray={stray}
           thing={chosenFor(stray)}
-          house={house}
           onPick={(thing) => setPicked((was) => ({ ...was, [stray.id]: thing }))}
         />
       ))}
@@ -66,7 +63,30 @@ export const ReplaceDevices: FC<{ onClose: () => void }> = ({ onClose }) => {
   };
 
   return (
-    <TileModal title="Replace devices" subtitle={`On the tab ${name}`} onClose={onClose} size="lg">
+    <EditorWindow
+      title="Replace devices"
+      subtitle={`On the tab ${name}`}
+      size="lg"
+      onClose={onClose}
+      foot={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            {isEmpty ? 'Close' : 'Cancel'}
+          </button>
+          {!isEmpty && (
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={count === 0}
+              onClick={replace}
+              data-testid="replace-devices"
+            >
+              {count === 0 ? 'Replace' : `Replace ${count}`}
+            </button>
+          )}
+        </>
+      }
+    >
       {isEmpty ? (
         <p className="ed-note">Everything on this tab is in this house. There is nothing to replace.</p>
       ) : (
@@ -85,12 +105,11 @@ export const ReplaceDevices: FC<{ onClose: () => void }> = ({ onClose }) => {
                 <div className="ed-row__text">
                   <div className="ed-row__title">{name}</div>
                 </div>
-                <span className="swap-row__arrow">
-                  <Icon path={mdiArrowRight} size={18} />
-                </span>
-                <label className="ed-check swap-whole">
+                <Arrow />
+                <label className="swap-whole">
                   <input
                     type="checkbox"
+                    className="ed-box"
                     checked={!left[id]}
                     onChange={() => setLeft((was) => ({ ...was, [id]: !was[id] }))}
                   />
@@ -112,138 +131,43 @@ export const ReplaceDevices: FC<{ onClose: () => void }> = ({ onClose }) => {
           )}
         </section>
       )}
-      <div className="ed-actions swap-actions">
-        <button type="button" className="btn" onClick={onClose}>
-          {isEmpty ? 'Close' : 'Cancel'}
-        </button>
-        {!isEmpty && (
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={count === 0}
-            onClick={replace}
-            data-testid="replace-devices"
-          >
-            {count === 0 ? 'Replace' : `Replace ${count}`}
-          </button>
-        )}
-      </div>
-    </TileModal>
+    </EditorWindow>
   );
 };
 
 interface RowProps {
   stray: Stray;
   thing: Thing | undefined;
-  house: House;
   onPick: (thing: Thing | null) => void;
 }
 
-const Row: FC<RowProps> = ({ stray, thing, house, onPick }) => {
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const { name, panes } = stray;
+const Row: FC<RowProps> = ({ stray, thing, onPick }) => {
+  const { things } = useHouse();
+  const { name, panes, look, offers, fits } = stray;
   const where = panes.filter((pane) => pane !== name);
+  const best = useMemo(() => offers.map((offer) => ({ thing: offer, from: 'What comes closest' })), [offers]);
   return (
     <li className="ed-row swap-row">
       <div className="ed-row__text">
         <div className="ed-row__title">{name}</div>
-        <div className="ed-row__meta">{where.length > 0 ? `In ${someOf(where, 2)}` : stray.id}</div>
+        <div className="ed-row__meta">{where.length > 0 ? `In ${someOf(where, 2)}` : (look ?? stray.id)}</div>
       </div>
-      <span className="swap-row__arrow">
-        <Icon path={mdiArrowRight} size={18} />
-      </span>
-      <button
-        type="button"
-        className="swap-pick"
-        aria-haspopup="dialog"
-        aria-expanded={anchor !== null}
-        aria-label={`Instead of ${name}: ${thing?.name ?? 'nothing'}`}
-        onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
-      >
-        <span className="ed-row__text">
-          <span className={`ed-row__title${thing ? '' : ' swap-pick__none'}`}>
-            {thing?.name ?? 'Leave it as it is'}
-          </span>
-          {thing && (
-            <span className="ed-row__meta">
-              <About thing={thing} house={house} />
-            </span>
-          )}
-        </span>
-        <Icon path={mdiChevronDown} size={18} />
-      </button>
-      {anchor && (
-        <Picker
-          title={`Instead of ${name}`}
-          anchor={anchor}
-          offers={stray.offers}
-          current={thing}
-          house={house}
-          onPick={onPick}
-          onClose={() => setAnchor(null)}
-        />
-      )}
+      <Arrow />
+      <EntityPicker
+        label={`Instead of ${name}`}
+        value={thing?.id ?? ''}
+        empty="Leave it as it is"
+        best={best}
+        fits={fits}
+        onChange={(id) => onPick(things.get(id) ?? null)}
+        onClear={() => onPick(null)}
+      />
     </li>
   );
 };
 
-const roomOf = (thing: Thing, house: House): string | undefined =>
-  house.areas.find((area) => area.id === thing.areaId)?.name;
-
-// Where it is and what it says right now: that tells two sensors apart.
-const About: FC<{ thing: Thing; house: House }> = ({ thing, house }) => {
-  const entity = useEntity(thing.id);
-  // A scene has nothing to say, and "No data" is not what it is about.
-  const says = entity && entity.state !== 'unknown' && stateText(entity).text;
-  return <>{[roomOf(thing, house) ?? (says ? '' : thing.id), says].filter(Boolean).join(', ')}</>;
-};
-
-interface PickerProps {
-  title: string;
-  anchor: DOMRect;
-  offers: readonly Thing[];
-  current: Thing | undefined;
-  house: House;
-  onPick: (thing: Thing | null) => void;
-  onClose: () => void;
-}
-
-// The ones that fit, and everything else by typing.
-const Picker: FC<PickerProps> = ({ title, anchor, offers, current, house, onPick, onClose }) => {
-  const [query, setQuery] = useState('');
-  // On a phone the keyboard would come up over the list, which mostly has the answer.
-  const isTouch = useMedia('(pointer: coarse)');
-  const things = query.trim() ? searchHouse(house, query).things.slice(0, 8) : offers;
-  return (
-    <Popover label={title} anchor={anchor} onClose={onClose}>
-      <div className="swap-search">
-        <input
-          type="search"
-          className="ed-input"
-          placeholder="Search your devices"
-          aria-label="Search your devices"
-          value={query}
-          data-autofocus={isTouch ? undefined : true}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-      {things.map((thing) => (
-        <MenuItem
-          key={thing.id}
-          checked={thing === current}
-          note={[roomOf(thing, house), thing.id].filter(Boolean).join(', ')}
-          onSelect={() => onPick(thing)}
-        >
-          {thing.name}
-        </MenuItem>
-      ))}
-      {things.length === 0 && (
-        <p className="swap-search__none">{query.trim() ? 'Nothing found.' : 'Type to find something.'}</p>
-      )}
-      <MenuLine />
-      <MenuItem icon={mdiClose} onSelect={() => onPick(null)}>
-        Leave it as it is
-      </MenuItem>
-    </Popover>
-  );
-};
+const Arrow: FC = () => (
+  <span className="swap-row__arrow">
+    <Icon path={mdiArrowRight} size={18} />
+  </span>
+);

@@ -30,7 +30,7 @@ const Holding: FC = () => {
           <p className="dashboard-hold__text">
             The dashboard was saved by a newer version of Realm than the one running here.
           </p>
-          <button type="button" className="storage-btn" onClick={() => window.location.reload()}>
+          <button type="button" className="btn" onClick={() => window.location.reload()}>
             Reload
           </button>
         </>
