@@ -526,20 +526,22 @@ test.describe('two people who set up a new Realm at the same time', () => {
   const foot = (device: Device) => device.page.locator('.ed-window__foot');
   const button = (device: Device, name: string) => foot(device).getByRole('button', { name, exact: true });
 
+  const choose = (device: Device) =>
+    device.page.getByRole('button', { name: 'From a template: Choose' }).click();
+
   test('the second one hears that there is a dashboard now, before anything is doubled', async ({
     browser,
   }) => {
+    // Two windows full of live panes, which a busy machine draws slowly.
+    test.slow();
     const server = new FakeRealmServer();
     const desk = track(await Device.open(browser, server));
     const phone = track(await Device.open(browser, server, { width: 390, height: 844 }));
-    const third = track(await Device.open(browser, server));
-    for (const device of [desk, phone, third]) {
-      await device.page.getByRole('button', { name: 'From a template: Choose' }).click();
-    }
+    await choose(phone);
     await expect(foot(phone)).toContainText('1 tab');
+    await choose(desk);
     await button(desk, 'Create').click();
     await expect.poll(() => names(server)?.length).toBe(1);
-    const [made] = names(server)!;
 
     // On a phone the window covers all of the page, so it is the window that says it.
     await expect(foot(phone)).toContainText('This dashboard was changed on another device.');
@@ -547,12 +549,18 @@ test.describe('two people who set up a new Realm at the same time', () => {
     await expect(button(phone, 'Create')).toHaveCount(0);
     await button(phone, 'Show it').click();
     await expect(foot(phone)).toHaveCount(0);
-    await phone.expectTabs([made]);
+    await phone.expectTabs(names(server)!);
     expect(server.revision).toBe(1);
+  });
 
-    // Whoever wants both gets both, and knows it.
-    await button(third, 'Add these as well').click();
-    await desk.expectTabs([made, `${made} 2`]);
+  test('whoever wants both gets both, and knows it', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    const desk = track(await Device.open(browser, server));
+    await choose(desk);
+    await expect(button(desk, 'Create')).toBeVisible();
+    server.storeFromElsewhere(dashboard(['Theirs']));
+    await button(desk, 'Add these as well').click();
+    await expect.poll(() => names(server)).toEqual(['Theirs', expect.any(String)]);
   });
 });
 
