@@ -1648,6 +1648,42 @@ describe('snapshots', () => {
   });
 });
 
+describe('two dashboards in which only the ids are different', () => {
+  const made = (...ids: string[]): DashboardState => ({
+    ...doc('Home'),
+    tabs: ids.map((id) => ({ id, name: 'Home', items: [tile(`${id}-pane`)], alarmEntities: [] })),
+    activeTabId: ids[0],
+  });
+
+  it('are one, and nobody is asked to choose', async () => {
+    const page = await openSaved();
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs'));
+    expect(page.phase()).toBe('saved');
+    expect(page.engine.document()!.tabs[0].id).toBe('theirs');
+    expect(page.link.saves).toHaveLength(0);
+    expect(page.link.snapshotCalls).toHaveLength(0);
+  });
+
+  it('wait until nobody is editing: the panes under the hand would be others', async () => {
+    const page = await openSaved();
+    page.engine.setEditing(true);
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs'));
+    expect(page.engine.document()!.tabs[0].id).toBe('mine');
+    page.engine.setEditing(false);
+    expect(page.phase()).toBe('saved');
+    expect(page.engine.document()!.tabs[0].id).toBe('theirs');
+  });
+
+  it('are two when anything else is different', async () => {
+    const page = await openSaved();
+    page.engine.edit(made('mine'));
+    await page.link.stored(2, made('theirs', 'and another'));
+    expect(page.phase()).toBe('conflict');
+  });
+});
+
 describe('the snapshot nobody asked for', () => {
   const auto = (n: number): LayoutSnapshot => ({
     id: `before-edit-${n}`,

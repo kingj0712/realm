@@ -33,7 +33,7 @@ export interface Change {
 export const doing = ({ verb, what }: Change): string => `${verb} ${what}`;
 export const done = ({ verb, what }: Change): string => `${DONE[verb]} ${what}`;
 
-function nameOf(panes: readonly LayoutItem[]): string {
+export function nameOf(panes: readonly LayoutItem[]): string {
   if (panes.length === 1) return tileDisplayName(panes[0]);
   const [first, ...rest] = panes;
   return isSectionHeader(first) && !rest.some((it) => isSectionHeader(it))
@@ -69,15 +69,22 @@ const idsOf = (items: readonly LayoutItem[]): string[] => items.map((it) => it.i
 
 // When one pane goes between two others, everything below it moves as well. So it is what
 // has other neighbors now that somebody had in the hand. Where all of them have the same
-// ones, a pane went into a gap, and those that made room moved together.
-function heldOf(
+// ones, a pane went into a gap, and those that made room moved together. `hasReason`: panes
+// came or went as well, and whatever only went up or down made room for that.
+export function heldOf(
   before: readonly LayoutItem[],
   after: readonly LayoutItem[],
   moved: readonly LayoutItem[],
+  hasReason = false,
 ): LayoutItem[] {
-  const out = outOfRow(idsOf(readingOrder(before)), idsOf(readingOrder(after)));
+  const inBoth = (list: readonly LayoutItem[], other: readonly LayoutItem[]) => {
+    const ids = new Set(idsOf(other));
+    return idsOf(readingOrder(list)).filter((id) => ids.has(id));
+  };
+  const out = outOfRow(inBoth(before, after), inBoth(after, before));
   if (out.size > 0) return readingOrder(after).filter((it) => out.has(it.id));
   const old = new Map(before.map((it) => [it.id, it]));
+  if (hasReason || moved.length === 0) return moved.filter((it) => it.x !== old.get(it.id)!.x);
   const groups = new Map<string, LayoutItem[]>();
   for (const it of moved) {
     const was = old.get(it.id)!;
@@ -88,7 +95,7 @@ function heldOf(
 }
 
 // The ones that stand somewhere else in the list of a phone.
-function movedInOrder(before: readonly LayoutItem[], after: readonly LayoutItem[]): LayoutItem[] {
+export function movedInOrder(before: readonly LayoutItem[], after: readonly LayoutItem[]): LayoutItem[] {
   for (const bp of NARROW) {
     if (!hasOrder(after, bp) && !hasOrder(before, bp)) continue;
     const now = orderOn(after, bp);

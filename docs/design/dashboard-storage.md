@@ -110,7 +110,11 @@ as the dashboard. An older `version` is fine in a snapshot.
 - **A conflict** asks: use theirs, or keep mine. Whichever loses is kept as a snapshot, before
   anything is replaced. While someone is editing, the question waits behind a button in a notice;
   it asks by itself after Done. A version that comes in during the answer gets its own question.
-  The question says what is different: tabs and tiles, against the version both started from.
+  The question says what is different: tabs, sections that went to another tab, panes, the order on a
+  phone and alarms, against the version both started from. A side is never without a line, and where
+  both say the same the amount tells them apart. Two versions in which only the ids are different
+  (two people pressed Create on the same house) are one dashboard: nobody is asked, and theirs is
+  taken once nobody is editing.
 - **Reset, Import and restoring a snapshot** are ordinary edits, so on a shared dashboard they reach
   every device. All three ask first, in the same words, keep a snapshot of what was there ("Before
   reset", "Before import", "Before restore") and offer Undo in a toast, because a phone has no

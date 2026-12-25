@@ -26,6 +26,7 @@ import {
   fingerprint,
   readDocument,
   sameContent,
+  shapeFingerprint,
   sizeInBytes,
   wellFormed,
   type DashboardContent,
@@ -280,6 +281,14 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   const isUnsaved = (): boolean =>
     place === 'shared' && current !== null && (known.doc === null || !sameContent(current, known.doc));
 
+  // Two people pressed Create on the same house at the same moment. Every pane is the same
+  // and only the ids are not, so there is nothing to choose between.
+  const isTwin = (doc: DashboardState): boolean =>
+    place === 'shared' &&
+    current !== null &&
+    current.tabs.length === doc.tabs.length &&
+    shapeFingerprint(current) === shapeFingerprint(doc);
+
   // Only this browser has it, and Home Assistant has room for it. Also true
   // when Home Assistant lost a dashboard this device still remembers.
   const canMove = (): boolean =>
@@ -353,7 +362,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         known = theirs;
         theirs = null;
         remember();
-      } else if (!editing && !isUnsaved()) {
+      } else if (!editing && (!isUnsaved() || isTwin(theirs.doc))) {
         adopt(theirs);
       }
     }

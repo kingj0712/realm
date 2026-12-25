@@ -1,16 +1,7 @@
 import { useId, useState, type FC } from 'react';
-import { dashboardSync, useDashboard, useSyncState, type DashboardState } from '../state';
-import { differences, shortList } from './compareDashboards';
+import { dashboardSync, useDashboard, useSyncState } from '../state';
+import { bothSides } from './compareDashboards';
 import { EditorWindow } from './ui/EditorWindow';
-
-// What picking a version means: what was done to it since the two parted, or,
-// when that is not known any more, what it has that the other one has not.
-function describe(version: DashboardState | null, other: DashboardState | null): string[] {
-  const base = dashboardSync.engine.base();
-  if (!version) return [];
-  if (base) return shortList(differences(base, version, 'since'));
-  return other ? shortList(differences(other, version, 'against')) : [];
-}
 
 const Differences: FC<{ lines: string[] }> = ({ lines }) =>
   lines.map((line) => (
@@ -50,6 +41,9 @@ export const ConflictDialog: FC<{ onLater: () => void }> = ({ onLater }) => {
   const textId = useId();
   const mine = engine.document();
   const theirs = engine.waiting();
+  // What picking a version means: what was done to it since the two parted, or, when that is
+  // not known any more, what it has that the other one has not.
+  const lines = mine && theirs ? bothSides(engine.base(), mine, theirs) : { mine: [], theirs: [] };
 
   return (
     <EditorWindow
@@ -76,7 +70,7 @@ export const ConflictDialog: FC<{ onLater: () => void }> = ({ onLater }) => {
           onClick={() => void engine.resolveConflict('theirs')}
         >
           <span className="conflict-choice__title">Use the other version</span>
-          <Differences lines={describe(theirs, mine)} />
+          <Differences lines={lines.theirs} />
           <span className="conflict-choice__text">Yours is kept in Snapshots.</span>
         </button>
         <button
@@ -86,7 +80,7 @@ export const ConflictDialog: FC<{ onLater: () => void }> = ({ onLater }) => {
           onClick={() => void engine.resolveConflict('mine')}
         >
           <span className="conflict-choice__title">Keep mine</span>
-          <Differences lines={describe(mine, theirs)} />
+          <Differences lines={lines.mine} />
           <span className="conflict-choice__text">The other one is kept in Snapshots.</span>
         </button>
       </div>
