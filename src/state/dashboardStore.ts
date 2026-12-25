@@ -16,6 +16,16 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LayoutItem } from '../edit/types';
 import { CANONICAL_COLS, collides, findFreeSlot, repairLayout, type LayoutChange } from '../layout/grid';
+import {
+  copyOfSection,
+  insertSection,
+  moveSection,
+  placeItem,
+  removeSection,
+  sectionIndexOf,
+  sectionsOf,
+  type Place,
+} from '../layout/sections';
 import { uid } from '../hass/uid';
 import {
   activeTabOf,
@@ -49,6 +59,8 @@ export interface DashboardActions {
 
   addTab(name?: string): void;
   addTabWithLayout(name: string, items: LayoutItem[]): void;
+  // Several at once, as one undo step: a dashboard made from the house. Opens the first.
+  addTabs(tabs: ReadonlyArray<Pick<Tab, 'name' | 'items'>>): void;
   renameTab(id: string, name: string): void;
   deleteTab(id: string): void;
   switchTab(id: string): void;
@@ -56,6 +68,9 @@ export interface DashboardActions {
 
   // Tile actions apply to the active tab.
   addTile(spec: NewTileSpec): string;
+  // At the cell where it was dropped, or in the section of another pane (layout/sections.ts
+  // has the rules). It arrives selected.
+  addTileAt(spec: NewTileSpec, place: Place): string;
   removeTile(id: string): void;
   duplicateTile(id: string): void;
   // coalesceKey groups rapid edits into one undo step (defaults to the tile).
@@ -67,6 +82,20 @@ export interface DashboardActions {
   // or the grid edge, so a key press never shoves other tiles around.
   moveTileBy(id: string, dx: number, dy: number): boolean;
   resizeTileBy(id: string, dw: number, dh: number): boolean;
+
+  // Sections, by the id of their header, each of these one undo step. The panes of a
+  // section keep their places to each other, and what is below moves out of the way.
+  //
+  // Panes laid out from row 0, with a header on top. After the section of an item, at the
+  // top of the page for null, and at the end when nobody says where.
+  insertSection(items: readonly LayoutItem[], after?: string | null): void;
+  // To this place among the others, or up and down by one. False when it is there already.
+  moveSection(id: string, to: number): boolean;
+  moveSectionBy(id: string, by: number): boolean;
+  // To the end of another tab. The open tab stays open.
+  moveSectionToTab(id: string, tabId: string): boolean;
+  duplicateSection(id: string): void;
+  removeSection(id: string): void;
 
   importLayout(rawText: string): void;
   // Go back to a saved version, as one undo step. Throws when it is damaged.
@@ -207,6 +236,15 @@ export function createDashboardStore({
       return applied;
     };
 
+    const select = (id: string): void => set({ selectedTileId: id, focusTileId: id });
+
+    // The whole page as it is and as it should be. True when that is something else.
+    const editSections = (fn: (items: LayoutItem[]) => readonly LayoutItem[]): boolean => {
+      const before = get().history.present;
+      editActiveItems((items) => fn(items) as LayoutItem[]);
+      return get().history.present !== before;
+    };
+
     const actions: DashboardActions = {
       // Leaving edit mode drops the selection so the Inspector doesn't
       // reappear on a stale tile next time.
@@ -231,6 +269,15 @@ export function createDashboardStore({
         edit((doc) => {
           const tab: Tab = { id: uid(), name, items, alarmEntities: [] };
           return { ...doc, tabs: [...doc.tabs, tab], activeTabId: tab.id };
+        });
+        set({ selectedTileId: null });
+      },
+
+      addTabs: (tabs) => {
+        if (tabs.length === 0) return;
+        edit((doc) => {
+          const added = tabs.map(({ name, items }): Tab => ({ id: uid(), name, items, alarmEntities: [] }));
+          return { ...doc, tabs: [...doc.tabs, ...added], activeTabId: added[0].id };
         });
         set({ selectedTileId: null });
       },
@@ -268,6 +315,13 @@ export function createDashboardStore({
           return [...items, { id, type: spec.type, ...slot, w, h: spec.h, props: spec.props }];
         });
         set({ selectedTileId: id, focusTileId: id });
+        return id;
+      },
+
+      addTileAt: ({ type, w, h, props }, place) => {
+        const id = uid();
+        editActiveItems((items) => placeItem(items, { id, type, x: 0, y: 0, w, h, props }, place));
+        select(id);
         return id;
       },
 
@@ -364,6 +418,58 @@ export function createDashboardStore({
           },
           `resize:${id}`,
         ),
+
+      insertSection: (block, after) => {
+        if (block.length === 0) return;
+        editSections((items) => {
+          const sections = sectionsOf(items);
+          const at = after == null ? -1 : sectionIndexOf(sections, after);
+          return insertSection(items, block, after === null ? 0 : at < 0 ? sections.length : at + 1);
+        });
+        select(block[0].id);
+      },
+
+      moveSection: (id, to) => editSections((items) => moveSection(items, id, to)),
+
+      moveSectionBy: (id, by) =>
+        editSections((items) => {
+          const from = sectionIndexOf(sectionsOf(items), id);
+          return from < 0 ? items : moveSection(items, id, from + by);
+        }),
+
+      moveSectionToTab: (id, tabId) => {
+        const before = get().history.present;
+        edit((doc) => {
+          const from = activeTabOf(doc);
+          const section = sectionsOf(from.items).find((s) => s.id === id);
+          if (!section || tabId === from.id || !doc.tabs.some((t) => t.id === tabId)) return doc;
+          // The same panes, with their ids: something that points at one still finds it.
+          const ids = section.items.map((item) => item.id);
+          const block = copyOfSection(section, () => ids.shift()!);
+          const without = replaceTab(doc, from.id, (t) => ({ ...t, items: [...removeSection(t.items, id)] }));
+          return replaceTab(without, tabId, (t) => ({ ...t, items: insertSection(t.items, block) }));
+        });
+        keepSelectionValid();
+        return get().history.present !== before;
+      },
+
+      duplicateSection: (id) => {
+        let copy: string | undefined;
+        editSections((items) => {
+          const sections = sectionsOf(items);
+          const at = sections.findIndex((s) => s.id === id);
+          if (at < 0) return items;
+          const block = copyOfSection(sections[at], uid);
+          copy = block[0].id;
+          return insertSection(items, block, at + 1);
+        });
+        if (copy) select(copy);
+      },
+
+      removeSection: (id) => {
+        editSections((items) => removeSection(items, id));
+        keepSelectionValid();
+      },
 
       importLayout: (rawText) => {
         // Throws with a user-facing message; the caller shows it.
