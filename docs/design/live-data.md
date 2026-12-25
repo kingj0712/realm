@@ -38,9 +38,12 @@ Subscriptions go through `hass.connection.subscribeMessage(callback, message, { 
 
 ### 3.1 Forecast
 
-- `{ type: 'weather/subscribe_forecast', entity_id, forecast_type: 'daily' | 'hourly' | 'twice_daily' }`, events `{ type, forecast: [...] | null }`. `null` is "none at the moment", not an error.
+- `{ type: 'weather/subscribe_forecast', entity_id, forecast_type: 'daily' | 'hourly' | 'twice_daily' }`, events `{ type, forecast: [...] | null }`. `null` is "none at the moment", not an error: Home Assistant sends it when its own forecast is too old to pass on. An empty list is the same.
 - What an entity has is in `supported_features`: 1 daily, 2 hourly, 4 twice daily. Asking for another one is refused with `forecast_not_supported`.
-- Panes use **daily**. Without it, **twice daily** folded into days: the day entry (`is_daytime`) gives the high and the condition, the night entry gives the low, and the higher chance of rain of the two is the chance of the day. Without either, **hourly** folded into days, and only days that are at least three quarters covered (today: whatever is left).
+- Panes use **daily**. Without it, **twice daily** folded into days: the day entry (`is_daytime`) gives the high and the condition, the night entry gives the low, and the higher chance of rain of the two is the chance of the day. Without either, **hourly** folded into days, and only days that are at least three quarters covered (today: whatever is left, as long as that is six hours. Two hours before midnight have a high and a low, and neither is the day's).
+- **Whose day it is.** A day is a day of the house, on any screen. Most services give noon or midnight of the house. Open-Meteo gives midnight UTC, which names a day and is no moment: read as one, the whole week was off by one in America. It counts as a name when every entry is at midnight UTC, because the night of the US weather service begins at 18:00, and that is midnight UTC in Chicago. A day given as 23:00 is the next one (steps of 24 hours over the end of summer time).
+- In the evening some services know only the night that is left of today. Then today has a low and no high.
+- **The unit is part of the key.** When somebody changes the unit of the entity its state has the new one at once, and the forecast is sent again only when there is a new one.
 - The details window also shows the **next 24 hours** when there is an hourly forecast: temperature as a line, the chance of rain as bars, on one time axis.
 - An old `forecast` attribute (template weather) is still read when the entity supports none of the three.
 
