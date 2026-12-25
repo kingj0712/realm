@@ -340,12 +340,11 @@ test('thirty days of statistics are the numbers that were put in', async ({ open
     expect.soft(screens.map.get(title), `map ${title}`).toBeCloseTo(sum(used), 0);
     expect.soft(screens.solar.get(title), `solar ${title}`).toBeCloseTo(9, 0);
   }
-  // The number is today, and the 5000 of the meter one of the figures.
+  // The number is today, and not the 5000 of the meter.
   const used = desk.tile('used');
   const soFar = Number(await used.locator('.hero__num').innerText());
   expect(soFar).toBeCloseTo(screens.used.get(inWords(houseDate(0)))!, 0);
   await expect(used.locator('.tile__meta')).toHaveText('Today');
-  await expect(used.locator('.stats')).toContainText('5,000');
 
   // The month as a line: its highest and lowest hour, which no average has.
   const month = starts.filter((start) => start >= Date.now() - 30 * 24 * HOUR);
@@ -359,6 +358,9 @@ test('thirty days of statistics are the numbers that were put in', async ({ open
   // Behind it the same days, and today by the hour beside what is usual.
   const window = await details(desk, 'used');
   await expect(window.locator('.day-window__days .day-bars__col')).toHaveCount(28);
+  // The pane has as many figures as stand in a row, and from six in the morning on this is
+  // the fourth. The window has all of them.
+  await expect(window.locator('.stat-cell', { hasText: 'Meter' })).toContainText('5,000');
   await expect(window.locator('.hour-bars .day-bars__col')).toHaveCount(24);
   await expect(window.locator('.day-bars__col > .hour-bars__usual')).toHaveCount(24);
   await desk.page.waitForTimeout(500);
