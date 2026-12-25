@@ -117,18 +117,6 @@ test('switches: also one that refuses', async ({ open }) => {
           { label: 'Shed', cells: [{ type: 'toggle', entityId: plug }] },
         ],
       }),
-      pane(
-        'water',
-        'IrrigationTile',
-        {
-          label: 'Garden',
-          zones: [
-            { entityId: 'valve.orchard', label: 'Orchard' },
-            { entityId: 'switch.ac', label: 'Pump' },
-          ],
-        },
-        'M',
-      ),
     ]),
   );
   const desk = await open();
@@ -149,10 +137,6 @@ test('switches: also one that refuses', async ({ open }) => {
   await expect(button(toast, 'Retry')).toBeVisible();
   expect(await state(plug)()).toBe('off');
 
-  await desk.tile('water').getByRole('switch', { name: 'Orchard' }).click();
-  await expect.poll(state('valve.orchard')).toBe('open');
-  await desk.tile('water').getByRole('switch', { name: 'Orchard' }).click();
-  await expect.poll(state('valve.orchard')).toBe('closed');
   // Said by the pane and its toast, and not by Home Assistant's own page on top.
   await expect(desk.page.getByText('Failed to perform')).toHaveCount(0);
   await desk.shot('31-switches');
@@ -160,8 +144,9 @@ test('switches: also one that refuses', async ({ open }) => {
 
 test('locks: unlocking asks, one jams, one wants a code', async ({ open }) => {
   const [front, bad, safe] = ['lock.front_door', 'lock.poorly_installed_door', 'lock.gun_safe'];
-  await callService('lock.lock', { entity_id: front });
-  await callService('lock.unlock', { entity_id: bad });
+  // How they are after a start, and then this takes no time.
+  if ((await state(front)()) !== 'locked') await callService('lock.lock', { entity_id: front });
+  if ((await state(bad)()) !== 'unlocked') await callService('lock.unlock', { entity_id: bad });
   await store(
     board([
       pane('front', 'ButtonTile', front),
@@ -317,25 +302,44 @@ test('valves: what one can do, and how far it is open', async ({ open }) => {
   await store(
     board([
       pane('orchard', 'ButtonTile', 'valve.orchard'),
+      pane('front', 'ButtonTile', 'valve.front_garden'),
       pane('trees', 'ButtonTile', 'valve.trees', 'M'),
       pane('toggle', 'ToggleTile', 'valve.orchard'),
+      pane(
+        'water',
+        'IrrigationTile',
+        {
+          label: 'Garden',
+          zones: [
+            { entityId: 'valve.orchard', label: 'Orchard' },
+            { entityId: 'switch.ac', label: 'Pump' },
+          ],
+        },
+        'M',
+      ),
     ]),
   );
   const desk = await open();
   await expect(word(desk.tile('orchard'))).toHaveText('Closed');
   // Closed, and its lamp was lit: it did not say off.
   await expect(desk.tile('toggle').locator('.lamp')).toHaveAttribute('aria-pressed', 'false');
-  await button(desk.tile('orchard'), 'Open Orchard').click();
-  await expect.poll(state('valve.orchard')).toBe('open');
-  await expect(word(desk.tile('orchard'))).toHaveText('Open');
-  await desk.tile('toggle').locator('.lamp').click();
-  await expect.poll(state('valve.orchard')).toBe('closed');
   await expect(desk.tile('trees')).toContainText('30% open');
+  // At the same time: each of them takes two seconds.
+  await desk.tile('water').getByRole('switch', { name: 'Orchard' }).click();
+  await button(desk.tile('front'), 'Close Front Garden').click();
   await button(desk.tile('trees'), 'Open Trees').click();
   await expect.poll(state('valve.trees')).toBe('opening');
   await button(desk.tile('trees'), 'Stop Trees').click();
   await expect.poll(state('valve.trees')).toBe('open');
+  await expect.poll(state('valve.orchard')).toBe('open');
+  await expect(word(desk.tile('orchard'))).toHaveText('Open');
+  await expect.poll(state('valve.front_garden')).toBe('closed');
+  await expect(word(desk.tile('front'))).toHaveText('Closed');
   await desk.shot('34-valves');
+  await button(desk.tile('front'), 'Open Front Garden').click();
+  await desk.tile('toggle').locator('.lamp').click();
+  await expect.poll(state('valve.orchard')).toBe('closed');
+  await expect.poll(state('valve.front_garden')).toBe('open');
 });
 
 test('climate: heat, cool, a range, presets and the fan', async ({ open }) => {
@@ -681,7 +685,9 @@ test('a siren, a humidifier, a water heater, updates and a car in the panes they
     'update.demo_update_with_progress',
   ];
   await callService('siren.turn_on', { entity_id: siren });
-  await callService('lock.lock', { entity_id: 'lock.openable_lock' });
+  if ((await state('lock.openable_lock')()) !== 'locked') {
+    await callService('lock.lock', { entity_id: 'lock.openable_lock' });
+  }
   await store(
     board([
       pane('siren', 'ToggleTile', siren),

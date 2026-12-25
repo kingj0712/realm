@@ -177,7 +177,7 @@ test('tasks are ticked in both places, and a list that refuses says so', async (
 test('notifications come and go, and a lock that opens is in the feed', async ({ open }) => {
   const door = 'lock.front_door';
   await callService('persistent_notification.dismiss_all', {});
-  await callService('lock.lock', { entity_id: door });
+  if ((await stateOf(door)).state !== 'locked') await callService('lock.lock', { entity_id: door });
   await callService('persistent_notification.create', {
     notification_id: 'backup',
     title: 'Backup failed',
@@ -218,7 +218,6 @@ test('notifications come and go, and a lock that opens is in the feed', async ({
   await callService('lock.unlock', { entity_id: door });
   for (const id of ['feed', 'door']) await expect(desk.tile(id)).toContainText('Front Door unlocked');
   await desk.shot('53-feed');
-  await callService('lock.lock', { entity_id: door });
 });
 
 test('thirty days of statistics are the numbers that were put in', async ({ open }) => {

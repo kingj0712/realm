@@ -120,7 +120,7 @@ export REALM_DEPLOY_TARGET='/path/to/ha/config/www/realm'
 export REALM_DEPLOY_INTEGRATION_TARGET='/path/to/ha/config/custom_components/realm'
 ```
 
-`npm run test:ha` starts the official Home Assistant image with its demo house, on `127.0.0.1:8124`, and removes the container afterwards. It takes under six minutes, plus the first download of the image (3.7 GB). It needs Docker and Node 22 or newer, and is not part of the other test commands or of CI. `REALM_HA_KEEP=1` leaves the container running to click around in, and the next run carries on with it; `REALM_HA_SHOTS=<folder>` saves screenshots. The accounts and the other settings are in `tests_ha/config.ts`.
+`npm run test:ha` starts the official Home Assistant image with its demo house, on `127.0.0.1:8124`, and removes the container afterwards. It takes about five minutes, more when the machine is busy, plus the first download of the image (3.7 GB). It needs Docker and Node 22 or newer, and is not part of the other test commands or of CI. `REALM_HA_KEEP=1` leaves the container running to click around in, and the next run carries on with it; `REALM_HA_SHOTS=<folder>` saves screenshots. The accounts and the other settings are in `tests_ha/config.ts`.
 
 Restart Home Assistant after a change to the Python side. After a change to the panel alone, reload Realm on the integrations page and refresh the browser.
 
