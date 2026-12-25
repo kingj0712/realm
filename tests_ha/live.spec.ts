@@ -226,9 +226,13 @@ test('notifications come and go, and a lock that opens is in the feed', async ({
   await expect(headline).toContainText('Basement Floor Wet');
   await expect(line).toContainText('Ongoing since');
   await setState(leak, 'off');
-  await expect(desk.tile('feed').locator('[aria-label="Alarm, cleared"]')).toHaveCount(1);
-  await expect(desk.tile('feed')).not.toContainText('Ongoing since');
   await desk.shot('53-feed');
+  // In the window, by its name: the other tests have left alarms of their own here, and one
+  // of those may still go on.
+  const entry = (await details(desk, 'feed')).locator('.feed__row', { hasText: 'Basement Floor Wet' });
+  await expect(entry).toHaveClass(/is-over/);
+  await expect(entry).toContainText('Cleared');
+  await expect(entry.locator('[aria-label="Alarm, cleared"]')).toHaveCount(1);
 });
 
 test('thirty days of statistics are the numbers that were put in', async ({ open }) => {
