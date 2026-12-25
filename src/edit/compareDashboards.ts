@@ -159,6 +159,8 @@ export function bothSides(
     mine: shortList(base ? differences(base, mine, 'since') : differences(theirs, mine, 'against')),
     theirs: shortList(base ? differences(base, theirs, 'since') : differences(mine, theirs, 'against')),
   };
+  // Changed and taken back again, or taken out what this device had saved.
+  if (said.theirs.length === 0) said.theirs = ['As it was before your changes'];
   if (!sameJson(said.mine, said.theirs) || amountOf(mine) === amountOf(theirs)) return said;
   return { mine: [...said.mine, amountOf(mine)], theirs: [...said.theirs, amountOf(theirs)] };
 }

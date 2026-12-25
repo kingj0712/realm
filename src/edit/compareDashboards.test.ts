@@ -173,6 +173,11 @@ describe('what is different', () => {
     });
   });
 
+  it('has a line for a version that is what both started from', () => {
+    const mine = changed((d) => (d.tabs[0].name = 'Ours'));
+    expect(bothSides(base(), mine, base()).theirs).toEqual(['As it was before your changes']);
+  });
+
   it('stops at a few lines and says how many there are', () => {
     expect(shortList(['1', '2', '3', '4'])).toHaveLength(4);
     expect(shortList(['1', '2', '3', '4', '5'])).toEqual(['1', '2', '3', 'and 2 more differences']);

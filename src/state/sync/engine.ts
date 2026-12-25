@@ -193,6 +193,8 @@ interface Version {
   // Null: this device knows the revision its edits build on, but no longer
   // what was in it. Everything counts as unsaved then.
   doc: DashboardState | null;
+  // The fingerprint of what was in it, for when only that is left.
+  print?: string;
 }
 
 interface Flight {
@@ -283,23 +285,30 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   // Two people pressed Create on the same house at the same moment. Every pane is the same
   // and only the ids are not, so there is nothing to choose between.
-  const isTwin = (doc: DashboardState, of: DashboardState | null): boolean =>
-    of !== null && of.tabs.length === doc.tabs.length && shapeFingerprint(of) === shapeFingerprint(doc);
+  //
+  // Notes to self: whoever is editing hears nothing about it, and gets the other ids after Done.
+  // Until then the version waits like any other, and the next edit makes it a question. I had it
+  // count as stored at once, and Undo then took the other person's dashboard out for everybody.
+  const isTwin = (doc: DashboardState): boolean =>
+    place === 'shared' &&
+    current !== null &&
+    current.tabs.length === doc.tabs.length &&
+    shapeFingerprint(current) === shapeFingerprint(doc);
 
   // Only this browser has it, and Home Assistant has room for it. Also true
   // when Home Assistant lost a dashboard this device still remembers.
   const canMove = (): boolean =>
     nothingStored && mayEdit && (place === 'browser' || (place === 'shared' && known.revision > 0));
 
-  function phaseOf(): SyncPhase {
+  function phaseOf(unsaved: boolean): SyncPhase {
     if (place === 'unknown') return 'connecting';
     if (!mayEdit || unreadable) return 'view-only';
     if (place === 'browser' || canMove()) return 'local';
-    if (theirs && !flight && isUnsaved()) return 'conflict';
+    if (theirs && !flight && unsaved) return 'conflict';
     if (feed === 'down' || feed === 'absent') return 'offline';
     if (flight) return 'saving';
     if (feed === 'connecting') return 'connecting';
-    return isUnsaved() ? 'dirty' : 'saved';
+    return unsaved ? 'dirty' : 'saved';
   }
 
   function problemOf(): SyncProblem | null {
@@ -311,11 +320,14 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     return trouble;
   }
 
-  const snapshotState = (): SyncState => ({
-    phase: phaseOf(),
+  // What is said about it. A twin that waits is this dashboard, and it is stored.
+  const saysUnsaved = (): boolean => isUnsaved() && !(theirs && isTwin(theirs.doc));
+
+  const snapshotState = (unsaved = saysUnsaved()): SyncState => ({
+    phase: phaseOf(unsaved),
     ready: place !== 'unknown',
     shared: place === 'shared',
-    unsaved: isUnsaved(),
+    unsaved,
     keepsEdits: deviceStores,
     canEdit: mayEdit && !unreadable,
     canMove: canMove() && !moving,
@@ -347,7 +359,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   function rememberUnsent(): void {
     if (current && isUnsaved()) {
-      deviceStores = cache.saveUnsent({ base: known.revision, doc: current, sent });
+      // Once for each version, and not for every letter somebody types.
+      if (known.doc) known.print ??= fingerprint(known.doc);
+      const basePrint = known.print;
+      deviceStores = cache.saveUnsent({ base: known.revision, basePrint, doc: current, sent });
     } else cache.clearUnsent();
   }
 
@@ -359,14 +374,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         known = theirs;
         theirs = null;
         remember();
-      } else if (!editing && (!isUnsaved() || isTwin(theirs.doc, current))) {
+      } else if (!editing && (!isUnsaved() || isTwin(theirs.doc))) {
         adopt(theirs);
-      } else if (place === 'shared' && isTwin(theirs.doc, current)) {
-        // The panes under the hand stay the ones they are. What is stored counts as this one, and
-        // the next edit builds on it. The other ids come with the next message after Done.
-        known = { revision: theirs.revision, doc: current };
-        theirs = null;
-        remember();
       }
     }
     if (!mayEdit && !editing && !flight && isUnsaved()) setAside();
@@ -781,20 +790,20 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     // Compared for being different, not for being higher: a restored backup
     // brings an older revision back. The same number with other content means
     // the count started over.
-    // And somebody who changed a thing and took it back has changed nothing: only the number is
-    // new then, and what is unsaved here goes on top of it. While somebody is at work that is
-    // also true of a twin.
-    const isBusy = editing || isUnsaved();
-    const isNews = known.doc
-      ? !sameContent(seen.doc, known.doc) && !(isBusy && isTwin(seen.doc, known.doc))
-      : seen.revision !== known.revision;
+    // Another number with the same content is news as well, and stays a question when there is
+    // something unsaved here. It looks as if nobody had done anything. But a save of this page
+    // whose answer was lost may have been stored in between, and somebody took it out again.
+    const isOther = known.doc
+      ? !sameContent(seen.doc, known.doc)
+      : known.print !== undefined && fingerprint(seen.doc) !== known.print;
+    const isNews = seen.revision !== known.revision || isOther;
     if (isNews) {
       const isNext = !wasLost && seen.revision >= known.revision;
       if (!isNext && !isUnsaved() && !sameContent(seen.doc, current!)) keepLost(wasLost);
       theirs = seen;
       rememberUnsent();
     } else {
-      known = { revision: seen.revision, doc: known.doc ?? seen.doc };
+      known = seen;
       theirs = null;
       remember();
     }
@@ -892,7 +901,11 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
           place = 'shared';
           current = unsent.doc;
           sent = unsent.sent;
-          known = saved?.revision === unsent.base ? saved : { revision: unsent.base, doc: null };
+          // Another window can have written a dashboard with the same number and other content.
+          const print = unsent.basePrint;
+          const isBase =
+            saved?.revision === unsent.base && (print === undefined || fingerprint(saved.doc) === print);
+          known = isBase ? saved : { revision: unsent.base, doc: null, print };
         } else if (saved) {
           place = 'shared';
           current = saved.doc;
@@ -1023,7 +1036,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     },
 
     resolveConflict: async (use) => {
-      if (phaseOf() !== 'conflict' || !theirs || !current || resolving) return;
+      if (phaseOf(saysUnsaved()) !== 'conflict' || !theirs || !current || resolving) return;
       const other = theirs;
       const mine = current;
       resolving = true;
