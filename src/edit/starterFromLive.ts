@@ -55,9 +55,15 @@ function pickTileType(
   return null;
 }
 
+// Something that has never reported makes a pane with nothing in it. Every Home
+// Assistant has a few, and they come first in the alphabet: the backup integration
+// alone took four of the six places for sensors.
+const hasReported = (id: string, store: HassStore): boolean =>
+  !['unknown', 'unavailable'].includes(store.getEntity(id)?.state ?? 'unknown');
+
 export function scanStarterEntities(store: HassStore): StarterSuggestion[] {
   const all = Object.keys(store.getAllEntities())
-    .filter((id) => store.isLiveEntity(id))
+    .filter((id) => store.isLiveEntity(id) && hasReported(id, store))
     .sort();
   const byDomain = new Map<string, string[]>();
   for (const id of all) {
