@@ -50,6 +50,20 @@ describe('syncFromLive', () => {
     expect(told).toHaveBeenCalledTimes(1);
   });
 
+  it('compares the attributes only of what is a new object', () => {
+    // Written out as text for every entity at every update, a house with 2,500 of
+    // them cost 8 ms a time on a desktop.
+    const toJSON = vi.fn(() => ({}));
+    const attributes = Object.defineProperty({}, 'toJSON', { value: toJSON });
+    const store = new HassStore();
+    const power = entity('sensor.power', '420', NOW, attributes);
+    store.syncFromLive(snapshot(power));
+    store.syncFromLive(snapshot(power));
+    expect(toJSON).not.toHaveBeenCalled();
+    store.syncFromLive(snapshot({ ...power, attributes: { unit_of_measurement: 'W' } }));
+    expect(store.getEntity('sensor.power')?.attributes).toEqual({ unit_of_measurement: 'W' });
+  });
+
   it('takes the same state from a later moment: the door was opened while the screen slept', async () => {
     const opened = NOW - 20 * MINUTE_MS;
     const rows: RawPoint[] = [{ t: NOW - 40 * HOUR_MS, s: 'off' }];

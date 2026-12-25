@@ -368,7 +368,11 @@ export class HassStore {
         prev &&
         !stateChanged &&
         !cameBack &&
-        JSON.stringify(prev.attributes) === JSON.stringify(live.attributes)
+        // Home Assistant hands over the same object for everything that did not change,
+        // which is nearly the whole house at every update. The long comparison is for
+        // the few that did, and for a reconnect, when all of them are new objects.
+        (prev.attributes === live.attributes ||
+          JSON.stringify(prev.attributes) === JSON.stringify(live.attributes))
       ) {
         continue;
       }
