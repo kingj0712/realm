@@ -178,7 +178,7 @@ export class HassStore {
     return this.env;
   }
 
-  // For the environment, and for isLive.
+  // For the environment, for isLive, and for which devices there are.
   subscribeEnv = (listener: () => void): (() => void) => {
     this.envListeners.add(listener);
     return () => {
@@ -365,12 +365,14 @@ export class HassStore {
     // The panel can be up before Home Assistant has sent anything. That is not a
     // house without devices.
     if (ids.length === 0) return;
+    let isOtherHouse = !this.live;
     for (const id of ids) {
       const live = liveStates[id];
       // An empty text is a state: a text helper somebody has cleared.
       if (live?.state == null) continue;
       if (!this.liveEntityIds.has(id)) {
         this.liveEntityIds.add(id);
+        isOtherHouse = true;
         // First time HA owns this id: any generated demo history cached
         // under it is fiction now.
         this.history.reset(id);
@@ -410,13 +412,12 @@ export class HassStore {
     for (const id of [...this.liveEntityIds]) {
       if (id in liveStates) continue;
       this.liveEntityIds.delete(id);
+      isOtherHouse = true;
       delete this.states[id];
       this.history.reset(id);
       this.listeners.get(id)?.forEach((l) => l(null));
     }
-    if (!this.live) {
-      this.live = true;
-      this.envListeners.forEach((l) => l());
-    }
+    this.live = true;
+    if (isOtherHouse) this.envListeners.forEach((l) => l());
   }
 }

@@ -1,0 +1,76 @@
+{
+  "about": "persistent_notification/subscribe: what is there, one made, changed, and dismissed.",
+  "homeAssistant": "2026.12.3",
+  "recordedAt": "2026-12-25T05:11:34.736Z",
+  "takes": [
+    {
+      "about": "one is there. Another is made, made again with the same id, one without a title is made, and the second is dismissed",
+      "sent": {
+        "type": "persistent_notification/subscribe"
+      },
+      "events": [
+        {
+          "type": "current",
+          "notifications": {
+            "004eee1271a7ec8e33a252245a037a3a": {
+              "message": "This is an example of a persistent notification.",
+              "notification_id": "004eee1271a7ec8e33a252245a037a3a",
+              "title": "Example Notification",
+              "created_at": "2026-12-25T05:11:17.269422+00:00"
+            },
+            "update": {
+              "message": "**Zigbee** bridge [release notes](https://example.com)",
+              "notification_id": "update",
+              "title": "Update available",
+              "created_at": "2026-12-25T05:11:30.460958+00:00"
+            }
+          }
+        },
+        {
+          "type": "added",
+          "notifications": {
+            "backup": {
+              "message": "No space left on the disk",
+              "notification_id": "backup",
+              "title": "Backup failed",
+              "created_at": "2026-12-25T05:11:31.883866+00:00"
+            }
+          }
+        },
+        {
+          "type": "updated",
+          "notifications": {
+            "backup": {
+              "message": "No space left on the disk. Tried twice.",
+              "notification_id": "backup",
+              "title": "Backup failed",
+              "created_at": "2026-12-25T05:11:32.598005+00:00"
+            }
+          }
+        },
+        {
+          "type": "added",
+          "notifications": {
+            "4ca626ce77944bdeb6c565b89e3d6a5d": {
+              "message": "Only a message, <b>no</b> title",
+              "notification_id": "4ca626ce77944bdeb6c565b89e3d6a5d",
+              "title": null,
+              "created_at": "2026-12-25T05:11:33.312147+00:00"
+            }
+          }
+        },
+        {
+          "type": "removed",
+          "notifications": {
+            "backup": {
+              "message": "No space left on the disk. Tried twice.",
+              "notification_id": "backup",
+              "title": "Backup failed",
+              "created_at": "2026-12-25T05:11:32.598005+00:00"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

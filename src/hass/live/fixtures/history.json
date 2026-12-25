@@ -1,0 +1,341 @@
+{
+  "about": "history/stream over 24 hours, no_attributes. Home Assistant was restarted a few times in it: back_door comes up unavailable, the lock comes up locked.",
+  "homeAssistant": "2026.12.3",
+  "recordedAt": "2026-12-25T05:46:33.579Z",
+  "takes": [
+    {
+      "about": "the past (the door opened and closed, a leak that is over a moment before the question), then live: unlocked, opened, the door goes offline and comes back, closed, locked",
+      "sent": {
+        "type": "history/stream",
+        "start_time": "2026-12-24T05:46:14.863Z",
+        "entity_ids": [
+          "lock.front_door",
+          "binary_sensor.front_door",
+          "binary_sensor.basement_water_leak",
+          "binary_sensor.back_door"
+        ],
+        "no_attributes": true
+      },
+      "events": [
+        {
+          "states": {
+            "lock.front_door": [
+              {
+                "s": "locked",
+                "a": {},
+                "lu": 1798176512.645688
+              },
+              {
+                "s": "locked",
+                "a": {},
+                "lu": 1798176537.0122788
+              },
+              {
+                "s": "unlocking",
+                "a": {},
+                "lu": 1798176547.5580728
+              },
+              {
+                "s": "unlocked",
+                "a": {},
+                "lu": 1798176549.5594838
+              },
+              {
+                "s": "locked",
+                "a": {},
+                "lu": 1798176573.5054526
+              },
+              {
+                "s": "locked",
+                "a": {},
+                "lu": 1798177094.8177433
+              },
+              {
+                "s": "locked",
+                "a": {},
+                "lu": 1798177513.5840564
+              },
+              {
+                "s": "locked",
+                "a": {},
+                "lu": 1798177529.954593
+              },
+              {
+                "s": "unlocking",
+                "a": {},
+                "lu": 1798177550.8614655
+              },
+              {
+                "s": "unlocked",
+                "a": {},
+                "lu": 1798177552.863073
+              },
+              {
+                "s": "locked",
+                "a": {},
+                "lu": 1798177564.3979175
+              }
+            ],
+            "binary_sensor.front_door": [
+              {
+                "s": "unknown",
+                "a": {},
+                "lu": 1798176535.4409795
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798176537.0298898
+              },
+              {
+                "s": "on",
+                "a": {},
+                "lu": 1798176544.9028964
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798176546.0695171
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798176568.4168348
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177093.1739578
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177512.131795
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177528.2440698
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177562.7817342
+              },
+              {
+                "s": "on",
+                "a": {},
+                "lu": 1798177570.8421602
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177572.05174
+              }
+            ],
+            "binary_sensor.basement_water_leak": [
+              {
+                "s": "unknown",
+                "a": {},
+                "lu": 1798176535.441283
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798176537.0302048
+              },
+              {
+                "s": "on",
+                "a": {},
+                "lu": 1798176546.2013953
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798176547.3897645
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798176568.417325
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177093.1741872
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177512.1320157
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177528.2442923
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177562.7819424
+              }
+            ],
+            "binary_sensor.back_door": [
+              {
+                "s": "unavailable",
+                "a": {},
+                "lu": 1798177512.130244
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177515.1315632
+              },
+              {
+                "s": "unavailable",
+                "a": {},
+                "lu": 1798177528.2427797
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177531.2442765
+              },
+              {
+                "s": "unavailable",
+                "a": {},
+                "lu": 1798177562.780499
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177565.7821772
+              }
+            ]
+          },
+          "start_time": 1798091174.863,
+          "end_time": 1798177572.05174
+        },
+        {
+          "states": {
+            "binary_sensor.basement_water_leak": [
+              {
+                "s": "on",
+                "a": {},
+                "lu": 1798177574.5609858
+              },
+              {
+                "s": "off",
+                "a": {},
+                "lu": 1798177574.8671913
+              }
+            ]
+          },
+          "start_time": 1798177572.051741,
+          "end_time": 1798177574.867191
+        },
+        {
+          "states": {
+            "lock.front_door": [
+              {
+                "s": "unlocking",
+                "lu": 1798177577.3803043
+              }
+            ]
+          }
+        },
+        {
+          "states": {
+            "lock.front_door": [
+              {
+                "s": "unlocked",
+                "lu": 1798177579.38186
+              }
+            ]
+          }
+        },
+        {
+          "states": {
+            "binary_sensor.front_door": [
+              {
+                "s": "on",
+                "lu": 1798177582.1919968
+              }
+            ]
+          }
+        },
+        {
+          "states": {
+            "binary_sensor.front_door": [
+              {
+                "s": "unavailable",
+                "lu": 1798177583.408486
+              }
+            ]
+          }
+        },
+        {
+          "states": {
+            "binary_sensor.front_door": [
+              {
+                "s": "on",
+                "lu": 1798177584.6160803
+              }
+            ]
+          }
+        },
+        {
+          "states": {
+            "binary_sensor.front_door": [
+              {
+                "s": "off",
+                "lu": 1798177585.8236437
+              }
+            ]
+          }
+        },
+        {
+          "states": {
+            "lock.front_door": [
+              {
+                "s": "locking",
+                "lu": 1798177587.0309885
+              }
+            ]
+          }
+        },
+        {
+          "states": {
+            "lock.front_door": [
+              {
+                "s": "locked",
+                "lu": 1798177589.032
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "about": "an entity the recorder has never heard of",
+      "sent": {
+        "type": "history/stream",
+        "start_time": "2026-12-24T05:46:14.863Z",
+        "entity_ids": ["binary_sensor.nothing_there"],
+        "no_attributes": true
+      },
+      "events": [
+        {
+          "states": {},
+          "start_time": 1798091174.863,
+          "end_time": 1798177592.052675
+        },
+        {
+          "states": {},
+          "start_time": 1798091174.863001,
+          "end_time": 1798177592.052675
+        }
+      ]
+    }
+  ]
+}
