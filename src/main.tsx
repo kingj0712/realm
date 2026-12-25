@@ -93,6 +93,9 @@ class RealmPanel extends HTMLElement {
       entities: value.entities,
       formatEntityState: typeof value.formatEntityState === 'function' ? value.formatEntityState : undefined,
     });
+    // What the editor knows the house by. Before the states too, or the first look at
+    // the real devices would be on the floors of the sample house.
+    this.store.setRegistries(value);
     if (value.states) {
       this.store.syncFromLive(value.states);
     }

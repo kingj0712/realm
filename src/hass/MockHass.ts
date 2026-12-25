@@ -12,6 +12,7 @@ import { uid } from './uid';
 import { positionAt } from '../components/tiles/media';
 import { readTimer } from '../components/tiles/timer';
 import { hsToRgb, kelvinToRgb, rgbToHs } from '../format/color';
+import { SAMPLE_REGISTRIES } from '../house/sampleHouse';
 import { BACKYARD, FRONT_PORCH } from './demoPictures';
 
 // ---- Demo clock -------------------------------------------------------------
@@ -1291,6 +1292,8 @@ function runDemoSpeedtest(store: HassStore): void {
 
 export function createMockStore(): HassStore {
   const store = new HassStore(initialStates);
+  // Which of them stand in which room. Home Assistant's own take their place.
+  store.setRegistries(SAMPLE_REGISTRIES);
 
   store.setServiceHandler((domain, service, serviceData, target) => {
     const ids = toArray(target?.entity_id);

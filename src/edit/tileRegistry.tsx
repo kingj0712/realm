@@ -366,8 +366,8 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
         capacity={p.capacity as string | undefined}
-        warnBelow={p.warnBelow as number | undefined}
-        alarmBelow={p.alarmBelow as number | undefined}
+        warnBelow={p.warnBelow as number | null | undefined}
+        alarmBelow={p.alarmBelow as number | null | undefined}
       />
     ),
   },
@@ -422,8 +422,8 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
         precision={p.precision as number | undefined}
-        warnBelow={p.warnBelow as number | undefined}
-        alarmBelow={p.alarmBelow as number | undefined}
+        warnBelow={p.warnBelow as number | null | undefined}
+        alarmBelow={p.alarmBelow as number | null | undefined}
       />
     ),
   },

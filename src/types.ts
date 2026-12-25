@@ -65,14 +65,22 @@ export interface HassLocale {
 }
 
 // One row of hass.entities (HA calls it EntityRegistryDisplayEntry): the
-// slim copy of the entity registry the frontend keeps in memory.
+// slim copy of the entity registry the frontend keeps in memory. A disabled entity is
+// not in it, a hidden one is.
 // display_precision is the decimals the user picked for the entity in HA, or
 // the integration's suggestion when the user picked none.
 export interface HassEntityRegistryEntry {
   entity_id: string;
+  // The entity's own name ("Battery"), left out when it is the device itself. Before
+  // Home Assistant had next_name_part it still had the name of the device in front for
+  // integrations without has_entity_name. src/house/names.ts knows both.
   name?: string | null;
+  has_entity_name?: boolean;
+  // What stands in front of it in the full name: 'area' | 'device'.
+  next_name_part?: string | null;
   icon?: string | null;
   device_id?: string | null;
+  // Only its own. Most have none and stand where their device stands.
   area_id?: string | null;
   labels?: string[];
   hidden?: boolean;
@@ -80,6 +88,49 @@ export interface HassEntityRegistryEntry {
   translation_key?: string | null;
   platform?: string;
   display_precision?: number | null;
+}
+
+// The three other registries of `hass`, by id. Checked against Home Assistant 2026.12.3
+// (helpers/*_registry.py, and what its frontend really hands over). Only what Realm
+// reads; every field but the id and the name can be missing or null.
+export interface HassFloor {
+  floor_id: string;
+  name: string;
+  // 0 is the ground floor, null is "somebody did not say".
+  level?: number | null;
+  icon?: string | null;
+}
+
+export interface HassArea {
+  area_id: string;
+  name: string;
+  floor_id?: string | null;
+  icon?: string | null;
+  // The thermometer and the hygrometer somebody chose for this area.
+  temperature_entity_id?: string | null;
+  humidity_entity_id?: string | null;
+}
+
+export interface HassDevice {
+  id: string;
+  name?: string | null;
+  name_by_user?: string | null;
+  area_id?: string | null;
+  // 'service' for what is not a thing: an add-on, a cloud account, the sun.
+  entry_type?: string | null;
+  // A part of another device: an outlet of a power strip. New in 2026. It stands where
+  // the other one stands unless it has an area of its own.
+  parent_device_id?: string | null;
+  manufacturer?: string | null;
+  model?: string | null;
+  disabled_by?: string | null;
+}
+
+export interface HassRegistries {
+  floors?: Record<string, HassFloor>;
+  areas?: Record<string, HassArea>;
+  devices?: Record<string, HassDevice>;
+  entities?: Record<string, HassEntityRegistryEntry>;
 }
 
 // A websocket command for hass.callWS, for example
@@ -139,18 +190,19 @@ export interface Hass {
 //   state change, so anything holding it would re-render constantly).
 // - locale, entities and formatEntityState feed the formatters in src/format
 //   (through HassStore.setEnv and the useHassEnv hook).
+// - floors, areas, devices and entities are what the editor knows the house by
+//   (HassStore.setRegistries, src/house).
 // - callWS and connection are for what is not in a state: the live data sources
 //   (src/hass/live/link.ts) and the dashboard itself (src/state/sync). user helps
 //   there (who may edit), and so does config (is HA still starting), which also has
 //   the clock of the house.
 // - dockedSidebar and kioskMode decide whether the top bar shows a menu button
 //   (src/hass/haSidebar.ts).
-export interface HassLike {
+export interface HassLike extends HassRegistries {
   states?: Record<string, HassEntity>;
   callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
   callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
   locale?: HassLocale;
-  entities?: Record<string, HassEntityRegistryEntry>;
   formatEntityState?: HassFormatEntityState;
   callWS?: <T = unknown>(msg: HassWsMessage) => Promise<T>;
   connection?: HassConnection;
