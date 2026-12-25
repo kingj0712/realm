@@ -1,5 +1,6 @@
 import type { AgendaEvent } from '../../hass/live/calendar';
 import type { FormatLocale } from '../../format/locale';
+import { DAY_MS } from '../../hass/historySeries';
 import { dayStart, isoDay } from '../../format/zone';
 import { calendarDaysBetween, formatClock, formatDate, formatWhen } from '../../format/time';
 
@@ -12,6 +13,29 @@ export const isOn = (e: AgendaEvent, now: number) => e.start.getTime() <= now;
 // after, and one that ends at midnight is not on that day.
 function lastMoment({ start, end }: AgendaEvent): number {
   return end && end > start ? end.getTime() - 1 : start.getTime();
+}
+
+// A school holiday, a trip: on since before today, and for a day or more. A night shift is
+// none.
+export function isLong(e: AgendaEvent, now: number, locale: FormatLocale | undefined): boolean {
+  return e.start.getTime() < dayStart(now, 0, locale) && lastMoment(e) + 1 - e.start.getTime() >= DAY_MS;
+}
+
+// The order of the pane. It leads with what is next, and by the time they began that was
+// the school holiday, for two weeks, with the dentist of this afternoon under "+9 more".
+// So the long ones come after everything else of today, the first to end first.
+export function inPaneOrder(
+  events: readonly AgendaEvent[],
+  now: number,
+  locale: FormatLocale | undefined,
+): AgendaEvent[] {
+  const tomorrow = dayStart(now, 1, locale);
+  const rest = events.filter((e) => !isLong(e, now, locale));
+  return [
+    ...rest.filter((e) => e.start.getTime() < tomorrow),
+    ...events.filter((e) => isLong(e, now, locale)).sort((a, b) => lastMoment(a) - lastMoment(b)),
+    ...rest.filter((e) => e.start.getTime() >= tomorrow),
+  ];
 }
 
 // How many midnights it goes through.

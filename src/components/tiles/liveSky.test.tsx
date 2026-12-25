@@ -201,6 +201,26 @@ describe('CalendarTile on a real Home Assistant', () => {
     expect(pane.text('.headline')).toBe('Dentist');
   });
 
+  // It would be the headline for as long as it takes to ask, and then the dentist.
+  it('does not name a holiday of two weeks before it knows what else is today', async () => {
+    const holiday = {
+      message: 'Holiday',
+      all_day: true,
+      start_time: '2026-12-20 00:00:00',
+      end_time: '2027-01-03 00:00:00',
+    };
+    const own = { summary: 'Holiday', start: '2026-12-20', end: '2027-01-03', all_day: true };
+    const pane = mount(tile, calendar(holiday, 'on'));
+    expect(pane.text('.tile')).toBe('Family');
+    await pane.answer({ events: [own, event(24, 21, 'Dinner')] });
+    expect(pane.text('.headline')).toBe('Dinner');
+    cleanup();
+    // Nobody will say it, so it is the best there is.
+    const refused = mount(tile, calendar(holiday, 'on'));
+    await refused.refuse();
+    expect(refused.text('.headline')).toBe('Holiday');
+  });
+
   it('keeps the next event when it is further off than four weeks', async () => {
     const pane = mount(tile, calendar({ message: 'Sailing', start_time: '2027-05-01 09:00:00' }));
     await pane.answer({ events: [] });
@@ -265,6 +285,7 @@ describe('CalendarTile on a real Home Assistant', () => {
     const pane = mount(tile, calendar());
     const holiday = { summary: 'Holiday', start: '2026-12-22', end: '2027-01-03', all_day: true };
     await pane.answer({ events: [holiday, ...events] });
+    expect(pane.text('.headline')).toBe('Holiday');
     expect(pane.text('.context-line')).toBe('Now, until Jan 2');
     pane.open();
     expect(pane.all('.agenda-detail__day')[0]).toBe('Tue, Dec 22 to Sat, Jan 2');

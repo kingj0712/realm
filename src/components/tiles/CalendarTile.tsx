@@ -16,7 +16,7 @@ import {
   type Stat,
 } from '../pane';
 import { GROUP_GAP, ROW_PX, heroRoom, lineWidth } from '../pane/fit';
-import { dayOf, daysOn, isOn, nightsOf, timeOf, whenLine } from './agenda';
+import { dayOf, daysOn, inPaneOrder, isLong, isOn, nightsOf, timeOf, whenLine } from './agenda';
 import { ownEntries, toAgenda, type AgendaEvent } from '../../hass/live/calendar';
 import { useAgenda } from '../../hass/live/useAgenda';
 import { fitLine } from '../pane/fitLine';
@@ -49,25 +49,28 @@ const Agenda: FC<{ events: readonly AgendaEvent[]; now: number }> = ({ events, n
   const stacked = size != null && size.w < 280;
   const rows = events.map((e, i) => {
     const day = dayOf(e, now, locale);
-    return { e, day, first: i === 0 || dayOf(events[i - 1], now, locale) !== day };
+    return {
+      e,
+      day,
+      time: timeOf(e, now, locale),
+      first: i === 0 || dayOf(events[i - 1], now, locale) !== day,
+    };
   });
   return (
     <div ref={ref} className="agenda">
       <ListSlot
         rows={rows}
         rowPx={stacked ? 40 : cls === 'W' || cls === 'M' ? 20 : 24}
-        render={({ e, day, first }) =>
+        render={({ e, day, time, first }) =>
           stacked ? (
             <div key={e.key} className="agenda__pair">
-              <span className="agenda__when">
-                {day} {timeOf(e, now, locale)}
-              </span>
+              <span className="agenda__when">{time === 'Now' ? time : `${day} ${time}`}</span>
               <span className="agenda__what">{e.title}</span>
             </div>
           ) : (
             <div key={e.key} className={`agenda__row${first ? ' is-first' : ''}`}>
               <span className="agenda__day">{first ? day : <span className="sr-only">{day}</span>}</span>
-              <span className={`agenda__time${e.allDay ? ' is-text' : ''}`}>{timeOf(e, now, locale)}</span>
+              <span className={`agenda__time${/^\d/.test(time) ? '' : ' is-text'}`}>{time}</span>
               <span className="agenda__what" title={e.title}>
                 {e.title}
               </span>
@@ -87,11 +90,14 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
   const now = useMinute() - MINUTE_MS;
   const agenda = useAgenda(entityId, now);
   // The entity itself knows the event that is on or comes next. Until the list is there
-  // the pane has that one, and also when it is further off than the four weeks of the list.
-  const all = agenda.data?.length
-    ? agenda.data
-    : toAgenda(ownEntries(display.entity?.attributes ?? {}), now, locale);
-  const events = max && max > 0 ? all.slice(0, max) : all;
+  // the pane has that one, and also when it is further off than the four weeks of the
+  // list. A holiday that has been on for days gives way to whatever else is today, and
+  // who that is nobody knows yet: then nothing is said for a moment.
+  const own = toAgenda(ownEntries(display.entity?.attributes ?? {}), now, locale);
+  const known = agenda.phase === 'waiting' ? own.filter((e) => !isLong(e, now, locale)) : own;
+  const all = agenda.data?.length ? agenda.data : known;
+  const ordered = inPaneOrder(all, now, locale);
+  const events = max && max > 0 ? ordered.slice(0, max) : ordered;
   const [next, ...rest] = events;
   // The list has its place before it is there, or the first event changes its size when
   // the others come.
@@ -148,6 +154,23 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
     where && whereFits ? { label: 'Where', value: where } : null,
   ].filter((s) => s != null);
 
+  const figures = facts.length > 0 ? <Stats items={facts} as="rows" /> : null;
+  const side =
+    cls === 'XL' && split && sheet > 0 ? (
+      <div className="agenda-side">
+        {figures}
+        <WeekGrid
+          low
+          weeks={weeksAround(today, today, sheet, firstWeekday(locale))}
+          now={now}
+          mark={events.flatMap((e) => daysOn(e, now, locale))}
+          locale={locale}
+        />
+      </div>
+    ) : (
+      (listed && figures) || undefined
+    );
+
   return (
     <>
       <BaseTile
@@ -168,26 +191,7 @@ export const CalendarTile: FC<CalendarTileProps> = ({ entityId, label, icon, max
             </div>
           )
         }
-        attrs={
-          listed && facts.length > 0 ? (
-            cls === 'XL' && split ? (
-              <div className="agenda-side">
-                <Stats items={facts} as="rows" />
-                {sheet > 0 && (
-                  <WeekGrid
-                    low
-                    weeks={weeksAround(today, today, sheet, firstWeekday(locale))}
-                    now={now}
-                    mark={events.flatMap((e) => daysOn(e, now, locale))}
-                    locale={locale}
-                  />
-                )}
-              </div>
-            ) : (
-              <Stats items={facts} as="rows" />
-            )
-          ) : undefined
-        }
+        attrs={side}
       />
       {open && (
         <EntityDetailModal

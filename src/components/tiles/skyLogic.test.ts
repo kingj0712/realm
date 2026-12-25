@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StateSegment } from '../../hass';
 import { ownEntries, toAgenda } from '../../hass/live/calendar';
-import { dayOf, daysOn, timeOf, whenLine } from './agenda';
+import { dayOf, daysOn, inPaneOrder, timeOf, whenLine } from './agenda';
 import { cameraFit } from './cameraFit';
 import { clockFit } from './clockFit';
 import { clockText, nextTarget, timeLeft } from './countdown';
@@ -175,6 +175,23 @@ describe('agenda', () => {
     );
     expect([dayOf(trip, NOW, EN), timeOf(trip, NOW, EN)]).toEqual(['Today', 'Now']);
     expect([dayOf(late, NOW, EN), timeOf(late, NOW, EN)]).toEqual(['Today', '20:00']);
+  });
+
+  it('leads with what is next and not with what has been on for days', () => {
+    const list = events(
+      { summary: 'Holiday', start: '2026-12-19', end: '2027-01-03' },
+      { summary: 'Trip', start: '2026-12-22T17:00:00', end: '2026-12-26T16:00:00' },
+      { summary: 'Shift', start: '2026-12-23T22:00:00', end: '2026-12-24T21:00:00' },
+      { summary: 'Christmas Eve', start: '2026-12-24', end: '2026-12-25' },
+      { summary: 'Dinner', start: '2026-12-24T21:00:00', end: '2026-12-24T23:00:00' },
+      { summary: 'Christmas', start: '2026-12-25', end: '2026-12-26' },
+    );
+    const order = (all: typeof list, now = NOW) => inPaneOrder(all, now, EN).map((e) => e.title);
+    // The shift is not over yet and began a day ago, but it is no trip.
+    expect(order(list)).toEqual(['Shift', 'Christmas Eve', 'Dinner', 'Trip', 'Holiday', 'Christmas']);
+    // On its first day it is what is next.
+    expect(order(list.slice(0, 1), new Date(2026, 11, 19, 9).getTime())).toEqual(['Holiday']);
+    expect(order(list.filter((e) => /Trip|Christmas$/.test(e.title)))).toEqual(['Trip', 'Christmas']);
   });
 
   it('marks every day it still has', () => {
