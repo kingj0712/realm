@@ -27,24 +27,35 @@ export const Headline: FC<HeadlineProps> = ({ children, split, glyph }) => {
     return STEPS[h].find((s) => (lineWidth(children) * 1.04 * s) / 12 <= room) ?? 0;
   });
   const long = px === 0;
-  return (
+  const mark = glyph && (
+    <span
+      className={`headline__glyph${long ? ' is-long' : ''}`}
+      // Its middle on the middle of the capitals, whatever size those are.
+      style={long ? undefined : { transform: `translateY(${10 - Math.round(px * 0.35)}px)` }}
+    >
+      <StatusGlyph kind={glyph} size={20} />
+    </span>
+  );
+  const text = (
+    <span
+      className={`headline${long ? ' is-long' : ''}${px === 44 ? ' is-tall' : ''}`}
+      style={{ fontSize: `calc(${px || (h === 'short' ? 16 : 20)}px * var(--canvas-scale))` }}
+      title={children}
+    >
+      {children}
+    </span>
+  );
+  // Side by side in a box of their own: the mark belongs to the first line, and whether
+  // there is a second one only the browser knows.
+  return long && mark ? (
+    <span className="headline-pair">
+      {mark}
+      {text}
+    </span>
+  ) : (
     <>
-      {glyph && (
-        <span
-          className={`headline__glyph${long ? ' is-long' : ''}`}
-          // Its middle on the middle of the capitals, whatever size those are.
-          style={long ? undefined : { transform: `translateY(${10 - Math.round(px * 0.35)}px)` }}
-        >
-          <StatusGlyph kind={glyph} size={20} />
-        </span>
-      )}
-      <span
-        className={`headline${long ? ' is-long' : ''}${px === 44 ? ' is-tall' : ''}`}
-        style={{ fontSize: `calc(${px || (h === 'short' ? 16 : 20)}px * var(--canvas-scale))` }}
-        title={children}
-      >
-        {children}
-      </span>
+      {mark}
+      {text}
     </>
   );
 };

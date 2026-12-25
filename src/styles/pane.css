@@ -1097,7 +1097,7 @@
 }
 /* A headline under the tall step takes its row down with it, or it stands on the
    floor of a 56px row with a hole under the header. */
-.pane[data-pane-h='tall'] .tile__primary:has(> .headline:not(.is-tall)) {
+.pane[data-pane-h='tall'] .tile__primary:has(> :is(.headline:not(.is-tall), .headline-pair)) {
   --hero-step: var(--hero-regular);
 }
 /* Two lines of 16px are as high as the hero row of a short pane. */
@@ -1116,8 +1116,12 @@
 .headline__glyph > .status-glyph {
   display: flex;
 }
-.headline__glyph.is-long {
-  align-self: flex-start;
+/* It stands on the same floor as a headline of one line. */
+.headline-pair {
+  align-self: flex-end;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
 }
 
 /* ---- ring (Ring.tsx) ---------------------------------------------------------- */
