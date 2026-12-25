@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { StrictMode, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HassProvider, HassStore, MINUTE_MS } from '../../hass';
+import { HOUR_MS, HassProvider, HassStore, MINUTE_MS, createMockStore } from '../../hass';
 import { FakeConnection, fakeEntity, fakeHass } from '../../hass/live/fakeHass';
 import { Pane } from '../../layout/PaneContext';
 import type { HassEntity } from '../../types';
+import { NotificationFeedTile } from './NotificationFeedTile';
 import { TodoListTile } from './TodoListTile';
 
 // To-do lists and events as a real Home Assistant gives them: some time after the pane is
@@ -12,10 +13,12 @@ import { TodoListTile } from './TodoListTile';
 const NOW = new Date(2026, 11, 24, 20, 47).getTime();
 const M: [number, number] = [336, 216];
 const T: [number, number] = [336, 328];
+const L: [number, number] = [680, 216];
 
 function mount(ui: ReactElement, entities: HassEntity[], size = M, refuse?: string) {
   const connection = new FakeConnection();
-  if (refuse) connection.reply = () => ({ refuse });
+  // 'hold' to answer by hand.
+  if (refuse) connection.reply = () => (refuse === 'hold' ? 'hold' : { refuse });
   const store = new HassStore();
   store.setEnv({ locale: { language: 'en', time_format: '24' } });
   const calls = vi.fn();
@@ -225,5 +228,276 @@ describe('TodoListTile on a real list', () => {
     await settle();
     send({ items: [task('2')] });
     expect(all('.row__name')).toEqual(['Task 2']);
+  });
+});
+
+describe('NotificationFeedTile in a real house', () => {
+  const door = (state = 'off') =>
+    fakeEntity('binary_sensor.front', state, { friendly_name: 'Front door', device_class: 'door' });
+  const leak = (state = 'off') =>
+    fakeEntity('binary_sensor.leak', state, {
+      friendly_name: 'Basement water leak',
+      device_class: 'moisture',
+    });
+  const lamp = fakeEntity('light.hall', 'on', { friendly_name: 'Hall' });
+
+  type Row = [ago: number, state: string];
+  const states = (rows: Record<string, Row[]>) =>
+    Object.fromEntries(
+      Object.entries(rows).map(([id, list]) => [id, list.map(([ago, s]) => ({ s, lu: (NOW - ago) / 1000 }))]),
+    );
+  const past = (rows: Record<string, Row[]>) => ({
+    states: states(rows),
+    start_time: (NOW - 24 * HOUR_MS) / 1000,
+    end_time: NOW / 1000,
+  });
+  const note = (id: string, title: string | null, message: string, ago = 0) => ({
+    [id]: { notification_id: id, title, message, created_at: new Date(NOW - ago).toISOString() },
+  });
+
+  function house(ui: ReactElement, entities: HassEntity[], refuse?: string) {
+    const view = mount(ui, entities, L, refuse);
+    const of = (type: string) => view.connection.asked.filter((a) => a.message.type === type);
+    const last = (type: string) => of(type)[of(type).length - 1];
+    return {
+      ...view,
+      asked: of,
+      happened: (message: unknown) => act(() => last('history/stream').send(message)),
+      notified: (type: string, notifications = {}) =>
+        act(() => last('persistent_notification/subscribe').send({ type, notifications })),
+    };
+  }
+  const feed = <NotificationFeedTile />;
+
+  it('watches the doors and detectors of the house, and is silent until it knows', async () => {
+    const { asked, text, q, notified, happened, all } = house(feed, [lamp, door(), leak()]);
+    expect(asked('history/stream')[0].message).toEqual({
+      type: 'history/stream',
+      start_time: new Date(NOW - 24 * HOUR_MS).toISOString(),
+      entity_ids: ['binary_sensor.leak', 'binary_sensor.front'],
+      no_attributes: true,
+    });
+    await settle();
+    const silent = () => {
+      expect(text('.tile__label')).toBe('Notifications');
+      expect(text('.tile__body')).toBe('');
+      expect(q('.missing-state')).toBeNull();
+    };
+    silent();
+    // Not the one and then the other: the headline would jump.
+    notified('current', note('backup', 'Backup failed', 'No **space** left', 3 * HOUR_MS));
+    silent();
+    happened(
+      past({
+        'binary_sensor.front': [
+          [24 * HOUR_MS, 'off'],
+          [HOUR_MS, 'on'],
+          [HOUR_MS - 1000, 'off'],
+        ],
+        'binary_sensor.leak': [
+          [24 * HOUR_MS, 'off'],
+          [2 * HOUR_MS, 'on'],
+        ],
+      }),
+    );
+    expect(text('.headline')).toBe('Basement water leak detected');
+    expect(text('.context-line')).toBe('2 h ago');
+    expect(all('.feed__text')).toEqual(['Front door opened', 'Backup failed: No space left']);
+    // A log is not an alarm.
+    expect(q('.tile')!.className).toContain('tile--idle');
+  });
+
+  it('follows what happens', async () => {
+    const { text, notified, happened } = house(feed, [door()]);
+    await settle();
+    notified('current');
+    happened(past({ 'binary_sensor.front': [[24 * HOUR_MS, 'off']] }));
+    expect(text('.missing-state__line')).toBe('Nothing has happened');
+    happened({ states: states({ 'binary_sensor.front': [[0, 'on']] }) });
+    expect(text('.headline')).toBe('Front door opened');
+  });
+
+  it('gets only what was chosen', async () => {
+    const chosen = <NotificationFeedTile entityIds={['light.hall', '', 'light.gone', 'light.hall']} />;
+    const { asked, text, notified, happened } = house(chosen, [lamp, door()]);
+    expect(asked('history/stream')[0].message.entity_ids).toEqual(['light.hall']);
+    await settle();
+    notified('current');
+    happened(
+      past({
+        'light.hall': [
+          [24 * HOUR_MS, 'off'],
+          [HOUR_MS, 'on'],
+        ],
+      }),
+    );
+    expect(text('.headline')).toBe('Hall turned on');
+  });
+
+  it('asks for the history of nobody when there is nothing to watch', async () => {
+    const { asked, text, notified } = house(feed, [lamp]);
+    await settle();
+    expect(asked('history/stream')).toEqual([]);
+    notified('current');
+    expect(text('.missing-state__line')).toBe('No notifications');
+    cleanup();
+    const gone = house(<NotificationFeedTile entityIds={['lock.gone']} />, [lamp]);
+    await settle();
+    gone.notified('current');
+    expect(gone.asked('history/stream')).toEqual([]);
+    expect(gone.text('.missing-state__line')).toContain('lock.gone is missing');
+  });
+
+  it('takes in a door that is new in the house, and keeps what it had', async () => {
+    const { asked, text, sync, notified, happened } = house(feed, [door()]);
+    await settle();
+    notified('current');
+    happened(
+      past({
+        'binary_sensor.front': [
+          [24 * HOUR_MS, 'off'],
+          [HOUR_MS, 'on'],
+        ],
+      }),
+    );
+    // Another reading is no other house.
+    sync(door(), lamp);
+    expect(asked('history/stream')).toHaveLength(1);
+    sync(door(), lamp, leak());
+    expect(asked('history/stream')).toHaveLength(2);
+    expect(text('.headline')).toBe('Front door opened');
+  });
+
+  it('dismisses a notification, and has no button on anything else', async () => {
+    const { getByRole, calls, inWindow, notified, happened } = house(feed, [door()]);
+    await settle();
+    notified('current', {
+      ...note('backup', 'Backup failed', 'First line\n\n<b>Second</b> line'),
+      ...note('x', null, 'Hello'),
+    });
+    happened(
+      past({
+        'binary_sensor.front': [
+          [24 * HOUR_MS, 'off'],
+          [HOUR_MS, 'on'],
+        ],
+      }),
+    );
+    act(() => fireEvent.click(getByRole('button')));
+    expect(inWindow('.btn')).toEqual(['Dismiss', 'Dismiss']);
+    expect(document.querySelector('.feed__more')?.textContent).toBe('First line\n\nSecond line');
+    const button = getByRole('button', { name: 'Dismiss, Backup failed' });
+    act(() => fireEvent.click(button));
+    expect(calls).toHaveBeenCalledWith(
+      'persistent_notification',
+      'dismiss',
+      { notification_id: 'backup' },
+      {},
+    );
+    await settle(1200);
+    expect(button.className).toContain('is-pending');
+    notified('removed', note('backup', 'Backup failed', ''));
+    expect(inWindow('.feed__text')).toEqual(['Hello', 'Front door opened']);
+    notified('removed', note('x', null, 'Hello'));
+    expect(inWindow('.feed__text')).toEqual(['Front door opened']);
+  });
+
+  it('says what went wrong with it in the window', async () => {
+    const { getByRole, inWindow, notified, happened } = house(feed, [door()]);
+    await settle();
+    notified('current', note('backup', 'Backup failed', ''));
+    happened(past({}));
+    act(() => fireEvent.click(getByRole('button')));
+    act(() => fireEvent.click(getByRole('button', { name: 'Dismiss, Backup failed' })));
+    await settle(10_000);
+    expect(inWindow('.tile-modal__subtitle')).toEqual(['Dismissing, Backup failed: No response']);
+  });
+
+  it('says once that Home Assistant refuses, and shows the rest', async () => {
+    const both = house(feed, [door()], 'home_assistant_error');
+    await settle();
+    expect(both.text('.missing-state__line')).toBe('Events not available');
+    cleanup();
+    const { connection, text, notified, asked } = house(feed, [door()], 'hold');
+    asked('persistent_notification/subscribe')[0].accept();
+    asked('history/stream')[0].refuse('home_assistant_error');
+    await settle();
+    notified('current', note('backup', 'Backup done', '', HOUR_MS));
+    expect(text('.headline')).toBe('Backup done');
+    expect(text('.tile__meta')).toBe('Events not available');
+    expect(connection.asked).toHaveLength(2);
+  });
+
+  it('has nothing to say about an older Home Assistant that does not have this', async () => {
+    const { text } = house(feed, [door()], 'unknown_command');
+    await settle();
+    expect(text('.missing-state__line')).toBe('No notifications');
+  });
+
+  it('keeps its events while the connection is gone, and has them once afterwards', async () => {
+    const { connection, all, text, notified, happened } = house(feed, [door()]);
+    const day = {
+      'binary_sensor.front': [
+        [24 * HOUR_MS, 'off'],
+        [2 * HOUR_MS, 'on'],
+        [HOUR_MS, 'off'],
+      ] as Row[],
+    };
+    await settle();
+    notified('current');
+    happened(past(day));
+    const before = [text('.headline'), ...all('.feed__text')];
+    expect(before).toEqual(['Front door closed', 'Front door opened']);
+    act(() => connection.lose());
+    await settle(MINUTE_MS);
+    act(() => connection.restore());
+    await settle();
+    notified('current');
+    happened(past(day));
+    expect([text('.headline'), ...all('.feed__text')]).toEqual(before);
+  });
+
+  it('shows the log of a sensor, and then asks for nothing', async () => {
+    const items = [{ time: new Date(NOW - HOUR_MS).toISOString(), level: 'warn', text: 'Filter is full' }];
+    const log = fakeEntity('sensor.log', '1', { friendly_name: 'Log', items });
+    const { connection, text } = house(<NotificationFeedTile entityId="sensor.log" />, [log, door()]);
+    await settle();
+    expect(connection.asked).toEqual([]);
+    expect(text('.tile__label')).toBe('Log');
+    expect(text('.headline')).toBe('Filter is full');
+  });
+});
+
+describe('NotificationFeedTile in the demo', () => {
+  function demo(ui: ReactElement) {
+    const { container, getByRole } = render(
+      <HassProvider store={createMockStore()}>
+        <Pane initial={{ w: 680, h: 328 }}>{ui}</Pane>
+      </HassProvider>,
+    );
+    const texts = (root: ParentNode, selector: string) =>
+      [...root.querySelectorAll(selector)].map((n) => n.textContent);
+    return { getByRole, said: () => texts(container, '.headline, .feed__text'), texts };
+  }
+
+  it('has the same events with and without the sensor they are in', () => {
+    const { said } = demo(<NotificationFeedTile />);
+    const all = said();
+    expect(all).toHaveLength(7);
+    cleanup();
+    expect(demo(<NotificationFeedTile entityId="sensor.notifications" />).said()).toEqual(all);
+  });
+
+  it('has those of what was chosen, and the notifications', () => {
+    const { said } = demo(<NotificationFeedTile entityIds={['cover.garage_door']} />);
+    expect(said().sort()).toEqual(['Dryer finished', 'Garage door opened']);
+  });
+
+  it('dismisses a notification', () => {
+    const { getByRole, said } = demo(<NotificationFeedTile />);
+    act(() => fireEvent.click(getByRole('button')));
+    act(() => fireEvent.click(getByRole('button', { name: 'Dismiss, Dryer finished' })));
+    expect(said()).toHaveLength(6);
+    expect(said()).not.toContain('Dryer finished');
   });
 });

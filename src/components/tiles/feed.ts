@@ -2,41 +2,11 @@
 // one day ends and the one before it begins. Pure; the tile draws it.
 import type { PaneBox } from '../../layout/paneSize';
 import { paneSizeFor } from '../../layout/paneSize';
-import { DAY_MS } from '../../hass';
+import { DAY_MS, type FeedEvent } from '../../hass';
 import type { FormatLocale } from '../../format/locale';
 import { formatAge, formatClock, formatWhen } from '../../format/time';
 import { isoDay } from '../../format/zone';
-import type { HassEntity } from '../../types';
 import { FRAME, INSET_X, roomUnderLead } from '../pane/fit';
-
-export interface FeedEvent {
-  key: string;
-  // Epoch ms, null when the entry has no time that can be read.
-  at: number | null;
-  level: 'info' | 'warn' | 'alarm';
-  text: string;
-}
-
-// Newest first, whatever order they come in.
-export function readFeed(entity: HassEntity | null): FeedEvent[] {
-  const items = entity?.attributes.items;
-  if (!Array.isArray(items)) return [];
-  return items
-    .flatMap((raw, i): FeedEvent[] => {
-      const { time, level, text } = (raw ?? {}) as Record<string, unknown>;
-      if (typeof text !== 'string' || !text) return [];
-      const at = Date.parse(String(time ?? ''));
-      return [
-        {
-          key: `${String(time)}|${i}`,
-          at: Number.isFinite(at) ? at : null,
-          level: level === 'alarm' || level === 'warn' ? level : 'info',
-          text,
-        },
-      ];
-    })
-    .sort((a, b) => (b.at ?? -Infinity) - (a.at ?? -Infinity));
-}
 
 // "12 min ago" for a day, then the day it was.
 export function whenText(event: FeedEvent, now: number, locale?: FormatLocale): string {

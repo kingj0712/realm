@@ -160,8 +160,10 @@ export const lists: PaneCase[] = [
   ['todo-gone', 'TodoListTile', { entityId: 'todo.nothing', icon: 'mdiCheckboxMultipleMarked' }],
 
   // ---- notifications ----
-  ['feed-house', 'NotificationFeedTile', { entityId: 'sensor.notifications', icon: 'mdiBell' }],
-  ['feed-two', 'NotificationFeedTile', { entityId: 'sensor.notifications', icon: 'mdiBell', max: 2 }],
+  ['feed-house', 'NotificationFeedTile', { icon: 'mdiBell' }],
+  ['feed-sensor', 'NotificationFeedTile', { entityId: 'sensor.notifications', icon: 'mdiBell' }],
+  ['feed-chosen', 'NotificationFeedTile', { entityIds: ['cover.garage_door'], icon: 'mdiBell' }],
+  ['feed-two', 'NotificationFeedTile', { icon: 'mdiBell', max: 2 }],
   ['feed-gone-long', 'NotificationFeedTile', { entityId: 'sensor.no_such_log', icon: 'mdiBell' }],
 
   // ---- rooms ----

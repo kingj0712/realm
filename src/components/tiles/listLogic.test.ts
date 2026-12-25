@@ -12,11 +12,11 @@ import {
   type Zone,
 } from './irrigation';
 import { fitTable, tableOf, type TableCell } from './areaTable';
-import { byDay, isDay, lastDay, type FeedEvent } from './feed';
+import { byDay, isDay, lastDay } from './feed';
 import { homeStats, lastMove, planPeople, readPeoplePlan, stayedPut, type Person } from './people';
 import { planMetrics, readMetricPlan } from './metrics';
 import { fitLine } from '../pane/fitLine';
-import type { TodoItem } from '../../hass';
+import type { FeedEvent, TodoItem } from '../../hass';
 import { dueText, isLate, planTodo, readTodoPlan } from './todo';
 
 // The arithmetic of the list panes. What the panes themselves say is in

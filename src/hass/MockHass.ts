@@ -695,14 +695,22 @@ const initialStates: Record<string, HassEntity> = {
     // where it falls among the others depends on when the page loaded. Every
     // time is a rel() string (UTC ISO), and those sort as text.
     items: [
-      { time: rel(-STORY.garageOpened), level: 'info', text: 'Garage door opened' },
-      { time: rel(-STORY.sumpHigh), level: 'alarm', text: 'Sump high water' },
-      { time: rel(-STORY.frontDoorUnlocked), level: 'info', text: 'Front door unlocked' },
-      { time: rel(-STORY.leak), level: 'alarm', text: 'Basement water leak' },
-      { time: rel(-STORY.goodMorning), level: 'info', text: 'Good Morning scene activated' },
-      { time: atClock(-1, '22:40'), level: 'info', text: 'Bedtime scene activated' },
-      { time: atClock(-1, '21:15'), level: 'info', text: 'Dryer finished' },
-    ].sort((a, b) => b.time.localeCompare(a.time)),
+      ['cover.garage_door', rel(-STORY.garageOpened), 'info', 'Garage door opened'],
+      ['binary_sensor.sump_high_water', rel(-STORY.sumpHigh), 'alarm', 'Sump high water'],
+      ['binary_sensor.front_door', rel(-STORY.frontDoorUnlocked), 'info', 'Front door unlocked'],
+      ['binary_sensor.water_leak_basement', rel(-STORY.leak), 'alarm', 'Basement water leak'],
+      ['scene.good_morning', rel(-STORY.goodMorning), 'info', 'Good Morning scene activated'],
+      ['scene.bedtime', atClock(-1, '22:40'), 'info', 'Bedtime scene activated'],
+      // Not of a device: a notification, to dismiss in the window.
+      ['', atClock(-1, '21:15'), 'info', 'Dryer finished'],
+    ]
+      .map(([entity_id, time, level, text]) => ({
+        time,
+        level,
+        text,
+        ...(entity_id ? { entity_id } : { notification_id: 'dryer' }),
+      }))
+      .sort((a, b) => b.time.localeCompare(a.time)),
   }),
 
   // Wind
@@ -1530,6 +1538,12 @@ export function createMockStore(): HassStore {
             const remaining = next.filter((it) => it.status !== 'completed').length;
             store.setEntity(id, { state: String(remaining), attributes: { ...cur.attributes, items: next } });
           }
+          break;
+        }
+        case 'persistent_notification.dismiss': {
+          const items = (cur.attributes.items as Array<Record<string, unknown>> | undefined) ?? [];
+          const left = items.filter((it) => it.notification_id !== serviceData?.notification_id);
+          store.setEntity(id, { state: String(left.length), attributes: { ...cur.attributes, items: left } });
           break;
         }
         case 'vacuum.start':
