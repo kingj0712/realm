@@ -135,7 +135,7 @@ test.describe('conflicts', () => {
     await desk.more('snapshots');
     const row = desk.page.locator('.snap-row', { hasText: 'My version' });
     await row.getByRole('button', { name: 'Restore' }).click();
-    await row.getByRole('button', { name: 'Yes, restore' }).click();
+    await row.getByRole('button', { name: 'Restore', exact: true }).click();
     await wall.expectTabs(['Mine']);
   });
 
@@ -456,6 +456,43 @@ test.describe('replacing the dashboard on every device', () => {
     expect(server.snapshots).toHaveLength(2);
   });
 
+  test('going back to a snapshot keeps what was there, and offers Undo', async ({ browser }) => {
+    const server = new FakeRealmServer();
+    server.storeFromElsewhere(dashboard(['Home']));
+    server.snapshots = [
+      { id: 'old', name: 'Before winter', createdAt: '2026-12-01T18:30:00Z', state: dashboard(['Winter']) },
+    ];
+    const phone = track(await Device.open(browser, server, { width: 390, height: 844 }));
+    await phone.edit();
+    await phone.renameOpenTab('An evening of work');
+    await expect(phone.status).toHaveText('Saved');
+    const kept = () => server.snapshots.map((s) => s.name);
+    await expect.poll(kept).toEqual(['Before edit', 'Before winter']);
+
+    const goBack = async () => {
+      await phone.more('snapshots');
+      await phone.page.getByRole('button', { name: 'Restore Before winter' }).click();
+      await phone.page.getByRole('button', { name: 'Restore', exact: true }).click();
+      await expect.poll(() => names(server)).toEqual(['Winter']);
+    };
+    await goBack();
+    // It is safe before it is replaced, and does not depend on the undo steps of this page.
+    expect(kept()).toEqual(['Before restore', 'Before edit', 'Before winter']);
+    expect(JSON.stringify(server.snapshots[0].state)).toContain('An evening of work');
+    const toast = phone.page.locator('.toast', { hasText: 'Snapshot restored' });
+    await expect(toast).toContainText('"Before restore"');
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => names(server)).toEqual(['An evening of work']);
+
+    await goBack();
+    // It is that one already: nothing to keep and nothing to undo.
+    await phone.more('snapshots');
+    await phone.page.getByRole('button', { name: 'Restore Before winter' }).click();
+    await phone.page.getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(phone.page.locator('.toast').last()).toContainText('It is the dashboard you have now.');
+    expect(kept()).toHaveLength(4);
+  });
+
   test('Snapshots asks the same in both lists, and every button says what it is for', async ({ browser }) => {
     const server = new FakeRealmServer();
     server.storeFromElsewhere(dashboard(['Home']));
@@ -602,7 +639,7 @@ test.describe('the first save', () => {
     await kitchen.expectTabs(['Desk']);
     await kitchen.bar.getByRole('button', { name: 'Open Snapshots' }).click();
     await kitchen.page.getByRole('button', { name: 'Restore Dashboard from this browser' }).click();
-    await kitchen.page.getByRole('button', { name: 'Yes, restore' }).click();
+    await kitchen.page.getByRole('button', { name: 'Restore', exact: true }).click();
     await desk.expectTabs(['Kitchen new']);
     // Found and put back, so the message is done.
     await expect(kitchen.bar).toHaveCount(0);
@@ -630,7 +667,7 @@ test.describe('the first save', () => {
       'Before summer',
     ]);
     await group.getByRole('button', { name: 'Restore Dashboard from this browser' }).click();
-    await group.getByRole('button', { name: 'Yes, restore' }).click();
+    await group.getByRole('button', { name: 'Restore', exact: true }).click();
     await tablet.expectTabs(['Attic']);
     await expect.poll(() => names(server)).toEqual(['Attic']);
     expect(JSON.parse((await tablet.stored(LOCAL_KEY))!)).toEqual(old);

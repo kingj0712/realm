@@ -176,7 +176,7 @@ export function restoreQuestion(shared: boolean): string {
 
 export interface Replacement {
   // Null: not asked. An import into this browser alone never was, picking the
-  // file is enough of an answer.
+  // file is enough of an answer. A snapshot asks in its own row (restoreQuestion).
   question: Question | null;
   // The snapshot that is saved first.
   snapshot: string;
@@ -185,12 +185,17 @@ export interface Replacement {
 
 // `now`: what is there to lose, in the words of a person who is about to.
 export function replacement(
-  what: 'reset' | 'import',
+  what: 'reset' | 'import' | 'restore',
   shared: boolean,
   now: { tabs: number; panes: number },
 ): Replacement {
   const some = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-  const snapshot = what === 'reset' ? 'Before reset' : 'Before import';
+  const snapshot = `Before ${what}`;
+  const title = {
+    reset: 'Dashboard reset',
+    import: 'Dashboard imported',
+    restore: 'Snapshot restored',
+  }[what];
   const here = `${some(now.tabs, 'tab')} with ${some(now.panes, 'pane')}`;
   const kept = 'A snapshot of the current one is saved first.';
   const question: Question =
@@ -208,11 +213,11 @@ export function replacement(
           no: 'Keep mine',
         };
   return {
-    question: what === 'import' && !shared ? null : question,
+    question: what === 'restore' || (what === 'import' && !shared) ? null : question,
     snapshot,
     done: {
       kind: 'info',
-      title: what === 'reset' ? 'Dashboard reset' : 'Dashboard imported',
+      title,
       detail: `The one before is in Snapshots: "${snapshot}".`,
       // Longer than after a deleted pane. There is more to look at before anyone
       // knows whether they wanted this.

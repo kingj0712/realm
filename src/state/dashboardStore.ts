@@ -22,6 +22,7 @@ import { uid } from '../hass/uid';
 import {
   BEFORE_EDIT,
   activeTabOf,
+  automaticId,
   migrate,
   parseImport,
   parseSnapshots,
@@ -33,6 +34,7 @@ import {
 } from './model';
 import { createHistory, record, redo, replacePresent, undo, type History } from './history';
 import type { DashboardStorage } from './storage';
+import { sameContent } from './sync/content';
 
 // Smallest tile the keyboard resize will produce (cells).
 const MIN_W = 1;
@@ -199,12 +201,16 @@ export function createDashboardStore({
   const initial = loadInitial(storage, makeDefault, now());
 
   const store = createStore<DashboardStore>()((set, get) => {
-    // Apply an edit to the document as one undo step. Returning the same
-    // document means "nothing changed" and records nothing.
+    // Apply an edit to the document as one undo step. A document that says the same as the
+    // one before means "nothing changed" and records nothing.
+    // Notes to self: that is asked here and not left to every caller. A pane put back where
+    // it was, the size it has already: each made a step that Undo took back without
+    // anything to see, and threw away what Redo still had. Cheap, because whatever was not
+    // touched is the same object.
     const edit = (fn: (doc: DashboardState) => DashboardState, key: string | null = null): void => {
       const { history } = get();
       const next = fn(history.present);
-      if (next === history.present) return;
+      if (next === history.present || sameContent(next, history.present)) return;
       if (fresh) keepBeforeEdit(history.present);
       set({ history: record(history, next, key, now()) });
     };
@@ -221,8 +227,15 @@ export function createDashboardStore({
       fresh = false;
       toKeep = doc;
       queueMicrotask(() => {
-        if (toKeep) actions.saveSnapshot(BEFORE_EDIT, toKeep);
+        if (toKeep) keepSnapshot(automaticId(), BEFORE_EDIT, toKeep);
       });
+    };
+    const keepSnapshot = (id: string, name: string, doc: DashboardState): LayoutSnapshot => {
+      const createdAt = new Date(now()).toISOString();
+      const snapshot: LayoutSnapshot = { id, name, createdAt, state: structuredClone(doc) };
+      if (doc === toKeep) toKeep = null;
+      set({ snapshots: withoutOldEdits([snapshot, ...get().snapshots]) });
+      return snapshot;
     };
 
     const editActiveItems = (fn: (items: LayoutItem[]) => LayoutItem[], key: string | null = null): void =>
@@ -447,18 +460,8 @@ export function createDashboardStore({
         keepSelectionValid();
       },
 
-      saveSnapshot: (name, doc = get().history.present) => {
-        const stamp = new Date(now());
-        const snapshot: LayoutSnapshot = {
-          id: uid(),
-          name: name.trim() || `Snapshot ${stamp.toLocaleString()}`,
-          createdAt: stamp.toISOString(),
-          state: structuredClone(doc),
-        };
-        if (doc === toKeep) toKeep = null;
-        set({ snapshots: withoutOldEdits([snapshot, ...get().snapshots]) });
-        return snapshot;
-      },
+      saveSnapshot: (name, doc = get().history.present) =>
+        keepSnapshot(uid(), name.trim() || `Snapshot ${new Date(now()).toLocaleString()}`, doc),
 
       restoreSnapshot: (id) => {
         const snap = get().snapshots.find((s) => s.id === id);

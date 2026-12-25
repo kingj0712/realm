@@ -112,8 +112,14 @@ as the dashboard. An older `version` is fine in a snapshot.
   it asks by itself after Done. A version that comes in during the answer gets its own question.
   The question says what is different: tabs and tiles, against the version both started from.
 - **Reset, Import and restoring a snapshot** are ordinary edits, so on a shared dashboard they reach
-  every device. All three ask first, in the same words. Reset and Import keep a snapshot ("Before
-  reset", "Before import") and offer Undo in a toast, because a phone has no Ctrl+Z.
+  every device. All three ask first, in the same words, keep a snapshot of what was there ("Before
+  reset", "Before import", "Before restore") and offer Undo in a toast, because a phone has no
+  Ctrl+Z.
+- **The snapshot "Before edit"** is made by the panel itself, with the first change after edit mode
+  starts. The newest five are kept. It is known by its id (`before-edit-...`), so one that somebody
+  gave the same name is theirs and stays, and so does an automatic one that got another name. The
+  oldest goes before the new one is sent, or with 50 in the list the new one would be refused. Nobody
+  asked for it, so nothing is said when any of that fails.
 - **Offline** edits stay on the device, survive a reload, and are sent when the link is back. When the
   browser's storage is full or blocked they are only in memory. The panel says so, and the browser
   asks before it closes the page.

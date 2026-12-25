@@ -190,7 +190,7 @@ test('snapshots are kept, renamed and deleted for everyone', async ({ open }) =>
   await expect.poll(async () => (await names())[0]).toBe('After the party');
   await more.click();
   await desk.page.locator('.ed-popover').getByText('Delete').click();
-  await row.getByRole('button', { name: /^yes/i }).click();
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect.poll(async () => (await shared()).snapshots.length).toBe(count);
 });
 
@@ -206,7 +206,7 @@ test('a snapshot with tiles on top of each other is restored once, not saved for
   await desk.edit();
   await desk.more('snapshots');
   await desk.page.getByRole('button', { name: 'Restore Before overlap repair' }).click();
-  await desk.page.getByRole('button', { name: 'Yes, restore' }).click();
+  await desk.page.getByRole('button', { name: 'Restore', exact: true }).click();
   await desk.page.waitForTimeout(3000);
   // Repaired, that is the dashboard that was there already.
   expect((await shared()).revision - before).toBeLessThanOrEqual(1);

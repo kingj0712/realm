@@ -10,6 +10,7 @@ import {
   type LayoutSnapshot,
 } from '../state';
 import { downloadSnapshot } from './download';
+import { replaceDashboard } from './replaceDashboard';
 import { restoreQuestion } from './storageCopy';
 import { EditorWindow } from './ui/EditorWindow';
 import { MenuItem, MenuLine, Popover } from './ui/Popover';
@@ -136,10 +137,10 @@ const SnapshotRow: FC<SnapshotRowProps> = ({
     if (isRenaming) onRename?.(draft.trim() || name);
     setDraft(null);
   };
-  const restore = () => {
+  const restore = async () => {
     setAsks(null);
     try {
-      onRestore();
+      await replaceDashboard('restore', onRestore);
       onClose();
     } catch (e) {
       pushToast({
@@ -230,8 +231,8 @@ const SnapshotRow: FC<SnapshotRowProps> = ({
             )}
           </>
         )}
-        {asks === 'restore' && question(restoreQuestion(shared), 'Yes, restore', restore)}
-        {asks === 'delete' && question('Delete for good?', 'Yes, delete', () => onDelete?.())}
+        {asks === 'restore' && question(restoreQuestion(shared), 'Restore', () => void restore())}
+        {asks === 'delete' && question('Delete for good?', 'Delete', () => onDelete?.())}
       </div>
       {anchor && (
         <Popover

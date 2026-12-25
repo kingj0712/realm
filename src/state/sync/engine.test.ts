@@ -1648,6 +1648,67 @@ describe('snapshots', () => {
   });
 });
 
+describe('the snapshot nobody asked for', () => {
+  const auto = (n: number): LayoutSnapshot => ({
+    id: `before-edit-${n}`,
+    name: 'Before edit',
+    createdAt: '2026-12-24T10:00:00.000Z',
+    state: doc(`${n}`),
+  });
+  const five = [5, 4, 3, 2, 1].map(auto);
+  const next = [auto(6), ...five.slice(0, 4)];
+  const calls = (page: { link: ManualLink }) =>
+    page.link.snapshotCalls.map(([name, data]) => `${name} ${(data as { id: string }).id}`);
+
+  it('makes room for the next one before that is sent', async () => {
+    const page = await openSaved();
+    await page.link.say({ type: 'snapshots', snapshots: five });
+    page.link.holdSnapshots = true;
+    page.engine.editSnapshots(next);
+    await settled();
+    // With 50 in the list the new one would be refused while the old one still stands there.
+    expect(calls(page)).toEqual(['delete before-edit-1']);
+    page.link.releaseSnapshot!();
+    await settled();
+    expect(calls(page)).toEqual(['delete before-edit-1', 'save before-edit-6']);
+    expect(page.notices).toEqual([]);
+  });
+
+  it('is not talked about when another device has already taken the old one out', async () => {
+    const page = await openSaved();
+    await page.link.say({ type: 'snapshots', snapshots: five });
+    page.link.refuseSnapshots = 'not_found';
+    page.engine.editSnapshots(next);
+    await settled();
+    expect(calls(page)).toEqual(['delete before-edit-1', 'save before-edit-6']);
+    expect(page.notices).toEqual([]);
+  });
+
+  it('nor without a connection, where the new one stays in this browser', async () => {
+    const page = await openSaved();
+    await page.link.say({ type: 'snapshots', snapshots: five });
+    await page.link.drop();
+    page.engine.editSnapshots(next);
+    await settled();
+    expect(page.notices).toEqual([]);
+    expect(page.snapshots()).toHaveLength(5);
+    expect(
+      createDeviceCache(() => page.area, 'x')
+        .loadCopies()
+        .map((s) => s.id),
+    ).toEqual(['before-edit-6']);
+  });
+
+  it('is like any other when somebody deletes it', async () => {
+    const page = await openSaved();
+    await page.link.say({ type: 'snapshots', snapshots: five });
+    page.link.refuseSnapshots = 'not_found';
+    page.engine.editSnapshots(five.slice(1));
+    await settled();
+    expect(page.notices).toEqual([{ type: 'snapshot-unchanged', code: 'not_found' }]);
+  });
+});
+
 describe('storage that is blocked or full', () => {
   it('works from memory when storage is blocked', async () => {
     const page = open({ area: memoryArea({ blocked: true }) });

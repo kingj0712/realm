@@ -320,6 +320,19 @@ describe('the canvas', () => {
     expect(items().map((i) => i.x)).toEqual([0, 4]);
   });
 
+  it('makes no step of something that changes nothing, and leaves Redo alone', () => {
+    const { store, actions, items } = setup();
+    actions.changeItems(without('a'));
+    actions.undo();
+    const { history } = store.getState();
+    actions.changeItems((list) => list.map((it) => ({ ...it, props: { ...it.props } })));
+    actions.updateTile('a', { w: 4 });
+    actions.importLayout(JSON.stringify(history.present));
+    expect(store.getState().history).toBe(history);
+    actions.redo();
+    expect(items().map((i) => i.id)).toEqual(['b']);
+  });
+
   it('sends panes to another tab as one undo step, without their places on a phone', () => {
     const slot = { xs: { x: 0, y: 0, w: 4, h: 4 } };
     const { store, actions, items } = setup(
@@ -378,6 +391,19 @@ describe('the snapshot before an edit', () => {
       if (i === 0) actions.renameSnapshot(store.getState().snapshots[0].id, 'The old one');
     }
     expect(names(mem)).toEqual([...Array(5).fill('Before edit'), 'The old one']);
+  });
+
+  it('leaves one alone that somebody gave the same name', async () => {
+    const { store, mem, actions } = setup();
+    const own = actions.saveSnapshot('Before edit');
+    for (let i = 0; i < 6; i++) {
+      actions.setEditing(true);
+      actions.renameTab('t1', `Home ${i}`);
+      await Promise.resolve();
+      actions.setEditing(false);
+    }
+    expect(names(mem)).toHaveLength(6);
+    expect(store.getState().snapshots.at(-1)).toEqual(own);
   });
 
   it('is not made twice when Reset or Import keep the same dashboard', async () => {

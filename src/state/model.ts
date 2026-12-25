@@ -32,11 +32,19 @@ export interface LayoutSnapshot {
 // The snapshot Realm makes by itself when somebody starts to change things. The newest
 // few are kept, wherever snapshots are: they come without being asked for, so they have
 // to go without being asked for. One that got a name of its own stays.
+//
+// Notes to self: it is known by its id and not by its name. "Before edit" is what somebody
+// would call one of their own, and that one went with the fifth edit after it. The id and
+// not a field: Home Assistant keeps a snapshot as it is, and an older Realm shows it.
 export const BEFORE_EDIT = 'Before edit';
+const AUTOMATIC = 'before-edit-';
 const BEFORE_EDIT_KEPT = 5;
+export const automaticId = (): string => AUTOMATIC + uid();
+export const isAutomatic = ({ id, name }: Pick<LayoutSnapshot, 'id' | 'name'>): boolean =>
+  id.startsWith(AUTOMATIC) && name === BEFORE_EDIT;
 export function withoutOldEdits(snapshots: readonly LayoutSnapshot[]): LayoutSnapshot[] {
   let left = BEFORE_EDIT_KEPT;
-  return snapshots.filter((s) => s.name !== BEFORE_EDIT || left-- > 0);
+  return snapshots.filter((s) => !isAutomatic(s) || left-- > 0);
 }
 
 export function activeTabOf(state: DashboardState): Tab {

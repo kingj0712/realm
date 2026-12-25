@@ -19,7 +19,7 @@
 // this device has nothing unsaved, or after the losing version was kept.
 
 import type { DashboardState, LayoutSnapshot } from '../model';
-import { BEFORE_EDIT, parseSnapshots } from '../model';
+import { isAutomatic, parseSnapshots } from '../model';
 import { uid } from '../../hass/uid';
 import {
   contentOf,
@@ -835,7 +835,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       if (!cache.keepCopy(snapshot)) return null;
       // Nobody asked for the one that is made before an edit, so nobody is told where it
       // went. That the edit itself is not saved is said already.
-      if (snapshot.name !== BEFORE_EDIT) {
+      if (!isAutomatic(snapshot)) {
         deps.notify({ type: 'snapshot-kept-here', code: errorCode(error) });
       }
       return 'browser';
@@ -937,24 +937,35 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         resetSnapshots();
         deps.notify({ type: 'snapshot-unchanged', code: errorCode(error) });
       };
+      const add = async (snapshot: LayoutSnapshot): Promise<void> => {
+        const where = await keep(snapshot);
+        if (where === null && !isAutomatic(snapshot)) {
+          deps.notify({ type: 'snapshot-unchanged', code: 'no-room' });
+        }
+        // Not in Home Assistant's list, so not in this one either.
+        if (where !== 'shared') resetSnapshots();
+      };
+      const gone = before.filter((old) => !next.some((s) => s.id === old.id));
+      const fresh = next.filter((snapshot) => !before.some((s) => s.id === snapshot.id));
+      // An automatic one goes because a newer one comes. Nobody asked for either, so nobody
+      // hears about it when that fails: another device may have taken it out first. And it
+      // goes first, or with 50 in the list the new one is refused and the old one is lost.
+      const making = gone
+        .filter((old) => isAutomatic(old) && fresh.some(isAutomatic))
+        .map((old) => request((to) => to.deleteSnapshot(old.id)).catch(() => {}));
+      for (const snapshot of fresh) {
+        if (making.length === 0) void add(snapshot);
+        else void Promise.all(making).then(() => add(snapshot));
+      }
       for (const snapshot of next) {
         const old = before.find((s) => s.id === snapshot.id);
-        if (!old) {
-          void keep(snapshot).then((where) => {
-            if (where === null && snapshot.name !== BEFORE_EDIT) {
-              deps.notify({ type: 'snapshot-unchanged', code: 'no-room' });
-            }
-            // Not in Home Assistant's list, so not in this one either.
-            if (where !== 'shared') resetSnapshots();
-          });
-        } else if (old.name !== snapshot.name) {
+        if (old && old.name !== snapshot.name) {
           request((to) => to.renameSnapshot(snapshot.id, wellFormed(snapshot.name))).catch(failedToChange);
         }
       }
-      for (const old of before) {
-        if (!next.some((s) => s.id === old.id)) {
-          request((to) => to.deleteSnapshot(old.id)).catch(failedToChange);
-        }
+      for (const old of gone) {
+        if (isAutomatic(old) && fresh.some(isAutomatic)) continue;
+        request((to) => to.deleteSnapshot(old.id)).catch(failedToChange);
       }
     },
 
