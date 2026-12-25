@@ -19,7 +19,7 @@ Home
   Energy
     0,0 6x12    Energy: Energy
     6,0 6x12    Where power goes: Where power goes
-    0,12 6x8    Used: Daily bars
+    0,12 6x8    House meter Energy: Daily bars
     6,12 6x8    Produced: Daily bars
   Systems
     0,0 6x8     SpeedTest: Speed test

@@ -29,7 +29,14 @@ import { labelsFor } from '../looks/labels';
 import { lookById } from '../looks/table';
 import { hostsOf } from '../looks/whole';
 import type { Look, Offer } from '../looks/types';
-import { chooseChecked, plannedPane, smallFirst, type PlannedPane, type SectionPlan } from './plan';
+import {
+  MOST_CHECKED,
+  chooseChecked,
+  plannedPane,
+  smallFirst,
+  type PlannedPane,
+  type SectionPlan,
+} from './plan';
 
 const look = (id: string): Look => lookById(id)!;
 
@@ -535,6 +542,14 @@ const strongest = (thing: Thing, house: House): Thing => {
   );
 };
 
+// Nothing but lamps, or nothing but switches. One list across the whole page would be a
+// column of names at the left and a lot of nothing, and there is room for a pane each.
+function isOnlyOne(found: readonly Found[]): boolean {
+  const own = found.filter((f) => !f.extra);
+  const [first] = own;
+  return (first?.kind === 'light' || first?.kind === 'switch') && own.every((f) => f.kind === first.kind);
+}
+
 // A section of these kinds of things, in the order of the page.
 function sectionOf(
   { id, title, checked: isWanted = true }: Pick<SectionPlan, 'id' | 'title'> & { checked?: boolean },
@@ -549,7 +564,18 @@ function sectionOf(
   for (const kind of KINDS) {
     const same = found.filter((f) => f.kind === kind);
     if (same.length === 0) continue;
-    const panes = RULES[kind](same, area, house);
+    const own = same.filter((f) => !f.extra);
+    const isApart = isOnlyOne(found) && (own.length <= MOST_CHECKED || !area.id);
+    const panes: Panes = isApart
+      ? {
+          must: panesOf(own, area, house).map(smallFirst),
+          rest: panesOf(
+            same.filter((f) => f.extra),
+            area,
+            house,
+          ).map(smallFirst),
+        }
+      : RULES[kind](same, area, house);
     must.push(...panes.must);
     spare.push(...(panes.spare ?? []));
     rest.push(...(panes.rest ?? []));
@@ -587,8 +613,17 @@ const GROUPS: ReadonlyArray<readonly [title: string, kinds: readonly Kind[]]> = 
   ['Readings', ['reading']],
 ];
 
+const inNoRoom = (house: House): Device[] => house.unplaced.filter((d) => !d.service);
+
+// Nobody has made any rooms, or hardly anything is in them: Home Assistant comes with a
+// living room, a kitchen and a bedroom that are empty. Then what is in no room is the house.
+export function isUnsorted(house: House): boolean {
+  const placed = house.areas.reduce((sum, area) => sum + area.devices.length, 0);
+  return house.areas.length === 0 || placed < inNoRoom(house).length;
+}
+
 export function buildUnplaced(house: House): SectionPlan[] {
-  const devices = house.unplaced.filter((d) => !d.service);
+  const devices = inNoRoom(house);
   const loose = house.kinds.filter((k) => !['helper', 'automation', 'script'].includes(k.id));
   const nowhere: Area = {
     id: '',
@@ -602,8 +637,7 @@ export function buildUnplaced(house: House): SectionPlan[] {
   const found = lookAround(nowhere, house);
   return GROUPS.map(([title, kinds]) =>
     sectionOf(
-      // Offered only, in a house that has rooms: there it is what nobody has put anywhere.
-      { id: `unplaced ${title}`, title, checked: house.areas.length === 0 },
+      { id: `unplaced ${title}`, title, checked: isUnsorted(house) },
       found.filter((f) => kinds.includes(f.kind)),
       nowhere,
       house,

@@ -8,7 +8,7 @@ import { lookById } from '../looks/table';
 import { energyProps, hostsOf, powerFlowProps, roomsProps } from '../looks/whole';
 import type { Look, Props } from '../looks/types';
 import type { LayoutItem, SizeClass } from '../types';
-import { buildSection, buildUnplaced, isPartOfMachine } from './buildSection';
+import { buildSection, buildUnplaced, isPartOfMachine, isUnsorted } from './buildSection';
 import {
   MOST_CHECKED,
   layOutSections,
@@ -229,9 +229,13 @@ function energy(house: House): SectionPlan {
     house,
     (t) => all(t, /\b(solar|production|produced|pv)\b/) && !all(t, /\blifetime\b/),
   );
+  // A meter that begins anew every day shows what was used. One that has counted for years
+  // shows that, so it keeps its own name.
+  const named = (meter: Thing, name: string) =>
+    all(meter, /\b(today|daily|day)\b/) ? single('days', meter, house, name) : single('days', meter, house);
   const days = [
-    ...(used ? single('days', used, house, 'Used') : []),
-    ...(made && made !== used ? single('days', made, house, 'Produced') : []),
+    ...(used ? named(used, 'Used') : []),
+    ...(made && made !== used ? named(made, 'Produced') : []),
   ];
   // The two diagrams are a pair and want the height.
   const drawn =
@@ -344,10 +348,11 @@ export function buildHome(house: House, areas: readonly Area[] = house.areas): H
         'no floor',
       ),
     },
-    // Nobody has made any rooms: then this is the house.
+    // Offered only, where most of the house is in rooms: there it is what somebody has not
+    // put anywhere, or did not want to.
     {
       id: 'no room',
-      name: house.areas.length > 0 ? 'Not in a room' : 'Devices',
+      name: isUnsorted(house) ? 'Devices' : 'Not in a room',
       sections: buildUnplaced(house),
     },
   ];

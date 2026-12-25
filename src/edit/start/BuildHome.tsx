@@ -6,7 +6,14 @@ import { uid } from '../../hass/uid';
 import { useDashboardActions } from '../../state';
 import { offerUndo } from '../canvas/commands';
 import { resolveIcon } from '../iconLookup';
-import { buildHome, layOutHome, layOutSection, type SectionPlan, type TabPlan } from '../sections';
+import {
+  buildHome,
+  isUnsorted,
+  layOutHome,
+  layOutSection,
+  type SectionPlan,
+  type TabPlan,
+} from '../sections';
 import { MenuItem, Popover } from '../ui/Popover';
 import {
   NO_CHOICE,
@@ -65,7 +72,7 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
           tabs={now.tabs}
           empty={now.empty.map((area) => area.name)}
           onTick={tick}
-          hasRooms={house.areas.length > 0}
+          rooms={house.areas.length === 0 ? 'none' : isUnsorted(house) ? 'few' : 'most'}
         />
       }
       page={
@@ -112,16 +119,18 @@ export const BuildHome: FC<{ onClose: () => void }> = ({ onClose }) => {
 interface RoomsProps {
   tabs: readonly TabPlan[];
   empty: readonly string[];
-  hasRooms: boolean;
+  // How much of the house somebody has put in rooms.
+  rooms: 'none' | 'few' | 'most';
   onTick: Tick;
 }
 
-const Rooms: FC<RoomsProps> = ({ tabs, empty, hasRooms, onTick }) => (
+const Rooms: FC<RoomsProps> = ({ tabs, empty, rooms, onTick }) => (
   <>
-    {!hasRooms && (
+    {rooms !== 'most' && (
       <p className="start-note">
-        Home Assistant knows no rooms yet, so this is sorted by kind. You add rooms there under Settings,
-        Areas, and put your devices in them.
+        {rooms === 'none' ? 'Home Assistant knows no rooms yet' : 'Most of your devices are in no room yet'},
+        so this is sorted by kind. In Home Assistant you make rooms under Settings, Areas, and put the devices
+        in them.
       </p>
     )}
     {tabs.map((tab) => (

@@ -143,6 +143,32 @@ describe('a section of a room', () => {
     expect(names(room(large, 'Study')).at(-1)).toBe('Music: player');
   });
 
+  it('gives every lamp a pane where there is nothing but lamps', () => {
+    const hallway = (count: number) => {
+      const ids = Array.from({ length: count }, (_, i) => `light.lamp_${i}`);
+      const house = buildHouse({
+        states: Object.fromEntries(
+          ids.map((id) => [
+            id,
+            { ...pool.states['person.anna'], entity_id: id, state: 'on', attributes: {} },
+          ]),
+        ),
+        registries: {
+          floors: {},
+          areas: { hall: { area_id: 'hall', name: 'Hall' } },
+          devices: {},
+          entities: Object.fromEntries(ids.map((id) => [id, { entity_id: id, area_id: 'hall' }])),
+        },
+        isLive: () => true,
+      });
+      return names(room(house, 'Hall'));
+    };
+    expect(hallway(5)).toHaveLength(5);
+    expect(hallway(5).every((name) => name.endsWith(': toggle'))).toBe(true);
+    // More than somebody looks at are a list again.
+    expect(hallway(9)).toEqual(['Lights: table']);
+  });
+
   it('is nothing for a room with nothing in it', () => {
     expect(layOutSection(room(recorded, 'Attic'), ids())).toEqual([]);
   });
@@ -260,6 +286,25 @@ describe('a dashboard from the house', () => {
     ]);
     expect(plan.tabs[1].sections.map((s) => s.title)).toContain('Lights');
     for (const { items } of layOutHome(plan, ids())) expect(check(items, bare)).toEqual([]);
+  });
+
+  it('takes what is in no room for the house when nearly everything is', () => {
+    // What Home Assistant makes by itself: three rooms, and nothing in them.
+    const areas = Object.fromEntries(
+      ['Living Room', 'Kitchen', 'Bedroom'].map((name) => [name, { area_id: name, name }]),
+    );
+    const fresh = buildHouse({
+      ...pool,
+      registries: { ...pool.registries, areas, floors: {} },
+      isLive: () => true,
+    });
+    const plan = buildHome(fresh);
+    expect(tabsOf(plan)).toEqual([
+      ['Home', true],
+      ['Devices', true],
+    ]);
+    expect(plan.empty.map((area) => area.name)).toEqual(['Living Room', 'Kitchen', 'Bedroom']);
+    expect(tabsOf(buildHome(large)).at(-1)).toEqual(['Not in a room', false]);
   });
 
   it('has a page also for an installation without a device', () => {
