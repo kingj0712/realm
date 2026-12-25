@@ -336,6 +336,15 @@ async def test_remove_and_add_again(
     assert state["dashboard"] == dashboard("Kept")
 
 
+def test_brand_images() -> None:
+    """What Home Assistant shows next to the name. It only looks for these files."""
+    for name, size in (("icon.png", 256), ("icon@2x.png", 512)):
+        data = (REPO / "custom_components/realm/brand" / name).read_bytes()
+        assert data.startswith(b"\x89PNG\r\n\x1a\n")
+        # Width and height are the first two numbers in the header.
+        assert [int.from_bytes(data[i : i + 4]) for i in (16, 20)] == [size, size]
+
+
 def test_links_into_the_readme() -> None:
     """A heading that is reworded leaves a link that goes nowhere."""
     lines = (REPO / "README.md").read_text(encoding="utf-8").splitlines()
