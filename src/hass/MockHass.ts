@@ -9,6 +9,7 @@ import { createDemoHistory } from './demoHistory';
 import { HassStore } from './HassStore';
 import { uid } from './uid';
 import { hsToRgb, rgbToHs } from '../format/color';
+import { BACKYARD, FRONT_PORCH } from './demoPictures';
 
 // ---- Demo clock -------------------------------------------------------------
 // Notes to self: demo timestamps are relative to page load so the Showcase never ages.
@@ -118,6 +119,14 @@ const STORY = {
   // The oven timer: a 1:30 run with this many minutes still on the clock.
   ovenTimerLeft: 24.3,
 } as const;
+// One day of the demo forecast.
+const day = (ahead: number, condition: string, hi: number, lo: number, rain: number) => ({
+  datetime: relAt(ahead, '12:00'),
+  condition,
+  temperature: hi,
+  templow: lo,
+  precipitation_probability: rain,
+});
 // Days until the next pickup. State, next_date and days_until all come from it.
 const TRASH_IN_DAYS = 2;
 // The dentist is at 15:00 on the next day that still has it at least half an
@@ -155,6 +164,8 @@ export const CHANGED_MINS_AGO: Record<string, number> = {
   'binary_sensor.water_leak_basement': STORY.leak,
   // In step with the timestamp each one carries in its own attributes.
   'sensor.mailbox': STORY.mailDelivered,
+  // Emptied before dinner on the day of its last delivery.
+  'sensor.mailbox_barn': minsSinceClock(17, 20) + DAY_MIN,
   'sensor.speedtest': STORY.speedtestRan,
   'sensor.generator': STORY.generatorRan,
   'timer.oven': 90 - STORY.ovenTimerLeft,
@@ -402,17 +413,34 @@ const initialStates: Record<string, HassEntity> = {
     wind_speed: 8,
     wind_speed_unit: 'mph',
     wind_bearing: 270,
+    dew_point: 41,
+    uv_index: 2,
+    visibility: 10,
+    visibility_unit: 'mi',
+    // A week, today first, the way HA's daily forecast comes.
     forecast: [
-      { datetime: relAt(1, '12:00'), condition: 'cloudy', temperature: 58, templow: 42 },
-      { datetime: relAt(2, '12:00'), condition: 'rainy', temperature: 55, templow: 41 },
-      { datetime: relAt(3, '12:00'), condition: 'sunny', temperature: 64, templow: 46 },
+      day(0, 'partlycloudy', 58, 42, 5),
+      day(1, 'cloudy', 58, 42, 20),
+      day(2, 'rainy', 55, 41, 80),
+      day(3, 'sunny', 64, 46, 0),
+      day(4, 'sunny', 67, 49, 0),
+      day(5, 'lightning-rainy', 61, 50, 60),
+      day(6, 'cloudy', 53, 39, 15),
+      day(7, 'snowy', 40, 29, 45),
     ],
   }),
   'camera.front_porch': ent('camera.front_porch', 'idle', {
     friendly_name: 'Front Porch',
-    entity_picture: null,
+    entity_picture: FRONT_PORCH,
+    motion_detected: false,
   }),
-  'camera.backyard': ent('camera.backyard', 'recording', { friendly_name: 'Backyard', entity_picture: null }),
+  'camera.backyard': ent('camera.backyard', 'recording', {
+    friendly_name: 'Backyard',
+    entity_picture: BACKYARD,
+    motion_detected: true,
+  }),
+  // One with no picture to show, which happens to every camera some day.
+  'camera.driveway': ent('camera.driveway', 'idle', { friendly_name: 'Driveway', entity_picture: null }),
   'sensor.grid_power': ent('sensor.grid_power', '1.8', {
     friendly_name: 'Grid',
     unit_of_measurement: 'kW',
@@ -481,10 +509,20 @@ const initialStates: Record<string, HassEntity> = {
     // today or tomorrow afternoon, which is before or after the stand-up.
     // Every start is a relAt() string, and those sort as text.
     all_events: [
-      { start: relAt(DENTIST_DAY, '15:00'), end: relAt(DENTIST_DAY, '16:00'), summary: 'Dentist' },
-      { start: relAt(1, '09:00'), end: relAt(1, '10:00'), summary: 'Stand-up' },
+      {
+        start: relAt(DENTIST_DAY, '15:00'),
+        end: relAt(DENTIST_DAY, '16:00'),
+        summary: 'Dentist',
+        location: 'Main Street 12',
+      },
+      { start: relAt(1, '09:00'), end: relAt(1, '10:00'), summary: 'Stand-up', location: 'Video call' },
       { start: relAt(2, '14:00'), end: relAt(2, '17:00'), summary: 'Yard work' },
       { start: relAt(4, '19:00'), end: relAt(4, '21:00'), summary: 'Dinner with User 2' },
+      // All day: a date and no time, and it ends on the day after.
+      { start: relDate(6), end: relDate(7), summary: 'School closed' },
+      { start: relAt(7, '10:30'), end: relAt(7, '12:00'), summary: 'Furnace service' },
+      { start: relAt(9, '17:00'), end: relAt(9, '18:00'), summary: 'Piano lesson' },
+      { start: relAt(12, '08:15'), end: relAt(12, '09:00'), summary: 'Car inspection' },
     ].sort((a, b) => a.start.localeCompare(b.start)),
   }),
 
@@ -546,6 +584,10 @@ const initialStates: Record<string, HassEntity> = {
   // Wind
   'sensor.wind_speed': ent('sensor.wind_speed', '8.4', {
     friendly_name: 'Wind Speed',
+    unit_of_measurement: 'mph',
+  }),
+  'sensor.wind_gust': ent('sensor.wind_gust', '14.2', {
+    friendly_name: 'Wind Gust',
     unit_of_measurement: 'mph',
   }),
   'sensor.wind_direction': ent('sensor.wind_direction', '247', {
@@ -667,6 +709,14 @@ const initialStates: Record<string, HassEntity> = {
     packages: 2,
     mail: 1,
     last_delivery: rel(-STORY.mailDelivered),
+  }),
+
+  // A second box with nothing in it: what the pane looks like most of the day.
+  'sensor.mailbox_barn': ent('sensor.mailbox_barn', '0', {
+    friendly_name: 'Barn mailbox',
+    packages: 0,
+    mail: 0,
+    last_delivery: rel(-minsSinceClock(17, 20) - DAY_MIN - 230),
   }),
 
   // Timer

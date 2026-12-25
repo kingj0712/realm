@@ -1,8 +1,18 @@
 import type { FC, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
 import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity } from '../../hass';
-import { parseHaDate } from '../../format/time';
+import { MissingTile } from './MissingTile';
+import { DAY_MS, HOUR_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
+import { describeMissing } from '../../format/missing';
+import { formatClock, formatDate, formatDuration } from '../../format/time';
+import { ContextLine, Hero, StateWord, usePaneValue } from '../pane';
+import { heroRoom } from '../pane/fit';
+import { clockText, nextTarget, timeLeft, type Repeat, type TimeLeft } from './countdown';
+import { fitLine } from './fitLine';
+import { SpanHero } from './SpanHero';
+import { useTime } from './useTime';
+import { WeekGrid } from './WeekGrid';
+import { weeksThatFit } from './weekRoom';
+import { firstWeekday, weeksAround } from './weeks';
 
 interface CountdownTileProps {
   // Provide either an entity (reads target_iso/repeat attributes) or direct props.
@@ -10,40 +20,42 @@ interface CountdownTileProps {
   label?: string;
   icon?: ReactNode;
   targetIso?: string;
-  repeat?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+  repeat?: Repeat;
 }
 
-function fmtDate(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return d
-      .toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-      .toUpperCase();
-  } catch {
-    return iso;
-  }
-}
+const EVERY: Record<Repeat, string> = {
+  none: '',
+  daily: 'every day',
+  weekly: 'every week',
+  monthly: 'every month',
+  yearly: 'every year',
+};
 
-function nextOccurrence(targetIso: string, repeat: string): Date {
-  // A date-only target ('2026-06-06') means local midnight on that day.
-  // new Date() would read it as UTC midnight, hours early west of UTC.
-  const target = parseHaDate(targetIso);
-  const now = new Date();
-  while (repeat !== 'none' && target.getTime() < now.getTime()) {
-    if (repeat === 'daily') target.setDate(target.getDate() + 1);
-    else if (repeat === 'weekly') target.setDate(target.getDate() + 7);
-    else if (repeat === 'monthly') target.setMonth(target.getMonth() + 1);
-    else if (repeat === 'yearly') target.setFullYear(target.getFullYear() + 1);
-    else break;
+const LeftHero: FC<{ left: TimeLeft; text: string }> = ({ left, text }) => {
+  switch (left.kind) {
+    case 'days':
+      return <Hero value={String(left.days)} unit="days" />;
+    case 'word':
+      return <StateWord text={left.word} words={['Today', 'Tomorrow']} active />;
+    case 'span':
+      return <SpanHero text={text} />;
+    case 'clock':
+      return <Hero value={text} />;
+    default:
+      return left.days > 0 ? (
+        <Hero value={String(left.days)} unit={left.days === 1 ? 'day ago' : 'days ago'} muted />
+      ) : (
+        <StateWord text="Passed" />
+      );
   }
-  return target;
-}
+};
+
+const Line: FC<{ pieces: readonly string[] }> = ({ pieces }) => {
+  const line = usePaneValue((box) =>
+    fitLine(pieces, heroRoom(box, { graphic: false, micro: false, split: true })),
+  );
+  return <ContextLine>{line}</ContextLine>;
+};
 
 export const CountdownTile: FC<CountdownTileProps> = ({
   entityId,
@@ -52,60 +64,72 @@ export const CountdownTile: FC<CountdownTileProps> = ({
   targetIso,
   repeat = 'none',
 }) => {
+  const display = useEntityDisplay(entityId);
   const entity = useEntity(entityId ?? '');
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? 'COUNTDOWN';
-  const target = targetIso ?? (entity?.attributes.target_iso as string | undefined);
-  const repeatMode = (entity?.attributes.repeat as string | undefined) ?? repeat;
+  const { locale } = useHassEnv();
+  const weeks = usePaneValue(weeksThatFit);
+  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? 'Countdown';
+  const iso = targetIso ?? (entity?.attributes.target_iso as string | undefined);
+  const attr = entity?.attributes.repeat;
+  const mode = typeof attr === 'string' && attr in EVERY ? (attr as Repeat) : repeat;
 
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  // It only counts seconds while it shows them.
+  const minute = useTime(false).getTime();
+  const near = iso ? nextTarget(iso, mode, minute) : null;
+  const soon = near != null && !near.allDay && near.at.getTime() - minute < HOUR_MS + 60_000;
+  const now = Math.max(minute, useTime(soon && near.at.getTime() > minute).getTime());
 
+  if (!iso) {
+    // A pane pointed at an entity that is gone says so. One that never got a date
+    // asks for it.
+    const missing =
+      entityId && display.missing
+        ? display.missing
+        : describeMissing('needs-setup', { line: 'No date set', action: 'Set a date' });
+    return <MissingTile label={friendly} icon={icon} state={missing} />;
+  }
+  const target = nextTarget(iso, mode, now);
   if (!target) {
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unset">
-        <div>no target</div>
-      </BaseTile>
-    );
+    const state = describeMissing('needs-setup', { line: `${iso} is not a date`, action: 'Set a date' });
+    return <MissingTile label={friendly} icon={icon} state={state} />;
   }
 
-  const nextDate = nextOccurrence(target, repeatMode);
-  const diffMs = Math.max(0, nextDate.getTime() - now);
-  const days = Math.floor(diffMs / 86_400_000);
-  const hours = Math.floor((diffMs % 86_400_000) / 3_600_000);
-  const minutes = Math.floor((diffMs % 3_600_000) / 60_000);
-  const seconds = Math.floor((diffMs % 60_000) / 1000);
-  const expired = diffMs === 0;
-  const status: TileStatus = expired || days < 7 ? 'info' : 'idle';
+  const left = timeLeft(target, now);
+  const text =
+    left.kind === 'span'
+      ? formatDuration(left.ms, { locale })
+      : left.kind === 'clock'
+        ? clockText(left.ms)
+        : '';
+  // The year is news only when it is not the next one round.
+  const far = Math.abs(target.at.getTime() - now) > 330 * DAY_MS;
+  const pieces = [
+    formatDate(target.at, { locale, weekday: true, year: far ? 'auto' : false }),
+    target.allDay ? '' : formatClock(target.at, { locale }),
+    EVERY[mode],
+  ].filter(Boolean);
+  // The last week, and a date that has gone by, are worth a glance. Nothing is
+  // wrong, so it is brightness and never a color.
+  const status: TileStatus = left.kind === 'days' && left.days >= 7 ? 'idle' : 'info';
 
   return (
-    <BaseTile label={friendly} status={status} icon={icon} pill={expired ? 'EXPIRED' : `${days}D`}>
-      <div className="countdown-tile">
-        <div className="countdown-tile__digits">
-          <div className="countdown-tile__cell">
-            <span className="countdown-tile__n">{days.toString().padStart(2, '0')}</span>
-            <span className="countdown-tile__u">D</span>
-          </div>
-          <div className="countdown-tile__cell">
-            <span className="countdown-tile__n">{hours.toString().padStart(2, '0')}</span>
-            <span className="countdown-tile__u">H</span>
-          </div>
-          <div className="countdown-tile__cell">
-            <span className="countdown-tile__n">{minutes.toString().padStart(2, '0')}</span>
-            <span className="countdown-tile__u">M</span>
-          </div>
-          <div className="countdown-tile__cell">
-            <span className="countdown-tile__n">{seconds.toString().padStart(2, '0')}</span>
-            <span className="countdown-tile__u">S</span>
-          </div>
-        </div>
-        <div className="countdown-tile__target">→ {fmtDate(nextDate.toISOString())}</div>
-        {repeatMode !== 'none' && (
-          <div className="countdown-tile__repeat">REPEAT: {repeatMode.toUpperCase()}</div>
-        )}
-      </div>
-    </BaseTile>
+    <BaseTile
+      label={friendly}
+      status={status}
+      icon={icon}
+      primary={<LeftHero left={left} text={text} />}
+      context={<Line pieces={pieces} />}
+      flex={
+        // A date that has gone by has no place in the weeks ahead.
+        weeks > 0 && left.kind !== 'past' ? (
+          <WeekGrid
+            weeks={weeksAround(new Date(now), target.at, weeks, firstWeekday(locale))}
+            now={now}
+            mark={target.at}
+            locale={locale}
+          />
+        ) : undefined
+      }
+    />
   );
 };

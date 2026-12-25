@@ -1,70 +1,168 @@
-import type { FC, ReactNode } from 'react';
+import { useState, type FC, type ReactNode } from 'react';
 import { BaseTile } from './BaseTile';
-import { useEntity } from '../../hass';
+import { MissingTile } from './MissingTile';
+import {
+  DAY_MS,
+  useEntity,
+  useEntityDisplay,
+  useHassEnv,
+  useHistoryPoints,
+  useHistorySummary,
+} from '../../hass';
+import { stateText } from '../../format/stateText';
+import { joinUnitText, parseNumber } from '../../format/value';
+import { EntityDetailModal } from '../EntityDetailModal';
+import {
+  ContextLine,
+  Hero,
+  StateWord,
+  Stats,
+  TrendSlot,
+  dayStats,
+  hasTrend,
+  minSpanFor,
+  readingOf,
+  useMicroFits,
+  usePaneSize,
+  usePaneValue,
+  useListsFigures,
+  type Stat,
+} from '../pane';
+import { WindDial, useWindDialSize } from './WindDial';
+import { compassPoint, windName } from './windMath';
 
 interface WindCompassTileProps {
   label?: string;
   icon?: ReactNode;
   speedEntityId: string;
   directionEntityId: string;
+  // The station's gust sensor, when it has one.
+  gustEntityId?: string;
 }
 
-function compassPoint(deg: number): string {
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  return dirs[Math.round(deg / 45) % 8];
-}
+const BUCKETS = 96;
+// Under this pane width there is no column for figures beside the dial.
+const SIDE_MIN = 320;
 
 export const WindCompassTile: FC<WindCompassTileProps> = ({
   label = 'Wind',
   icon,
   speedEntityId,
   directionEntityId,
+  gustEntityId,
 }) => {
-  const speed = useEntity(speedEntityId);
-  const dir = useEntity(directionEntityId);
-  const speedVal = speed ? parseFloat(speed.state) : NaN;
-  // No direction entity, or one that is unavailable, is "no bearing". It used
-  // to default to 0, which drew a confident arrow pointing north.
-  const dirVal = dir ? parseFloat(dir.state) : NaN;
-  const hasDir = Number.isFinite(dirVal);
-  const speedUnit = (speed?.attributes.unit_of_measurement as string | undefined) ?? 'mph';
-  const point = hasDir ? compassPoint(dirVal) : '---';
+  const display = useEntityDisplay(speedEntityId);
+  const env = useHassEnv();
+  const { cls, w } = usePaneSize();
+  const [open, setOpen] = useState(false);
+  const direction = useEntity(directionEntityId);
+  const gustEntity = useEntity(gustEntityId ?? '');
+  const reading = display.missing ? null : readingOf(display.entity, env);
+  const points = useHistoryPoints(reading ? speedEntityId : '', BUCKETS, DAY_MS);
+  const day = useHistorySummary(reading ? speedEntityId : '');
+  const beside = usePaneValue((box) => box.w >= SIDE_MIN);
+  // How many figures of 40px and their gaps stand beside the dial.
+  const cells = usePaneValue((box) => Math.floor((Math.min(168, box.h - 48) + 8) / 48));
+
+  // No direction sensor, one that is offline, or no wind to have a direction: no
+  // marker. It used to fall back to 0, a confident arrow from the north.
+  const bearing = parseNumber(direction?.state);
+  const from = bearing != null && reading && reading.value > 0 ? bearing : null;
+  const name = reading && windName(reading.value, reading.unit);
+  const gust = gustEntity && reading ? readingOf(gustEntity, env) : null;
+  const gustText = gust && reading ? reading.format(gust.value) : null;
+  // A 12 column strip lists all of that, so there the line is the word for it.
+  const listed = useListsFigures() && cls === 'W';
+  const facts = listed
+    ? ''
+    : [from == null ? null : `from ${compassPoint(from)}`, gustText && `gusts ${gustText}`]
+        .filter(Boolean)
+        .join(', ');
+  const line = facts ? facts.charAt(0).toUpperCase() + facts.slice(1) : (name ?? '');
+  // A dial is square and the pane is not: its figures stand beside it while there
+  // is a column for them. When there is not, the line that a short pane has under
+  // its hero goes under the dial.
+  const side = beside && (cls === 'M' || cls === 'T');
+  const foot = !beside && line !== '';
+  const size = useWindDialSize(foot ? 20 : 0);
+  // The width of a line is worked out by letter, and a W is as wide as two of the
+  // others: WSW alone was enough to be cut off.
+  const roomBeside = useMicroFits(reading?.text ?? '', reading?.unit, line.replace(/W/g, 'WW'));
+
+  if (display.missing) return <MissingTile label={label} icon={icon} state={display.missing} />;
+  const entity = display.entity;
+  const modal = open && (
+    <EntityDetailModal
+      entityId={speedEntityId}
+      title={label}
+      pill={reading ? joinUnitText(reading.text, reading.unit) : undefined}
+      onClose={() => setOpen(false)}
+    />
+  );
+  const frame = { entityId: speedEntityId, label, icon, onClick: () => setOpen(true) };
+  if (!reading) {
+    return (
+      <>
+        <BaseTile {...frame} primary={<StateWord text={stateText(entity).text} />} />
+        {modal}
+      </>
+    );
+  }
+
+  const { unit } = reading;
+  const [high, , average] = dayStats(day, reading, env.locale, false);
+  const stats: Stat[] = [
+    from == null ? null : { label: 'From', value: compassPoint(from), unit: `${Math.round(from)}\u00b0` },
+    gustText == null ? null : { label: 'Gusts', value: gustText, unit },
+    high ? { ...high, label: 'High, 24 h', unit } : null,
+    average && (cls === 'L' || cls === 'XL') ? { ...average, label: 'Average', unit } : null,
+  ].filter((s) => s != null);
+
+  const dial = <WindDial size={size} from={from} text={reading.text} shorter={reading.shorter} unit={unit} />;
+  const trend = hasTrend(points) && cls !== 'M' && (
+    <TrendSlot
+      points={points}
+      buckets={BUCKETS}
+      windowMs={DAY_MS}
+      format={reading.format}
+      minSpan={minSpanFor(unit, reading.value)}
+    />
+  );
 
   return (
-    <BaseTile label={label} icon={icon} pill={hasDir ? `${Math.round(dirVal)}°` : '--'}>
-      <div className="wind-tile">
-        <svg className="wind-tile__svg" viewBox="0 0 100 100" aria-hidden>
-          <circle cx="50" cy="50" r="40" className="wind-tile__ring" />
-          {['N', 'E', 'S', 'W'].map((d, i) => {
-            const a = (i * 90 - 90) * (Math.PI / 180);
-            const x = 50 + Math.cos(a) * 44;
-            const y = 50 + Math.sin(a) * 44;
-            return (
-              <text key={d} x={x} y={y + 3} textAnchor="middle" className="wind-tile__cardinal">
-                {d}
-              </text>
-            );
-          })}
-          {/* Bearing as a marker on the rim, pointing in from where the wind
-              comes from. The old center wedge ran underneath the speed
-              readout, so the main number was drawn on top of the arrow. The
-              marker stays between radius 30 and 38, clear of the text in the
-              middle and of the cardinal letters outside the ring. */}
-          {hasDir && (
-            <g transform={`rotate(${dirVal} 50 50)`}>
-              <path d="M 50,20 L 45,12 L 55,12 Z" className="wind-tile__marker" />
-            </g>
-          )}
-          <text x="50" y="53" textAnchor="middle" className="wind-tile__speed">
-            {Number.isFinite(speedVal) ? speedVal.toFixed(1) : 'n/a'}
-          </text>
-          {/* Unit as HA reports it: mph stays mph, m/s stays m/s. */}
-          <text x="50" y="62" textAnchor="middle" className="wind-tile__speed-unit">
-            {speedUnit}
-          </text>
-        </svg>
-        <div className="wind-tile__point">{point}</div>
-      </div>
-    </BaseTile>
+    <>
+      <BaseTile
+        {...frame}
+        // In a phone pane the word would cost the label half its room.
+        word={name && w !== 'narrow' && line !== name ? name : undefined}
+        visual={
+          side && stats.length > 0 ? (
+            <div className="wind-pane">
+              {dial}
+              <div className="wind-pane__stats">
+                <Stats items={stats.slice(0, cells)} as="cells" />
+              </div>
+            </div>
+          ) : foot ? (
+            <div className="wind-foot">
+              {dial}
+              <ContextLine>{line}</ContextLine>
+            </div>
+          ) : (
+            dial
+          )
+        }
+        primary={<Hero value={reading.text} shorter={reading.shorter} unit={unit} />}
+        context={line ? <ContextLine>{line}</ContextLine> : undefined}
+        micro={roomBeside ? <WindDial size={56} from={from} /> : undefined}
+        flex={trend || undefined}
+        attrs={
+          beside && !side && stats.length > 0 ? (
+            <Stats items={stats} as={cls === 'XL' ? 'rows' : 'cells'} />
+          ) : undefined
+        }
+      />
+      {modal}
+    </>
   );
 };

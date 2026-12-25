@@ -158,6 +158,17 @@ export function formatDate(date: DateInput | null | undefined, opts: DateOptions
   return dateFormatter(intlLanguage(opts.locale), options).format(d);
 }
 
+// "Thu", or "Thursday" and "T" when asked. The name of a day by itself, for the
+// head of a forecast column or a calendar week.
+export function formatWeekday(
+  date: DateInput | null | undefined,
+  opts: { locale?: FormatLocale; style?: 'short' | 'long' | 'narrow' } = {},
+): string {
+  const d = toDate(date);
+  if (!d) return '';
+  return dateFormatter(intlLanguage(opts.locale), { weekday: opts.style ?? 'short' }).format(d);
+}
+
 // Whole calendar days from `from` to `to` in local time: 0 the same day, 1
 // tomorrow, -1 yesterday. Counted on dates, not on elapsed hours, so 23:50 to
 // 00:10 is one day and a 23 or 25 hour day (daylight saving) is still one.

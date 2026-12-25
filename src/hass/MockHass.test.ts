@@ -154,13 +154,11 @@ describe('demo pool', () => {
     for (const e of events) expect(ms(e.end)).toBeGreaterThan(ms(e.start));
   });
 
-  it('dates the forecast on the next three days', () => {
+  it('dates the forecast on a week from today', () => {
     const forecast = get('weather.home').attributes.forecast as Array<{ datetime: string }>;
-    expect(forecast.map((f) => localDate(new Date(f.datetime)))).toEqual([
-      relDate(1),
-      relDate(2),
-      relDate(3),
-    ]);
+    expect(forecast.map((f) => localDate(new Date(f.datetime)))).toEqual(
+      Array.from({ length: 8 }, (_, ahead) => relDate(ahead)),
+    );
   });
 
   it('keeps recent results recent', () => {
@@ -289,6 +287,10 @@ describe('demo pool at a pinned time of day', () => {
       'Dentist',
       'Yard work',
       'Dinner with User 2',
+      'School closed',
+      'Furnace service',
+      'Piano lesson',
+      'Car inspection',
     ]);
     soonestFirst(p.events);
     newestFirst(p.feed);

@@ -26,16 +26,20 @@ export function findCutOrOverprinted(): string[] {
       const text = node.textContent!.trim();
       const parent = node.parentElement!;
       const style = getComputedStyle(parent);
-      // A decimal point is pulled in between its digits on purpose.
-      if (!text || /^[.,]$/.test(text) || parent.closest('.sr-only') || style.visibility === 'hidden')
+      // A decimal point or a colon is pulled in between its digits on purpose.
+      if (!text || /^[.,:]$/.test(text) || parent.closest('.sr-only') || style.visibility === 'hidden')
         continue;
       // Behind an ellipsis the text goes on where nobody sees it.
       const clip =
         style.textOverflow === 'ellipsis' ? parent.getBoundingClientRect() : { left: -1e6, right: 1e6 };
       const range = document.createRange();
       range.selectNodeContents(node);
-      // Line by line: the box around a wrapped sentence covers its neighbors.
+      // Line by line: one box around a text that runs on into the next column, or
+      // that wraps after a word, covers things it never touches. A line outside the
+      // pane is clipped and nobody sees it.
+      const pane = tile.getBoundingClientRect();
       for (const box of range.getClientRects()) {
+        if (box.left >= pane.right || box.top >= pane.bottom) continue;
         const middle = (box.top + box.bottom) / 2;
         const half = parseFloat(style.fontSize) * 0.36;
         const l = Math.max(box.left, clip.left);

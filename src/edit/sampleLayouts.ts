@@ -262,6 +262,10 @@ function entryPoints(): PaneSpec {
   });
 }
 
+// The gust sensor is set here and not in the registry: on a real station without one
+// the demo's gusts would show up next to a real wind.
+const windCompass = () => pane('WindCompassTile', 'M', { gustEntityId: 'sensor.wind_gust' });
+
 // Confirms before firing: moving a garage door is not a casual tap.
 function garageDoorButton(): PaneSpec {
   return pane('ButtonTile', 'S', {
@@ -386,7 +390,7 @@ export function smartHomeStarterLayout(): LayoutItem[] {
       stack(garageDoorButton(), pane('BarTile', 'S')),
     ]),
 
-    // Weather fits M with its full 3-day forecast, so it is not a hero here.
+    // Weather fits M with six days of forecast, so it is not a hero here.
     section('HOME', [
       pane('WeatherTile', 'M'),
       presence(),
@@ -448,7 +452,7 @@ export function homesteadOpsLayout(): LayoutItem[] {
     section('OPERATIONS', [
       pane('WeeklyDigestTile', 'L', { demo: true, label: 'Operations brief' }),
       pane('WeatherTile', 'M'),
-      pane('WindCompassTile', 'M'),
+      windCompass(),
     ]),
 
     // The hive gets its trend by stacking a sparkline under the vitals (the
@@ -503,7 +507,7 @@ export function showcaseLayout(): LayoutItem[] {
       [pane('WeatherTile', 'L'), presence(), pane('NotificationFeedTile', 'M')],
       [
         pane('SunMoonTile', 'M'),
-        pane('WindCompassTile', 'M'),
+        windCompass(),
         stack(
           outdoorTemp(),
           pane('ValueTile', 'S', {

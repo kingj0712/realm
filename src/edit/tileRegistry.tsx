@@ -111,7 +111,7 @@ export interface TileRegistryEntry extends TileMeta {
 //     in docs/design/pane-evaluation.md 7.10: the smallest class the type's
 //     default content fills without clipping today. Several are planned to
 //     change when the tile itself does (LightFan, Vehicle, Beehive,
-//     WeatherRadar, SpeedTest: see the table), so re-check that table before
+//     SpeedTest: see the table), so re-check that table before
 //     "fixing" one that looks too big or too small.
 //   - These were corrected after measuring in the browser (the table now lists
 //     the same values, with the reason):
@@ -580,10 +580,11 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'ClockTile',
     name: 'Clock',
     category: 'Info',
-    description: 'Current time and date.',
+    description: 'Time and date, the day from sunrise to sunset, and the month where there is room.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
-    defaultProps: { icon: 'mdiClock', showSeconds: false, hour12: false },
+    // No hour12: a new clock follows the dashboard's clock format.
+    defaultProps: { icon: 'mdiClock', showSeconds: false },
     schema: {
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
@@ -603,7 +604,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'WeatherTile',
     name: 'Weather',
     category: 'Info',
-    description: 'Current conditions + 3-day forecast.',
+    description: 'Current conditions and as many forecast days as the pane has room for.',
     defaultColSpan: SIZE.L.w,
     defaultRowSpan: SIZE.L.h,
     defaultProps: { entityId: 'weather.home', icon: 'mdiWeatherPartlyCloudy' },
@@ -624,7 +625,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'CameraTile',
     name: 'Camera',
     category: 'Info',
-    description: 'Camera snapshot with REC overlay and timestamp.',
+    description: 'Camera snapshot, never cropped, with its state and the time of the picture.',
     defaultColSpan: SIZE.XL.w,
     defaultRowSpan: SIZE.XL.h,
     defaultProps: { entityId: 'camera.front_porch', icon: 'mdiCamera' },
@@ -633,6 +634,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
       snapshotUrl: { kind: 'string', label: 'Snapshot URL', optional: true },
+      refreshSeconds: { kind: 'number', label: 'Refresh (s)', optional: true, hint: '10 when empty' },
       placeholderLabel: { kind: 'string', label: 'Placeholder label (when no image)', optional: true },
     },
     render: (p) => (
@@ -641,6 +643,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         label={p.label as string | undefined}
         icon={iconEl(p.icon)}
         snapshotUrl={p.snapshotUrl as string | undefined}
+        refreshSeconds={p.refreshSeconds as number | undefined}
         placeholderLabel={p.placeholderLabel as string | undefined}
       />
     ),
@@ -730,7 +733,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'WindCompassTile',
     name: 'Wind Compass',
     category: 'Visualization',
-    description: 'Compass rose with wind speed and direction.',
+    description: 'Compass with wind speed, direction and gusts.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: {
@@ -743,6 +746,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       icon: { kind: 'icon', label: 'Icon', optional: true },
       speedEntityId: { kind: 'entity', label: 'Speed entity' },
       directionEntityId: { kind: 'entity', label: 'Direction entity' },
+      gustEntityId: { kind: 'entity', label: 'Gust entity', optional: true },
     },
     render: (p) => (
       <WindCompassTile
@@ -750,6 +754,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
         icon={iconEl(p.icon)}
         speedEntityId={p.speedEntityId as string}
         directionEntityId={p.directionEntityId as string}
+        gustEntityId={p.gustEntityId as string | undefined}
       />
     ),
   },
@@ -757,7 +762,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'SunMoonTile',
     name: 'Sun & Moon',
     category: 'Visualization',
-    description: 'Sunrise/sunset arc and moon phase glyph.',
+    description: 'The sun on its way over the horizon, daylight left, and the moon phase.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
     defaultProps: { icon: 'mdiWeatherSunny', sunEntityId: 'sun.sun', moonEntityId: 'sensor.moon_phase' },
@@ -1012,15 +1017,15 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'CalendarTile',
     name: 'Calendar',
     category: 'Info',
-    description: 'Upcoming events from a calendar entity.',
+    description: 'The next event, and the ones after it grouped by day.',
     defaultColSpan: SIZE.M.w,
     defaultRowSpan: SIZE.M.h,
-    defaultProps: { entityId: 'calendar.home', icon: 'mdiCalendarMonth', max: 4 },
+    defaultProps: { entityId: 'calendar.home', icon: 'mdiCalendarMonth' },
     schema: {
       entityId: { kind: 'entity', label: 'Calendar entity', domains: ['calendar'] },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
-      max: { kind: 'number', label: 'Max events', optional: true },
+      max: { kind: 'number', label: 'Max events', optional: true, hint: 'Leave empty to fill the pane' },
     },
     render: (p) => (
       <CalendarTile
@@ -1133,7 +1138,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'TrashScheduleTile',
     name: 'Trash Schedule',
     category: 'Homestead',
-    description: 'Countdown to next trash pickup with type pill.',
+    description: 'Days until the next pickup, and which bin.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.trash_pickup', icon: 'mdiTrashCan' },
@@ -1175,7 +1180,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'MailboxTile',
     name: 'Mailbox',
     category: 'Homestead',
-    description: 'Package and mail counts with last delivery time.',
+    description: 'Packages and letters waiting, and the deliveries of the week.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.mailbox', icon: 'mdiMailbox' },
@@ -1594,7 +1599,7 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     type: 'CountdownTile',
     name: 'Countdown',
     category: 'Info',
-    description: 'D / H / M / S countdown to a target date/time with optional repeat.',
+    description: 'Days, or hours and minutes, until a date, with optional repeat.',
     defaultColSpan: SIZE.S.w,
     defaultRowSpan: SIZE.S.h,
     defaultProps: { entityId: 'sensor.vacation_countdown', icon: 'mdiTimerOutline' },
@@ -1602,7 +1607,12 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
       entityId: { kind: 'entity', label: 'Entity', optional: true },
       label: { kind: 'string', label: 'Label', optional: true },
       icon: { kind: 'icon', label: 'Icon', optional: true },
-      targetIso: { kind: 'string', label: 'Target ISO', optional: true, hint: '2026-06-06T00:00:00' },
+      targetIso: {
+        kind: 'string',
+        label: 'Target ISO',
+        optional: true,
+        hint: '2026-06-06, or with a time 2026-06-06T15:00:00',
+      },
       repeat: {
         kind: 'select',
         label: 'Repeat',
@@ -1625,9 +1635,9 @@ export const TILE_REGISTRY: TileRegistryEntry[] = [
     name: 'Weather Radar',
     category: 'Visualization',
     description:
-      'Iframe slot for an external weather radar (windy.com, RainViewer, NOAA, etc.). Empty by default — paste your embed URL in the inspector.',
-    defaultColSpan: SIZE.M.w,
-    defaultRowSpan: SIZE.M.h,
+      'A radar map from another site (Windy, RainViewer, NOAA). Paste its embed link in the inspector.',
+    defaultColSpan: SIZE.XL.w,
+    defaultRowSpan: SIZE.XL.h,
     defaultProps: {
       label: 'Radar',
       icon: 'mdiWeatherPouring',

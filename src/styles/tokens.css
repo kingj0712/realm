@@ -133,6 +133,10 @@
   --series-grid: #0ea5e9;
   --series-solar: #f59e0b;
   --series-sun: #f59e0b; /* sun glyph and sun arc */
+  /* Daylight as an area (the clock's day bar): twilight and full day. A tint,
+     like every broad area, and named for the sun because nothing is wrong. */
+  --series-sun-bg: rgba(245, 158, 11, 0.12);
+  --series-sun-bg-strong: rgba(245, 158, 11, 0.24);
   --series-light: #f59e0b;
   --series-battery: #22c55e;
   --series-home: #22d3ee; /* tolerated exception inside Energy and Sankey only */
@@ -319,6 +323,18 @@
      so the bars of all rows and the axis under them start and end on one line. */
   --row-name-w: calc(112px * var(--canvas-scale));
   --row-aside-w: calc(48px * var(--canvas-scale));
+  --sheet-w: calc(
+    224px * var(--canvas-scale)
+  ); /* a month beside the clock: seven 32px days. Mirrored in clockFit.ts */
+  --sheet-max: calc(
+    448px * var(--canvas-scale)
+  ); /* the widest a calendar sheet gets before its days fall apart */
+  --agenda-day-w: calc(76px * var(--canvas-scale)); /* "TOMORROW" in label capitals */
+  --agenda-time-w: calc(68px * var(--canvas-scale)); /* "12:00 PM" as a timestamp */
+  --digest-col-min: calc(272px * var(--canvas-scale)); /* a column of prose, about 45 characters */
+  --forecast-row: calc(
+    28px * var(--canvas-scale)
+  ); /* a forecast day lying down: a 20px sky and air above and below */
 
   /* Stacks inside the body. The ladder has four rungs and nothing in between:
      pair 0, tight 4, row 8, group 16. */

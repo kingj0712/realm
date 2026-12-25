@@ -51,6 +51,7 @@ import {
   mdiWaterPump,
   mdiWeatherPartlyCloudy,
   mdiWeatherPouring,
+  mdiViewDashboard,
   mdiWeatherSunny,
   mdiWifi,
   mdiWindowOpen,
@@ -112,6 +113,7 @@ import {
   SankeyTile,
   CountdownTile,
   WeatherRadarTile,
+  WeeklyDigestTile,
   ApplianceTile,
   HomelabTile,
 } from '../components/tiles';
@@ -278,21 +280,21 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">CountdownTile (NEW)</h2>
+      <h2 className="demo-section__title">CountdownTile · TrashScheduleTile</h2>
       <p className="demo-section__note">
-        D/H/M/S countdown to a target. Optional repeat (daily/weekly/monthly/yearly).
+        Days until a date, then today, tomorrow and hours. Optional repeat (daily/weekly/monthly/yearly).
       </p>
-      <DemoGrid>
+      <DemoGrid size="M">
         <CountdownTile entityId="sensor.vacation_countdown" icon={<Icon path={mdiTimerOutline} />} />
+        <CountdownTile targetIso="2020-06-21" repeat="yearly" label="Midsummer" />
+        <TrashScheduleTile entityId="sensor.trash_pickup" icon={<Icon path={mdiTrashCan} />} />
       </DemoGrid>
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">WeatherRadarTile (NEW)</h2>
-      <p className="demo-section__note">
-        Iframe slot for windy.com / rainviewer / etc. Animated radar placeholder when no URL set.
-      </p>
-      <DemoGrid className="--multi">
+      <h2 className="demo-section__title">WeatherRadarTile</h2>
+      <p className="demo-section__note">A frame for a radar map from Windy, RainViewer and the like.</p>
+      <DemoGrid size="M">
         <WeatherRadarTile icon={<Icon path={mdiWeatherPouring} />} />
       </DemoGrid>
     </section>
@@ -333,9 +335,17 @@ export const ComponentsDemo: FC = () => (
     {/* === Round-4 tiles (the prior 20) === */}
 
     <section className="demo-section">
-      <h2 className="demo-section__title">CalendarTile · TodoListTile · NotificationFeedTile</h2>
-      <DemoGrid>
+      <h2 className="demo-section__title">CalendarTile · MailboxTile</h2>
+      <DemoGrid size="M">
         <CalendarTile entityId="calendar.home" icon={<Icon path={mdiCalendarMonth} />} />
+        <MailboxTile entityId="sensor.mailbox" icon={<Icon path={mdiMailbox} />} />
+        <MailboxTile entityId="sensor.mailbox_barn" icon={<Icon path={mdiMailbox} />} />
+      </DemoGrid>
+    </section>
+
+    <section className="demo-section">
+      <h2 className="demo-section__title">TodoListTile · NotificationFeedTile</h2>
+      <DemoGrid>
         <TodoListTile entityId="todo.house_chores" icon={<Icon path={mdiCheckboxMultipleMarked} />} />
         <NotificationFeedTile entityId="sensor.notifications" icon={<Icon path={mdiBell} />} />
       </DemoGrid>
@@ -365,10 +375,11 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">WindCompassTile · SunMoonTile</h2>
-      <DemoGrid>
+      <DemoGrid size="M">
         <WindCompassTile
           speedEntityId="sensor.wind_speed"
           directionEntityId="sensor.wind_direction"
+          gustEntityId="sensor.wind_gust"
           icon={<Icon path={mdiCompass} />}
         />
         <SunMoonTile
@@ -412,9 +423,7 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">
-        VacuumTile · BeehiveTile · IrrigationTile · TrashScheduleTile · GeneratorTile · MailboxTile
-      </h2>
+      <h2 className="demo-section__title">VacuumTile · BeehiveTile · IrrigationTile · GeneratorTile</h2>
       <DemoGrid>
         <VacuumTile entityId="vacuum.living_room" icon={<Icon path={mdiRobotVacuum} />} />
         <BeehiveTile
@@ -432,9 +441,7 @@ export const ComponentsDemo: FC = () => (
             { entityId: 'switch.irrigation_zone_4', label: 'ORCHARD' },
           ]}
         />
-        <TrashScheduleTile entityId="sensor.trash_pickup" icon={<Icon path={mdiTrashCan} />} />
         <GeneratorTile entityId="sensor.generator" icon={<Icon path={mdiEngine} />} />
-        <MailboxTile entityId="sensor.mailbox" icon={<Icon path={mdiMailbox} />} />
       </DemoGrid>
     </section>
 
@@ -475,10 +482,11 @@ export const ComponentsDemo: FC = () => (
     </section>
 
     <section className="demo-section">
-      <h2 className="demo-section__title">WeatherTile</h2>
-      <p className="demo-section__note">Current conditions + 3-day forecast strip.</p>
-      <DemoGrid className="--weather">
+      <h2 className="demo-section__title">WeatherTile · WeeklyDigestTile</h2>
+      <p className="demo-section__note">Now, and as many days as the pane has room for.</p>
+      <DemoGrid size="L" className="demo-grid--wide">
         <WeatherTile entityId="weather.home" icon={<Icon path={mdiWeatherPartlyCloudy} />} />
+        <WeeklyDigestTile icon={<Icon path={mdiViewDashboard} />} demo />
       </DemoGrid>
     </section>
 
@@ -508,12 +516,12 @@ export const ComponentsDemo: FC = () => (
     <section className="demo-section">
       <h2 className="demo-section__title">CameraTile</h2>
       <p className="demo-section__note">
-        Placeholder viewport with REC overlay and live timestamp. Real wiring: pass entity_picture as
-        snapshotUrl.
+        The picture is the pane. It comes from entity_picture, or from snapshotUrl.
       </p>
-      <DemoGrid className="--camera">
+      <DemoGrid size="M">
         <CameraTile entityId="camera.front_porch" icon={<Icon path={mdiCamera} />} />
         <CameraTile entityId="camera.backyard" icon={<Icon path={mdiCamera} />} />
+        <CameraTile entityId="camera.driveway" icon={<Icon path={mdiCamera} />} />
       </DemoGrid>
     </section>
 
@@ -620,9 +628,9 @@ export const ComponentsDemo: FC = () => (
 
     <section className="demo-section">
       <h2 className="demo-section__title">ClockTile</h2>
-      <DemoGrid>
+      <DemoGrid size="M">
         <ClockTile icon={<Icon path={mdiClock} />} />
-        <ClockTile icon={<Icon path={mdiClock} />} showSeconds hour12 label="LOCAL TIME" />
+        <ClockTile icon={<Icon path={mdiClock} />} showSeconds hour12 label="Local time" />
       </DemoGrid>
     </section>
 

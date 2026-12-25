@@ -1,7 +1,25 @@
 import { useEffect, useState, type FC, type ReactNode } from 'react';
+import { mdiVideoOffOutline } from '@mdi/js';
 import { BaseTile, type TileStatus } from './BaseTile';
-import { useEntity } from '../../hass';
+import { MissingTile } from './MissingTile';
+import { useEntityDisplay, useHassEnv } from '../../hass';
+import { stateText } from '../../format/stateText';
+import { formatClock } from '../../format/time';
+import type { HassEntity } from '../../types';
 import { EntityDetailModal } from '../EntityDetailModal';
+import { Icon } from '../Icon';
+import {
+  ContextLine,
+  StateWord,
+  Stats,
+  attrText,
+  useHeld,
+  usePaneSize,
+  usePaneValue,
+  useStateWindow,
+  type Stat,
+} from '../pane';
+import { cameraFit, type CameraFit } from './cameraFit';
 
 interface CameraTileProps {
   entityId: string;
@@ -14,10 +32,94 @@ interface CameraTileProps {
   // Polling interval in seconds for refreshing the snapshot via cache-bust.
   // Set to 0 to disable polling (still loads once).
   refreshSeconds?: number;
-  // Optional override for the empty-state text. The Showcase layout sets this
-  // to short feed names ("DRIVEWAY FEED" / "GARAGE FEED") so the placeholder
-  // reads as an intentional demo rather than a broken camera.
+  // What to say where the picture would be, and it marks the pane as a demo. The
+  // templates set it, so an empty frame reads as a sample and not as a broken
+  // camera.
   placeholderLabel?: string;
+}
+
+const HD = 16 / 9;
+const LIVE = new Set(['recording', 'streaming']);
+// Every word the pane can show, so it does not change size when the state does,
+// and the short ones for the column beside a small picture.
+const WORDS = ['Recording', 'Streaming', 'Idle'];
+const SHORT: Record<string, string> = { recording: 'Rec', streaming: 'Live' };
+// The mark in front of the word.
+const DOT_PX = 16;
+
+// The picture and when it came. The time is the picture's own, not a clock that
+// ticks over a frame from an hour ago.
+interface Frame {
+  url: string | null;
+  failed: boolean;
+  at: number | null;
+  aspect: number;
+  onLoad: (img: HTMLImageElement) => void;
+  onError: () => void;
+}
+
+function useFrame(base: string | undefined, refreshSeconds: number): Frame {
+  const [turn, setTurn] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [at, setAt] = useState<number | null>(null);
+  const [aspect, setAspect] = useState(HD);
+  // A new key in the address makes the browser ask again. A data: picture has no
+  // server to ask.
+  const polls = Boolean(base) && !base!.startsWith('data:');
+  useEffect(() => {
+    if (!polls || !(refreshSeconds > 0)) return;
+    const t = setInterval(() => setTurn((k) => k + 1), refreshSeconds * 1000);
+    return () => clearInterval(t);
+  }, [polls, refreshSeconds]);
+  return {
+    url: !base ? null : polls ? `${base}${base.includes('?') ? '&' : '?'}r=${turn}` : base,
+    failed,
+    at,
+    aspect,
+    onLoad: (img) => {
+      setFailed(false);
+      setAt(Date.now());
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) setAspect(img.naturalWidth / img.naturalHeight);
+    },
+    onError: () => setFailed(true),
+  };
+}
+
+const Picture: FC<{ frame: Frame; name: string; empty: string; style?: React.CSSProperties }> = ({
+  frame,
+  name,
+  empty,
+  style,
+}) => (
+  <div className="camera__picture" style={style}>
+    {frame.url && (
+      <img
+        // Kept in the page while it fails: the next refresh is its chance to come
+        // back.
+        className={frame.failed ? 'is-failed' : undefined}
+        src={frame.url}
+        alt={name}
+        onLoad={(e) => frame.onLoad(e.currentTarget)}
+        onError={frame.onError}
+      />
+    )}
+    {(!frame.url || frame.failed) && (
+      <div className="camera__empty">
+        <Icon path={mdiVideoOffOutline} size={24} />
+        <span>{empty}</span>
+      </div>
+    )}
+  </div>
+);
+
+function cameraStats(entity: HassEntity, taken: string): Stat[] {
+  const motion = entity.attributes.motion_detected;
+  const model = [attrText(entity, 'brand'), attrText(entity, 'model_name')].filter(Boolean).join(' ');
+  return [
+    typeof motion === 'boolean' ? { label: 'Motion', value: motion ? 'Detected' : 'Clear' } : null,
+    taken ? { label: 'Picture', value: taken } : null,
+    model ? { label: 'Camera', value: model } : null,
+  ].filter((s) => s != null);
 }
 
 export const CameraTile: FC<CameraTileProps> = ({
@@ -28,125 +130,112 @@ export const CameraTile: FC<CameraTileProps> = ({
   refreshSeconds = 10,
   placeholderLabel,
 }) => {
-  const entity = useEntity(entityId);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
-  const [time, setTime] = useState(() => new Date());
-  const [refreshKey, setRefreshKey] = useState(0);
+  const display = useEntityDisplay(entityId);
+  const { locale } = useHassEnv();
+  const { cls, w } = usePaneSize();
   const [open, setOpen] = useState(false);
+  const segments = useStateWindow(display.missing ? '' : entityId, 1);
+  const { line } = useHeld(display.entity, segments, locale);
+  const picture = display.missing
+    ? undefined
+    : (snapshotUrl ?? (display.entity.attributes.entity_picture as string | null | undefined) ?? undefined);
+  const frame = useFrame(picture || undefined, refreshSeconds);
+  const aspect = frame.aspect;
+  const fit = usePaneValue((box) => {
+    const f = cameraFit(box, aspect);
+    return `${f.mode}|${f.w}|${f.h}|${f.left}`;
+  });
 
-  // Live timestamp overlay updates each second.
-  useEffect(() => {
-    const t = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  // Snapshot poller — bumps a cache-bust key so <img> re-fetches. In the modal
-  // we also want fresher frames, so the same key drives both views.
-  useEffect(() => {
-    if (!refreshSeconds || refreshSeconds <= 0) return;
-    const t = setInterval(() => setRefreshKey((k) => k + 1), refreshSeconds * 1000);
-    return () => clearInterval(t);
-  }, [refreshSeconds]);
-
-  if (!entity) {
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  if (display.missing) {
     return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div className="camera-tile">n/a</div>
-      </BaseTile>
+      <MissingTile
+        label={friendly}
+        icon={icon}
+        state={display.missing}
+        ghost={cls === 'S' ? 'value' : 'frame'}
+      />
     );
   }
+  const entity = display.entity;
 
+  const [mode, pw, ph, left] = fit.split('|') as [CameraFit['mode'], ...string[]];
+  const live = LIVE.has(entity.state);
   // Recording is what a camera is for. It is activity, not an alarm.
-  const status: TileStatus = entity.state === 'recording' || entity.state === 'streaming' ? 'info' : 'idle';
-  const pill = entity.state.toUpperCase();
-  const timeStr = time.toLocaleTimeString('en-US', { hour12: false });
-  const baseUrl = snapshotUrl ?? (entity.attributes.entity_picture as string | undefined);
-  const url = baseUrl ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}r=${refreshKey}` : null;
-  const brand = entity.attributes.brand as string | undefined;
-  const model = entity.attributes.model_name as string | undefined;
-  const motionDetected = entity.attributes.motion_detected as boolean | undefined;
+  const status: TileStatus = live ? 'info' : 'idle';
+  const state = stateText(entity).text;
+  const taken = frame.at && !frame.failed ? formatClock(frame.at, { locale }) : '';
+  const demo = Boolean(placeholderLabel) && (!picture || picture.startsWith('data:'));
+  // The name is in the header already.
+  const empty =
+    placeholderLabel && placeholderLabel.toLowerCase() !== friendly.toLowerCase()
+      ? placeholderLabel
+      : 'No picture';
+  const stats = cameraStats(entity, taken);
+  // The state is the pane's word where there is a place for one, and a small mark
+  // in the header where the picture has all of it.
+  const words = mode === 'beside' || Number(left) >= 72;
+  const lineOnly = mode === 'under' && !words && Number(left) > 0;
+  // Under a picture the picture is the hero, and the word keeps to its small size.
+  const word =
+    mode === 'beside' ? (
+      <StateWord
+        text={state}
+        words={WORDS}
+        short={{ text: SHORT[entity.state] ?? state, words: Object.values(SHORT) }}
+        active={live}
+        lead={Number(pw) + DOT_PX}
+      />
+    ) : (
+      <span className={`hero-word${live ? ' is-active' : ''}`}>{state}</span>
+    );
+  const rows = mode === 'under' ? Math.floor((Number(left) - 88) / 20) : cls === 'L' || cls === 'XL' ? 3 : 0;
 
   return (
     <>
-      <BaseTile label={friendly} status={status} icon={icon} pill={pill} onClick={() => setOpen(true)}>
-        <div className="camera-tile">
-          <div className="camera-tile__viewport">
-            {url ? (
-              <img className="camera-tile__img" src={url} alt={friendly} />
-            ) : (
-              <div className="camera-tile__placeholder camera-tile__placeholder--demo">
-                <div className="camera-tile__placeholder-pattern" aria-hidden />
-                <div className="camera-tile__placeholder-label">{placeholderLabel ?? 'NO SIGNAL'}</div>
-                {placeholderLabel && <div className="camera-tile__placeholder-tag">DEMO</div>}
+      <BaseTile
+        label={friendly}
+        status={status}
+        icon={icon}
+        meta={mode === 'beside' ? undefined : taken || undefined}
+        word={live && !words && !lineOnly && w !== 'narrow' ? state : undefined}
+        tag={demo && !(mode === 'beside' && cls === 'S') ? 'Demo' : undefined}
+        onClick={() => setOpen(true)}
+      >
+        <div className={`camera camera--${mode}${live ? ' is-live' : ''}`}>
+          <Picture
+            frame={frame}
+            name={friendly}
+            empty={empty}
+            style={{ width: Number(pw), height: Number(ph) }}
+          />
+          {words && (
+            <div className="camera__info">
+              <div className="tile__primary">{word}</div>
+              <div className="tile__context">
+                <ContextLine>{line}</ContextLine>
               </div>
-            )}
-            {/* Corner brackets */}
-            <span className="camera-tile__corner camera-tile__corner--tl" />
-            <span className="camera-tile__corner camera-tile__corner--tr" />
-            <span className="camera-tile__corner camera-tile__corner--bl" />
-            <span className="camera-tile__corner camera-tile__corner--br" />
-            {/* Overlay */}
-            <div className="camera-tile__overlay">
-              {entity.state === 'recording' && (
-                <span className="camera-tile__rec">
-                  <span className="camera-tile__rec-dot" />
-                  REC
-                </span>
-              )}
-              <span className="camera-tile__time">{timeStr}</span>
+              {rows > 0 && stats.length > 0 && <Stats items={stats.slice(0, rows)} as="rows" />}
             </div>
-          </div>
+          )}
+          {lineOnly && (
+            <div className="camera__info">
+              <ContextLine>{`${state} ${line.charAt(0).toLowerCase()}${line.slice(1)}`}</ContextLine>
+            </div>
+          )}
         </div>
       </BaseTile>
       {open && (
-        <EntityDetailModal entityId={entityId} title={friendly} pill={pill} onClose={() => setOpen(false)}>
+        <EntityDetailModal entityId={entityId} title={friendly} pill={state} onClose={() => setOpen(false)}>
           <div className="camera-detail">
-            <div className="camera-detail__viewport">
-              {url ? (
-                <img className="camera-detail__img" src={url} alt={friendly} />
-              ) : (
-                <div className="camera-detail__placeholder">NO SIGNAL</div>
-              )}
-              <div className="camera-detail__overlay">
-                {entity.state === 'recording' && (
-                  <span className="camera-tile__rec">
-                    <span className="camera-tile__rec-dot" />
-                    REC
-                  </span>
-                )}
-                <span className="camera-tile__time">{timeStr}</span>
-              </div>
-            </div>
-            <div className="camera-detail__meta">
-              <div className="camera-detail__meta-row">
-                <span className="camera-detail__meta-label">STATE</span>
-                <span className="camera-detail__meta-value">{entity.state}</span>
-              </div>
-              {brand && (
-                <div className="camera-detail__meta-row">
-                  <span className="camera-detail__meta-label">BRAND</span>
-                  <span className="camera-detail__meta-value">{brand}</span>
-                </div>
-              )}
-              {model && (
-                <div className="camera-detail__meta-row">
-                  <span className="camera-detail__meta-label">MODEL</span>
-                  <span className="camera-detail__meta-value">{model}</span>
-                </div>
-              )}
-              {motionDetected != null && (
-                <div className="camera-detail__meta-row">
-                  <span className="camera-detail__meta-label">MOTION</span>
-                  <span className="camera-detail__meta-value">{motionDetected ? 'DETECTED' : 'CLEAR'}</span>
-                </div>
-              )}
-              <div className="camera-detail__meta-row">
-                <span className="camera-detail__meta-label">REFRESH</span>
-                <span className="camera-detail__meta-value">
-                  {refreshSeconds ? `${refreshSeconds}s` : 'manual'}
-                </span>
-              </div>
-            </div>
+            <Picture frame={frame} name={friendly} empty={empty} />
+            <Stats
+              items={[
+                ...stats,
+                { label: 'Refresh', value: refreshSeconds > 0 ? `Every ${refreshSeconds} s` : 'By hand' },
+              ]}
+              as="cells"
+            />
           </div>
         </EntityDetailModal>
       )}

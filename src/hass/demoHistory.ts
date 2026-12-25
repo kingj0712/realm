@@ -45,6 +45,9 @@ const DEMO_BUSY = /_cpu$/;
 const DEMO_FULL = 92;
 const DEMO_REFILL_AT = 21;
 
+// Boxes that fill up around lunch and are emptied before dinner.
+const DEMO_MAILBOXES = new Set(['sensor.mailbox', 'sensor.mailbox_barn']);
+
 // States that flip back and forth in a demo timeline.
 const DEMO_OPPOSITE: Record<string, string> = {
   on: 'off',
@@ -147,6 +150,29 @@ function startTrack(entity: HassEntity, now: number): Track {
   const points: RawPoint[] = [{ t, s: entity.state }];
 
   const current = parseNumericState(entity.state);
+  if (current != null && DEMO_MAILBOXES.has(entity.entity_id)) {
+    // A count, not a level: something came around lunch, somebody took it in
+    // before dinner, and on some days nothing came. Built from the clock and not
+    // from the state's age, so it reads as a mailman's week.
+    let full = current > 0;
+    return {
+      points,
+      older: () => {
+        const d = new Date(t);
+        if (full) {
+          // What came before this delivery: an empty box since last evening.
+          d.setDate(d.getDate() - (random() < 0.25 ? 2 : 1));
+          d.setHours(17, 10 + Math.floor(random() * 45), 0, 0);
+        } else {
+          d.setHours(13, 5 + Math.floor(random() * 50), 0, 0);
+          if (d.getTime() >= t) d.setDate(d.getDate() - 1);
+        }
+        t = d.getTime();
+        full = !full;
+        return { t, s: full ? String(1 + Math.floor(random() * 3)) : '0' };
+      },
+    };
+  }
   if (current != null) {
     // Mean-reverting walk: each older sample steps randomly and is pulled
     // back toward the current value. The newest generated sample is one

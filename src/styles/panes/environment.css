@@ -1,2 +1,1011 @@
 /* Weather, sky, time, cameras, calendar and the other glance panes.
    Loaded after pane.css. Shared pieces belong there, not here. */
+
+/* ---- beside the hero: the sky after 54 degrees, the bin after 2 days -------- */
+
+/* The mark and the words both stand on the hero's baseline, an eighth of its line
+   box above the bottom of the row. */
+.hero-note {
+  display: inline-flex;
+  align-items: baseline;
+  align-self: stretch;
+  min-width: 0;
+  margin-left: var(--space-4);
+  color: var(--on-surface-variant);
+}
+.hero-note__icon {
+  align-self: flex-end;
+  flex: none;
+  display: inline-flex;
+  margin-bottom: calc(var(--hero-step) * 0.125 - 2px);
+}
+.hero-note__text {
+  align-self: flex-end;
+  margin-left: var(--space-2);
+  font: var(--weight-label) var(--fs-body) / 1 var(--font-display);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding-bottom: calc(var(--hero-step) * 0.125 - 1px);
+}
+.pane[data-pane-h='tall'] .hero-note__text {
+  font-size: var(--fs-title);
+}
+
+/* ---- sky glyphs ------------------------------------------------------------- */
+
+.sky-glyph {
+  display: block;
+  flex: none;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sky-glyph :is(path, line, circle) {
+  vector-effect: non-scaling-stroke;
+}
+.sky-glyph mask * {
+  vector-effect: none;
+}
+.sky-glyph__sun {
+  stroke: var(--series-sun);
+}
+.sky-glyph__bolt {
+  stroke: var(--series-light);
+}
+.sky-glyph__water {
+  stroke: var(--series-1);
+}
+.sky-glyph .sky-glyph__dot {
+  stroke-width: 3px;
+}
+
+/* ---- forecast ---------------------------------------------------------------- */
+
+.forecast {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  color: var(--on-surface-variant);
+}
+.forecast__item {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.forecast__day {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+.forecast__hi,
+.forecast__lo {
+  font: var(--type-value-sm);
+  white-space: nowrap;
+}
+.forecast__hi {
+  color: var(--on-surface);
+}
+.forecast__lo {
+  color: var(--on-surface-muted);
+}
+.forecast__rain {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  height: var(--lh-16);
+  font: var(--type-meta);
+  color: var(--on-surface-variant);
+}
+.forecast__rain svg {
+  color: var(--series-1);
+}
+.forecast__bar {
+  background: var(--series-1);
+  border-radius: var(--radius-sm);
+}
+
+/* A name, a sky and two numbers. */
+.forecast--plain .sky-glyph {
+  margin: var(--space-1) 0 var(--space-half);
+}
+.forecast__temps {
+  display: flex;
+  gap: var(--space-1h);
+}
+.is-stacked .forecast__temps {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+/* XL keeps the two columns of L for a forecast, an agenda and a calendar sheet: the
+   figures under the hero, and the block as tall as the pane. Stacked, the bars were
+   28px high and the lists ran 600px wide under an empty corner. */
+.pane[data-pane='XL'] .tile__body--slots.has-flex:has(> .tile__flex > :is(.forecast, .agenda, .week-grid)) {
+  grid-template-columns: minmax(var(--lead-min), auto) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead flex' 'attrs flex' 'foot foot';
+  column-gap: var(--col-gap-split);
+}
+.pane[data-pane='XL'] .has-flex > .tile__flex:has(> :is(.forecast, .agenda, .week-grid)) {
+  margin-top: 0;
+}
+
+/* The same with the span of the day under it. 104px without the bar: 16 name, 4,
+   28 sky, 16 rain, and the two numbers. Forecast.tsx counts on these. */
+.forecast--bars .sky-glyph {
+  margin-top: var(--space-1);
+}
+.forecast__span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.forecast--bars .forecast__bar {
+  width: var(--space-1h);
+}
+
+/* Lying down: a day per line. */
+.forecast--rows {
+  flex-direction: column;
+}
+.forecast--rows .forecast__item {
+  flex: 0 0 var(--forecast-row);
+  flex-direction: row;
+  gap: var(--space-2);
+}
+.forecast--rows .forecast__day {
+  flex: none;
+  width: var(--day-name-w);
+}
+.forecast--rows .forecast__rain {
+  flex: none;
+  width: 44px;
+}
+.forecast--rows :is(.forecast__hi, .forecast__lo) {
+  flex: none;
+  width: 4ch;
+  text-align: right;
+}
+.forecast__track {
+  position: relative;
+  flex: 1;
+  height: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+}
+.forecast--rows .forecast__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+/* The full forecast, in the sheet the pane opens. */
+.weather-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.weather-detail__now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--on-surface-variant);
+}
+.weather-detail__now .hero {
+  --unit-size: var(--unit-tall);
+}
+.weather-detail__cond {
+  font: var(--type-display);
+  color: var(--on-surface);
+}
+.weather-detail__days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  background: var(--bg-well);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+}
+.weather-detail__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.weather-detail__day .sky-glyph {
+  margin: var(--space-2) 0 var(--space-1);
+}
+.weather-detail__dow {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+}
+.weather-detail__date,
+.weather-detail__sky {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+.weather-detail__temps {
+  font: var(--type-value-sm);
+  color: var(--on-surface-muted);
+}
+.weather-detail__temps b {
+  font-weight: var(--weight-value);
+  color: var(--on-surface);
+}
+
+/* ---- a length of time as the hero: 2 h 37 min -------------------------------- */
+
+.span-hero .hero__num {
+  overflow: visible;
+}
+.span-hero .unit {
+  margin-right: 0.4em;
+}
+.span-text .unit {
+  margin-right: var(--space-1);
+}
+:is(.span-hero, .span-text) .unit:last-child {
+  margin-right: 0;
+}
+
+/* ---- sun and moon ------------------------------------------------------------- */
+
+.sun-arch {
+  display: block;
+  overflow: visible;
+}
+.sun-arch__way,
+.sun-arch__done {
+  fill: none;
+  stroke: var(--on-surface-dim);
+  stroke-width: 2px;
+}
+.sun-arch__done {
+  stroke: var(--series-sun);
+}
+/* A disc with a keyline, so it stands on the line and not in it. */
+.sun-arch__sun {
+  fill: var(--series-sun);
+  stroke: var(--bg-pane);
+  stroke-width: 3px;
+}
+.sun-arch__horizon {
+  fill: var(--line-required);
+}
+.sun-arch__hour {
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+}
+.tile__micro > .sun-arch {
+  margin-left: auto;
+}
+.tile__visual:has(> .sky) {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.sky {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-group);
+  width: 100%;
+}
+.sky--split {
+  flex-direction: row;
+  gap: 0;
+  height: 100%;
+}
+.sky__main {
+  position: relative;
+  flex: none;
+}
+/* The number stands on the horizon, inside the arc. */
+.sky__center {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: var(--space-2);
+}
+.sky__caption {
+  margin-top: var(--space-half);
+  font: var(--type-context);
+  color: var(--on-surface-variant);
+}
+.sky__feet {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-2);
+}
+.sky__foot {
+  display: flex;
+  flex-direction: column;
+}
+.sky__foot:last-child {
+  text-align: right;
+}
+.sky__label {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.sky__foot:last-child .sky__label {
+  margin-right: calc(-1 * var(--track-caps));
+}
+.sky__time {
+  font: var(--type-value-sm);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+.sky__moon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-context);
+  color: var(--on-surface-variant);
+}
+.sky__moon--big {
+  gap: var(--space-4);
+}
+.sky__phase {
+  font: var(--type-display);
+  color: var(--on-surface);
+}
+/* Beside the arc: the moon, and the other times of the day. */
+.sky__side {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-4);
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--line-divider);
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-group);
+}
+
+.moon-glyph {
+  display: block;
+  flex: none;
+}
+.moon-glyph__disc {
+  fill: var(--ink-track);
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.moon-glyph__lit {
+  fill: var(--on-surface);
+}
+.moon-glyph__seas {
+  fill: var(--bg-pane);
+  opacity: 0.14;
+}
+
+/* ---- the day as a bar, midnight to midnight ------------------------------------ */
+
+.day-bar {
+  flex: none;
+}
+.day-bar__names,
+.day-bar__times {
+  position: relative;
+  height: var(--lh-16);
+}
+.day-bar :is(.day-bar__names, .day-bar__times) > span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.day-bar__names {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  margin-bottom: var(--space-1);
+}
+.day-bar__times {
+  font: var(--type-micro);
+  color: var(--on-surface-variant);
+}
+.day-bar--full .day-bar__times {
+  margin-top: var(--space-1);
+  height: var(--lh-20);
+  font: var(--type-value-sm);
+  color: var(--on-surface);
+}
+.day-bar__lane {
+  position: relative;
+  height: var(--state-strip-h);
+}
+.day-bar__lane > span {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+}
+.day-bar__night {
+  left: 0;
+  right: 0;
+  border-radius: var(--radius-sm);
+  background: var(--ink-track);
+}
+.day-bar__dusk {
+  background: var(--series-sun-bg);
+}
+.day-bar__light {
+  background: var(--series-sun-bg-strong);
+}
+.day-bar__done {
+  background: var(--series-sun);
+}
+/* Beside a short pane's clock: its two times share the line of the date. */
+.tile__micro:has(> .day-bar) {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+/* The keyline lifts the dot off the line it stands on. */
+.day-bar__lane > .day-bar__now {
+  top: 0;
+  bottom: 0;
+  width: var(--state-strip-h);
+  margin-left: calc(var(--state-strip-h) / -2);
+  border-radius: 50%;
+  background: var(--on-surface);
+  box-shadow: 0 0 0 2px var(--bg-pane);
+}
+.day-bar__lane > .day-bar__now.is-up {
+  background: var(--series-sun);
+}
+
+/* ---- wind --------------------------------------------------------------------- */
+
+.wind-dial {
+  position: relative;
+  flex: none;
+}
+.wind-dial > svg {
+  display: block;
+}
+.wind-dial__tick {
+  stroke: var(--stroke-faint);
+  stroke-width: 1px;
+}
+.wind-dial__tick.is-main {
+  stroke: var(--on-surface-muted);
+}
+.wind-dial__letter {
+  font: var(--type-label);
+  fill: var(--on-surface-muted);
+}
+.wind-dial__letter.is-north {
+  fill: var(--on-surface);
+}
+.wind-dial__marker {
+  fill: var(--series-1);
+}
+.wind-dial__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.wind-dial__center .unit {
+  margin-left: 0;
+  --unit-size: var(--unit-regular);
+}
+.tile__micro > .wind-dial {
+  margin-left: auto;
+}
+/* The dial and its figures as one group in the middle of the pane. */
+.wind-pane {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--col-gap);
+  width: 100%;
+}
+.wind-pane__stats {
+  flex: 1;
+  min-width: 0;
+}
+.wind-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--stack-tight);
+  min-width: 0;
+}
+.wind-pane .stats--cells {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---- clock --------------------------------------------------------------------- */
+
+.clock-tile__time {
+  display: inline-flex;
+  align-items: baseline;
+  font: var(--hero-weight-lg) calc(var(--clock-size) * var(--canvas-scale)) / 1 var(--font-hero);
+  letter-spacing: var(--track-tight);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+/* A colon of the readout face stands in a digit's width of its own. */
+.clock-tile__digits > span {
+  margin: 0 -0.12em;
+}
+.clock-tile__time > .unit {
+  --unit-size: max(var(--fs-caption), 0.3em);
+}
+.clock-tile__date {
+  color: var(--on-surface-variant);
+}
+.tile__primary .clock-tile__time {
+  font-weight: var(--hero-weight);
+}
+.clock-tile {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-group);
+}
+.clock-tile__now {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.clock-tile .clock-tile__date {
+  margin-top: var(--stack-tight);
+  font: var(--type-display);
+}
+.clock-tile .day-bar {
+  margin-top: var(--stack-group);
+}
+.clock-tile--split {
+  flex-direction: row;
+  gap: var(--space-6);
+}
+.clock-tile--split > .clock-tile__now {
+  flex: 1;
+}
+.clock-tile--split > .week-grid {
+  flex: none;
+  width: var(--sheet-w);
+}
+
+/* ---- a few weeks of calendar ------------------------------------------------------ */
+
+.week-grid {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.week-grid__row {
+  flex: 0 1 var(--row-h-lg);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+}
+.week-grid__row--names {
+  flex: none;
+  height: var(--row-h-compact);
+  font: var(--type-label);
+  color: var(--on-surface-muted);
+}
+.pane[data-pane='XL'] .week-grid__row:not(.week-grid__row--names) {
+  flex-basis: var(--row-h-2);
+}
+.week-grid__day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: var(--row-h-lg);
+  height: calc(100% - 2px);
+  max-height: var(--row-h);
+  border-radius: var(--radius-sm);
+  font: var(--type-stamp);
+  color: var(--on-surface-variant);
+}
+/* "Jan 1" is a word and a number. */
+.week-grid__day.is-first {
+  max-width: none;
+  font: var(--type-meta);
+  white-space: nowrap;
+}
+.week-grid__day.is-past {
+  color: var(--on-surface-muted);
+}
+.week-grid__day.is-today {
+  background: var(--ink-track);
+  color: var(--on-surface);
+  font-weight: 600;
+}
+.week-grid__day.is-marked {
+  background: var(--series-1);
+  color: var(--on-status);
+  font-weight: 600;
+}
+
+/* In a flex slot: as wide as a hand-held calendar, not as the pane. */
+.tile__flex > .week-grid {
+  width: 100%;
+  max-width: var(--sheet-max);
+}
+
+/* ---- calendar ------------------------------------------------------------------- */
+
+.agenda {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.agenda__title {
+  font-family: var(--font-display);
+  font-weight: var(--weight-label);
+  line-height: 1;
+  color: var(--on-surface);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The line box of 1 would cut the tail of a g in a box that clips. */
+.tile__primary > .agenda__title {
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+}
+/* A title that is not at the tall step takes the row down with it, or it stands on
+   the floor of a 56px row with a hole under the header. */
+.pane[data-pane-h='tall'] .tile__primary:has(> .agenda__title:not(.is-tall)) {
+  --hero-step: var(--hero-regular);
+}
+.agenda__title.is-long {
+  align-self: flex-end;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.1;
+  white-space: normal;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+.agenda__row {
+  display: grid;
+  grid-template-columns: var(--agenda-day-w) var(--agenda-time-w) minmax(0, 1fr);
+  align-items: center;
+}
+.agenda__day {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.agenda__time {
+  font: var(--type-stamp);
+  color: var(--on-surface-variant);
+}
+.agenda__time.is-text {
+  font: var(--type-meta);
+}
+.agenda__what {
+  font: var(--type-body);
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agenda__pair {
+  display: flex;
+  flex-direction: column;
+}
+.agenda__when {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
+}
+
+.agenda-detail {
+  display: flex;
+  flex-direction: column;
+}
+.agenda-detail__row {
+  display: grid;
+  grid-template-columns: 96px 80px minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-divider);
+}
+.agenda-detail__row:last-child {
+  border-bottom: none;
+}
+.agenda-detail__day {
+  font: var(--type-context);
+  line-height: var(--lh-20);
+  color: var(--on-surface-variant);
+}
+.agenda-detail__time {
+  font: var(--type-stamp);
+  line-height: var(--lh-20);
+  color: var(--on-surface-variant);
+}
+.agenda-detail__time.is-text {
+  font: var(--type-context);
+  line-height: var(--lh-20);
+}
+.agenda-detail__what {
+  font: var(--type-body);
+  color: var(--on-surface);
+}
+.agenda-detail__where {
+  display: block;
+  color: var(--on-surface-muted);
+}
+
+/* The mailbox's week: the same line, with no title to leave room for. */
+.agenda__row--post .agenda__what {
+  color: var(--on-surface-variant);
+}
+/* A phone pane has room for the day and the amount. The hour is the one to drop:
+   the post comes when it comes. */
+.pane[data-pane-w='narrow'] .agenda__row--post {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.pane[data-pane-w='narrow'] .agenda__row--post .agenda__time {
+  display: none;
+}
+
+/* ---- weekly digest --------------------------------------------------------------- */
+
+.digest {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+/* As many columns as have room for about 45 characters. The height is set by
+   DigestExcerpt: with one, a full column runs on into the next. */
+.digest__columns {
+  columns: var(--digest-col-min) auto;
+  column-gap: var(--col-gap-split);
+  column-fill: auto;
+  orphans: 1;
+  widows: 1;
+}
+.digest__block + .digest__block {
+  margin-top: var(--space-3);
+}
+.digest__heading {
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  break-after: avoid;
+}
+.digest__line {
+  font: var(--type-body);
+  color: var(--on-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.digest__line.is-bullet {
+  position: relative;
+  padding-left: var(--space-3);
+}
+.digest__line.is-bullet::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--stroke-faint);
+}
+/* The end of the last column fades: the text goes on. Two layers, the columns
+   before it stay as they are. */
+.digest.is-cut > .digest__columns {
+  --fade: linear-gradient(to bottom, #000 calc(100% - 36px), rgba(0, 0, 0, 0.25));
+  --last: var(--digest-last, 100%);
+  -webkit-mask:
+    var(--fade) right / var(--last) 100% no-repeat,
+    linear-gradient(#000, #000) left / calc(100% - var(--last)) 100% no-repeat;
+  mask:
+    var(--fade) right / var(--last) 100% no-repeat,
+    linear-gradient(#000, #000) left / calc(100% - var(--last)) 100% no-repeat;
+}
+.digest__more {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  font: var(--type-label);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.digest-modal {
+  max-width: 68ch;
+}
+
+/* ---- weather radar --------------------------------------------------------------- */
+
+/* The map runs to the edges of the pane, under the header. */
+.tile__body:has(> .radar) {
+  margin: 0 calc(1px - var(--pane-inset-x)) calc(1px - var(--pane-inset-bottom));
+  border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
+}
+.radar {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: var(--bg-well);
+}
+.radar-ghost {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+}
+.radar-ghost :is(circle, path) {
+  fill: none;
+  stroke: var(--on-surface-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- camera -------------------------------------------------------------------- */
+
+/* The picture is the pane, so the frame has no padding here. Header and words
+   bring their own. Which of the three shapes it is comes from cameraFit.ts. */
+.tile:has(> .tile__body > .camera) {
+  padding: 0;
+  gap: 0;
+}
+.tile:has(> .tile__body > .camera) > .tile__header {
+  height: calc(var(--pane-inset-top) + var(--pane-head-h) - var(--pane-border-w));
+  padding: calc(var(--pane-inset-top) - var(--pane-border-w)) calc(var(--pane-inset-x) - var(--pane-border-w))
+    0;
+}
+.camera {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.camera__picture {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+  background: var(--bg-well);
+  overflow: hidden;
+}
+/* Letterboxed, never cropped: what is cut off is where the visitor stands. */
+.camera__picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.camera__picture > img.is-failed {
+  visibility: hidden;
+}
+.camera__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--stack-row);
+  font: var(--type-context);
+  color: var(--on-surface-muted);
+}
+.camera__info {
+  min-width: 0;
+  padding: var(--stack-row) calc(var(--pane-inset-x) - var(--pane-border-w)) 0;
+}
+.camera__info > .stats {
+  margin-top: var(--stack-group);
+}
+
+.camera--under > .camera__info {
+  --hero-step: var(--hero-short);
+}
+.pane[data-pane-h='short'] .camera__empty > svg {
+  display: none;
+}
+.camera--under > .camera__picture:last-child,
+.camera--whole > .camera__picture {
+  border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
+}
+
+/* Laid over the picture: a shade behind the words, so they read on snow too. */
+.tile:has(> .tile__body > .camera--whole) > .tile__header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  box-sizing: content-box;
+  padding-bottom: var(--space-3);
+  background: linear-gradient(var(--scrim) 40%, transparent);
+  border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
+}
+.tile:has(> .tile__body > .camera--whole) :is(.tile__label, .tile__icon, .tile__meta) {
+  color: var(--on-surface);
+}
+.camera--whole > .camera__picture {
+  border-radius: calc(var(--radius-md) - 1px);
+}
+
+/* The picture on the left, as tall as the pane, and the header over the words.
+   display: contents lifts both out of the body, so they share one grid with the
+   header without the tile knowing the width of the picture. */
+.tile:has(> .tile__body > .camera--beside) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.tile:has(> .tile__body > .camera--beside) > .tile__header {
+  grid-area: 1 / 2;
+}
+.tile__body:has(> .camera--beside),
+.camera--beside {
+  display: contents;
+}
+.camera--beside > .camera__picture {
+  grid-area: 1 / 1 / 3 / 2;
+  border-radius: calc(var(--radius-md) - 1px) 0 0 calc(var(--radius-md) - 1px);
+}
+.camera--beside > .camera__info {
+  grid-area: 2 / 2;
+  padding-top: var(--pane-head-gap);
+}
+
+/* Recording: a small lit mark before the word. Not red, nothing is wrong. */
+.camera.is-live .hero-word::before,
+.tile:has(> .tile__body > .camera.is-live) .tile__pill::before {
+  content: '';
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--status-active);
+  vertical-align: 0.12em;
+}
+.tile:has(> .tile__body > .camera.is-live) .tile__pill::before {
+  width: var(--space-1h);
+  height: var(--space-1h);
+  margin-right: var(--space-1h);
+}
+
+.camera-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.camera-detail > .camera__picture {
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+}

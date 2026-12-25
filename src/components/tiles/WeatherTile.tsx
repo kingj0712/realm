@@ -1,29 +1,32 @@
 import { useState, type FC, type ReactNode } from 'react';
-import {
-  mdiAlertCircleOutline,
-  mdiWeatherCloudy,
-  mdiWeatherFog,
-  mdiWeatherHail,
-  mdiWeatherLightning,
-  mdiWeatherNight,
-  mdiWeatherPartlyCloudy,
-  mdiWeatherPouring,
-  mdiWeatherSnowy,
-  mdiWeatherSunny,
-  mdiWeatherWindy,
-} from '@mdi/js';
 import { BaseTile } from './BaseTile';
-import { useEntity } from '../../hass';
-import { Icon } from '../Icon';
+import { MissingTile } from './MissingTile';
+import { MINUTE_MS, useEntity, useEntityDisplay, useHassEnv } from '../../hass';
 import { EntityDetailModal } from '../EntityDetailModal';
 import { stateText } from '../../format/stateText';
-
-interface ForecastEntry {
-  datetime: string;
-  condition: string;
-  temperature: number;
-  templow: number;
-}
+import { formatDate, formatWeekday } from '../../format/time';
+import { formatNumber, joinUnitText, parseNumber, resolveDecimals } from '../../format/value';
+import type { HassEntity } from '../../types';
+import {
+  ContextLine,
+  Hero,
+  StateWord,
+  Stats,
+  attrText,
+  useListsFigures,
+  useMinute,
+  usePaneSize,
+  usePaneValue,
+  useRoomFor,
+  type Stat,
+} from '../pane';
+import { heroRoom, numeralWidth } from '../pane/fit';
+import { compassPoint } from './windMath';
+import { FORECAST_MIN, Forecast } from './Forecast';
+import { readForecast, type ForecastDay } from './forecastDays';
+import { fitLine } from './fitLine';
+import { HeroNote, useNoteFits } from './HeroNote';
+import { WeatherGlyph } from './WeatherGlyph';
 
 interface WeatherTileProps {
   entityId: string;
@@ -31,237 +34,175 @@ interface WeatherTileProps {
   icon?: ReactNode;
 }
 
-const CONDITION_ICON: Record<string, string> = {
-  sunny: mdiWeatherSunny,
-  clear: mdiWeatherSunny,
-  // A clear night is a moon, not a sun.
-  'clear-night': mdiWeatherNight,
-  partlycloudy: mdiWeatherPartlyCloudy,
-  cloudy: mdiWeatherCloudy,
-  hail: mdiWeatherHail,
-  // HA's catch-all for severe or unusual weather. A plain cloud undersold it.
-  exceptional: mdiAlertCircleOutline,
-  rainy: mdiWeatherPouring,
-  pouring: mdiWeatherPouring,
-  snowy: mdiWeatherSnowy,
-  'snowy-rainy': mdiWeatherSnowy,
-  windy: mdiWeatherWindy,
-  'windy-variant': mdiWeatherWindy,
-  fog: mdiWeatherFog,
-  lightning: mdiWeatherLightning,
-  'lightning-rainy': mdiWeatherLightning,
-};
-
-function dayLabel(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
-  } catch {
-    return '---';
-  }
-}
-
-function dateLabel(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase();
-  } catch {
-    return '';
-  }
-}
-
-// Natural-case words ("Partly cloudy"). Where the design wants capitals the
-// CSS class does it (the pill, .weather-detail__current-cond and so on).
-function conditionLabel(condition: string): string {
-  return stateText('weather', condition);
-}
-
-// "8 mph", or just "8" when the entity does not say what it measures in.
-// The unit always comes from the entity: guessing mph for a metric install,
-// or calling an inHg reading PSI, is worse than showing no unit.
-function withUnit(value: string | number, unit: string | undefined): string {
-  return unit ? `${value} ${unit}` : String(value);
+// The secondary figures, the most asked for first. The units always come from
+// the entity: guessing mph for a metric install, or calling an inHg reading PSI,
+// is worse than showing no unit.
+function weatherStats(entity: HassEntity, format: (id: string, v: number, unit?: string) => string): Stat[] {
+  const { attributes } = entity;
+  const stats: Stat[] = [];
+  const add = (label: string, name: string, unit: string | undefined) => {
+    const value = parseNumber(attributes[name]);
+    if (value != null) stats.push({ label, value: format(name, value, unit), unit });
+  };
+  const windUnit = attrText(entity, 'wind_speed_unit');
+  const bearing = parseNumber(attributes.wind_bearing);
+  add('Humidity', 'humidity', '%');
+  add(
+    'Wind',
+    'wind_speed',
+    [windUnit, bearing == null ? null : compassPoint(bearing)].filter(Boolean).join(' '),
+  );
+  add('Pressure', 'pressure', attrText(entity, 'pressure_unit'));
+  add('Dew point', 'dew_point', attrText(entity, 'temperature_unit') ?? '\u00b0');
+  add('UV index', 'uv_index', undefined);
+  add('Visibility', 'visibility', attrText(entity, 'visibility_unit'));
+  return stats;
 }
 
 export const WeatherTile: FC<WeatherTileProps> = ({ entityId, label, icon }) => {
-  const entity = useEntity(entityId);
+  const display = useEntityDisplay(entityId);
+  const { locale } = useHassEnv();
+  const { cls } = usePaneSize();
+  // Only to know whether a partly cloudy sky has the sun or the moon in it.
+  const night = useEntity('sun.sun')?.state === 'below_horizon';
   const [open, setOpen] = useState(false);
-  const friendly = label ?? (entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  const now = useMinute() - MINUTE_MS;
+  const listed = useListsFigures();
+  const roomForDays = useRoomFor(FORECAST_MIN);
 
-  if (!entity) {
-    return (
-      <BaseTile label={friendly} status="stale" icon={icon} pill="unavail">
-        <div className="weather-tile">n/a</div>
-      </BaseTile>
+  const entity = display.missing ? null : display.entity;
+  const temp = parseNumber(entity?.attributes.temperature);
+  const tempUnit = (entity && attrText(entity, 'temperature_unit')) ?? '\u00b0F';
+  const text = temp == null ? '--' : formatNumber(temp, 0, locale);
+  const condition = entity ? stateText('weather', entity.state) : '';
+  const days = readForecast(entity?.attributes.forecast, now);
+  // Today's own high and low are the line under the number, so the columns start
+  // with tomorrow.
+  const today = days.find((d) => d.daysAhead === 0);
+  const ahead = days.filter((d) => d.daysAhead > 0);
+  const split = ahead.length > 0;
+  const named = useNoteFits((h) => numeralWidth(text.length, tempUnit, h, h), condition, split);
+
+  const decimals = (name: string, value: number, unit?: string) =>
+    formatNumber(
+      value,
+      name === 'wind_speed' || name === 'uv_index' || name === 'dew_point'
+        ? 0
+        : resolveDecimals({ key: `${entityId}|${name}`, unit, reference: value }),
+      locale,
     );
-  }
+  const stats = entity ? weatherStats(entity, decimals) : [];
+  const figures = listed || (cls === 'M' && !(split && roomForDays));
+  const inWords = (name: string) => {
+    const stat = stats.find((s) => s.label === name);
+    return stat && !figures ? `${name.toLowerCase()} ${joinUnitText(String(stat.value), stat.unit)}` : null;
+  };
+  const pieces = [
+    named ? null : condition,
+    today && `H ${Math.round(today.hi)}${today.lo == null ? '' : ` L ${Math.round(today.lo)}`}`,
+    inWords('Wind'),
+    inWords('Humidity'),
+  ].filter((p): p is string => Boolean(p));
+  const line = usePaneValue((box) => fitLine(pieces, heroRoom(box, { graphic: false, micro: false, split })));
 
-  const condition = entity.state;
-  const temp = entity.attributes.temperature as number | undefined;
-  const tempUnit = (entity.attributes.temperature_unit as string | undefined) ?? '°F';
-  const humidity = entity.attributes.humidity as number | undefined;
-  const wind = entity.attributes.wind_speed as number | undefined;
-  const windUnit = entity.attributes.wind_speed_unit as string | undefined;
-  const windBearing = entity.attributes.wind_bearing as number | undefined;
-  const pressure = entity.attributes.pressure as number | undefined;
-  const pressureUnit = entity.attributes.pressure_unit as string | undefined;
-  const visibility = entity.attributes.visibility as number | undefined;
-  const visibilityUnit = entity.attributes.visibility_unit as string | undefined;
-  const dewPoint = entity.attributes.dew_point as number | undefined;
-  const uv = entity.attributes.uv_index as number | undefined;
-  const forecast = (entity.attributes.forecast as ForecastEntry[] | undefined) ?? [];
-
-  const condIcon = CONDITION_ICON[condition] ?? mdiWeatherCloudy;
-  const condText = conditionLabel(condition);
+  const friendly = label ?? (display.entity?.attributes.friendly_name as string | undefined) ?? entityId;
+  if (display.missing || !entity)
+    return <MissingTile label={friendly} icon={icon} state={display.missing!} />;
 
   return (
     <>
-      <BaseTile label={friendly} icon={icon} pill={condText} onClick={() => setOpen(true)}>
-        <div className="weather-tile">
-          <div className="weather-tile__hero">
-            <span className="weather-tile__hero-icon">
-              <Icon path={condIcon} size={56} />
-            </span>
-            <div className="weather-tile__hero-temp">
-              <span className="weather-tile__hero-num">{temp != null ? Math.round(temp) : 'n/a'}</span>
-              <span className="weather-tile__hero-unit">{tempUnit}</span>
-            </div>
-          </div>
-          <div className="weather-tile__stats">
-            {humidity != null && (
-              <span className="weather-tile__stat">
-                <span className="weather-tile__stat-label">HUM</span>
-                <span className="weather-tile__stat-value">{humidity}%</span>
-              </span>
-            )}
-            {wind != null && (
-              <span className="weather-tile__stat">
-                <span className="weather-tile__stat-label">Wind</span>
-                <span className="weather-tile__stat-value">{withUnit(wind, windUnit)}</span>
-              </span>
-            )}
-            {pressure != null && (
-              <span className="weather-tile__stat">
-                <span className="weather-tile__stat-label">Pressure</span>
-                <span className="weather-tile__stat-value">
-                  {withUnit(pressure.toFixed(1), pressureUnit)}
-                </span>
-              </span>
-            )}
-          </div>
-          {forecast.length > 0 && (
-            <div className="weather-tile__forecast">
-              {forecast.slice(0, 3).map((f) => {
-                const fIcon = CONDITION_ICON[f.condition] ?? mdiWeatherCloudy;
-                return (
-                  <div key={f.datetime} className="weather-tile__forecast-day">
-                    <span className="weather-tile__forecast-label">{dayLabel(f.datetime)}</span>
-                    <span className="weather-tile__forecast-icon">
-                      <Icon path={fIcon} size={22} />
-                    </span>
-                    <span className="weather-tile__forecast-temps">
-                      <span className="weather-tile__forecast-hi">{Math.round(f.temperature)}°</span>
-                      <span className="weather-tile__forecast-lo">{Math.round(f.templow)}°</span>
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </BaseTile>
+      <BaseTile
+        entityId={entityId}
+        label={friendly}
+        icon={icon}
+        onClick={() => setOpen(true)}
+        primary={
+          temp == null ? (
+            <StateWord text={condition} active />
+          ) : (
+            <>
+              <Hero value={text} unit={tempUnit} />
+              <HeroNote
+                icon={(size) => <WeatherGlyph condition={entity.state} night={night} size={size} />}
+                text={named ? condition : undefined}
+              />
+            </>
+          )
+        }
+        context={line ? <ContextLine>{line.charAt(0).toUpperCase() + line.slice(1)}</ContextLine> : undefined}
+        flex={split && roomForDays ? <Forecast days={ahead} /> : undefined}
+        // Three at T: a second row of figures would cost two days of forecast.
+        attrs={
+          stats.length > 0 ? (
+            <Stats
+              items={cls === 'T' && split ? stats.slice(0, 3) : stats}
+              as={cls === 'XL' && split ? 'rows' : undefined}
+            />
+          ) : undefined
+        }
+      />
       {open && (
         <EntityDetailModal
           entityId={entityId}
           title={friendly}
-          // The modal pill has no CSS uppercase (other tiles put values with
-          // units in it), so this one spot still capitalizes in code.
-          pill={condText.toUpperCase()}
+          pill={condition}
           onClose={() => setOpen(false)}
         >
-          <div className="weather-detail">
-            <div className="weather-detail__current">
-              <span className="weather-detail__current-icon">
-                <Icon path={condIcon} size={120} />
-              </span>
-              <div className="weather-detail__current-block">
-                <div className="weather-detail__current-temp">
-                  {temp != null ? Math.round(temp) : 'n/a'}
-                  <span className="weather-detail__current-unit">{tempUnit}</span>
-                </div>
-                <div className="weather-detail__current-cond">{condText}</div>
-              </div>
-            </div>
-            <div className="weather-detail__metrics">
-              {humidity != null && (
-                <div className="weather-detail__metric">
-                  <div className="weather-detail__metric-label">HUMIDITY</div>
-                  <div className="weather-detail__metric-value">{humidity}%</div>
-                </div>
-              )}
-              {wind != null && (
-                <div className="weather-detail__metric">
-                  <div className="weather-detail__metric-label">WIND</div>
-                  <div className="weather-detail__metric-value">
-                    {withUnit(wind, windUnit)}
-                    {windBearing != null ? ` @ ${Math.round(windBearing)}°` : ''}
-                  </div>
-                </div>
-              )}
-              {pressure != null && (
-                <div className="weather-detail__metric">
-                  <div className="weather-detail__metric-label">PRESSURE</div>
-                  <div className="weather-detail__metric-value">
-                    {withUnit(pressure.toFixed(2), pressureUnit)}
-                  </div>
-                </div>
-              )}
-              {visibility != null && (
-                <div className="weather-detail__metric">
-                  <div className="weather-detail__metric-label">VISIBILITY</div>
-                  <div className="weather-detail__metric-value">{withUnit(visibility, visibilityUnit)}</div>
-                </div>
-              )}
-              {dewPoint != null && (
-                <div className="weather-detail__metric">
-                  <div className="weather-detail__metric-label">DEW POINT</div>
-                  <div className="weather-detail__metric-value">{Math.round(dewPoint)}°</div>
-                </div>
-              )}
-              {uv != null && (
-                <div className="weather-detail__metric">
-                  <div className="weather-detail__metric-label">UV INDEX</div>
-                  <div className="weather-detail__metric-value">{uv}</div>
-                </div>
-              )}
-            </div>
-            {forecast.length > 0 && (
-              <div className="weather-detail__forecast">
-                <div className="weather-detail__forecast-title">EXTENDED FORECAST</div>
-                <div className="weather-detail__forecast-grid">
-                  {forecast.map((f) => {
-                    const fIcon = CONDITION_ICON[f.condition] ?? mdiWeatherCloudy;
-                    return (
-                      <div key={f.datetime} className="weather-detail__forecast-day">
-                        <div className="weather-detail__forecast-dow">{dayLabel(f.datetime)}</div>
-                        <div className="weather-detail__forecast-date">{dateLabel(f.datetime)}</div>
-                        <div className="weather-detail__forecast-icon">
-                          <Icon path={fIcon} size={32} />
-                        </div>
-                        <div className="weather-detail__forecast-cond">{conditionLabel(f.condition)}</div>
-                        <div className="weather-detail__forecast-temps">
-                          <span className="weather-detail__forecast-hi">{Math.round(f.temperature)}°</span>
-                          <span className="weather-detail__forecast-lo">{Math.round(f.templow)}°</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          <WeatherDetail
+            entity={entity}
+            text={text}
+            unit={tempUnit}
+            night={night}
+            stats={stats}
+            days={days}
+          />
         </EntityDetailModal>
       )}
     </>
+  );
+};
+
+interface WeatherDetailProps {
+  entity: HassEntity;
+  text: string;
+  unit: string;
+  night: boolean;
+  stats: readonly Stat[];
+  days: readonly ForecastDay[];
+}
+
+const WeatherDetail: FC<WeatherDetailProps> = ({ entity, text, unit, night, stats, days }) => {
+  const { locale } = useHassEnv();
+  return (
+    <div className="weather-detail">
+      <div className="weather-detail__now">
+        <span className="hero hero--tall">
+          <span className="hero__num">{text}</span>
+          <span className="unit unit--deg">{unit}</span>
+        </span>
+        <WeatherGlyph condition={entity.state} night={night} size={56} />
+        <span className="weather-detail__cond">{stateText('weather', entity.state)}</span>
+      </div>
+      <Stats items={stats} as="cells" />
+      {days.length > 0 && (
+        <div className="weather-detail__days">
+          {days.map((d) => (
+            <div key={d.key} className="weather-detail__day">
+              <span className="weather-detail__dow">{formatWeekday(d.key, { locale })}</span>
+              <span className="weather-detail__date">{formatDate(d.key, { locale })}</span>
+              <WeatherGlyph condition={d.condition} size={28} />
+              <span className="weather-detail__sky">{stateText('weather', d.condition)}</span>
+              <span className="weather-detail__temps">
+                <b>
+                  {Math.round(d.hi)}
+                  {'\u00b0'}
+                </b>{' '}
+                {d.lo == null ? '' : `${Math.round(d.lo)}\u00b0`}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };

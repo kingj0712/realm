@@ -181,9 +181,7 @@
    - 240px columns: at 180 the longest header (Basement water leak, ACTIVE) lost
      its end, and this page has no .grid-tile container, so the narrow-pane
      rules at the end of the file never help here.
-   - 104px is the short pane of the dashboard. A pane whose body is a size
-     container (ClockTile) reports no height of its own, so with only the 64px
-     minimum of .tile it was sliced top and bottom. */
+   - 104px is the short pane of the dashboard. */
 .demo-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
@@ -432,6 +430,48 @@
      the tile bounds and contents clip at the parent's overflow:hidden. */
   min-height: 0;
   overflow: hidden;
+}
+/* The round instrument that is still here: the ring. Auto margins and not
+   justify-content, because they resolve to 0 when the content does not fit: the
+   pane is then cut at the bottom and not at both ends. (`safe center` needs
+   Safari 17.6.) */
+.tile__body > .donut-tile {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+/* Whole rows only: a list that is taller than its pane drops the rows that do
+   not fit instead of cutting one in half. How it works: the list may shrink to
+   the body (min-height: 0) and wraps its rows like a multi-column list; every
+   row is 100% wide, so the second "column" starts past the right edge, where
+   the list's own overflow hides it. When everything fits there is only one
+   column and nothing changes.
+   - Rows are still in the DOM, just out of view. "+N more" needs a row count,
+     which is the ListSlot's job later; this only stops the mid-row cut.
+   - overflow: clip (where supported) rather than hidden alone: a hidden box
+     still scrolls sideways when a keyboard user tabs to an out-of-view row
+     button, which would swap the visible rows for the hidden ones.
+   - Add a list tile's root class here when a new list type is built. */
+.tile__body > .area-list-tile,
+.tile__body > .status-list-tile,
+.tile__body > .presence-list,
+.tile__body > .todo-tile,
+.tile__body > .notif-feed,
+.tile__body > .irrigation-tile,
+.tile__body > .homelab-tile {
+  min-height: 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  overflow: clip;
+}
+.tile__body > .area-list-tile > *,
+.tile__body > .status-list-tile > *,
+.tile__body > .presence-list > *,
+.tile__body > .todo-tile > *,
+.tile__body > .notif-feed > *,
+.tile__body > .irrigation-tile > *,
+.tile__body > .homelab-tile > * {
+  width: 100%;
 }
 /* The round instruments: compass, sun arc. Auto margins and not
    justify-content, because they resolve to 0 when the content does not fit: the
@@ -696,278 +736,6 @@
   .area-cell--toggle--on:hover {
     background: var(--status-info-bg);
     filter: brightness(1.2);
-  }
-}
-
-/* ClockTile. Container-query sizing so the time scales with the tile rather
-   than overflowing when h is small.
-   Notes to self: the fallback is the plain font-size written BEFORE each
-   clamp(). A browser without cq units throws away the whole clamp() line (the
-   px min and max inside it do not save it), so without a declaration in front
-   the time would drop to the inherited body size. Keep the order: fixed size
-   first, cq size second. */
-.clock-tile {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-height: 0;
-  container-type: size;
-}
-.clock-tile__time {
-  font-family: var(--font-mono);
-  font-size: 24px;
-  font-size: clamp(18px, 38cqh, 36px);
-  font-weight: var(--hero-weight);
-  color: var(--on-surface);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  white-space: nowrap;
-  letter-spacing: var(--track-tight);
-}
-.clock-tile__date {
-  /* The font shorthand carries the fallback size (11px) for the line below. */
-  font: var(--type-label);
-  font-size: clamp(11px, 14cqh, 12px);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-  white-space: nowrap;
-}
-
-/* WeatherTile */
-.demo-grid--weather {
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-}
-
-.weather-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.weather-tile__hero {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start; /* one left edge with the stats under it */
-  gap: var(--space-4);
-}
-.weather-tile__hero-icon {
-  color: var(--status-info);
-  display: inline-flex;
-}
-.weather-tile__hero-temp {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--unit-gap);
-}
-.weather-tile__hero-num {
-  font: var(--type-value-lg);
-  font-size: var(--fs-value-lg);
-  color: var(--on-surface);
-  line-height: 1;
-  letter-spacing: var(--track-tight);
-}
-.weather-tile__hero-unit {
-  font: var(--type-label);
-  color: var(--on-surface-muted);
-}
-.weather-tile__stats {
-  display: inline-flex;
-  gap: var(--col-gap);
-}
-.weather-tile__stat {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.weather-tile__stat-label {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-.weather-tile__stat-value {
-  font: var(--type-value-sm);
-  color: var(--on-surface);
-}
-.weather-tile__forecast {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  border-top: 1px solid var(--line-divider);
-  padding-top: var(--space-2);
-}
-.weather-tile__forecast-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-.weather-tile__forecast-label {
-  font: var(--type-label-sm);
-  color: var(--on-surface-variant);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-.weather-tile__forecast-icon {
-  color: var(--on-surface-muted);
-  display: inline-flex;
-}
-.weather-tile__forecast-temps {
-  display: inline-flex;
-  gap: 4px;
-  font: var(--type-stamp);
-}
-.weather-tile__forecast-hi {
-  color: var(--on-surface);
-}
-.weather-tile__forecast-lo {
-  color: var(--on-surface-muted);
-}
-
-/* CameraTile */
-.demo-grid--camera {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-}
-
-.camera-tile {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
-.camera-tile__viewport {
-  position: relative;
-  flex: 1;
-  aspect-ratio: 16 / 9;
-  /* When the body height would force the 16:9 viewport beyond the tile
-     bounds, cap it. aspect-ratio is preserved by browser layout when
-     possible; max-height/min-height:0 keeps content inside the tile. */
-  max-height: 100%;
-  min-height: 0;
-  background: var(--bg-well);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.camera-tile__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.camera-tile__placeholder {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-family: var(--font-display);
-  font-size: 14px;
-  letter-spacing: var(--track-caps-wide);
-  color: var(--on-surface-muted);
-  font-weight: var(--weight-label);
-}
-/* Designed placeholder used when the camera has no entity_picture/snapshot.
-   The Showcase tab passes placeholderLabel so this reads as a deliberate
-   demo feed rather than a broken camera. */
-.camera-tile__placeholder--demo {
-  color: var(--on-surface-muted);
-}
-.camera-tile__placeholder-pattern {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(135deg, var(--bg-page) 0 12px, transparent 12px 28px);
-  pointer-events: none;
-}
-.camera-tile__placeholder-label {
-  position: relative;
-  font-size: 13px;
-  letter-spacing: var(--track-caps-wide);
-  color: var(--on-surface-muted);
-}
-.camera-tile__placeholder-tag {
-  position: relative;
-  font: var(--type-pill);
-  letter-spacing: var(--track-caps-sm);
-  padding: 1px 8px;
-  border: 1px solid var(--status-info-border);
-  border-radius: var(--radius-sm);
-  color: var(--status-info);
-  background: var(--status-info-bg);
-}
-.camera-tile__corner {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--accent);
-  opacity: 0.7;
-}
-.camera-tile__corner--tl {
-  top: 4px;
-  left: 4px;
-  border-right: none;
-  border-bottom: none;
-}
-.camera-tile__corner--tr {
-  top: 4px;
-  right: 4px;
-  border-left: none;
-  border-bottom: none;
-}
-.camera-tile__corner--bl {
-  bottom: 4px;
-  left: 4px;
-  border-right: none;
-  border-top: none;
-}
-.camera-tile__corner--br {
-  bottom: 4px;
-  right: 4px;
-  border-left: none;
-  border-top: none;
-}
-.camera-tile__overlay {
-  position: absolute;
-  /* Clear of the corner bracket (4px in, 10px long): at 16px the last digit sat
-     2px from it and looked like it ended in a stray stroke. */
-  top: var(--space-2);
-  right: calc(var(--space-4) + var(--space-1));
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font: var(--type-label-sm);
-  color: var(--on-surface);
-}
-.camera-tile__rec {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  /* Not red: recording is activity (spec 6.1). */
-  color: var(--on-surface);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-.camera-tile__rec-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--status-active);
-  animation: camera-rec-pulse 1.4s ease-in-out infinite;
-}
-.camera-tile__time {
-  color: var(--on-surface-variant);
-  font: var(--type-stamp);
-}
-@keyframes camera-rec-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
   }
 }
 
@@ -1276,50 +1044,6 @@
 
 /* ===== Phase-4 tiles (20 new): styles ===== */
 
-/* CalendarTile */
-.calendar-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.calendar-tile__row {
-  display: grid;
-  /* The widest date ("WED, DEC 30") is about 66px. */
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: var(--space-2);
-  align-items: center;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line-divider);
-}
-.calendar-tile__row:last-child {
-  border-bottom: none;
-}
-.calendar-tile__when {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.calendar-tile__day {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-.calendar-tile__time {
-  font: var(--type-stamp);
-  color: var(--accent);
-  /* "All day" is authored in natural case; times are already capitals. */
-  text-transform: uppercase;
-}
-.calendar-tile__summary {
-  font: var(--type-body);
-  color: var(--on-surface);
-}
-.calendar-tile__empty {
-  font: var(--type-label);
-  color: var(--on-surface-muted);
-}
-
 /* TodoListTile */
 .todo-tile {
   display: flex;
@@ -1568,103 +1292,6 @@
   color: var(--on-surface);
 }
 
-/* WindCompassTile */
-.wind-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.wind-tile__svg {
-  width: 100%;
-  max-width: 160px;
-  height: 140px;
-}
-.wind-tile__ring {
-  fill: var(--surface-container-lowest);
-  stroke: var(--on-surface-faint);
-  stroke-width: 1;
-}
-.wind-tile__cardinal {
-  font-family: var(--font-display);
-  font-size: 8px;
-  font-weight: var(--weight-label);
-  fill: var(--on-surface-muted);
-}
-.wind-tile__marker {
-  fill: var(--status-info);
-}
-.wind-tile__speed {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-weight: var(--weight-value);
-  fill: var(--on-surface);
-}
-.wind-tile__speed-unit {
-  font-family: var(--font-display);
-  font-weight: var(--weight-meta);
-  font-size: 6px;
-  fill: var(--on-surface-muted);
-  letter-spacing: var(--track-caps-sm);
-}
-.wind-tile__point {
-  font-family: var(--font-display);
-  font-size: 11px;
-  color: var(--on-surface-variant);
-  margin-top: 4px;
-  font-weight: var(--weight-label);
-  letter-spacing: var(--track-caps-sm);
-}
-
-/* SunMoonTile */
-.sunmoon-tile {
-}
-.sunmoon-tile__svg {
-  width: 100%;
-  height: 80px;
-}
-.sunmoon-tile__arc {
-  fill: none;
-  stroke: var(--on-surface-faint);
-  stroke-width: 1;
-  stroke-dasharray: 2 2;
-}
-.sunmoon-tile__horizon {
-  stroke: var(--on-surface-faint);
-  stroke-width: 0.5;
-}
-.sunmoon-tile__sun {
-  fill: var(--status-warn);
-}
-.sunmoon-tile__times {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-.sunmoon-tile__time {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  align-items: center;
-}
-.sunmoon-tile__time-label {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-.sunmoon-tile__time-value {
-  font: var(--type-stamp);
-  color: var(--on-surface);
-  /* "6:00 AM" is 51px in the mono and a phone half pane gives each clock column
-     about 53: never let it break before AM. */
-  white-space: nowrap;
-}
-.sunmoon-tile__moon {
-  font-size: 18px;
-}
-
 /* VacuumTile */
 .vacuum-tile {
   display: flex;
@@ -1808,38 +1435,6 @@
   letter-spacing: var(--track-caps-sm);
 }
 
-/* TrashScheduleTile */
-.trash-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-}
-.trash-tile__count {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-1);
-}
-.trash-tile__num {
-  font-family: var(--font-mono);
-  font-size: var(--fs-value-lg);
-  font-weight: var(--hero-weight);
-  color: var(--on-surface);
-  line-height: 1;
-  letter-spacing: var(--track-tight);
-}
-.trash-tile__num-label {
-  font: var(--type-label);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-}
-.trash-tile__date {
-  font: var(--type-label-sm);
-  letter-spacing: var(--track-caps-sm);
-  color: var(--on-surface-variant);
-}
-
 /* GeneratorTile */
 .generator-tile {
   display: flex;
@@ -1898,43 +1493,6 @@
 .generator-tile__meta-value {
   font: var(--type-stamp);
   color: var(--on-surface);
-}
-
-/* MailboxTile */
-.mailbox-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.mailbox-tile__counts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-.mailbox-tile__count {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.mailbox-tile__count-num {
-  font-family: var(--font-mono);
-  font-size: 22px;
-  font-weight: var(--weight-value);
-  color: var(--on-surface);
-  line-height: 1;
-}
-.mailbox-tile__count-label {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-}
-.mailbox-tile__last {
-  font: var(--type-label-sm);
-  letter-spacing: var(--track-caps-sm);
-  color: var(--on-surface-muted);
-  text-align: center;
 }
 
 /* TimerTile */
@@ -2116,99 +1674,6 @@
     background: var(--surface-container-high);
     color: var(--accent);
   }
-}
-
-/* WeeklyDigestTile. Notes to self:
-   - The pane shows an EXCERPT and never scrolls. .digest-tile__excerpt takes
-     the height left under the header and clips; the tile adds --clipped (the
-     bottom fade) and the "Read more" line only when the text really is cut
-     off (it measures, see DigestExcerpt in WeeklyDigestTile.tsx). The full
-     digest is in the modal (.digest-modal), which is allowed to scroll.
-   - Blocks sit in a grid that fits as many columns as have room for about 34
-     characters each: one column in a 3-wide pane, two in a 6-wide one. ch
-     follows the font, so this needs no px width.
-   - Do not put overflow-y: auto back on anything in the pane. */
-.digest-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  height: 100%;
-  overflow: hidden;
-}
-.digest-tile__excerpt {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-/* The fade softens the cut edge and no more: 8px, less than half a line. When
-   the last line happens to fit whole it stays readable (24px used to wash out
-   all of it), and a line that is cut through still fades instead of ending in
-   sliced letters. */
-.digest-tile__excerpt--clipped {
-  --digest-fade-from: calc(100% - var(--space-2));
-  -webkit-mask-image: linear-gradient(to bottom, black var(--digest-fade-from), transparent);
-  mask-image: linear-gradient(to bottom, black var(--digest-fade-from), transparent);
-}
-.digest-tile__blocks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(34ch, 100%), 1fr));
-  gap: var(--space-3) var(--col-gap-split); /* column two lands on the grid column of the panes above */
-  align-items: start;
-}
-.digest-tile__block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
-  min-width: 0;
-}
-/* Set by DigestExcerpt on a block whose heading is in view but whose first
-   line of text is not (it would show as a lone faded label above "Read more").
-   visibility, not display: the block keeps its place, so nothing moves and the
-   measurement that set this stays true. */
-.digest-tile__block[data-orphan] {
-  visibility: hidden;
-}
-.digest-tile__heading {
-  font: var(--type-label);
-  color: var(--on-surface-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-}
-.digest-tile__text {
-  font: var(--type-body);
-  color: var(--on-surface);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.digest-tile__more {
-  flex: none;
-  font: var(--type-label);
-  color: var(--accent);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-}
-/* Full digest in the TileModal: one readable column, larger gaps. */
-.digest-modal .digest-tile__blocks {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-.digest-tile__loading {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-}
-.digest-tile__error {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  color: var(--status-alarm);
-}
-.digest-tile__error-msg {
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-.digest-tile__error-hint {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
 }
 
 /* EntityDetailModal body */
@@ -4166,101 +3631,6 @@
   color: var(--status-info);
 }
 
-/* CountdownTile */
-.countdown-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.countdown-tile__digits {
-  display: flex;
-  gap: 4px;
-}
-.countdown-tile__cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 4px 6px;
-  background: var(--surface-container-lowest);
-  border: 1px solid var(--line-divider);
-  border-radius: var(--radius-sm);
-  flex: 1;
-}
-.countdown-tile__n {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: var(--weight-value);
-  color: var(--accent);
-  line-height: 1;
-}
-.countdown-tile__u {
-  font: var(--type-label-sm);
-  letter-spacing: var(--track-caps-sm);
-  color: var(--on-surface-muted);
-}
-.countdown-tile__target {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  color: var(--on-surface-variant);
-}
-.countdown-tile__repeat {
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  letter-spacing: var(--track-caps-sm);
-}
-
-/* WeatherRadarTile */
-.radar-tile {
-}
-.radar-tile__iframe {
-  width: 100%;
-  height: 220px;
-  border: 1px solid var(--line-divider);
-  border-radius: var(--radius-sm);
-}
-.radar-tile__placeholder {
-  position: relative;
-  aspect-ratio: 16/9;
-  background: var(--surface-container-lowest);
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-.radar-tile__svg {
-  width: 70%;
-  height: 70%;
-}
-.radar-tile__ring {
-  fill: none;
-  stroke: var(--status-info);
-  stroke-width: 0.5;
-  opacity: 0.4;
-}
-.radar-tile__sweep {
-  stroke: var(--status-info);
-  stroke-width: 1;
-  transform-origin: 50px 50px;
-  animation: radar-sweep 4s linear infinite;
-  opacity: 0.8;
-}
-@keyframes radar-sweep {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.radar-tile__pin {
-  fill: var(--status-warn);
-}
-.radar-tile__hint {
-  position: absolute;
-  bottom: 8px;
-  font: var(--type-label-sm);
-  color: var(--on-surface-muted);
-  letter-spacing: var(--track-caps-sm);
-}
-
 /* ApplianceTile */
 .appliance-tile {
   display: flex;
@@ -4355,198 +3725,6 @@
   font: var(--type-stamp);
   color: var(--on-surface);
   text-align: right;
-}
-
-/* WeatherDetailModal (custom body inside EntityDetailModal for WeatherTile) */
-.weather-detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.weather-detail__current {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3);
-  background: var(--surface-container-lowest);
-  border-radius: var(--radius-sm);
-}
-.weather-detail__current-icon {
-  color: var(--accent);
-  display: inline-flex;
-}
-.weather-detail__current-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.weather-detail__current-temp {
-  font-family: var(--font-hero);
-  font-weight: var(--hero-weight-lg);
-  font-size: 56px;
-  line-height: 1;
-  color: var(--on-surface);
-  letter-spacing: var(--track-tight);
-}
-.weather-detail__current-unit {
-  font-size: 24px;
-  color: var(--on-surface-muted);
-  margin-left: 4px;
-}
-.weather-detail__current-cond {
-  font: var(--type-label);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-  color: var(--on-surface-variant);
-}
-.weather-detail__metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: var(--space-2);
-}
-.weather-detail__metric {
-  background: var(--surface-container-lowest);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.weather-detail__metric-label {
-  font: var(--type-label-sm);
-  letter-spacing: var(--track-caps-sm);
-  color: var(--on-surface-muted);
-}
-.weather-detail__metric-value {
-  font-family: var(--font-mono);
-  font-size: 16px;
-  color: var(--on-surface);
-}
-.weather-detail__forecast {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.weather-detail__forecast-title {
-  font: var(--type-label);
-  letter-spacing: var(--track-caps-wide);
-  color: var(--on-surface-muted);
-}
-.weather-detail__forecast-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: var(--space-2);
-}
-.weather-detail__forecast-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: var(--space-2);
-  background: var(--surface-container-lowest);
-  border-radius: var(--radius-sm);
-}
-.weather-detail__forecast-dow {
-  font: var(--type-label);
-  letter-spacing: var(--track-caps);
-  color: var(--on-surface-variant);
-}
-.weather-detail__forecast-date {
-  font: var(--type-label-sm);
-  letter-spacing: var(--track-caps-sm);
-  color: var(--on-surface-muted);
-}
-.weather-detail__forecast-icon {
-  color: var(--accent);
-}
-.weather-detail__forecast-cond {
-  font: var(--type-label-sm);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps-sm);
-  color: var(--on-surface-muted);
-  text-align: center;
-}
-.weather-detail__forecast-temps {
-  display: flex;
-  gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: 14px;
-}
-.weather-detail__forecast-hi {
-  color: var(--on-surface);
-}
-.weather-detail__forecast-lo {
-  color: var(--on-surface-muted);
-}
-
-/* CameraDetailModal */
-.camera-detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.camera-detail__viewport {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #000;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.camera-detail__img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-.camera-detail__placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: var(--type-label);
-  letter-spacing: var(--track-caps-wide);
-  color: var(--on-surface-faint);
-  background: #0a0c10;
-}
-.camera-detail__overlay {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--scrim);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: #fff;
-  pointer-events: none;
-}
-.camera-detail__meta {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-2);
-}
-.camera-detail__meta-row {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  background: var(--surface-container-lowest);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
-}
-.camera-detail__meta-label {
-  font: var(--type-label-sm);
-  letter-spacing: var(--track-caps-sm);
-  color: var(--on-surface-muted);
-}
-.camera-detail__meta-value {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--on-surface);
 }
 
 /* SampleBrowser (TEMPLATES picker in edit mode) */
@@ -6069,17 +5247,6 @@
    These are single tiles whose content was wider than the pane; each one goes
    when its tile is migrated. */
 @container grid-tile (max-width: 199px) {
-  /* Weather: "30.1 inHg" does not fit beside humidity and wind at 151px, and a
-     second stat row pushed the forecast out of the pane. Pressure is the one to
-     drop here; the detail modal still lists it. */
-  .weather-tile__stat:nth-child(3) {
-    display: none;
-  }
-  /* The condition ("PARTLY CLOUDY") took half the header from the pane's name.
-     The big icon in the body says the same thing and the modal prints it. */
-  .tile:has(.weather-tile__hero) .tile__pill {
-    display: none;
-  }
   .notif-feed__row {
     gap: var(--space-1h);
   }
@@ -6096,11 +5263,6 @@
   .nas-tile__metric {
     flex-direction: column;
     gap: 0;
-  }
-  /* Sun and moon: the moon glyph needs less than a third, so the two clock
-     times get the room and do not run into each other. */
-  .sunmoon-tile__times {
-    grid-template-columns: 1fr 1fr auto;
   }
 }
 /* Thermostat: with 4px between the chips the MODE row needs a 316px pane, and
@@ -6327,21 +5489,15 @@
     box-shadow: 0 0 0 2px var(--status-alarm-border);
   }
 
-  /* Camera REC dot: lit, not blinking. */
-  .camera-tile__rec-dot {
-    animation: none;
-  }
-
   /* Media equalizer: bars rest at their four different heights. */
   .media-tile__eq span {
     animation: none;
   }
 
-  /* Vacuum ring, laundry drum and the radar placeholder's sweep: drawn, not
+  /* Vacuum ring and laundry drum: drawn, not
      turning. The state text beside each still says what it is doing. */
   .vacuum-tile__spinner,
-  .laundry-tile__drum--spinning,
-  .radar-tile__sweep {
+  .laundry-tile__drum--spinning {
     animation: none;
   }
 
