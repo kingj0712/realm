@@ -113,35 +113,40 @@ export const DashboardGrid: FC<DashboardGridProps> = ({ items, editor, renderTil
           onPointerDown={editor?.onPointerDown}
           onKeyDown={editor?.onKeyDown}
         >
-          <GridLayout
-            className="dashboard-grid"
-            width={width}
-            layout={layout}
-            gridConfig={{ cols, rowHeight: ROW_HEIGHT, margin: GRID_MARGIN, containerPadding: [0, 0] }}
-            compactor={noCompactor}
-            dragConfig={{ enabled: false }}
-            resizeConfig={{ enabled: false }}
-          >
-            {items.map((item) => {
-              const cls = ['grid-tile'];
-              if (isEditing) cls.push('grid-tile--editing');
-              if (editor?.selectedIds.includes(item.id)) cls.push('grid-tile--selected');
-              return (
-                <div key={item.id} className={cls.join(' ')} data-tile-id={item.id}>
-                  {/* Two boxes: the grid moves the outer one, a drag the inner one. */}
-                  <div className="grid-tile__lift">
-                    <GridPane
-                      item={item}
-                      box={boxes.get(item.id)}
-                      isInert={isEditing}
-                      renderTile={renderTile}
-                    />
-                    {editor?.over(item)}
+          {/* Not without panes. The height it works out for none is -8px, which is no height
+              to the browser, so it keeps the one of the tab before: "Add the first pane"
+              stood 3,000px down on a black page. */}
+          {items.length > 0 && (
+            <GridLayout
+              className="dashboard-grid"
+              width={width}
+              layout={layout}
+              gridConfig={{ cols, rowHeight: ROW_HEIGHT, margin: GRID_MARGIN, containerPadding: [0, 0] }}
+              compactor={noCompactor}
+              dragConfig={{ enabled: false }}
+              resizeConfig={{ enabled: false }}
+            >
+              {items.map((item) => {
+                const cls = ['grid-tile'];
+                if (isEditing) cls.push('grid-tile--editing');
+                if (editor?.selectedIds.includes(item.id)) cls.push('grid-tile--selected');
+                return (
+                  <div key={item.id} className={cls.join(' ')} data-tile-id={item.id}>
+                    {/* Two boxes: the grid moves the outer one, a drag the inner one. */}
+                    <div className="grid-tile__lift">
+                      <GridPane
+                        item={item}
+                        box={boxes.get(item.id)}
+                        isInert={isEditing}
+                        renderTile={renderTile}
+                      />
+                      {editor?.over(item)}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </GridLayout>
+                );
+              })}
+            </GridLayout>
+          )}
           {editor?.layer({ width, cols })}
         </div>
       )}

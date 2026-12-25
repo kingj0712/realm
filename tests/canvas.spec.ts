@@ -507,6 +507,28 @@ const isOnTop = (what: Locator) =>
     return hit !== null && (el === hit || el.contains(hit) || hit.contains(el));
   });
 
+test('an empty tab begins at the top, also after a long one', async ({ page }) => {
+  const long = Array.from({ length: 30 }, (_, i) => pane(`p${i}`, 0, i * 4, 12, 4));
+  await open(page, { items: long });
+  await edit(page);
+  const first = page.getByRole('button', { name: 'Add the first pane' });
+  const isAtTop = async () => (await first.boundingBox())!.y < 200;
+  await page.locator('.tab-bar__label', { hasText: 'Garage' }).click();
+  expect(await isAtTop()).toBe(true);
+  await page.locator('.tab-bar__label', { hasText: 'Home' }).click();
+  await expect(tile(page, 'p0')).toBeVisible();
+  await page.getByRole('button', { name: 'Add tab' }).click();
+  expect(await isAtTop()).toBe(true);
+  // And something can still be dropped on it, and taken away again.
+  await first.click();
+  await page.getByRole('searchbox', { name: 'Search your home' }).fill('oil');
+  await page.locator('.panel--add .hrow__add').first().click({ force: true });
+  await expect(page.locator('[data-tile-id]')).toHaveCount(1);
+  await undo(page);
+  await expect(first).toBeVisible();
+  expect(await isAtTop()).toBe(true);
+});
+
 test.describe('beside the open panel', () => {
   for (const width of [1280, 1440, 1920]) {
     test(`the bar of a section can be pressed (${width}px)`, async ({ page }) => {
