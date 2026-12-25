@@ -16,15 +16,13 @@ from .panel import (
     async_hide_panel,
     async_register_bundle,
     async_show_panel,
+    async_withdraw_issue,
     bundle_url,
 )
 from .storage import HomeAssistantDisk, RealmStorage
 from .websocket_api import DATA_STORAGE, async_register_commands
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-
-# The runtime data is whether the panel in the sidebar is ours to remove.
-type RealmConfigEntry = ConfigEntry[bool]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -35,9 +33,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: RealmConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Open the stored dashboard and show the panel."""
-    # First, because everything after it has to be undone when it fails.
+    try:
+        module_url = await _async_open(hass)
+    except ConfigEntryError:
+        # After a reload the panel is still there. It has nothing behind it now.
+        async_hide_panel(hass)
+        raise
+    await async_show_panel(hass, module_url)
+    return True
+
+
+async def _async_open(hass: HomeAssistant) -> str:
+    """Get everything ready that can go wrong. Returns the address of the bundle."""
     try:
         module_url = await hass.async_add_executor_job(bundle_url)
     except OSError as err:
@@ -51,16 +60,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: RealmConfigEntry) -> boo
         # A file from a newer Realm, or a disk that cannot be read. Stop here: with
         # an empty dashboard the next save would write over the one that is there.
         raise ConfigEntryError(f"Cannot read the stored dashboard: {err}") from err
-    entry.runtime_data = await async_show_panel(hass, module_url)
-    return True
+    return module_url
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: RealmConfigEntry) -> bool:
-    """Close the dashboard and take our panel away.
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Close the dashboard.
 
-    There is no async_remove_entry on purpose: removing the integration leaves the
-    stored dashboard on disk, and adding it again finds it.
+    The panel stays, because this is also the first half of a reload. The moment it
+    is gone, Home Assistant sends every screen that shows Realm to its own dashboard
+    and leaves it there. A tablet on the wall has nobody to bring it back.
     """
-    async_hide_panel(hass, ours=entry.runtime_data)
+    async_withdraw_issue(hass)
+    if entry.disabled_by:
+        async_hide_panel(hass)
     await hass.data[DATA_STORAGE].async_close()
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Take the panel away.
+
+    Only the panel: the stored dashboard stays on disk, and adding Realm again finds
+    it.
+    """
+    async_hide_panel(hass)

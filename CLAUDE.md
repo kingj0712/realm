@@ -29,7 +29,7 @@ Stores the dashboard for every device and serves the panel, instead of `www/` pl
 
 - `storage.py`: every rule (revisions, conflicts, limits, snapshots) in `RealmStorage`, which knows nothing about Home Assistant. `HomeAssistantDisk` below it wraps `Store` and reads each save back, because `Store` logs a failed write and returns as if it worked.
 - `websocket_api.py`: the five commands. Thin. Commands and the static path are registered once per run in `async_setup`, because Home Assistant cannot take them back. So `RealmStorage` lives as long as the run and only closes when the entry is unloaded.
-- `panel.py`: the bundle's URL with its hash, the sidebar entry, the YAML panel check and its repair.
+- `panel.py`: the bundle's URL with its hash, the sidebar entry, the YAML panel check and its repair. The panel stays registered across a reload, see `async_unload_entry`: without it every open screen is sent away.
 - `strings.json` and `translations/en.json` must be the same text, and the version in `manifest.json` the one in `package.json`. A test checks both.
 - A GitHub release builds and attaches `realm.zip` (`.github/workflows/release.yml`), which is what HACS installs. The tag has to be the version.
 

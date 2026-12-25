@@ -10,8 +10,13 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.realm.const import DOMAIN, ISSUE_PANEL
 from homeassistant.components import frontend, panel_custom
-from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import (
+    SOURCE_USER,
+    ConfigEntryDisabler,
+    ConfigEntryState,
+)
+from homeassistant.const import EVENT_PANELS_UPDATED
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
@@ -119,11 +124,48 @@ async def test_reload_after_a_new_bundle(
     assert await (await client.get(module_url(hass))).text() == "// newer"
 
 
-async def test_unload(hass: HomeAssistant, realm: MockConfigEntry) -> None:
-    assert await hass.config_entries.async_unload(realm.entry_id)
+async def test_a_reload_leaves_the_panel_where_it_is(
+    hass: HomeAssistant, realm: MockConfigEntry, bundle: Path
+) -> None:
+    """Without it, Home Assistant sends every open screen to its own dashboard."""
+    seen: list[bool] = []
+
+    @callback
+    def look(_: Event) -> None:
+        # What a browser finds when it hears of the change and asks for the panels.
+        hass.loop.call_soon(lambda: seen.append(panel(hass) is not None))
+
+    hass.bus.async_listen(EVENT_PANELS_UPDATED, look)
+    assert await hass.config_entries.async_reload(realm.entry_id)
+    await hass.async_block_till_done()
+    assert seen == []
+
+    bundle.write_text("// newer")
+    assert await hass.config_entries.async_reload(realm.entry_id)
+    await hass.async_block_till_done()
+    assert seen
+    assert all(seen)
+
+
+async def test_a_reload_that_fails_takes_the_panel_away(
+    hass: HomeAssistant, realm: MockConfigEntry, bundle: Path
+) -> None:
+    """A panel with nothing behind it would only look as if it worked."""
+    bundle.unlink()
+    assert not await hass.config_entries.async_reload(realm.entry_id)
+    assert panel(hass) is None
+
+
+async def test_disable(hass: HomeAssistant, realm: MockConfigEntry) -> None:
+    await hass.config_entries.async_set_disabled_by(
+        realm.entry_id, ConfigEntryDisabler.USER
+    )
     assert panel(hass) is None
     # The rest of the sidebar is still there.
     assert frontend.async_panel_exists(hass, "profile")
+
+    await hass.config_entries.async_set_disabled_by(realm.entry_id, None)
+    assert panel(hass) is not None
 
 
 async def test_panel_in_yaml(
@@ -146,11 +188,13 @@ async def test_panel_in_yaml(
     assert (await (await connect()).save(dashboard(), 0))["success"]
 
     # Not ours, so not ours to remove. Nor is there anything to repair any more.
-    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.config_entries.async_set_disabled_by(
+        entry.entry_id, ConfigEntryDisabler.USER
+    )
     assert panel(hass) == before
     assert issue(hass) is None
 
-    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, None)
     assert issue(hass) is not None
     # What a restart without the lines comes down to.
     frontend.async_remove_panel(hass, "realm")
