@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Device, House, Thing } from '../../house';
-import { bigHouse, demoHouse, sampleHouse } from '../../house/fixtures';
+import { bigHouse, demoHouse, sampleHouse, smallHouse } from '../../house/fixtures';
 import { TILE_BY_TYPE, TILE_REGISTRY } from '../tileRegistry';
 import { SIZE, type SizeClass } from '../types';
 import { ICON_LIBRARY } from '../iconLookup';
@@ -438,6 +438,22 @@ describe('a pane on the page', () => {
     expect(places.find((p) => p.slot.role === 'tires')!.options).toHaveLength(4);
     const radiator = specOf(firstLook(deviceNamed(large, 'Study radiator'), large)!);
     expect(placesOf(radiator, large)[0]).toMatchObject({ from: 'area' });
+  });
+
+  it('fills a place from the device before the room, and with what says something', () => {
+    const battery = (n: string) => `sensor | Battery | ${n} | battery % m`;
+    const warm = (t: string) => `sensor | Temperature | ${t} | temperature °C m`;
+    const house = smallHouse({
+      Den: {
+        'Den sensor': [warm('18'), 'sensor | Humidity | 40 | humidity % m'],
+        Thermostat: ['climate | | heat', warm('20')],
+        // Two of them, and the first one has never said anything.
+        Robot: ['vacuum | | docked', 'sensor | A battery | unknown | battery % m', battery('80')],
+      },
+    });
+    const propsOf = (id: string) => specOf(firstLook(house.things.get(id)!, house)!).props;
+    expect(propsOf('climate.thermostat').temperatureHistoryEntityId).toBe('sensor.thermostat_temperature');
+    expect(propsOf('vacuum.robot').batteryEntityId).toBe('sensor.robot_battery');
   });
 
   it('lists what else is on the device', () => {

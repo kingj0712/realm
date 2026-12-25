@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { sampleHouse, type Thing } from '../../house';
 import { bigHouse, demoHouse } from '../../house/fixtures';
-import { bringOf, fromOf, leadOf, namedFor, takenBy } from './bring';
+import { activeTabOf, getDashboardStore } from '../../state';
+import { bringOf, fromOf, leadOf, namedFor, putAt, takenBy } from './bring';
 import { firstLook, lookOfType } from '../looks';
 import { sectionLeft } from './sectionLeft';
 
@@ -62,6 +63,25 @@ describe('dropped on a pane', () => {
       entityId: 'binary_sensor.sump_high_water',
     });
   });
+});
+
+it('Use here is a step of its own, right after another one', () => {
+  const store = getDashboardStore();
+  const { actions } = store.getState();
+  const id = actions.addTile({
+    type: 'ValueTile',
+    w: 3,
+    h: 4,
+    props: { entityId: 'sensor.outdoor_temperature' },
+  });
+  const props = () => activeTabOf(store.getState().history.present).items.find((it) => it.id === id)!.props;
+  // Somebody types a name, and a moment later drops something on the pane.
+  actions.updateTile(id, (it) => ({ ...it, props: { ...it.props, label: 'Mine' } }));
+  const pit = thing('sensor.sump_pit_level');
+  putAt(bringOf(pit, house)!, pit, { kind: 'pane', id }, house);
+  expect(props().entityId).toBe(pit.id);
+  actions.undo();
+  expect(props()).toEqual({ entityId: 'sensor.outdoor_temperature', label: 'Mine' });
 });
 
 it('leaves the room out of a name in the section of that room only', () => {

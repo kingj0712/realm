@@ -114,6 +114,33 @@ it('the toast does not undo what was done after it', () => {
   actions.renameTab(store.getState().history.present.activeTabId, 'Other');
   toasts.at(-1)!.action!.run();
   expect(ids()).not.toContain('a');
+  // Nor that.
+  expect(activeTabOf(store.getState().history.present).name).toBe('Other');
+});
+
+it('what is pasted is a layout before it is on the page, wherever it is from', () => {
+  const piece = (id: string, x: number, w: number): LayoutItem => ({
+    id,
+    type: 'ValueTile',
+    x,
+    y: 0,
+    w,
+    h: 4,
+    props: {},
+  });
+  pastePanes([piece('one', 0, 6), piece('two', 3, 6), piece('three', 9, 9)]);
+  expect(items()).toHaveLength(11);
+  expect(hasOverlaps(items())).toBe(false);
+  expect(items().every((it) => it.x + it.w <= 12)).toBe(true);
+});
+
+it('a section that goes to another tab leaves no rows behind', () => {
+  const { tabs, activeTabId } = store.getState().history.present;
+  const other = tabs.find((t) => t.id !== activeTabId)!;
+  actions.selectTile('H1');
+  moveSelectedToTab(other.id);
+  expect(ids()).toEqual(['H2', 'e', 'f']);
+  expect(at('H2')).toEqual([0, 0, 12, 2]);
 });
 
 describe('undo goes where it happened', () => {

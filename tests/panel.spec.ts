@@ -563,7 +563,7 @@ test.describe('on a phone', () => {
     expect(
       await low('.panel--add .ed-chip, .panel--add .ed-tab, .sel-card .btn, .sel-card .ed-link'),
     ).toEqual([]);
-    await house.getByRole('button', { name: 'Close' }).tap();
+    await house.getByRole('button', { name: 'Close', exact: true }).tap();
     await expect(page.locator('.canvas-stage')).not.toHaveAttribute('inert', '');
   });
 

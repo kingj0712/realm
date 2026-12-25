@@ -155,6 +155,28 @@ describe('something from outside', () => {
     expect(getDashboardStore().getState().history.present).toBe(before);
   });
 
+  it('is over when the window is left, and goes on when a second finger comes down', () => {
+    const lost = hold();
+    fire('pointerdown', 1500, 300, row);
+    fire('pointermove', ...cell(2, 2));
+    // The button is let go where nobody hears it.
+    window.dispatchEvent(new Event('blur'));
+    fire('pointerup', ...cell(2, 2));
+    expect(lost.places).toEqual([]);
+    expect(lost.drag.onCancel).toHaveBeenCalledTimes(1);
+
+    const held = hold();
+    fire('pointerdown', 1500, 300, row, { isPrimary: true });
+    fire('pointermove', ...cell(2, 2));
+    const other = hold();
+    fire('pointerdown', 1500, 340, row, { pointerId: 2, isPrimary: false });
+    fire('pointermove', 1480, 340, window, { pointerId: 2 });
+    expect(other.drag.onStart).not.toHaveBeenCalled();
+    expect(held.drag.onCancel).not.toHaveBeenCalled();
+    fire('pointerup', ...cell(2, 2));
+    expect(held.places).toHaveLength(1);
+  });
+
   it('a press that goes nowhere stays a press', () => {
     const { places, drag } = hold();
     const pressed = vi.fn();
