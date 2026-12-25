@@ -147,8 +147,20 @@ export interface Hass {
 //   (src/hass/haSidebar.ts).
 export interface HassLike {
   states?: Record<string, HassEntity>;
-  callService?: (domain: string, service: string, data?: object, target?: object) => Promise<unknown> | void;
+  callService?: (
+    domain: string,
+    service: string,
+    data?: object,
+    target?: object,
+    // Left out, Home Assistant's page shows a message of its own when it is refused.
+    notifyOnError?: boolean,
+  ) => Promise<unknown> | void;
   callApi?: <T = unknown>(method: string, path: string, parameters?: Record<string, unknown>) => Promise<T>;
+  // The texts an integration brings along, such as why it refuses something.
+  loadBackendTranslation?: (
+    category: string,
+    integration: string,
+  ) => Promise<(key: string, placeholders?: Record<string, string>) => string>;
   locale?: HassLocale;
   entities?: Record<string, HassEntityRegistryEntry>;
   formatEntityState?: HassFormatEntityState;

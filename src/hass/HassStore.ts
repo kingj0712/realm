@@ -22,6 +22,7 @@ import {
 import { LiveLink } from './live/link';
 import { SharedLive } from './live/shared';
 import { createStatisticsSource } from './live/statistics';
+import { refusalText } from './refusal';
 import { uid } from './uid';
 
 type EntityListener = (entity: HassEntity | null) => void;
@@ -86,13 +87,6 @@ function getTargetEntityIds(target?: ServiceTarget): string[] {
   if (Array.isArray(entityId)) return entityId;
   if (typeof entityId === 'string' && entityId) return [entityId];
   return [];
-}
-
-// Home Assistant rejects a call with a plain { code, message } object, not an
-// Error. String() of that printed "[object Object]" in the toast.
-function errorText(e: unknown): string {
-  const message = (e as { message?: unknown } | null)?.message;
-  return typeof message === 'string' && message ? message : String(e);
 }
 
 // Somebody picked another unit for this entity. One that is offline may have none for a
@@ -306,7 +300,7 @@ export class HassStore {
         entityIds: targetedIds,
         source: shouldUseLive ? 'live' : 'demo',
         error: e,
-        message: errorText(e),
+        message: refusalText(e),
         target,
       });
       console.warn('[realm] callService failed:', domain, service, e);
