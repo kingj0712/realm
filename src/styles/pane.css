@@ -1090,23 +1090,23 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  /* The lines after the second are still painted, and the box is cut at its padding: with
+     lines of 1 the dots of an ü stood under the second one, in the row where the tail of a
+     g ends. At 1.1 there is a row between the two, and 0.08em is the tail. */
   line-height: 1.1;
   white-space: normal;
-  padding-bottom: 0;
-  margin-bottom: 0;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
 }
 /* A headline under the tall step takes its row down with it, or it stands on the
    floor of a 56px row with a hole under the header. */
 .pane[data-pane-h='tall'] .tile__primary:has(> :is(.headline:not(.is-tall), .headline-pair)) {
   --hero-step: var(--hero-regular);
 }
-/* Two lines of 16px are as high as the hero row of a short pane. */
-/* The box is cut at its padding, and with 0.2em of it the tops of a third line stood under
-   the dots of the second. The tail of a g needs no more than this. */
+/* Two lines of 16px are as high as the hero row of a short pane, so what 1.1 adds is taken
+   off above and below. */
 .pane[data-pane-h='short'] .headline.is-long {
-  line-height: 1;
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
+  margin-block: -0.1em -0.18em;
 }
 .headline__glyph {
   flex: none;
