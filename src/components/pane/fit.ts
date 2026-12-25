@@ -185,7 +185,11 @@ export function microFits(box: PaneBox, heroWidth: number, line: string = ''): b
 // line?
 export function fitsBeside(box: PaneBox, heroWidth: number, side: number, line: string = ''): boolean {
   const room = box.w - 2 * INSET_X - side - COL_GAP;
-  return heroWidth <= room && lineWidth(line) <= room;
+  // The arithmetic takes a percent sign for a comma, and it is as wide as two letters:
+  // "Since 1:21 AM, at 86%" was cut on a small laptop, from three in the morning until
+  // the hour had two digits. The rest is for a system that sets text a little wider.
+  const percents = line.split('%').length - 1;
+  return heroWidth <= room && lineWidth(line) * 1.05 + percents * 6 <= room;
 }
 
 // In a W pane the hero, the block and the controls stand in one row, and on a small

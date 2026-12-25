@@ -271,6 +271,9 @@ describe('room for controls', () => {
     expect(fitsBeside(box(104), 130, 64)).toBe(true);
     expect(fitsBeside(box(104, 175), 130, 64)).toBe(false);
     expect(fitsBeside(box(104, 242), 130, 64, 'A line that is a good deal longer than that')).toBe(false);
+    // 104px, as measured in the browser. The percent sign counts, or it is cut.
+    expect(fitsBeside(box(104, 276), 60, 132, 'Since 1:21 AM')).toBe(true);
+    expect(fitsBeside(box(104, 276), 60, 132, 'Since 1:21 AM, at 86%')).toBe(false);
   });
 });
 
