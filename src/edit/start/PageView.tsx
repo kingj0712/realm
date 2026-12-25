@@ -1,5 +1,6 @@
 import {
   memo,
+  startTransition,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -52,13 +53,14 @@ const PreviewPane = memo<{ item: LayoutItem; box: Box }>(
 );
 PreviewPane.displayName = 'PreviewPane';
 
-// On screen once, or close to it.
+// On screen once, or close to it. As a transition: forty panes take a slow tablet a second
+// or two to draw, and the buttons beside the picture have to answer before that.
 function useSeen(ref: RefObject<HTMLElement | null>): boolean {
   const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined');
   useEffect(() => {
     if (seen || !ref.current) return;
     const watch = new IntersectionObserver(
-      (entries) => entries.some((e) => e.isIntersecting) && setSeen(true),
+      (entries) => entries.some((e) => e.isIntersecting) && startTransition(() => setSeen(true)),
       {
         rootMargin: '300px',
       },
