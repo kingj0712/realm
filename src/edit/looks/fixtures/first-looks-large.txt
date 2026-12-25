@@ -277,6 +277,10 @@ Cellar dehumidifier (tuya)
     binary_sensor "Tank full" problem                              Status S | Alarm
     select "Countdown" config                                      Status S
 
+Chest freezer (govee_ble)
+  => Number S of Temperature | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+
 Chest freezer plug and 8 like it (mqtt)
   => Toggle S | Readings, Daily bars, Number, Calendar map, Trend, Dial, Chart, Bar, Button, Status
     switch "" outlet                                               Toggle S | Button, Status
@@ -296,6 +300,11 @@ Client 4 and 25 like it (unifi)
   => Status S
     device_tracker ""                                              Status S
     switch "Block" switch config                                   Toggle S | Button, Status
+
+Delta 2 (mqtt)
+  => Readings S ([Main battery level, Total in power]) | Number, Ring, Trend, Bar, Dial, Chart
+    sensor "Main battery level" battery %                          Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Total in power" power W                                Number S | Trend, Dial, Chart, Bar
 
 Dishwasher (home_connect)
   => Appliance M of Operation state (finish: Program finish time) | Number, Status, Status list, Toggle, Countdown, Trend, Bar, Ring, Dial, Chart, Button
@@ -421,6 +430,11 @@ Emma's iPhone (mobile_app)
     sensor "App version" diagnostic                                Status S
     sensor "Last update trigger" diagnostic                        Status S
 
+Encharge 122302 (enphase_envoy)
+  => Readings S ([Temperature, Battery]) | Number, Ring, Trend, Dial, Chart, Bar
+    sensor "Battery" battery %                                     Number S | Ring, Trend, Bar, Dial, Chart
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+
 ESPHome Device Builder and 9 like it (hassio)
   => Server S of CPU percent (memory: Memory percent) | Readings, Number, Status, Status list, Trend, Bar, Button, Ring, Dial, Chart, Toggle
     switch "Start on boot" config                                  Toggle S | Button, Status
@@ -434,6 +448,17 @@ ESPHome Device Builder and 9 like it (hassio)
 Forecast (met)
   => Weather L
     weather ""                                                     Weather L
+
+Fridge (govee_ble)
+  => Readings S ([Temperature, Humidity]) | Number, Trend, Ring, Dial, Chart, Bar
+    sensor "Humidity" humidity %                                   Number S | Trend, Bar, Ring, Dial, Chart
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+    sensor "Battery" battery % diagnostic                          Number S | Ring, Trend, Bar, Dial, Chart
+
+Fridge freezer (home_connect)
+  => Readings S ([Freezer, Fridge]) | Number, Trend, Dial, Chart, Bar
+    sensor "Freezer temperature" temperature °C                    Number S | Trend, Dial, Chart, Bar
+    sensor "Fridge temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
 
 Frigate (frigate)
   => Server S of CPU usage (memory: Memory usage) | Readings, Status, Number, Trend, Bar, Button, Ring, Dial, Chart
@@ -473,6 +498,11 @@ Front door lock and 2 like it (zwave_js)
     sensor "Last user" diagnostic                                  Number S | Trend, Dial, Chart, Bar
     binary_sensor "Tampering" tamper diagnostic                    Status S | Alarm
 
+Furnace (mqtt)
+  => Readings S ([Supply, Temperature]) | Number, Trend, Dial, Chart, Bar
+    sensor "Supply temperature" temperature °C                     Number S | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+
 Garage door (esphome)
   => Button S | Toggle, Status list, Alarm, Status
     cover "Door" garage                                            Button S | Status
@@ -498,7 +528,7 @@ Gas detector (mqtt)
     sensor "Linkquality" lqi diagnostic                            Number S | Trend, Dial, Chart, Bar
 
 Generator (genmon)
-  => Generator S of Status | Tank, Readings, Daily bars, Number, Status, Calendar map, Trend, Bar, Alarm, Ring, Dial, Chart, Countdown, Button
+  => Generator S of Status | Tank, Readings, Number, Daily bars, Status, Calendar map, Trend, Bar, Alarm, Ring, Dial, Chart, Countdown, Button
     binary_sensor "Alarm" problem                                  Status S | Alarm
     sensor "Battery voltage" voltage V                             Number S | Trend, Dial, Chart, Bar
     sensor "Fuel level" %                                          Tank M | Number, Trend, Bar, Ring, Dial, Chart
@@ -689,8 +719,18 @@ Mower (husqvarna_automower)
     number "Cutting height" config                                 Number S | Trend, Dial, Chart, Bar
     sensor "Total cutting time" duration h diagnostic              Daily bars M | Number, Calendar map
 
+NAS (mqtt)
+  => Readings S ([Disk, Temperature]) | Number, Trend, Dial, Chart, Bar
+    sensor "Disk temperature" temperature °C                       Number S | Trend, Dial, Chart, Bar
+    sensor "Temperature" temperature °C                            Number S | Trend, Dial, Chart, Bar
+
+Noah's iPhone (icloud)
+  => Number S of Battery | Status, Ring, Trend, Bar, Dial, Chart
+    sensor "Battery" battery %                                     Number S | Ring, Trend, Bar, Dial, Chart
+    device_tracker ""                                              Status S
+
 Oil tank (esphome)
-  => Tank M of Level | Readings, Number, Trend, Ring, Dial, Chart, Bar
+  => Tank M of Level | Readings, Number, Trend, Bar, Ring, Dial, Chart
     sensor "Level" %                                               Tank M | Number, Trend, Bar, Ring, Dial, Chart
     sensor "Volume" volume_storage L                               Number S | Trend, Dial, Chart, Bar
     sensor "Distance" distance cm diagnostic                       Number S | Trend, Dial, Chart, Bar
@@ -762,7 +802,7 @@ pve1 and 2 like it (proxmoxve)
     sensor "Uptime" timestamp diagnostic                           Number S | Countdown
 
 Rainwater cistern (esphome)
-  => Tank M of Fill level | Status, Readings, Number, Trend, Ring, Dial, Chart, Bar
+  => Tank M of Fill level | Status, Readings, Number, Trend, Bar, Ring, Dial, Chart
     sensor "Fill level" %                                          Tank M | Number, Trend, Bar, Ring, Dial, Chart
     binary_sensor "Pump" running                                   Status S
     sensor "Volume" volume_storage L                               Number S | Trend, Dial, Chart, Bar
@@ -827,6 +867,11 @@ Solar inverter (enphase_envoy)
     sensor "Lifetime energy consumption" energy MWh                Daily bars M | Number, Calendar map
     sensor "Lifetime energy production" energy MWh                 Daily bars M | Number, Calendar map
 
+SolarEdge I1 (solaredge_modbus_multi)
+  => Readings S ([Battery 1 power, Battery 1 state of energy]) | Number, Ring, Trend, Dial, Chart, Bar
+    sensor "Battery 1 power" power W                               Number S | Trend, Dial, Chart, Bar
+    sensor "Battery 1 state of energy" battery %                   Number S | Ring, Trend, Bar, Dial, Chart
+
 SpeedTest (speedtestdotnet)
   => Speed test M of Download (download: Download, upload: Upload, ping: Ping) | Readings, Number, Trend, Dial, Chart, Bar
     sensor "Download" data_rate Mbit/s                             Number S | Speed test, Trend, Dial, Chart, Bar
@@ -850,7 +895,8 @@ Starlink (starlink)
     binary_sensor "Update" update diagnostic                       Status S
 
 Sump pump (esphome)
-  => Alarm S of High water | Readings, Number, Status, Daily bars, Status list, Calendar map, Trend, Dial, Chart, Bar
+  => Alarm S of High water | Readings, Number, Status, Daily bars, Status list, Ring, Calendar map, Trend, Dial, Chart, Bar
+    sensor "Backup battery" battery %                              Number S | Ring, Trend, Bar, Dial, Chart
     sensor "Cycles today" cycles                                   Daily bars M | Number, Calendar map
     binary_sensor "High water" moisture                            Alarm S | Status
     sensor "Power" power W                                         Number S | Trend, Dial, Chart, Bar
@@ -1002,7 +1048,7 @@ Weather station (ecowitt)
     sensor "Wind speed" wind_speed km/h                            Wind M (direction: Wind direction, gust: Wind gust) | Number, Trend, Dial, Chart, Bar
 
 X5 (bmw_connected_drive)
-  => Vehicle M of Remaining battery percent (range: Remaining range total, charging: Charging status, lock: Lock, odometer: Mileage) | Readings, Number, Status list, Daily bars, Button, Status, Calendar map, Countdown, Trend, Alarm, Ring, Dial, Chart, Bar, Tank, Camera
+  => Vehicle M of Remaining battery percent (range: Remaining range total, charging: Charging status, lock: Lock, odometer: Mileage) | Readings, Number, Daily bars, Status list, Button, Status, Calendar map, Countdown, Trend, Alarm, Ring, Dial, Chart, Bar, Tank, Camera
     lock "Lock"                                                    Button S | Vehicle, Status
     button "Activate air conditioning"                             Button S
     sensor "Charging end time" timestamp                           Countdown S | Number

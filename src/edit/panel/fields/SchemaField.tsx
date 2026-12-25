@@ -122,7 +122,7 @@ export const SchemaField: FC<SchemaFieldProps> = ({
     case 'limits':
       return (
         <FieldSet label={label} note={note}>
-          <LimitsField props={props} kind="both" thing={thing} onChange={onChange} />
+          <LimitsField props={props} kind="both" thing={thing} house={house} onChange={onChange} />
         </FieldSet>
       );
     case 'words':

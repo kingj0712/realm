@@ -35,16 +35,25 @@ function roundAbove(value: number): number {
 }
 
 // The scales that are known, narrow before wide: the first one the reading is on.
-function scalesOf(thing: Thing): Scale[] {
+function scalesOf(thing: Thing, house: House): Scale[] {
   const { unit = '', deviceClass } = thing;
   const s = (min: number, max: number): Scale => ({ min, max });
   if (isTemperature(thing)) {
-    const cold = isFreezer(thing);
+    const cold = isFreezer(thing, house);
+    const isBelow = (least: number) => (parseNumber(thing.seen.state) ?? least) < least;
     const outside = all(thing, /\b(outdoor|outside|feels|dew ?point|garden|terrace|au(ß|ss)en\w*)\b/);
     if (FAHRENHEIT.test(unit)) {
-      return cold ? [s(-20, 40)] : outside ? [s(-20, 120)] : [s(40, 100), s(0, 200), s(-40, 500)];
+      return cold
+        ? [s(-20, 40)]
+        : outside
+          ? [s(-20, 120)]
+          : [isBelow(40) ? s(-20, 60) : s(40, 100), s(0, 200), s(-40, 500)];
     }
-    return cold ? [s(-30, 10)] : outside ? [s(-20, 50)] : [s(0, 40), s(0, 100), s(-40, 300)];
+    return cold
+      ? [s(-30, 10)]
+      : outside
+        ? [s(-20, 50)]
+        : [isBelow(0) ? s(-30, 20) : s(0, 40), s(0, 100), s(-40, 300)];
   }
   if (unit === '%') return [s(0, 100)];
   switch (deviceClass) {
@@ -78,9 +87,9 @@ function scalesOf(thing: Thing): Scale[] {
   return [];
 }
 
-export function scaleOf(thing: Thing): Scale {
+export function scaleOf(thing: Thing, house: House): Scale {
   const value = parseNumber(thing.seen.state) ?? 0;
-  const known = scalesOf(thing).find(({ min, max }) => value >= min && value <= max);
+  const known = scalesOf(thing, house).find(({ min, max }) => value >= min && value <= max);
   if (known) return known;
   // A slider in Home Assistant knows its own ends.
   const { min, max } = thing.seen.attributes;
@@ -92,7 +101,7 @@ export function scaleOf(thing: Thing): Scale {
 // Empty for nearly everything.
 export function limitsFor(thing: Thing, house: House): Thresholds | undefined {
   if (isChangedBattery(thing, house)) return { warn: { lt: 20 }, alarm: { lt: 10 } };
-  if (isFreezer(thing)) return { alarm: { gt: FAHRENHEIT.test(thing.unit ?? '') ? 15 : -9 } };
+  if (isFreezer(thing, house)) return { alarm: { gt: FAHRENHEIT.test(thing.unit ?? '') ? 15 : -9 } };
   return undefined;
 }
 

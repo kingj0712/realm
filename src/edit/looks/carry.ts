@@ -192,7 +192,7 @@ export function carry(
     // The same word can mean another thing: the temperature of a room is not that of a
     // hive. One that is not in the house was typed by somebody, who will know.
     const id =
-      before && (!same || slot.match(same, house) > 0)
+      before && (!same || slot.match(same, house, about) > 0)
         ? before
         : was
           ? text(was[slot.prop])

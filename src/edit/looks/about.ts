@@ -7,7 +7,7 @@
 //   it as well ("Oil tank Level"). A tank is recognized by the second, a level by the
 //   first: otherwise the WiFi signal of the oil tank is a tank.
 import { phaseOf } from '../../components/tiles/cycle';
-import type { Device, House, Thing } from '../../house';
+import type { Area, Device, House, Thing } from '../../house';
 
 interface Said {
   own: string;
@@ -44,6 +44,14 @@ export const deviceOf = (thing: Thing, house: House): Device | undefined => {
 };
 const devicesById = new WeakMap<House, Map<string, Device>>();
 
+const areasById = new WeakMap<House, Map<string, Area>>();
+const areaOf = (thing: Thing, house: House): Area | undefined => {
+  if (!thing.areaId) return undefined;
+  let byId = areasById.get(house);
+  if (!byId) areasById.set(house, (byId = new Map(house.areas.map((area) => [area.id, area]))));
+  return byId.get(thing.areaId);
+};
+
 // ---- numbers ------------------------------------------------------------------------
 
 export const isPercent = (thing: Thing): boolean => thing.numeric && thing.unit === '%';
@@ -60,7 +68,7 @@ export const isMeter = (thing: Thing): boolean =>
 
 const LEVEL = /\b(level|fill|full|remaining|left|tank|salt|f(ü|u)llstand|niveau|nivel|livello|stand)\b/;
 const TANK =
-  /\b(tank|oil|propane|lpg|cistern|salt|softener|reservoir|rain ?water|heating oil|heiz(ö|o)l|zisterne|(ö|o)ltank|cuve|citerne|fuel|diesel|pellets?|silo|gas bottle|water butt)\b/;
+  /\b(tank|oil|propane|lpg|cistern|salt|softener|reservoir|rain ?(water|barrel)|heating oil|heiz(ö|o)l|zisterne|(ö|o)ltank|cuve|citerne|fuel|diesel|pellets?|silo|gas bottle|water butt)\b/;
 const NO_TANK = /\b(signal|wifi|quality|battery|humidity|moisture|temperature|voltage|days|hours?)\b/;
 
 // How full something is that is filled and runs empty. In percent, or it cannot be drawn.
@@ -77,9 +85,16 @@ export const isTankLevel = (thing: Thing): boolean =>
 export const isFillLevel = (thing: Thing): boolean =>
   isPercent(thing) && !thing.category && own(thing, LEVEL) && !own(thing, NO_TANK);
 
+// The same in inches or gallons.
+const isLevel = (thing: Thing): boolean =>
+  isFillLevel(thing) ||
+  (['distance', 'volume', 'volume_storage'].includes(measureOf(thing)) &&
+    own(thing, LEVEL) &&
+    !own(thing, NO_TANK));
+
 // It has to be bought, so running low is something to act on. Rain is not.
 export const isSupply = (thing: Thing): boolean =>
-  !all(thing, /\b(rain ?water|cistern|zisterne|citerne|well|pool|water butt)\b/);
+  !all(thing, /\b(rain ?(water|barrel)|cistern|zisterne|citerne|well|pool|water butt)\b/);
 
 const STORAGE = /\b(storage|volume|disk|disc|filesystem|speicher|used space|usage \/)\b/;
 export const isDiskUse = (thing: Thing): boolean =>
@@ -111,25 +126,137 @@ export const isPing = (thing: Thing): boolean =>
 // is set, and not the calibration of the sensor.
 export const isTemperature = (thing: Thing): boolean =>
   isA(thing, 'sensor') && thing.numeric && classIs(thing, 'temperature');
-const ELSEWHERE =
-  /\b(outdoor|outside|exterior|au(ß|ss)en\w*|set ?point|target|flow|return|water|cpu|chip|device|dew ?point|feels|nozzle|bed temperature|freezer|fridge|brood)\b/;
-export const isRoomTemperature = (thing: Thing): boolean =>
-  isTemperature(thing) && !thing.category && !own(thing, ELSEWHERE);
-export const isRoomHumidity = (thing: Thing): boolean =>
-  thing.numeric && classIs(thing, 'humidity') && !thing.category && !own(thing, ELSEWHERE);
-export const isFreezer = (thing: Thing): boolean =>
-  isTemperature(thing) && all(thing, /\b(freezer|gefrier\w*|cong(é|e)lateur|congelador)\b/);
+
+// ---- the room, or something in it ----------------------------------------------------
+//
+// Notes to self: a thermometer in a fridge is a device "Fridge" with an entity
+// "Temperature". Its own name says nothing, and a kitchen of 37 °F is on the first page
+// somebody sees. So the device is asked as well, without the name of the room: the sensor
+// of the boiler room is not in the boiler.
+
+// By its own name: it says of itself that it is no room.
+const NOT_OF_ROOM =
+  /\b(set ?point|target|flow|return|supply|cpu|gpu|chip|device|dew ?point|feels|nozzle|bed temperature|brood|battery|disk|disc|drive|hdd|ssd|nvme|probe|coolant|motor|vorlauf|r(ü|u)cklauf)\b/;
+// By that or by the name of its device: it is outside, or in something.
+const IN_SOMETHING =
+  /\b(outdoor|outside|exterior|au(ß|ss)en\w*|water|fridge|refrigerator|freezer|k(ü|u)hlschrank|gefrier\w*|r(é|e)frig(é|e)rateur|frigo\w*|cong(é|e)lateur|nevera|congelador|pump|pipe|engine|generator|aquarium|fish tank|terrarium|vivarium|pool|hot tub|spa|soil|compost|incubator|oven|stove\w*|cook\w*|kettle|grill|bbq|smoker|backofen|bee ?hives?|hives?|washer|washing machine|dryer|dish ?washer|server|nas|printer|router|modem|gateway|ups|inverter|charger|wallbox)\b/;
+
+// The same for what makes the warmth, as long as it is not the thermostat as well.
+const HEATING = /\b(boiler|furnace|heizkessel|heat ?pump|fireplace)\b/;
+
+const elsewhere = new WeakMap<Thing, boolean>();
+const isElsewhere = (thing: Thing, house: House): boolean => {
+  let answer = elsewhere.get(thing);
+  if (answer === undefined) elsewhere.set(thing, (answer = isInSomething(thing, house)));
+  return answer;
+};
+function isInSomething(thing: Thing, house: House): boolean {
+  if (own(thing, NOT_OF_ROOM)) return true;
+  const room = spoken(areaOf(thing, house)?.name ?? '').trim();
+  const device = deviceOf(thing, house);
+  const names = `${sayingsOf(thing).all} ${spoken(device?.name ?? '')}`;
+  const says = room ? names.replaceAll(room, ' ') : names;
+  if (IN_SOMETHING.test(says.replace(/heat ?pump/g, 'heatpump'))) return true;
+  if (HEATING.test(says) && !device?.things.some((t) => isA(t, 'climate'))) return true;
+  // A computer, a robot, a battery and a plug measure themselves.
+  if (STORES_POWER.test(thing.platform ?? '')) return true;
+  return (
+    device !== undefined &&
+    (isCar(thing, house) ||
+      isPlug(device) ||
+      device.things.some((t) => isCpu(t) || isA(t, 'vacuum', 'lawn_mower', 'water_heater')))
+  );
+}
+
+// It switches something and says what that uses.
+const isPlug = ({ things }: Device): boolean =>
+  things.some((t) => isA(t, 'switch') && !t.category) && things.some((t) => classIs(t, 'power', 'current'));
+
+// The two somebody chose for the room in Home Assistant. Then nothing has to be guessed.
+const chosen = new WeakMap<House, Set<string>>();
+export function isChosenForRoom(thing: Thing, house: House): boolean {
+  let ids = chosen.get(house);
+  if (!ids) {
+    ids = new Set(house.areas.flatMap((area) => [area.temperatureId ?? '', area.humidityId ?? '']));
+    chosen.set(house, ids);
+  }
+  return ids.has(thing.id);
+}
+
+// Is it the temperature, or the humidity, of the room it stands in? 0 when it is not, and
+// of several the highest: a device that measures both was put up for the room, one that is
+// called after the room most likely, and a motion detector just has it as well.
+export function roomFit(thing: Thing, house: House): number {
+  const isWarmth = isTemperature(thing);
+  if (!isWarmth && !(thing.numeric && classIs(thing, 'humidity'))) return 0;
+  if (isChosenForRoom(thing, house)) return 9;
+  if (thing.category || isElsewhere(thing, house)) return 0;
+  const other = isWarmth ? 'humidity' : 'temperature';
+  const hasBoth = deviceOf(thing, house)?.things.some((t) => !t.category && classIs(t, other)) ?? false;
+  const room = areaOf(thing, house)?.name.toLowerCase();
+  const isNamed =
+    own(thing, /\b(inside|indoor|room|ambient)\b/) ||
+    (room !== undefined &&
+      `${thing.name} ${deviceOf(thing, house)?.name ?? ''}`.toLowerCase().includes(room));
+  return 1 + (hasBoth ? 2 : 0) + (isNamed ? 1 : 0);
+}
+export const isRoomTemperature = (thing: Thing, house: House): boolean =>
+  isTemperature(thing) && roomFit(thing, house) > 0;
+
+// The same for a thermostat: what it measures itself, whatever it is called, and else what
+// the room says. The heating of a car or of an aquarium is not about the room it stands in.
+const HOLDS =
+  /\b(aquarium|fish tank|terrarium|vivarium|pool|hot tub|spa|fridge|refrigerator|freezer|oven|water)\b/;
+export function thermostatFit(thing: Thing, main: Thing | undefined, house: House): number {
+  if (!isTemperature(thing)) return 0;
+  if (main?.deviceId && main.deviceId === thing.deviceId) {
+    if (thing.category || own(thing, NOT_OF_ROOM) || own(thing, IN_SOMETHING)) return 0;
+    return Math.max(own(thing, /\b(inside|indoor|room|ambient)\b/) ? 2 : 1, roomFit(thing, house));
+  }
+  if (main && (isCar(main, house) || all(main, HOLDS))) return 0;
+  return roomFit(thing, house);
+}
+export const isRoomHumidity = (thing: Thing, house: House): boolean =>
+  classIs(thing, 'humidity') && roomFit(thing, house) > 0;
+
+const FREEZER = /\b(freezer|deep ?freeze|gefrier\w*|cong(é|e)lateur|congelador)\b/;
+const FRIDGE = /\b(fridge|refrigerator|k(ü|u)hlschrank|r(é|e)frig(é|e)rateur|frigo\w*|nevera)\b/;
+// Its own name first: the fridge of a device that is called "Fridge freezer" is no freezer,
+// and neither is the plug it hangs on. When nobody can tell, it is not: this decides about
+// an alarm.
+export function isFreezer(thing: Thing, house: House): boolean {
+  if (!isTemperature(thing) || thing.category) return false;
+  if (own(thing, FREEZER) || own(thing, FRIDGE)) return own(thing, FREEZER) && !own(thing, FRIDGE);
+  const device = deviceOf(thing, house);
+  return all(thing, FREEZER) && !all(thing, FRIDGE) && !(device && isPlug(device));
+}
 
 // Batteries somebody has to change. A phone, a car and the battery of the house are empty
 // now and then, and that is no news.
 export const isBattery = (thing: Thing): boolean =>
   isPercent(thing) && (classIs(thing, 'battery') || own(thing, /\bbatter(y|ie)\b/));
-export const isChangedBattery = (thing: Thing, house: House): boolean =>
-  isBattery(thing) &&
-  isA(thing, 'sensor') &&
-  thing.platform !== 'mobile_app' &&
-  !isCar(thing, house) &&
-  !all(thing, /\b(powerwall|home battery|percentage charged|hausbatterie|phone|tablet|ipad)\b/);
+const IS_CHARGED =
+  /\b(powerwall|(home|house) battery|hausbatterie|percentage charged|state of (energy|charge)|soc|phone\w*|iphone\w*|ipad\w*|tablet\w*|watch|laptop|macbook\w*|notebook|airpods\w*|headphones|earbuds|e ?bike|scooter|power ?(bank|station))\b/;
+const STORES_POWER =
+  /^(powerwall|solaredge\w*|enphase\w*|sonnen\w*|ecoflow\w*|e3dc\w*|bluetti\w*|anker\w*|growatt\w*|solax\w*|foxess\w*|goodwe\w*|givenergy\w*|victron\w*|huawei_solar|fronius|sma|senec\w*|sigenergy\w*|kostal\w*)$/;
+// It runs when the power is out, and then it matters how long.
+const isUps = (thing: Thing): boolean =>
+  all(thing, /\b(ups|usv)\b/) || /^(nut|apcupsd)$/.test(thing.platform ?? '');
+// Only where that is certain, because limits come with it: on a device that neither moves
+// around nor has anything to do with power.
+export function isChangedBattery(thing: Thing, house: House): boolean {
+  if (!isBattery(thing) || !isA(thing, 'sensor')) return false;
+  if (isUps(thing)) return true;
+  const device = deviceOf(thing, house);
+  if (!device || isCar(thing, house) || thing.platform === 'mobile_app') return false;
+  if (STORES_POWER.test(thing.platform ?? '') || all(thing, IS_CHARGED)) return false;
+  return !device.things.some(
+    (t) =>
+      isA(t, 'device_tracker', 'vacuum', 'lawn_mower') ||
+      isPower(t) ||
+      classIs(t, 'energy', 'energy_storage'),
+  );
+}
 
 export const isPower = (thing: Thing): boolean =>
   isA(thing, 'sensor') && thing.numeric && (classIs(thing, 'power') || /^[kM]?W$/.test(thing.unit ?? ''));
@@ -285,7 +412,7 @@ const INTEREST: Record<string, number> = {
   pm1: 1,
   illuminance: 1.1,
   atmospheric_pressure: 0.9,
-  distance: 1.2,
+  distance: 1.7,
   irradiance: 1,
   precipitation_intensity: 1.2,
   wind_direction: 0.8,
@@ -315,6 +442,8 @@ export const measureOf = ({ deviceClass, unit = '' }: Thing): string =>
 export function interestOf(thing: Thing): number {
   let interest = INTEREST[measureOf(thing)] ?? (isPercent(thing) ? 2 : 1.4);
   if (thing.itself) interest += 1;
+  // How high the water stands is what a pump is about, and not its spare battery.
+  if (isLevel(thing)) interest += 1;
   // Bought and paid for the day, or a month: less than what it does right now.
   if (called(thing, /\b(lifetime|total|month|week|seven days|returned|min|max|average|avg|quality|count)\b/))
     interest *= 0.5;

@@ -23,6 +23,7 @@ import {
   isRoomHumidity,
   isRoomTemperature,
   isWayIn,
+  roomFit,
 } from '../looks/about';
 import { fillList, fillLook, firstLook, looksFor, thingsOfDevice } from '../looks/fill';
 import { labelsFor } from '../looks/labels';
@@ -106,16 +107,16 @@ type Kind = (typeof KINDS)[number];
 const isLampSwitch = (thing: Thing): boolean =>
   isA(thing, 'switch') && all(thing, /\b(lights?|lamps?|licht\w*|lampen?|lumi(è|e)re|luz|luci)\b/);
 const AIR = ['temperature', 'humidity', 'carbon_dioxide', 'pm25', 'volatile_organic_compounds'];
-const isAir = (thing: Thing): boolean =>
-  isRoomTemperature(thing) ||
-  isRoomHumidity(thing) ||
+const isAir = (thing: Thing, house: House): boolean =>
+  isRoomTemperature(thing, house) ||
+  isRoomHumidity(thing, house) ||
   (classIs(thing, 'carbon_dioxide', 'pm25', 'volatile_organic_compounds') && !thing.category);
 
-function kindOf(thing: Thing): Kind {
+function kindOf(thing: Thing, house: House): Kind {
   if (isHazard(thing)) return 'hazard';
   if (isA(thing, 'alarm_control_panel')) return 'guard';
   if (isA(thing, 'climate')) return 'climate';
-  if (isAir(thing)) return 'air';
+  if (isAir(thing, house)) return 'air';
   if (isA(thing, 'light') || isLampSwitch(thing)) return 'light';
   if (isWayIn(thing) || isA(thing, 'lock')) return 'access';
   if (isA(thing, 'cover')) return 'cover';
@@ -150,15 +151,15 @@ interface Found {
 export function isPartOfMachine(thing: Thing, house: House): boolean {
   const device = deviceOf(thing, house);
   const offer = device && firstLook(device, house);
-  return offer != null && (offer.look.id === 'thermostat' || isMachine(device!, offer));
+  return offer != null && (offer.look.id === 'thermostat' || isMachine(device!, offer, house));
 }
 
-function isMachine(device: Device, offer: Offer): boolean {
+function isMachine(device: Device, offer: Offer, house: House): boolean {
   if (MACHINES.has(offer.look.id) || isA(offer.main ?? device.things[0], 'lawn_mower')) return true;
   // A boiler, a fridge, a weather station: a device with several readings that are not
   // those of the room it stands in.
   if (offer.look.id === 'readings')
-    return device.things.some((t) => t.numeric && !t.category && !isAir(t) && interestOf(t) >= 2);
+    return device.things.some((t) => t.numeric && !t.category && !isAir(t, house) && interestOf(t) >= 2);
   return offer.look.id === 'table' && device.things.length > 0;
 }
 
@@ -176,7 +177,7 @@ function lookAround(area: Area, house: House): Found[] {
     if (!offer) continue;
     const main = offer.main ?? device.things.find(here);
     if (!main?.reported) continue;
-    if (isMachine(device, offer)) {
+    if (isMachine(device, offer, house)) {
       (offer.look.id === 'table' ? thingsOfDevice(device, house) : device.things).forEach((t) =>
         known.add(t.id),
       );
@@ -187,15 +188,15 @@ function lookAround(area: Area, house: House): Found[] {
       continue;
     }
     const lists = offer.look.members
-      ? device.things.filter((t) => here(t) && kindOf(t) === kindOf(main))
+      ? device.things.filter((t) => here(t) && kindOf(t, house) === kindOf(main, house))
       : [main];
     for (const thing of device.things) {
       if (!here(thing)) continue;
       known.add(thing.id);
       const leads = lists.includes(thing);
-      const kind = kindOf(thing);
+      const kind = kindOf(thing, house);
       // The contact of a garage door says what the door says already.
-      if (!leads && kind === 'opening' && kindOf(main) === 'access') continue;
+      if (!leads && kind === 'opening' && kindOf(main, house) === 'access') continue;
       found.push({
         kind,
         thing,
@@ -204,7 +205,8 @@ function lookAround(area: Area, house: House): Found[] {
       });
     }
   }
-  for (const thing of area.things) if (here(thing)) found.push({ kind: kindOf(thing), thing, extra: false });
+  for (const thing of area.things)
+    if (here(thing)) found.push({ kind: kindOf(thing, house), thing, extra: false });
   return found;
 }
 
@@ -295,15 +297,15 @@ const RULES: Record<Kind, (found: Found[], area: Area, house: House) => Panes> =
 
   air: (found, area, house) => {
     // The one somebody chose for this room, else the best of each kind.
-    const best = AIR.flatMap((kind) => {
-      const chosen =
-        kind === 'temperature' ? area.temperatureId : kind === 'humidity' ? area.humidityId : undefined;
-      const all = found.filter((f) => classIs(f.thing, kind));
-      const one =
-        all.find((f) => f.thing.id === chosen) ??
-        all.sort((a, b) => interestOf(b.thing) - interestOf(a.thing))[0];
-      return one ? [one] : [];
-    });
+    const best = AIR.flatMap((kind) =>
+      found
+        .filter((f) => classIs(f.thing, kind))
+        .sort(
+          (a, b) =>
+            roomFit(b.thing, house) - roomFit(a.thing, house) || interestOf(b.thing) - interestOf(a.thing),
+        )
+        .slice(0, 1),
+    );
     // The thermostat says how warm it is.
     const said = area.things.some((t) => isA(t, 'climate') && !t.category && t.reported);
     const rows = best.filter((f) => !(said && classIs(f.thing, 'temperature'))).slice(0, 4);

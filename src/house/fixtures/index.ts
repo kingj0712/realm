@@ -3,7 +3,7 @@ import type { HassEntity, HassRegistries } from '../../types';
 import { buildHouse } from '../build';
 import type { House } from '../types';
 import recorded from './demo-house.json';
-import { largeHouse } from './largeHouse';
+import { largeHouse, madeOf, type FewDevices } from './largeHouse';
 
 const STAMP = '2026-12-25T07:19:05.000000+00:00';
 
@@ -32,4 +32,5 @@ const real = () => true;
 export const demoHouse = (): House =>
   buildHouse({ states: recordedStates, registries: recordedRegistries, isLive: real });
 export const bigHouse = (): House => buildHouse({ ...largeHouse(), isLive: real });
+export const smallHouse = (rooms: FewDevices): House => buildHouse({ ...madeOf(rooms), isLive: real });
 export { sampleHouse } from '../sample';

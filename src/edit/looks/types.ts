@@ -3,8 +3,9 @@ import type { LayoutItem, SizeClass } from '../types';
 
 export type Props = Record<string, unknown>;
 
-// How well a thing fits, 0 when it does not. Of several, the highest is taken.
-export type Match = (thing: Thing, house: House) => number;
+// How well a thing fits, 0 when it does not. Of several, the highest is taken. A place
+// beside the main entity is told what that is.
+export type Match = (thing: Thing, house: House, main?: Thing) => number;
 
 // A place for one more entity beside the main one.
 export interface Slot {

@@ -45,15 +45,15 @@ Ground floor
     9,4 3x4     Music: Player
     not checked: Humidity (Number), Shutter Power (Number), Radiator PI heating demand (Number), Shutter Energy (Daily bars), Climate Pressure (Number)
   Kitchen
-    0,0 6x4     Sink leak: Alarm
-    6,0 3x4     Climate: Readings (Temperature, Humidity)
-    9,0 3x4     Lights: Table (Ceiling, Counter, Island)
-    0,4 3x8     Shutter: Blinds
-    3,4 3x4     Door lock: Button
-    3,8 3x4     Doors and windows: Status list (Door, Window)
-    6,4 3x8     Dishwasher: Appliance
-    9,4 3x8     Oven: Appliance
-    not checked: Refrigerator (Readings), Music (Player), Coffee machine (Toggle), Coffee machine Power (Number), Shutter Power (Number), Coffee machine Energy (Daily bars), Shutter Energy (Daily bars), Climate Pressure (Number), Coffee machine Current (Number), Coffee machine Voltage (Number)
+    0,0 3x4     Sink leak: Alarm
+    0,4 3x4     Climate: Readings (Temperature, Humidity)
+    3,0 3x8     Lights: Table (Ceiling, Counter, Island)
+    6,0 3x8     Shutter: Blinds
+    6,8 3x4     Door lock: Button
+    0,8 6x4     Doors and windows: Status list (Door, Window)
+    9,0 3x8     Dishwasher: Appliance
+    9,8 3x4     Fridge: Readings (Temperature, Humidity)
+    not checked: Oven (Appliance), Refrigerator (Readings), Music (Player), Coffee machine (Toggle), Coffee machine Power (Number), Shutter Power (Number), Coffee machine Energy (Daily bars), Shutter Energy (Daily bars), Climate Pressure (Number), Coffee machine Current (Number), Coffee machine Voltage (Number)
   Entrance hall
     0,0 3x4     Carbon monoxide: Alarm
     0,4 3x4     Smoke: Alarm
@@ -63,7 +63,7 @@ Ground floor
     6,4 3x4     Hall ceiling: Color
     9,0 3x4     Front door lock: Button
     9,4 3x4     Front door: Status
-    not checked: Humidity (Number), Doorbell (Camera), Wall tablet (Number), Hall motion Illuminance (Number), Wall tablet Storage (Number), Climate Pressure (Number), Doorbell All count (Number), Doorbell Car count (Number), Doorbell Person count (Number), Wall tablet Floors ascended (Number), Wall tablet Steps (Number), Wall tablet Distance (Number), ...
+    not checked: Humidity (Number), Doorbell (Camera), Wall tablet (Number), Hall motion Illuminance (Number), Wall tablet Storage (Number), Climate Pressure (Number), Wall tablet Distance (Number), Doorbell All count (Number), Doorbell Car count (Number), Doorbell Person count (Number), Wall tablet Floors ascended (Number), Wall tablet Steps (Number), ...
   Guest toilet
     0,0 6x4     Toilet window: Status
     6,0 3x4     Toilet fan: Toggle
@@ -84,8 +84,9 @@ Ground floor
     0,4 3x4     Garage door: Button
     3,0 3x4     Side door lock: Button
     3,4 3x4     Side door: Status
-    6,0 3x8     Wallbox: Appliance
-    9,0 3x8     Motion: Status
+    6,0 3x4     Fridge freezer: Readings (Freezer, Fridge)
+    9,0 3x8     Wallbox: Appliance
+    6,4 3x4     Motion: Status
     not checked: Door Light (Toggle), Light Power (Number), Light Energy (Daily bars), Motion Illuminance (Number), Door Motion (Status), Door Obstruction (Status)
 
 First floor
@@ -155,9 +156,10 @@ Attic floor
     9,4 3x4     Fan: Light and fan
     not checked: Humidity (Number), Radiator PI heating demand (Number), Climate Pressure (Number)
   Storage
-    6,0 3x4     Climate: Readings (Temperature, Humidity)
-    0,0 6x4     Solar inverter: Readings (Current power consumption, Current power production, Energy production today, Energy production last seven days)
-    9,0 3x4     Chest freezer plug: Toggle
+    0,0 3x4     Climate: Readings (Temperature, Humidity)
+    3,0 3x4     Solar inverter: Readings (Current power consumption, Current power production, Energy production today, Energy production last seven days)
+    6,0 3x4     Chest freezer plug: Toggle
+    9,0 3x4     Chest freezer: Number
     not checked: Chest freezer plug Power (Number), Chest freezer plug Energy (Daily bars), Motion Illuminance (Number), Climate Pressure (Number), Chest freezer plug Current (Number), Chest freezer plug Voltage (Number), Motion (Status)
 
 Cellar
@@ -169,33 +171,35 @@ Cellar
     6,0 3x8     Laundry: Laundry
     9,0 3x4     Cellar dehumidifier: Toggle
     9,4 3x4     Motion: Status
-    not checked: Sump pump Cycles today (Daily bars), Sump pump Water level (Number), Motion Illuminance (Number), Cellar dehumidifier Tank full (Status), Sump pump Pump (Status)
+    not checked: Sump pump Water level (Number), Sump pump Backup battery (Number), Sump pump Cycles today (Daily bars), Motion Illuminance (Number), Cellar dehumidifier Tank full (Status), Sump pump Pump (Status)
   Boiler room
     0,0 12x4    Alarms: Status list (Boiler leak, Carbon monoxide, Smoke, Gas)
     0,4 6x4     Boiler: Readings (Flow, Hot water, Return, System pressure)
     6,4 6x4     Circuits: Readings (Sockets first floor, Fridge, Server, Office)
+    9,8 3x8     Encharge 122302: Readings (Temperature, Battery)
     0,8 6x8     Home battery: Energy
-    6,8 3x8     House meter: Readings (Power, Energy, Energy returned)
-    9,8 3x8     Oil tank: Tank
-    0,16 6x4    Smart meter: Readings (Power consumption, Power production, Energy consumption (tarif 1), Gas consumption)
-    6,16 6x4    Water meter: Readings (Water usage, Total water usage)
-    not checked: Water softener (Tank), House meter (Readings), Heat pump boiler Energy (Daily bars), Heat pump boiler Average showers (Number), Heat pump boiler (Button)
+    0,16 6x4    House meter: Readings (Power, Energy, Energy returned)
+    6,8 3x8     Oil tank: Tank
+    6,16 6x4    Smart meter: Readings (Power consumption, Power production, Energy consumption (tarif 1), Gas consumption)
+    not checked: SolarEdge I1 (Readings), Water meter (Readings), Water softener (Tank), House meter (Readings), Heat pump boiler Energy (Daily bars), Heat pump boiler Average showers (Number), Heat pump boiler (Button)
   Workshop
     0,0 3x4     Light: Toggle
     3,0 3x4     3D printer: Appliance
     6,0 3x4     Compressor: Toggle
     9,0 3x4     Table saw: Toggle
-    not checked: Compressor Power (Number), Table saw Power (Number), Light Power (Number), Compressor Energy (Daily bars), Table saw Energy (Daily bars), Light Energy (Daily bars), Compressor Current (Number), Compressor Voltage (Number), Table saw Current (Number), Table saw Voltage (Number)
+    not checked: Delta 2 Main battery level (Number), Delta 2 Total in power (Number), Compressor Power (Number), Table saw Power (Number), Light Power (Number), Compressor Energy (Daily bars), Table saw Energy (Daily bars), Light Energy (Daily bars), Compressor Current (Number), Compressor Voltage (Number), Table saw Current (Number), Table saw Voltage (Number)
   Network closet
     0,0 3x8     Servers: Homelab (DiskStation, pve1, pve2, pve3)
     3,0 3x8     DiskStation (Volume 1): NAS
     6,0 3x8     Dream Machine: Gateway
-    9,0 3x8     UPS: Readings (Load, Battery charge, Battery runtime)
+    9,0 3x4     NAS: Readings (Disk, Temperature)
+    9,4 3x4     UPS: Readings (Load, Battery charge, Battery runtime)
   Gym
-    0,0 6x8     Radiator: Thermostat
-    6,0 3x4     Humidity: Number
-    9,0 3x8     Music: Player
-    6,4 3x4     Treadmill: Toggle
+    0,0 3x8     Radiator: Thermostat
+    3,0 3x4     Humidity: Number
+    3,4 3x4     Furnace: Readings (Supply, Temperature)
+    6,0 3x8     Music: Player
+    9,0 3x8     Treadmill: Toggle
     not checked: Treadmill Power (Number), Radiator PI heating demand (Number), Treadmill Energy (Daily bars), Climate Pressure (Number), Treadmill Current (Number), Treadmill Voltage (Number)
   Wine cellar
     0,0 6x4     Climate: Readings (Temperature, Humidity)
@@ -255,7 +259,7 @@ Not in a room
     6,0 3x4     Electricity price: Number
     9,0 3x4     Energy cost today: Number
     0,4 3x4     Self consumption: Number
-    3,4 3x4     Heating degree days: Number
-    6,4 3x4     Lights on: Number
-    9,4 3x4     Low batteries: Number
-    not checked: Windows open (Number)
+    3,4 3x4     Noah's iPhone: Number
+    6,4 3x4     Heating degree days: Number
+    9,4 3x4     Lights on: Number
+    not checked: Low batteries (Number), Windows open (Number)

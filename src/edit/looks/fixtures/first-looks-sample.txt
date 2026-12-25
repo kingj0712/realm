@@ -319,7 +319,7 @@ Stovetop (demo)
     sensor ""                                                      Appliance M | Status
 
 Sump pump (demo)
-  => Alarm S of High water | Status, Number, Trend, Dial, Chart, Bar
+  => Alarm S of High water | Number, Status, Trend, Dial, Chart, Bar
     binary_sensor "High water" moisture                            Alarm S | Status
     sensor "Pit level" in                                          Number S | Trend, Dial, Chart, Bar
 

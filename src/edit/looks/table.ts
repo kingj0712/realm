@@ -41,7 +41,6 @@ import {
   isPower,
   isPresence,
   isRange,
-  isRoomTemperature,
   isSupply,
   isTankLevel,
   isTemperature,
@@ -50,6 +49,7 @@ import {
   isWasher,
   isWayIn,
   own,
+  thermostatFit,
 } from './about';
 import { limitsFor, scaleOf } from './scales';
 import type { Look, Match, Props, Slot } from './types';
@@ -138,7 +138,7 @@ export const LOOKS: readonly Look[] = [
     slots: [],
     takes: ['limits', 'scale', 'precision'],
     sizes: ['M', 'S', 'L', 'BANNER', 'W', 'BAND'],
-    props: (t, house) => ({ ...scaleOf(t), ...LIMITS(t, house) }),
+    props: (t, house) => ({ ...scaleOf(t, house), ...LIMITS(t, house) }),
     fits: (t) => (classIs(t, 'pressure') ? 42 : 36),
   },
   {
@@ -164,7 +164,7 @@ export const LOOKS: readonly Look[] = [
     slots: [],
     takes: ['limits', 'scale', 'precision'],
     sizes: ['S', 'W', 'M', 'BAND', 'L', 'BANNER'],
-    props: (t, house) => ({ ...scaleOf(t), ...LIMITS(t, house) }),
+    props: (t, house) => ({ ...scaleOf(t, house), ...LIMITS(t, house) }),
     fits: (t) => (isPercent(t) || isTankLevel(t) ? 40 : 33),
   },
   {
@@ -481,11 +481,7 @@ export const LOOKS: readonly Look[] = [
         'temperatureHistoryEntityId',
         'temperature',
         'Room temperature',
-        (t, house) => {
-          if (!isRoomTemperature(t)) return 0;
-          const chosen = house.areas.some((area) => area.temperatureId === t.id);
-          return chosen ? 3 : own(t, /\b(inside|indoor|room)\b/) ? 2 : 1;
-        },
+        (t, house, main) => thermostatFit(t, main, house),
         'area',
       ),
     ],

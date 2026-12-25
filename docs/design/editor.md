@@ -67,7 +67,7 @@ interface Thing {
 An area and a device carry their `things`, and an area its `devices`.
 
 - An entity's own area wins over its device's.
-- An area can name its own temperature and humidity sensor. They win over any other in that area.
+- An area can name its own temperature and humidity sensor. They win over any other in that area. Where nobody did, it is a guess (`roomFit`): never one of something in the room (a fridge, a freezer, a boiler, an aquarium, a disk, a plug), by its own name or by that of its device, and of the rest first a device that measures both. When there is none left the room has none. Such a thermometer gets a pane under the name of its device, "Chest freezer", and is never called Temperature or Climate.
 - A device without anything to show is left out altogether: there is nothing to drop. Service devices (add-ons, integrations, Home Assistant itself) stand under "Not in a room", unless somebody gave one an area.
 - A part of a device (an outlet of a power strip, `parent_device_id`, new in 2026) is a device of its own and stands where the other one stands, unless it was moved.
 - The insides of Home Assistant (speech, notifiers, zones, transmitters) are not in the house. They have a state and nothing to look at.
@@ -132,7 +132,7 @@ interface Slot {
 - **The other way round**, for the gallery: `offersOf(look, house)` lists what there is in the house for one look, best first. A pane about the whole house comes ready made.
 - **A dropped device** gives the one best pane over all its entities. The panel then lists what is left ("Also on this device") with a plus on each.
 - **Switching looks** (`carry`) takes everything over by role: the main entity, the slots both have, name, icon, limits, precision, minimum and maximum. A name or an icon that came with the look goes with it. What the new look has no place for is in the `kept` that comes back; the editor holds on to it until the pane is deselected and hands it in again, so switching back brings everything back, to the letter when nothing was changed in between.
-- **Limits** come along for kinds everybody agrees on: a battery warns at 20 and alarms at 10, a freezer above 15 °F (-9 °C). A battery is one that somebody has to change: a phone, a car and the battery of the house are empty now and then, and that is no news. A tank of something that has to be bought keeps the marks of its pane (25 and 10), a rain barrel has none. For everything else there are none. An invented limit is a false alarm.
+- **Limits** come along for kinds everybody agrees on: a battery warns at 20 and alarms at 10, a freezer above 15 °F (-9 °C). A battery is one that somebody has to change: a phone, a car, a robot and the battery of the house are empty now and then, and that is no news. Where that is not certain (it moves around, or its device has to do with power) there are none; a UPS is the exception. A freezer is one by its own name first: the fridge of a "Fridge freezer" is none, and neither is the plug it hangs on. A tank of something that has to be bought keeps the marks of its pane (25 and 10), a rain barrel has none. For everything else there are none. An invented limit is a false alarm.
 - **None has to be said** in a Ring and a Tank: left out, they draw the marks of a tank. `warnBelow: null` is no mark.
 - The look a pane has now is found from its type. A type with no look (a removed one) shows its fields as before.
 

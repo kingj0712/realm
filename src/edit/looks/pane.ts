@@ -108,7 +108,7 @@ export function dropOn(pane: Pane, thing: Thing, house: House): Props | null {
   const main = mainOf(pane, house);
   const place = look.slots.find(
     (slot) =>
-      slot.match(thing, house) > 0 &&
+      slot.match(thing, house, main) > 0 &&
       (slot.from !== 'device' || (main?.deviceId != null && main.deviceId === thing.deviceId)),
   );
   if (look.main && look.main(thing, house) > 0) {

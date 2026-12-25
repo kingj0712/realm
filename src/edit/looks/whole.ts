@@ -12,9 +12,9 @@ import {
   isMemory,
   isPower,
   isPresence,
-  isRoomHumidity,
-  isRoomTemperature,
+  isTemperature,
   own,
+  roomFit,
   type EnergyRole,
 } from './about';
 import type { Props } from './types';
@@ -138,12 +138,19 @@ export function hostsOf(house: House): HostProps[] {
 
 // ---- rooms --------------------------------------------------------------------------------
 
-export function roomTemperature(area: Area, house: House): Thing | undefined {
-  return (area.temperatureId && house.things.get(area.temperatureId)) || best(area.things, isRoomTemperature);
-}
-export function roomHumidity(area: Area, house: House): Thing | undefined {
-  return (area.humidityId && house.things.get(area.humidityId)) || best(area.things, isRoomHumidity);
-}
+// The one somebody chose for the room, else the one that is most certainly about it. None
+// is better than that of the fridge.
+const ofRoom = (area: Area, house: House, isWarmth: boolean): Thing | undefined =>
+  area.things
+    .filter((t) => t.reported && isTemperature(t) === isWarmth)
+    .map((thing) => ({ thing, fit: roomFit(thing, house) }))
+    .filter(({ fit }) => fit > 0)
+    .sort((a, b) => b.fit - a.fit || interestOf(b.thing) - interestOf(a.thing))[0]?.thing;
+
+export const roomTemperature = (area: Area, house: House): Thing | undefined =>
+  (area.temperatureId && house.things.get(area.temperatureId)) || ofRoom(area, house, true);
+export const roomHumidity = (area: Area, house: House): Thing | undefined =>
+  (area.humidityId && house.things.get(area.humidityId)) || ofRoom(area, house, false);
 
 // A row per room with what most rooms have: the two readings, whether somebody is there,
 // and its light. Rooms without a thermometer are left out.

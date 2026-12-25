@@ -12,7 +12,7 @@ type Attributes = Record<string, unknown>;
 // The key before the first bar is the domain and the integration's word for it. No name
 // means that the entity is the device. In the fourth column: device class, unit, state
 // class, with a dash for none.
-type Line = string | readonly [line: string, more: Attributes];
+export type Line = string | readonly [line: string, more: Attributes];
 
 const MEASURE = 'measurement';
 const slug = (text: string): string =>
@@ -121,6 +121,23 @@ function parse(line: Line) {
     category: tail.includes('diagnostic') ? 'diagnostic' : tail.includes('config') ? 'config' : undefined,
     hidden: tail.includes('hidden'),
   };
+}
+
+// A few devices in their rooms, for a test about exactly those. '' is no room.
+export type FewDevices = Record<
+  string,
+  Record<string, readonly Line[] | { by: string; has: readonly Line[] }>
+>;
+export function madeOf(rooms: FewDevices): Made {
+  const b = new Builder();
+  for (const [room, devices] of Object.entries(rooms)) {
+    const area = room ? b.area(room, null) : null;
+    for (const [name, what] of Object.entries(devices)) {
+      const { by, has } = 'by' in what ? what : { by: 'mqtt', has: what };
+      b.device(name, area, [by, '', ''], has);
+    }
+  }
+  return b.out;
 }
 
 // ---- what a device of each kind has ------------------------------------------------
@@ -751,6 +768,7 @@ export function largeHouse(): Made {
   );
   b.device('Sump pump', laundry, ESP, [
     'sensor.water_level | Water level | 11.8 | distance cm m',
+    'sensor.backup_battery | Backup battery | 100 | battery % m',
     'binary_sensor.pump_running | Pump | off | running',
     'binary_sensor.high_water | High water | off | moisture',
     'sensor.cycles_today | Cycles today | 14 | - cycles i',
@@ -1707,5 +1725,76 @@ export function largeHouse(): Made {
     area_id: garden,
   });
   for (let n = 1; n <= 40; n++) b.loose(`sensor.old | Old sensor ${n} | unavailable`, { platform: 'mqtt' });
+
+  // ---- a temperature that is not one of the room, and batteries nobody changes --------------
+  // Notes to self: each of these was the climate of its room once, or red on a good day.
+  const GOVEE = ['govee_ble', 'Govee', 'H5075'] as const;
+  const inside = (t: number, h: number): Line[] => [
+    `sensor.temperature | Temperature | ${t} | temperature °C m`,
+    `sensor.humidity | Humidity | ${h} | humidity % m`,
+    'sensor.battery | Battery | 88 | battery % m | diagnostic',
+  ];
+  b.device('Fridge', kitchen, GOVEE, inside(3.1, 52));
+  b.device('Chest freezer', storage, GOVEE, inside(-19.4, 60).slice(0, 1));
+  b.device(
+    'Fridge freezer',
+    garage,
+    ['home_connect', 'Bosch', 'KGN39'],
+    [
+      'sensor.fridge_temperature | Fridge temperature | 4 | temperature °C m',
+      'sensor.freezer_temperature | Freezer temperature | -18 | temperature °C m',
+    ],
+  );
+  b.device(
+    'Furnace',
+    gym,
+    ['mqtt', 'Ecoburner', ''],
+    [
+      'sensor.temperature | Temperature | 64.8 | temperature °C m',
+      'sensor.supply_temperature | Supply temperature | 61.2 | temperature °C m',
+    ],
+  );
+  b.device(
+    'NAS',
+    network,
+    ['mqtt', 'Home made', ''],
+    [
+      'sensor.temperature | Temperature | 34.8 | temperature °C m',
+      'sensor.disk_temperature | Disk temperature | 37.5 | temperature °C m',
+    ],
+  );
+  b.device(
+    'SolarEdge I1',
+    boilerRoom,
+    ['solaredge_modbus_multi', 'SolarEdge', 'SE10K'],
+    [
+      'sensor.b1_soe | Battery 1 state of energy | 7 | battery % m',
+      'sensor.b1_power | Battery 1 power | -310 | power W m',
+    ],
+  );
+  b.device(
+    'Encharge 122302',
+    boilerRoom,
+    ['enphase_envoy', 'Enphase', 'Encharge'],
+    [
+      'sensor.battery | Battery | 7 | battery % m',
+      'sensor.temperature | Temperature | 27 | temperature °C m',
+    ],
+  );
+  b.device(
+    'Delta 2',
+    workshop,
+    ['mqtt', 'EcoFlow', 'DELTA 2'],
+    [
+      'sensor.main_battery_level | Main battery level | 15 | battery % m',
+      'sensor.total_in | Total in power | 0 | power W m',
+    ],
+  );
+  b.device(
+    "Noah's iPhone",
+    null,
+    ['icloud', 'Apple', 'iPhone 15'],
+    ['device_tracker.t | | home', 'sensor.battery | Battery | 12 | battery % m'],
+  );
   return b.out;
 }

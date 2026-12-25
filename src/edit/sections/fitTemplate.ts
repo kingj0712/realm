@@ -1,15 +1,7 @@
 // A template in a real house: for every pane of samples the device that fits it, and the
 // page closed again where there is none (docs/design/editor.md 6.1). Pure.
 import { sampleHouse, type House, type Thing } from '../../house';
-import {
-  deviceOf,
-  interestOf,
-  isBattery,
-  isChangedBattery,
-  isMeter,
-  isOpening,
-  measureOf,
-} from '../looks/about';
+import { deviceOf, interestOf, isBattery, isMeter, isOpening, measureOf } from '../looks/about';
 import { fillList, fillLook, firstLook, listOfDevice, sizesOf } from '../looks/fill';
 import { mainOf, membersOf } from '../looks/pane';
 import { lookOfType } from '../looks/table';
@@ -87,8 +79,8 @@ export function likes(look: Look, sample: Thing | undefined, thing: Thing, house
       // not say what it measures, the name has to: the level in a sump pit.
       const kindSays = measureOf(sample) !== '' && measureOf(sample) !== 'distance';
       if (!isSame || (!kindSays && alike < 0.4)) return 0;
-      // Any of forty button cells would do, and none of them is worth a pane.
-      if (isBattery(thing) && isChangedBattery(thing, house) && alike === 0) return 0;
+      // Any of forty button cells would do, or that of a phone, and none is worth a pane.
+      if (isBattery(thing) && alike === 0) return 0;
     }
     if (['status', 'alarm', 'button'].includes(look.id) && !isSame) return 0;
     // Two that both say nothing about it are not of a kind.

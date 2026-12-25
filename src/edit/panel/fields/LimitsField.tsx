@@ -4,7 +4,7 @@ import { Icon } from '../../../components/Icon';
 import { Unit } from '../../../components/pane';
 import { readingOf } from '../../../components/pane/reading';
 import { useEntity, useHassEnv } from '../../../hass';
-import type { Thing } from '../../../house';
+import type { House, Thing } from '../../../house';
 import { scaleOf, type Props } from '../../looks';
 import { marksOf, normalBand, oddity, placeOn, rulerFor, verdict, withMark, type Mark } from '../limits';
 import { NumberField } from './NumberField';
@@ -15,6 +15,7 @@ interface LimitsFieldProps {
   // It has a lowest and a highest of its own.
   hasScale?: boolean;
   thing?: Thing;
+  house: House;
   onChange: (props: Props) => void;
 }
 
@@ -25,12 +26,19 @@ const num = (value: unknown): number | undefined => (typeof value === 'number' ?
 //
 // Notes to self: no amber and no red in here. Those are for a house in which something is
 // wrong; the two marks are told apart by their shape, as everywhere.
-export const LimitsField: FC<LimitsFieldProps> = ({ props, kind, hasScale = false, thing, onChange }) => {
+export const LimitsField: FC<LimitsFieldProps> = ({
+  props,
+  kind,
+  hasScale = false,
+  thing,
+  house,
+  onChange,
+}) => {
   const entity = useEntity(thing?.id ?? '');
   const env = useHassEnv();
   const reading = entity ? readingOf(entity, env, num(props.precision)) : null;
   const marks = marksOf(props, kind);
-  const usual = thing ? scaleOf(thing) : { min: 0, max: 100 };
+  const usual = thing ? scaleOf(thing, house) : { min: 0, max: 100 };
   const own = { min: num(props.min) ?? usual.min, max: num(props.max) ?? usual.max };
   const isFixed = hasScale || kind === 'low';
   const ruler = rulerFor(kind === 'low' ? { min: 0, max: 100 } : own, marks, reading?.value ?? null, isFixed);

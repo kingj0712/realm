@@ -46,7 +46,7 @@ export function optionsFor(slot: Slot, main: Thing, house: House): Thing[] {
   const seen = new Set<string>();
   return around(slot, main, house).flatMap((things) =>
     things
-      .map((thing) => ({ thing, points: slot.match(thing, house) * (thing.reported ? 1 : 0.5) }))
+      .map((thing) => ({ thing, points: slot.match(thing, house, main) * (thing.reported ? 1 : 0.5) }))
       .filter(({ thing, points }) => points > 0 && !seen.has(thing.id) && seen.add(thing.id))
       .sort((a, b) => b.points - a.points)
       .map(({ thing }) => thing),
