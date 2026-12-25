@@ -12,8 +12,8 @@ import { tileDisplayName } from '../canvas/words';
 import { EntityPicker } from '../EntityPicker';
 import { findEntityIds } from '../entityRemap';
 import {
+  aboutOther,
   alsoOnDevice,
-  dropOn,
   firstLook,
   iconFor,
   lookOfType,
@@ -113,7 +113,7 @@ const About: FC<{ item: LayoutItem; prop: string; look: Look | undefined; house:
       return;
     }
     // The same as dropping it there: the places beside it follow, and so do the limits.
-    const props = thing && dropOn(item, thing, house);
+    const props = thing && aboutOther(item, thing, house);
     update(item, props ?? pointAt(item, prop, next), prop);
   };
   return (

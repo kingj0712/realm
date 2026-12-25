@@ -93,7 +93,9 @@ export const EntityPicker: FC<EntityPickerProps> = ({
           fits={fits ?? byDomain}
           isNear={isNear}
           becomes={becomes}
-          onPick={onChange}
+          // The one it is now stands on top of the list, to go back to. It was chosen again
+          // like any other, and everything somebody had set for it was gone.
+          onPick={(id) => id !== value && onChange(id)}
           onClose={() => setAnchor(null)}
         />
       )}

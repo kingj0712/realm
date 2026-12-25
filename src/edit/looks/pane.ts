@@ -111,11 +111,28 @@ export function dropOn(pane: Pane, thing: Thing, house: House): Props | null {
       slot.match(thing, house, main) > 0 &&
       (slot.from !== 'device' || (main?.deviceId != null && main.deviceId === thing.deviceId)),
   );
-  if (look.main && look.main(thing, house) > 0) {
-    const filled = fillLook(look, thing, house);
-    if (filled) return { ...filled.props, ...withoutEntities(look, pane.props) };
-  }
+  const other = aboutOther(pane, thing, house);
+  if (other) return other;
   return place ? { ...pane.props, [place.prop]: thing.id } : null;
+}
+
+// The same pane about another thing, or null when its look cannot show that. The places
+// beside it are filled from the device of the new one. On the same device they stay as
+// somebody has them: the range of a car can be the number in the middle without the charger
+// going back to the one Realm would have guessed.
+export function aboutOther(pane: Pane, thing: Thing, house: House): Props | null {
+  const look = lookOfType(pane.type);
+  const filled = look?.main && look.main(thing, house) > 0 ? fillLook(look, thing, house) : null;
+  if (!look || !filled) return null;
+  const main = mainOf(pane, house);
+  const isSameDevice = main?.deviceId !== undefined && main.deviceId === thing.deviceId;
+  const places = isSameDevice
+    ? look.slots.flatMap(({ prop, role }) => {
+        const id = idIn(pane.props, prop);
+        return id && (id !== thing.id || role === look.mainRole) ? [[prop, id]] : [];
+      })
+    : [];
+  return { ...filled.props, ...Object.fromEntries(places), ...withoutEntities(look, pane.props) };
 }
 
 // How a pane draws, whatever it is about: how many decimals and days, what is shown.

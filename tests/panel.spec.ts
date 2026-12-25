@@ -398,6 +398,38 @@ test('another device for a pane, also one Home Assistant hides', async ({ page }
   expect((await saved(page)).find((it) => it.id === 'two')!.props.entityId).toBe('sensor.fuel_oil_tank');
 });
 
+test('the device a pane has already is no other one: everything stays', async ({ page }) => {
+  // As somebody made it in an older version, and one that asks before it acts.
+  const button = pane('own', 0, 0, 3, 8, {
+    type: 'ButtonTile',
+    props: {
+      entityId: 'cover.garage_door',
+      label: 'Big door',
+      icon: 'mdiGate',
+      buttonLabel: 'Move',
+      stateLabels: { open: { text: 'Up' } },
+      action: { domain: 'cover', service: 'stop_cover' },
+      confirmBeforeAction: true,
+    },
+  });
+  const number = pane('limits', 3, 0, 3, 7, {
+    props: { entityId: 'sensor.outdoor_temperature', label: 'Mine', thresholds: { alarm: { lt: 40 } } },
+  });
+  await open(page, [button, number]);
+  for (const { id } of [button, number]) {
+    await page.locator(`[data-hold="${id}"]`).click();
+    await settings(page)
+      .getByRole('button', { name: /^What it shows/ })
+      .click();
+    const now = page.locator('.picker__list .hrow').first();
+    await expect(now).toHaveAttribute('aria-selected', 'true');
+    await now.locator('[data-row-main]').click();
+    await expect(page.locator('.picker__list')).toHaveCount(0);
+  }
+  expect(await saved(page)).toEqual([button, number]);
+  await expect(page.locator('[data-testid="edit-undo"]')).toBeDisabled();
+});
+
 test('an alarm that is given a number becomes a number, in one step', async ({ page }) => {
   const pump = pane('pump', 0, 0, 3, 4, {
     type: 'AlarmTile',

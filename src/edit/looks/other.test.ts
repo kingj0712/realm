@@ -5,7 +5,7 @@ import type { House } from '../../house';
 import { bigHouse, smallHouse } from '../../house/fixtures';
 import { TILE_REGISTRY } from '../tileRegistry';
 import type { PropDescriptor } from '../types';
-import { carry, dropOn, firstLook, lookById, lookOfType, specOf, type Pane } from '.';
+import { aboutOther, carry, dropOn, firstLook, lookById, lookOfType, specOf, type Pane } from '.';
 
 const large = bigHouse();
 const look = (id: string) => lookById(id)!;
@@ -156,5 +156,54 @@ describe('what a switch could not take along', () => {
     expect(back.props).toEqual({ entityId: 'sensor.air_humidity', icon: 'mdiWaterPercent' });
     // Without another sensor in between everything is there again.
     expect(carry(dial, look('number'), house, dial.kept)!.props).toEqual(typed.props);
+  });
+});
+
+describe('another entity in the middle of the same pane', () => {
+  const garage = smallHouse({
+    Garage: {
+      Hybrid: [
+        'sensor | Battery | 80 | battery % m',
+        'sensor | Fuel level | 50 | volume_storage % m',
+        'sensor | Range | 200 | distance mi m',
+        'sensor | Odometer | 12000 | distance mi m',
+        'lock | Doors | locked',
+      ],
+      Other: [
+        'sensor | Battery | 30 | battery % m',
+        'sensor | Tire pressure | 32 | pressure psi m',
+        'sensor | Odometer | 9000 | distance mi m',
+        'lock | Doors | locked',
+      ],
+    },
+  });
+  const thing = (id: string) => garage.things.get(id)!;
+  const car: Pane = {
+    type: 'VehicleTile',
+    props: {
+      entityId: 'sensor.hybrid_battery',
+      label: 'Mine',
+      rangeEntityId: 'sensor.hybrid_range',
+      // By hand: the gate it stands behind, and not its doors.
+      lockEntityId: 'lock.other_doors',
+    },
+  };
+
+  it('keeps the places as somebody has them, on the same device', () => {
+    expect(aboutOther(car, thing('sensor.hybrid_fuel_level'), garage)).toMatchObject({
+      entityId: 'sensor.hybrid_fuel_level',
+      rangeEntityId: 'sensor.hybrid_range',
+      lockEntityId: 'lock.other_doors',
+    });
+  });
+
+  it('takes those of the other one, on another', () => {
+    const props = aboutOther(car, thing('sensor.other_battery'), garage);
+    expect(props?.lockEntityId).toBe('lock.other_doors');
+    expect(props).not.toHaveProperty('rangeEntityId');
+  });
+
+  it('is nothing for a look that cannot show it', () => {
+    expect(aboutOther(car, thing('lock.hybrid_doors'), garage)).toBeNull();
   });
 });
