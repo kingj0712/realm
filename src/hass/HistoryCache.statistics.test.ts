@@ -636,20 +636,23 @@ describe('what changes around it', () => {
   });
 
   it('does not hold the last reading over a week nobody asked for', async () => {
-    const { store, connection, answer } = house();
+    // It read 100 when the tablet fell asleep, and it does when it wakes up. In between it
+    // was something else, and only the hours know.
+    const { store, connection, answer } = house({ readings: (from) => [{ t: from, s: '100' }] });
     store.subscribeHistory(ID, () => {}, MONTH);
     await settle();
     connection.lose();
     vi.setSystemTime(T0 + 7 * DAY_MS);
-    answer.statistics = (_message, from) => ({ [ID]: hoursOf(from, Date.now() - 70 * MINUTE_MS) });
+    const between = (row: Row) => (row.start > T0 ? { ...row, mean: 40, min: 40, max: 40 } : row);
+    answer.statistics = (_message, from) => ({
+      [ID]: hoursOf(from, Date.now() - 70 * MINUTE_MS).map(between),
+    });
     connection.restore();
     await settle();
-    // Every point is on the line, also those of the week in between.
-    const points = store.getHistoryPoints(ID, 120, MONTH);
-    expect(points).toHaveLength(120);
-    points
-      .slice(1, -1)
-      .forEach((point) => expect(point.v).toBeCloseTo(levelAt(point.t + MONTH / 120 / 2), 1));
+    const points = store.getHistoryPoints(ID, 30, MONTH);
+    const week = points.filter((point) => point.t > T0 && point.t < T0 + 5 * DAY_MS);
+    expect(week.map((point) => point.v)).toEqual(week.map(() => 40));
+    expect(week.length).toBeGreaterThan(3);
   });
 
   it('knows a device that comes in later for what it is', async () => {

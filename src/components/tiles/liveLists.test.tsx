@@ -441,32 +441,34 @@ describe('NotificationFeedTile in a real house', () => {
 
   it('does not say what another pane knows about other doors', async () => {
     const shed = fakeEntity('binary_sensor.shed', 'on', { friendly_name: 'Shed', device_class: 'door' });
-    const both = (
+    const front = <NotificationFeedTile entityIds={['binary_sensor.front']} />;
+    const { asked, notified, happened, choose, text } = house(front, [door(), shed]);
+    await settle();
+    notified('current');
+    happened(past({ 'binary_sensor.front': [[24 * HOUR_MS, 'off']] }));
+    expect(text('.missing-state__line')).toBe('Nothing has happened');
+    // Another one beside it, a moment later.
+    choose(
       <>
-        <NotificationFeedTile entityIds={['binary_sensor.front']} />
+        {front}
         <div className="second">
           <NotificationFeedTile entityIds={['binary_sensor.shed']} />
         </div>
-      </>
+      </>,
     );
-    const { connection, asked, notified, text } = house(both, [door(), shed], 'hold');
-    connection.asked.forEach((a) => a.accept());
     await settle();
-    notified('current');
-    act(() => asked('history/stream')[0].send(past({ 'binary_sensor.front': [[24 * HOUR_MS, 'off']] })));
-    expect(text('.missing-state__line')).toBe('Nothing has happened');
     // Of the shed nothing is known yet.
+    expect(asked('history/stream')).toHaveLength(2);
+    expect(text('.second .tile__label')).toBe('Notifications');
     expect(text('.second .tile__body')).toBe('');
     expect(text('.second .missing-state__line')).toBe('');
-    act(() =>
-      asked('history/stream')[1].send(
-        past({
-          'binary_sensor.shed': [
-            [24 * HOUR_MS, 'off'],
-            [HOUR_MS / 2, 'on'],
-          ],
-        }),
-      ),
+    happened(
+      past({
+        'binary_sensor.shed': [
+          [24 * HOUR_MS, 'off'],
+          [HOUR_MS / 2, 'on'],
+        ],
+      }),
     );
     expect(text('.second .headline')).toBe('Shed opened');
   });
