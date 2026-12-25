@@ -1,6 +1,6 @@
-import type { FC, MouseEvent, ReactNode } from 'react';
-import { useEffect } from 'react';
+import { useId, type FC, type MouseEvent, type ReactNode } from 'react';
 import { ModalPortal } from '../ModalPortal';
+import { useDialogFocus } from '../useDialogFocus';
 
 interface TileModalProps {
   title: string;
@@ -12,26 +12,32 @@ interface TileModalProps {
 }
 
 // Generic modal wrapper used by tiles to show extended detail (history,
-// secondary metrics, full forecast, etc.). Close on backdrop click or Esc.
+// secondary metrics, full forecast, etc.). Close on backdrop click or Esc. The
+// keyboard's side of it is in useDialogFocus.
 // Rendered via a portal so RGL's grid-item transforms can't trap it.
 export const TileModal: FC<TileModalProps> = ({ title, subtitle, size = 'md', pill, onClose, children }) => {
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
+  const { ref, onKeyDown } = useDialogFocus(onClose);
+  const titleId = useId();
   const stop = (e: MouseEvent) => e.stopPropagation();
 
   return (
     <ModalPortal>
       <div className="tile-modal-backdrop" onClick={onClose}>
-        <div className={`tile-modal tile-modal--${size}`} onClick={stop} role="dialog">
+        <div
+          ref={ref}
+          className={`tile-modal tile-modal--${size}`}
+          onClick={stop}
+          onKeyDown={onKeyDown}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+        >
           <div className="tile-modal__head">
             <div className="tile-modal__head-titles">
-              <div className="tile-modal__title">{title}</div>
+              <div id={titleId} className="tile-modal__title">
+                {title}
+              </div>
               {subtitle && <div className="tile-modal__subtitle">{subtitle}</div>}
             </div>
             {pill && <span className="tile-modal__pill">{pill}</span>}

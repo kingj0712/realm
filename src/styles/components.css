@@ -1605,6 +1605,11 @@
   flex-direction: column;
   overflow: hidden;
 }
+/* It has the focus itself when it opens. The window in front of everything needs no
+   ring to be found; what is in it does. */
+.tile-modal:focus {
+  outline: none;
+}
 .tile-modal--sm {
   width: 400px;
 }
@@ -2335,6 +2340,25 @@
   font-size: 14px;
   color: var(--on-surface);
   line-height: 1.5;
+}
+.confirm-modal__code {
+  display: grid;
+  gap: var(--space-1);
+  font: var(--type-label);
+  color: var(--on-surface-variant);
+}
+.confirm-modal__code input {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  background: var(--surface-container-high);
+  border: 1px solid var(--line-required);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+  font: var(--type-body);
+}
+.confirm-modal__code small {
+  font: var(--type-meta);
+  color: var(--on-surface-muted);
 }
 .confirm-modal__actions {
   display: flex;
